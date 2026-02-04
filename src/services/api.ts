@@ -37,7 +37,10 @@ class ApiService {
       async (error) => {
         const originalRequest = error.config;
 
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        // Don't retry for logout requests
+        const isLogoutRequest = originalRequest.url?.includes('/auth/logout');
+        
+        if (error.response?.status === 401 && !originalRequest._retry && !isLogoutRequest) {
           originalRequest._retry = true;
 
           try {
@@ -88,7 +91,13 @@ class ApiService {
    */
   async logout(): Promise<void> {
     try {
-      await this.api.post('/auth/logout');
+      const token = this.getAccessToken();
+      if (token) {
+        await this.api.post('/auth/logout');
+      }
+    } catch (error) {
+      // Ignore errors during logout - we still want to clear tokens
+      console.warn('Logout API call failed, clearing tokens anyway');
     } finally {
       this.clearTokens();
     }
@@ -140,10 +149,12 @@ class ApiService {
   /**
    * Stocker les tokens dans le localStorage
    */
-  private setTokens(accessToken: string, refreshToken: string): void {
+  setTokens(accessToken: string, refreshToken: string): void {
     if (typeof window !== 'undefined') {
+      console.log('Saving tokens to localStorage');
       localStorage.setItem('access_token', accessToken);
       localStorage.setItem('refresh_token', refreshToken);
+      console.log('Token saved:', accessToken ? 'Yes' : 'No');
     }
   }
 
@@ -170,7 +181,7 @@ class ApiService {
   /**
    * Supprimer les tokens
    */
-  private clearTokens(): void {
+  clearTokens(): void {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('access_token');
       localStorage.removeItem('refresh_token');

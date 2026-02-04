@@ -4,7 +4,7 @@
  */
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import { AuthContextType, User, LoginCredentials, RegisterCredentials, UpdateProfileData } from '@/types/auth';
 import { apiService } from '@/services/api';
 
@@ -13,6 +13,8 @@ interface AuthStore extends AuthContextType {
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
   initializeAuth: () => Promise<void>;
+  _hasHydrated: boolean;
+  setHasHydrated: (state: boolean) => void;
 }
 
 /**
@@ -26,6 +28,10 @@ export const useAuthStore = create<AuthStore>()(
       isLoading: false,
       isAuthenticated: false,
       error: null,
+      _hasHydrated: false,
+
+      // Hydration setter
+      setHasHydrated: (state) => set({ _hasHydrated: state }),
 
       // Actions
       setUser: (user) => set({ user, isAuthenticated: user !== null }),
@@ -58,8 +64,7 @@ export const useAuthStore = create<AuthStore>()(
         set({ isLoading: true, error: null });
         try {
           const response = await apiService.login(credentials);
-          // @ts-ignore - Les tokens sont sauvegardés dans le service
-          apiService['setTokens']?.(response.access_token, response.refresh_token);
+          apiService.setTokens(response.access_token, response.refresh_token);
           set({ user: response.user, isAuthenticated: true, error: null });
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Erreur lors de la connexion';
@@ -77,8 +82,7 @@ export const useAuthStore = create<AuthStore>()(
         set({ isLoading: true, error: null });
         try {
           const response = await apiService.register(credentials);
-          // @ts-ignore
-          apiService['setTokens']?.(response.access_token, response.refresh_token);
+          apiService.setTokens(response.access_token, response.refresh_token);
           set({ user: response.user, isAuthenticated: true, error: null });
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Erreur lors de l\'enregistrement';
@@ -120,10 +124,14 @@ export const useAuthStore = create<AuthStore>()(
     }),
     {
       name: 'auth-store',
+      storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         isAuthenticated: state.isAuthenticated,
         user: state.user,
       }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
     }
   )
 );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { useState, FormEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuthStore } from '@/context/auth';
@@ -8,11 +8,18 @@ import { Mail, Lock, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, error, isLoading, clearError } = useAuthStore();
+  const { login, error, isLoading, clearError, isAuthenticated, _hasHydrated } = useAuthStore();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (_hasHydrated && isAuthenticated) {
+      router.replace('/dashboard');
+    }
+  }, [_hasHydrated, isAuthenticated, router]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -25,11 +32,20 @@ export default function LoginPage() {
 
     try {
       await login(formData);
-      router.push('/dashboard');
+      router.replace('/dashboard');
     } catch (error) {
       console.error('Erreur de connexion:', error);
     }
   };
+
+  // Show loading while hydrating or if already authenticated
+  if (!_hasHydrated || isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <Loader2 className="w-12 h-12 text-blue-600 animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">

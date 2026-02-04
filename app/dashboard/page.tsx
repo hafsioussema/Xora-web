@@ -3,24 +3,44 @@
 import { useEffect } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { useRouter } from 'next/navigation';
-import { LogOut, User } from 'lucide-react';
+import { LogOut, User, Loader2 } from 'lucide-react';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, isAuthenticated, logout, initializeAuth } = useAuthStore();
+  const { user, isAuthenticated, isLoading, logout, _hasHydrated } = useAuthStore();
 
   useEffect(() => {
-    initializeAuth();
-  }, []);
+    if (_hasHydrated && !isAuthenticated) {
+      router.replace('/auth/login');
+    }
+  }, [_hasHydrated, isAuthenticated, router]);
+
+  // Wait for hydration before showing anything
+  if (!_hasHydrated) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Chargement...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
-    router.push('/auth/login');
-    return null;
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Redirection...</p>
+        </div>
+      </div>
+    );
   }
 
   const handleLogout = async () => {
     await logout();
-    router.push('/auth/login');
+    router.replace('/auth/login');
   };
 
   return (
