@@ -97,31 +97,6 @@ export default function Home() {
       <footer className="bg-gray-800 text-white mt-20 py-8">
         <div className="max-w-7xl mx-auto px-4 text-center">
           <p>© 2026 PromptChain. Tous droits réservés.</p>
-        {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mt-16">
-          <div className="text-center">
-            <p className="text-3xl font-bold text-blue-600">10K+</p>
-            <p className="text-gray-600">Utilisateurs actifs</p>
-          </div>
-          <div className="text-center">
-            <p className="text-3xl font-bold text-blue-600">99.9%</p>
-            <p className="text-gray-600">Uptime garanti</p>
-          </div>
-          <div className="text-center">
-            <p className="text-3xl font-bold text-blue-600">24/7</p>
-            <p className="text-gray-600">Support disponible</p>
-          </div>
-          <div className="text-center">
-            <p className="text-3xl font-bold text-blue-600">Zero</p>
-            <p className="text-gray-600">Frais cachés</p>
-          </div>
-        </div>
-      </main>
-
-      {/* Footer */}
-      <footer className="bg-gray-800 text-white mt-20 py-8">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <p>© 2026 PromptChain. Tous droits réservés.</p>
           <p className="text-gray-400 text-sm mt-2">Plateforme IA + Blockchain de nouvelle génération</p>
         </div>
       </footer>
