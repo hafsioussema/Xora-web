@@ -4,15 +4,17 @@ import { useState, FormEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuthStore } from '@/context/auth';
-import { Mail, Lock, AlertCircle, Loader2 } from 'lucide-react';
+import { Mail, Lock, AlertCircle, Loader2, ArrowRight, Wallet, Cpu } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, error, isLoading, clearError, isAuthenticated, _hasHydrated } = useAuthStore();
+  const { login, isLoading, isAuthenticated, _hasHydrated } = useAuthStore();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
+  const [fieldError, setFieldError] = useState<string | null>(null);
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -24,124 +26,169 @@ export default function LoginPage() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    if (error) clearError();
+    setFieldError(null); // Clear specific field error on typing
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setFieldError(null);
+
+    // Client-side simple validation
+    if (!formData.email || !formData.password) {
+      toast.error('Veuillez remplir tous les champs');
+      return;
+    }
 
     try {
       await login(formData);
+      toast.success('Connexion réussie ! Bienvenue.', { duration: 3000 });
       router.replace('/dashboard');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Erreur de connexion:', error);
+      const msg = error.message || "Erreur inconnue";
+
+      // Smart Error Handling
+      if (msg.toLowerCase().includes('email') || msg.toLowerCase().includes('mot de passe')) {
+        toast.error('Identifiants incorrects');
+        setFieldError('credentials');
+      } else {
+        toast.error('Erreur de connexion: ' + msg);
+      }
     }
   };
 
   // Show loading while hydrating or if already authenticated
   if (!_hasHydrated || isAuthenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <Loader2 className="w-12 h-12 text-blue-600 animate-spin" />
+      <div className="min-h-screen bg-[var(--background-dark)] flex items-center justify-center">
+        <Loader2 className="w-12 h-12 text-[var(--primary)] animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-lg shadow-lg p-8">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">PromptChain</h1>
-          <p className="text-gray-600">Connectez-vous à votre compte</p>
+    <div className="relative min-h-screen overflow-hidden flex items-center justify-center p-4">
+      {/* Layer 3: Content */}
+      <div className="relative z-10 w-full max-w-xl animate-fade-in-up">
+
+        {/* Logo Area */}
+        <div className="flex items-center justify-center gap-3 mb-10">
+          <div className="p-2 bg-gradient-to-br from-violet-600 to-indigo-600 rounded-xl shadow-[0_0_20px_rgba(139,92,246,0.5)]">
+            <Cpu className="w-6 h-6 text-white" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-widest text-white">PROMPTCHAIN</h1>
         </div>
 
-        {/* Error Alert */}
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
-            <p className="text-sm text-red-700">{error}</p>
-          </div>
-        )}
+        {/* Glass Card */}
+        <div className="glass-card rounded-3xl p-8 shadow-2xl relative overflow-hidden backdrop-blur-xl bg-black/40 border border-white/10">
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Email Input */}
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="votre@email.com"
-                required
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-              />
+          {/* Header */}
+          <div className="mb-8">
+            <h2 className="text-3xl font-bold text-white mb-2">Login</h2>
+            <p className="text-slate-400">Welcome back to the future of blockchain.</p>
+          </div>
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-6">
+
+            {/* Email Input */}
+            <div>
+              <label htmlFor="email" className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">
+                EMAIL / USERNAME
+              </label>
+              <div className="relative group">
+                <Mail className={`absolute left-4 top-3.5 w-5 h-5 transition-colors ${fieldError === 'credentials' ? 'text-red-500' : 'text-slate-400 group-focus-within:text-[var(--primary)]'}`} />
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="user@promptchain.com"
+                  required
+                  className={`w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border rounded-xl text-white placeholder-slate-600 focus:ring-2 outline-none transition-all
+                    ${fieldError === 'credentials'
+                      ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-[var(--border-color)] focus:ring-[var(--primary)] focus:border-transparent'
+                    }`}
+                />
+              </div>
             </div>
-          </div>
 
-          {/* Password Input */}
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-              Mot de passe
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
-              <input
-                id="password"
-                name="password"
-                type="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="••••••••"
-                required
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-              />
+            {/* Password Input */}
+            <div>
+              <label htmlFor="password" className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">
+                PASSWORD
+              </label>
+              <div className="relative group">
+                <Lock className={`absolute left-4 top-3.5 w-5 h-5 transition-colors ${fieldError === 'credentials' ? 'text-red-500' : 'text-slate-400 group-focus-within:text-[var(--primary)]'}`} />
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="••••••••••••"
+                  required
+                  className={`w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border rounded-xl text-white placeholder-slate-600 focus:ring-2 outline-none transition-all
+                    ${fieldError === 'credentials'
+                      ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-[var(--border-color)] focus:ring-[var(--primary)] focus:border-transparent'
+                    }`}
+                />
+              </div>
             </div>
+
+            {/* Submit Button */}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full h-14 bg-gradient-to-r from-violet-600 to-indigo-600 hover:shadow-[0_0_20px_rgba(139,92,246,0.4)] disabled:opacity-50 text-white font-bold rounded-xl transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2 group"
+            >
+              {isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  Login to Dashboard
+                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="py-6 flex items-center gap-4">
+            <div className="flex-1 h-px bg-white/10"></div>
+            <span className="text-xs font-bold text-slate-600">OR</span>
+            <div className="flex-1 h-px bg-white/10"></div>
           </div>
 
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Connexion en cours...
-              </>
-            ) : (
-              'Se connecter'
-            )}
+          {/* Connect Wallet */}
+          <button type="button" className="w-full py-3 border border-white/10 hover:bg-white/5 rounded-xl text-white flex items-center justify-center gap-2 transition-colors">
+            <Wallet className="w-5 h-5 text-slate-400" />
+            <span>Connect Wallet</span>
           </button>
-        </form>
 
-        {/* Divider */}
-        <div className="my-6 flex items-center gap-3">
-          <div className="flex-1 h-px bg-gray-300"></div>
-          <span className="text-sm text-gray-500">ou</span>
-          <div className="flex-1 h-px bg-gray-300"></div>
+          {/* Footer Links */}
+          <div className="mt-8 text-center space-y-4">
+            <button className="text-sm text-slate-400 hover:text-white transition-colors">
+              Forgot Password?
+            </button>
+            <p className="text-slate-400">
+              Don't have an account?{' '}
+              <Link href="/auth/register" className="text-[var(--primary)] font-bold hover:text-[var(--primary-accent)] transition-colors">
+                Create Account
+              </Link>
+            </p>
+          </div>
+
         </div>
 
-        {/* Sign Up Link */}
-        <p className="text-center text-gray-600">
-          Pas encore de compte?{' '}
-          <Link href="/auth/register" className="text-blue-600 hover:text-blue-700 font-semibold">
-            S'inscrire
-          </Link>
-        </p>
-
-        {/* Footer */}
-        <div className="mt-6 pt-6 border-t border-gray-200 text-center text-xs text-gray-500">
-          <p>PromptChain © 2026 - Plateforme IA + Blockchain</p>
+        {/* Version Tag */}
+        <div className="mt-8 flex items-center justify-center gap-2 opacity-50">
+          <div className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse"></div>
+          <span className="text-[10px] font-bold tracking-[0.2em] text-slate-500">V1.0.5 PROTOCOL ACTIVE</span>
         </div>
+
       </div>
     </div>
   );

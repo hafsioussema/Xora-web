@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import AnimatedBackground from "@/app/components/AnimatedBackground";
+import HolographicCore from "@/app/components/HolographicCore";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,6 +22,8 @@ export const metadata: Metadata = {
   },
 };
 
+import { Toaster } from 'sonner';
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -28,9 +32,16 @@ export default function RootLayout({
   return (
     <html lang="fr">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased relative min-h-screen overflow-x-hidden`}
       >
-        {children}
+        <AnimatedBackground />
+        <div className="fixed inset-0 pointer-events-none z-0">
+          <HolographicCore />
+        </div>
+        <div className="relative z-10">
+          {children}
+        </div>
+        <Toaster position="top-right" theme="dark" richColors />
       </body>
     </html>
   );

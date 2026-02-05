@@ -6,6 +6,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { AuthContextType, User, LoginCredentials, RegisterCredentials, UpdateProfileData } from '@/types/auth';
+
+
 import { apiService } from '@/services/api';
 
 interface AuthStore extends AuthContextType {
@@ -66,10 +68,19 @@ export const useAuthStore = create<AuthStore>()(
           const response = await apiService.login(credentials);
           apiService.setTokens(response.access_token, response.refresh_token);
           set({ user: response.user, isAuthenticated: true, error: null });
-        } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Erreur lors de la connexion';
+        } catch (error: any) {
+          let errorMessage = 'Login failed';
+          // Robust error extraction
+          if (error?.response?.data?.message) {
+            errorMessage = error.response.data.message;
+            if (Array.isArray(errorMessage)) {
+              errorMessage = errorMessage[0];
+            }
+          } else if (error?.message) {
+            errorMessage = error.message;
+          }
           set({ error: errorMessage, isAuthenticated: false });
-          throw error;
+          throw new Error(errorMessage);
         } finally {
           set({ isLoading: false });
         }
@@ -84,10 +95,18 @@ export const useAuthStore = create<AuthStore>()(
           const response = await apiService.register(credentials);
           apiService.setTokens(response.access_token, response.refresh_token);
           set({ user: response.user, isAuthenticated: true, error: null });
-        } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Erreur lors de l\'enregistrement';
+        } catch (error: any) {
+          let errorMessage = 'Registration failed';
+          if (error?.response?.data?.message) {
+            errorMessage = error.response.data.message;
+            if (Array.isArray(errorMessage)) {
+              errorMessage = errorMessage[0];
+            }
+          } else if (error?.message) {
+            errorMessage = error.message;
+          }
           set({ error: errorMessage, isAuthenticated: false });
-          throw error;
+          throw new Error(errorMessage);
         } finally {
           set({ isLoading: false });
         }

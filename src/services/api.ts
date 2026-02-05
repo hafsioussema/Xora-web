@@ -38,9 +38,11 @@ class ApiService {
         const originalRequest = error.config;
 
         // Don't retry for logout requests
+        // Don't retry for logout or login requests
         const isLogoutRequest = originalRequest.url?.includes('/auth/logout');
-        
-        if (error.response?.status === 401 && !originalRequest._retry && !isLogoutRequest) {
+        const isLoginRequest = originalRequest.url?.includes('/auth/login');
+
+        if (error.response?.status === 401 && !originalRequest._retry && !isLogoutRequest && !isLoginRequest) {
           originalRequest._retry = true;
 
           try {

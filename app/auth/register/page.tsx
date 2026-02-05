@@ -4,11 +4,12 @@ import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuthStore } from '@/context/auth';
-import { Mail, Lock, User, AlertCircle, Loader2 } from 'lucide-react';
+import { Mail, Lock, User, AlertCircle, Loader2, ArrowLeft, Rocket, Wallet, Tag } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register, error, isLoading, clearError } = useAuthStore();
+  const { register, isLoading } = useAuthStore();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -16,172 +17,149 @@ export default function RegisterPage() {
     lastName: '',
     bio: '',
   });
+  const [fieldError, setFieldError] = useState<string | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    if (error) clearError();
+    setFieldError(null);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setFieldError(null);
+
+    // Simple validation
+    if (!formData.email.includes('@')) {
+      toast.error('Format email invalide');
+      setFieldError('email');
+      return;
+    }
+    if (formData.password.length < 8) {
+      toast.error('Le mot de passe doit contenir au moins 8 caractères');
+      setFieldError('password');
+      return;
+    }
 
     try {
       await register({
         ...formData,
         bio: formData.bio || undefined,
       });
+      toast.success('Compte créé avec succès !');
       router.push('/dashboard');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Erreur d\'enregistrement:', error);
+      const msg = error.message || "Erreur inconnue";
+
+      if (msg.toLowerCase().includes('email') && msg.toLowerCase().includes('déjà')) {
+        toast.error('Cet email est déjà utilisé');
+        setFieldError('email');
+      } else {
+        toast.error('Erreur: ' + msg);
+      }
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-lg shadow-lg p-8">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">PromptChain</h1>
-          <p className="text-gray-600">Créez votre compte</p>
-        </div>
-
-        {/* Error Alert */}
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
-            <p className="text-sm text-red-700">{error}</p>
-          </div>
-        )}
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Email Input */}
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
-              <input
-                id="email"
-                name="email"
-                type="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="votre@email.com"
-                required
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-              />
-            </div>
-          </div>
-
-          {/* First Name */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-1">
-                Prénom
-              </label>
-              <input
-                id="firstName"
-                name="firstName"
-                type="text"
-                value={formData.firstName}
-                onChange={handleChange}
-                placeholder="John"
-                required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-              />
-            </div>
-            <div>
-              <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-1">
-                Nom
-              </label>
-              <input
-                id="lastName"
-                name="lastName"
-                type="text"
-                value={formData.lastName}
-                onChange={handleChange}
-                placeholder="Doe"
-                required
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-              />
-            </div>
-          </div>
-
-          {/* Password Input */}
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-              Mot de passe
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-3 w-5 h-5 text-gray-400" />
-              <input
-                id="password"
-                name="password"
-                type="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="••••••••"
-                required
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-              />
-            </div>
-            <p className="text-xs text-gray-500 mt-1">Min. 8 caractères recommandé</p>
-          </div>
-
-          {/* Bio */}
-          <div>
-            <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-1">
-              Bio (optionnel)
-            </label>
-            <textarea
-              id="bio"
-              name="bio"
-              value={formData.bio}
-              onChange={handleChange}
-              placeholder="Parlez-nous de vous..."
-              rows={3}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition resize-none"
-            />
-          </div>
-
-          {/* Submit Button */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition flex items-center justify-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Création en cours...
-              </>
-            ) : (
-              'S\'inscrire'
-            )}
-          </button>
-        </form>
-
-        {/* Divider */}
-        <div className="my-6 flex items-center gap-3">
-          <div className="flex-1 h-px bg-gray-300"></div>
-          <span className="text-sm text-gray-500">ou</span>
-          <div className="flex-1 h-px bg-gray-300"></div>
-        </div>
-
-        {/* Login Link */}
-        <p className="text-center text-gray-600">
-          Déjà inscrit?{' '}
-          <Link href="/auth/login" className="text-blue-600 hover:text-blue-700 font-semibold">
-            Se connecter
+    <div className="relative min-h-screen overflow-hidden flex items-center justify-center p-4">
+      {/* Layer 3: Content */}
+      <div className="relative z-10 w-full max-w-2xl animate-fade-in-up">
+        {/* Back Link */}
+        <div className="mb-6">
+          <Link href="/auth/login" className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors">
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Login</span>
           </Link>
-        </p>
+        </div>
 
-        {/* Footer */}
-        <div className="mt-6 pt-6 border-t border-gray-200 text-center text-xs text-gray-500">
-          <p>PromptChain © 2026 - Plateforme IA + Blockchain</p>
+        {/* Glass Card */}
+        <div className="glass-card rounded-3xl p-8 shadow-2xl relative overflow-hidden backdrop-blur-xl bg-black/40 border border-white/10">
+
+          {/* Header */}
+          <div className="mb-8">
+            <h2 className="text-3xl font-bold text-white mb-2">Create Account</h2>
+            <p className="text-slate-400">Join the protocol. Start building today.</p>
+          </div>
+
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-5">
+
+            {/* Name Fields */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">FIRST NAME</label>
+                <div className="relative group">
+                  <User className="absolute left-4 top-3.5 w-5 h-5 text-slate-400 group-focus-within:text-[var(--primary)] transition-colors" />
+                  <input id="firstName" name="firstName" type="text" value={formData.firstName} onChange={handleChange} required
+                    className="w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border border-[var(--border-color)] rounded-xl text-white focus:ring-2 focus:ring-[var(--primary)] outline-none transition-all" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">LAST NAME</label>
+                <div className="relative group">
+                  <User className="absolute left-4 top-3.5 w-5 h-5 text-slate-400 group-focus-within:text-[var(--primary)] transition-colors" />
+                  <input id="lastName" name="lastName" type="text" value={formData.lastName} onChange={handleChange} required
+                    className="w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border border-[var(--border-color)] rounded-xl text-white focus:ring-2 focus:ring-[var(--primary)] outline-none transition-all" />
+                </div>
+              </div>
+            </div>
+
+            {/* Email */}
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">EMAIL ADDRESS</label>
+              <div className="relative group">
+                <Mail className={`absolute left-4 top-3.5 w-5 h-5 transition-colors ${fieldError === 'email' ? 'text-red-500' : 'text-slate-400 group-focus-within:text-[var(--primary)]'}`} />
+                <input id="email" name="email" type="email" value={formData.email} onChange={handleChange} placeholder="user@promptchain.com" required
+                  className={`w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border rounded-xl text-white focus:ring-2 outline-none transition-all
+                  ${fieldError === 'email'
+                      ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-[var(--border-color)] focus:ring-[var(--primary)]'
+                    }`} />
+              </div>
+              {fieldError === 'email' && (
+                <p className="text-red-400 text-xs mt-1 ml-1 animate-pulse">Email déjà utilisé ou invalide</p>
+              )}
+            </div>
+
+            {/* Password */}
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">PASSWORD</label>
+              <div className="relative group">
+                <Lock className={`absolute left-4 top-3.5 w-5 h-5 transition-colors ${fieldError === 'password' ? 'text-red-500' : 'text-slate-400 group-focus-within:text-[var(--primary)]'}`} />
+                <input id="password" name="password" type="password" value={formData.password} onChange={handleChange} placeholder="••••••••••••" required
+                  className={`w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border rounded-xl text-white focus:ring-2 outline-none transition-all
+                  ${fieldError === 'password'
+                      ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-[var(--border-color)] focus:ring-[var(--primary)]'
+                    }`} />
+              </div>
+            </div>
+
+            {/* Bio */}
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">BIO (OPTIONAL)</label>
+              <textarea id="bio" name="bio" value={formData.bio} onChange={handleChange} rows={2}
+                className="w-full px-4 py-3 bg-[var(--input-fill)] border border-[var(--border-color)] rounded-xl text-white focus:ring-2 focus:ring-[var(--primary)] outline-none transition-all resize-none" />
+            </div>
+
+            {/* Register Button */}
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full h-14 mt-4 bg-gradient-to-r from-violet-600 to-indigo-600 hover:shadow-[0_0_20px_rgba(139,92,246,0.4)] disabled:opacity-50 text-white font-bold rounded-xl transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2 group"
+            >
+              {isLoading ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  Initialize Account
+                  <Rocket className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                </>
+              )}
+            </button>
+          </form>
+
         </div>
       </div>
     </div>
