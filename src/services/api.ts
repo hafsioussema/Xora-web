@@ -5,6 +5,7 @@
 
 import axios, { AxiosInstance } from 'axios';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
+import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
 
 class ApiService {
   private api: AxiosInstance;
@@ -88,6 +89,93 @@ class ApiService {
     return response.data;
   }
 
+  // ====== WEB3 AUTHENTIFICATION ======
+
+  /**
+   * Obtenir un nonce pour l'authentification Web3
+   */
+  async getWeb3Nonce(walletAddress: string): Promise<Web3NonceResponse> {
+    const response = await this.api.get<Web3NonceResponse>(
+      `/auth/web3/nonce?walletAddress=${walletAddress}`
+    );
+    return response.data;
+  }
+
+  /**
+   * Vérifier la signature Web3 et obtenir les tokens JWT
+   */
+  async verifyWeb3Signature(verifyRequest: Web3VerifyRequest): Promise<Web3LoginResponse> {
+    const response = await this.api.post<Web3LoginResponse>('/auth/web3/verify', verifyRequest);
+    return response.data;
+  }
+
+  /**
+   * Authentification complète avec Web3 (nonce + verify)
+   */
+  async loginWithWeb3(walletAddress: string, signMessage: (message: string) => Promise<string>): Promise<Web3LoginResponse> {
+    try {
+      // 1. Obtenir le nonce du backend
+      const nonceResponse = await this.getWeb3Nonce(walletAddress);
+      
+      // 2. Créer le message SIWE
+      const message = this.createSiweMessage({
+        address: walletAddress,
+        nonce: nonceResponse.nonce,
+      });
+
+      // 3. Demander la signature au wallet
+      const signature = await signMessage(message);
+
+      // 4. Vérifier la signature sur le backend
+      const authResponse = await this.verifyWeb3Signature({
+        message,
+        signature,
+      });
+
+      return authResponse;
+    } catch (error) {
+      console.error('Web3 login error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Crée un message SIWE au format standard EIP-4361
+   */
+  private createSiweMessage(params: {
+    address: string;
+    nonce: string;
+    domain?: string;
+    chainId?: number;
+    statement?: string;
+    uri?: string;
+  }): string {
+    const {
+      address,
+      nonce,
+      domain = typeof window !== 'undefined' ? window.location.host : 'promptchain.app',
+      chainId = 1,
+      statement = 'Sign in to PromptChain',
+      uri = typeof window !== 'undefined' ? window.location.origin : 'https://promptchain.app',
+    } = params;
+
+    const now = new Date();
+    const iso8601 = now.toISOString();
+
+    return (
+      `promptchain.app wants you to sign in with your Ethereum account:\n` +
+      `${address}\n` +
+      `\n` +
+      `${statement}\n` +
+      `\n` +
+      `URI: ${uri}\n` +
+      `Version: 1\n` +
+      `Chain ID: ${chainId}\n` +
+      `Nonce: ${nonce}\n` +
+      `Issued At: ${iso8601}`
+    );
+  }
+
   /**
    * Déconnexion utilisateur
    */
@@ -143,6 +231,73 @@ class ApiService {
    */
   async getAllUsers(): Promise<User[]> {
     const response = await this.api.get<User[]>('/users');
+    return response.data;
+  }
+
+  // ====== WALLET LINKING ======
+
+  /**
+   * Obtenir un nonce pour lier un wallet (endpoint authentifié)
+   */
+  private async getWalletLinkNonce(walletAddress: string): Promise<Web3NonceResponse> {
+    const response = await this.api.get<Web3NonceResponse>(
+      `/auth/wallet/nonce?walletAddress=${walletAddress}`,
+    );
+    return response.data;
+  }
+
+  /**
+   * Vérifier la signature Web3 pour lier le wallet
+   */
+  private async verifyWalletLink(verifyRequest: Web3VerifyRequest): Promise<{ success: boolean; user: User; message: string }> {
+    const response = await this.api.post<{ success: boolean; user: User; message: string }>(
+      '/auth/wallet/verify',
+      verifyRequest,
+    );
+    return response.data;
+  }
+
+  /**
+   * Connecter un wallet au compte existant (flux complet nonce + verify)
+   */
+  async connectWallet(
+    walletAddress: string,
+    signMessage: (message: string) => Promise<string>,
+  ): Promise<{ success: boolean; user: User; message: string }> {
+    try {
+      // 1. Obtenir le nonce du backend
+      const nonceResponse = await this.getWalletLinkNonce(walletAddress);
+
+      // 2. Créer le message SIWE
+      const message = this.createSiweMessage({
+        address: walletAddress,
+        nonce: nonceResponse.nonce,
+        statement: 'Link your wallet to PromptChain',
+      });
+
+      // 3. Demander la signature au wallet
+      const signature = await signMessage(message);
+
+      // 4. Vérifier la signature et lier le wallet
+      const linkResponse = await this.verifyWalletLink({
+        message,
+        signature,
+      });
+
+      return linkResponse;
+    } catch (error) {
+      console.error('Wallet connection error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Déconnecter (délier) le wallet du compte existant
+   */
+  async disconnectWallet(): Promise<{ success: boolean; message: string }> {
+    const response = await this.api.post<{ success: boolean; message: string }>(
+      '/auth/wallet/disconnect',
+    );
     return response.data;
   }
 

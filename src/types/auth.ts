@@ -4,12 +4,12 @@
 
 export interface User {
   id: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  role: 'user' | 'admin' | 'developer';
-  bio: string;
-  walletAddress: string | null;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+  role?: 'user' | 'admin' | 'developer';
+  bio?: string;
+  walletAddress?: string | null;
 }
 
 export interface AuthResponse {
@@ -43,11 +43,16 @@ export interface UpdateProfileData {
 export interface AuthContextType {
   user: User | null;
   isLoading: boolean;
+  isWeb3Loading: boolean;
   isAuthenticated: boolean;
   error: string | null;
+  walletConnected: boolean;
+  walletConnecting: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   register: (credentials: RegisterCredentials) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (data: UpdateProfileData) => Promise<void>;
+  connectWallet: (walletAddress: string, signMessage: (message: string) => Promise<string>) => Promise<void>;
+  disconnectWallet: () => Promise<void>;
   clearError: () => void;
 }

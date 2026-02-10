@@ -3,18 +3,26 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useDisconnect } from 'wagmi';
 import { useAuthStore } from '@/context/auth';
 import { Mail, Lock, AlertCircle, Loader2, ArrowRight, Wallet, Cpu } from 'lucide-react';
 import { toast } from 'sonner';
+import Web3LoginButton from '@/app/components/Web3LoginButton';
 
 export default function LoginPage() {
   const router = useRouter();
+  const { disconnect } = useDisconnect();
   const { login, isLoading, isAuthenticated, _hasHydrated } = useAuthStore();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
   const [fieldError, setFieldError] = useState<string | null>(null);
+
+  // Disconnect wallet on page load
+  useEffect(() => {
+    disconnect();
+  }, [disconnect]);
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -163,10 +171,7 @@ export default function LoginPage() {
           </div>
 
           {/* Connect Wallet */}
-          <button type="button" className="w-full py-3 border border-white/10 hover:bg-white/5 rounded-xl text-white flex items-center justify-center gap-2 transition-colors">
-            <Wallet className="w-5 h-5 text-slate-400" />
-            <span>Connect Wallet</span>
-          </button>
+          <Web3LoginButton />
 
           {/* Footer Links */}
           <div className="mt-8 text-center space-y-4">

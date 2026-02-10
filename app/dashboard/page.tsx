@@ -3,10 +3,13 @@
 import { useEffect } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { useRouter } from 'next/navigation';
+import { useDisconnect } from 'wagmi';
 import { LogOut, User, Loader2 } from 'lucide-react';
+import { WalletConnectButton } from '@/components/WalletConnectButton';
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { disconnect } = useDisconnect();
   const { user, isAuthenticated, isLoading, logout, _hasHydrated } = useAuthStore();
 
   useEffect(() => {
@@ -39,6 +42,7 @@ export default function DashboardPage() {
   }
 
   const handleLogout = async () => {
+    disconnect();
     await logout();
     router.replace('/auth/login');
   };
@@ -49,13 +53,16 @@ export default function DashboardPage() {
       <header className="bg-white shadow">
         <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
           <h1 className="text-2xl font-bold text-gray-800">PromptChain Dashboard</h1>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition"
-          >
-            <LogOut className="w-4 h-4" />
-            Déconnexion
-          </button>
+          <div className="flex items-center gap-3">
+            <WalletConnectButton />
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition"
+            >
+              <LogOut className="w-4 h-4" />
+              Déconnexion
+            </button>
+          </div>
         </div>
       </header>
 
@@ -93,12 +100,6 @@ export default function DashboardPage() {
                 <p className="text-xs text-gray-500 uppercase tracking-wide">Bio</p>
                 <p className="text-gray-800">{user?.bio || 'Pas de bio'}</p>
               </div>
-              {user?.walletAddress && (
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wide">Adresse Wallet</p>
-                  <p className="text-gray-800 font-mono text-sm truncate">{user.walletAddress}</p>
-                </div>
-              )}
             </div>
           </div>
 
