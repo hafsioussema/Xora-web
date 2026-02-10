@@ -4,7 +4,7 @@ import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuthStore } from '@/context/auth';
-import { Mail, Lock, User, AlertCircle, Loader2, ArrowLeft, Rocket, Wallet, Tag } from 'lucide-react';
+import { Mail, Lock, User, Loader2, ArrowLeft, Rocket, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function RegisterPage() {
@@ -29,14 +29,13 @@ export default function RegisterPage() {
     e.preventDefault();
     setFieldError(null);
 
-    // Simple validation
     if (!formData.email.includes('@')) {
-      toast.error('Format email invalide');
+      toast.error('Invalid email format');
       setFieldError('email');
       return;
     }
     if (formData.password.length < 8) {
-      toast.error('Le mot de passe doit contenir au moins 8 caractères');
+      toast.error('Password must be at least 8 characters');
       setFieldError('password');
       return;
     }
@@ -46,117 +45,195 @@ export default function RegisterPage() {
         ...formData,
         bio: formData.bio || undefined,
       });
-      toast.success('Compte créé avec succès !');
+      toast.success('Account created successfully!');
       router.push('/dashboard');
     } catch (error: any) {
-      console.error('Erreur d\'enregistrement:', error);
-      const msg = error.message || "Erreur inconnue";
+      console.error('Registration error:', error);
+      const msg = error.message || "Unknown error";
 
       if (msg.toLowerCase().includes('email') && msg.toLowerCase().includes('déjà')) {
-        toast.error('Cet email est déjà utilisé');
+        toast.error('This email is already in use');
         setFieldError('email');
       } else {
-        toast.error('Erreur: ' + msg);
+        toast.error('Error: ' + msg);
       }
     }
   };
 
+  const inputStyle = (hasError: boolean) => ({
+    width: '100%',
+    padding: '14px 16px 14px 48px',
+    background: hasError ? 'rgba(255, 0, 110, 0.03)' : 'rgba(255, 255, 255, 0.03)',
+    border: `1px solid ${hasError ? 'rgba(255, 0, 110, 0.4)' : 'rgba(255, 255, 255, 0.08)'}`,
+    borderRadius: 14,
+    color: 'var(--text-primary)',
+    fontSize: '0.95rem',
+    outline: 'none',
+    transition: 'all 0.3s ease',
+    fontFamily: 'inherit',
+  });
+
+  const iconStyle = (hasError: boolean) => ({
+    position: 'absolute' as const,
+    left: 16,
+    top: 14,
+    width: 18,
+    height: 18,
+    color: hasError ? 'var(--neon-magenta)' : 'var(--text-tertiary)',
+    transition: 'color 0.3s ease',
+  });
+
   return (
-    <div className="relative min-h-screen overflow-hidden flex items-center justify-center p-4">
-      {/* Layer 3: Content */}
-      <div className="relative z-10 w-full max-w-2xl animate-fade-in-up">
+    <div style={{
+      position: 'relative',
+      minHeight: '100vh',
+      overflow: 'hidden',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '16px',
+    }}>
+      <div style={{ position: 'relative', zIndex: 10, width: '100%', maxWidth: '640px' }}>
+
         {/* Back Link */}
-        <div className="mb-6">
-          <Link href="/auth/login" className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors">
-            <ArrowLeft className="w-4 h-4" />
+        <div style={{ marginBottom: '24px' }}>
+          <Link href="/auth/login" style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            color: 'var(--text-tertiary)',
+            textDecoration: 'none',
+            fontSize: '0.9rem',
+            transition: 'color 0.3s ease',
+          }}>
+            <ArrowLeft style={{ width: 16, height: 16 }} />
             <span>Back to Login</span>
           </Link>
         </div>
 
         {/* Glass Card */}
-        <div className="glass-card rounded-3xl p-8 shadow-2xl relative overflow-hidden backdrop-blur-xl bg-black/40 border border-white/10">
+        <div className="auth-glass-card" style={{ padding: '40px' }}>
 
           {/* Header */}
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold text-white mb-2">Create Account</h2>
-            <p className="text-slate-400">Join the protocol. Start building today.</p>
+          <div style={{ marginBottom: '32px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
+              <div style={{
+                width: 42,
+                height: 42,
+                background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15))',
+                border: '1px solid rgba(0, 240, 255, 0.3)',
+                borderRadius: 12,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--neon-cyan)',
+              }}>
+                <Zap size={20} />
+              </div>
+              <h2 style={{
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontSize: '2rem',
+                fontWeight: 800,
+                color: 'var(--text-primary)',
+                letterSpacing: '-0.02em',
+              }}>
+                Create Account
+              </h2>
+            </div>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+              Join the protocol. Start building today.
+            </p>
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
 
             {/* Name Fields */}
-            <div className="grid grid-cols-2 gap-4">
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">FIRST NAME</label>
-                <div className="relative group">
-                  <User className="absolute left-4 top-3.5 w-5 h-5 text-slate-400 group-focus-within:text-[var(--primary)] transition-colors" />
+                <label className="auth-label">FIRST NAME</label>
+                <div style={{ position: 'relative' }}>
+                  <User style={iconStyle(false)} />
                   <input id="firstName" name="firstName" type="text" value={formData.firstName} onChange={handleChange} required
-                    className="w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border border-[var(--border-color)] rounded-xl text-white focus:ring-2 focus:ring-[var(--primary)] outline-none transition-all" />
+                    className="auth-input" />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">LAST NAME</label>
-                <div className="relative group">
-                  <User className="absolute left-4 top-3.5 w-5 h-5 text-slate-400 group-focus-within:text-[var(--primary)] transition-colors" />
+                <label className="auth-label">LAST NAME</label>
+                <div style={{ position: 'relative' }}>
+                  <User style={iconStyle(false)} />
                   <input id="lastName" name="lastName" type="text" value={formData.lastName} onChange={handleChange} required
-                    className="w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border border-[var(--border-color)] rounded-xl text-white focus:ring-2 focus:ring-[var(--primary)] outline-none transition-all" />
+                    className="auth-input" />
                 </div>
               </div>
             </div>
 
             {/* Email */}
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">EMAIL ADDRESS</label>
-              <div className="relative group">
-                <Mail className={`absolute left-4 top-3.5 w-5 h-5 transition-colors ${fieldError === 'email' ? 'text-red-500' : 'text-slate-400 group-focus-within:text-[var(--primary)]'}`} />
-                <input id="email" name="email" type="email" value={formData.email} onChange={handleChange} placeholder="user@promptchain.com" required
-                  className={`w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border rounded-xl text-white focus:ring-2 outline-none transition-all
-                  ${fieldError === 'email'
-                      ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500/20'
-                      : 'border-[var(--border-color)] focus:ring-[var(--primary)]'
-                    }`} />
+              <label className="auth-label">EMAIL ADDRESS</label>
+              <div style={{ position: 'relative' }}>
+                <Mail style={iconStyle(fieldError === 'email')} />
+                <input id="email" name="email" type="email" value={formData.email} onChange={handleChange}
+                  placeholder="user@promptchain.com" required
+                  className={`auth-input ${fieldError === 'email' ? 'error' : ''}`} />
               </div>
               {fieldError === 'email' && (
-                <p className="text-red-400 text-xs mt-1 ml-1 animate-pulse">Email déjà utilisé ou invalide</p>
+                <p style={{
+                  color: 'var(--neon-magenta)',
+                  fontSize: '0.75rem',
+                  marginTop: '4px',
+                  marginLeft: '4px',
+                  fontFamily: "'JetBrains Mono', monospace",
+                }}>Email already in use or invalid</p>
               )}
             </div>
 
             {/* Password */}
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">PASSWORD</label>
-              <div className="relative group">
-                <Lock className={`absolute left-4 top-3.5 w-5 h-5 transition-colors ${fieldError === 'password' ? 'text-red-500' : 'text-slate-400 group-focus-within:text-[var(--primary)]'}`} />
-                <input id="password" name="password" type="password" value={formData.password} onChange={handleChange} placeholder="••••••••••••" required
-                  className={`w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border rounded-xl text-white focus:ring-2 outline-none transition-all
-                  ${fieldError === 'password'
-                      ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500/20'
-                      : 'border-[var(--border-color)] focus:ring-[var(--primary)]'
-                    }`} />
+              <label className="auth-label">PASSWORD</label>
+              <div style={{ position: 'relative' }}>
+                <Lock style={iconStyle(fieldError === 'password')} />
+                <input id="password" name="password" type="password" value={formData.password} onChange={handleChange}
+                  placeholder="••••••••••••" required
+                  className={`auth-input ${fieldError === 'password' ? 'error' : ''}`} />
               </div>
             </div>
 
             {/* Bio */}
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">BIO (OPTIONAL)</label>
+              <label className="auth-label">BIO (OPTIONAL)</label>
               <textarea id="bio" name="bio" value={formData.bio} onChange={handleChange} rows={2}
-                className="w-full px-4 py-3 bg-[var(--input-fill)] border border-[var(--border-color)] rounded-xl text-white focus:ring-2 focus:ring-[var(--primary)] outline-none transition-all resize-none" />
+                style={{
+                  width: '100%',
+                  padding: '14px 16px',
+                  background: 'rgba(255, 255, 255, 0.03)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  borderRadius: 14,
+                  color: 'var(--text-primary)',
+                  fontSize: '0.95rem',
+                  outline: 'none',
+                  transition: 'all 0.3s ease',
+                  resize: 'none',
+                  fontFamily: 'inherit',
+                }} />
             </div>
 
             {/* Register Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full h-14 mt-4 bg-gradient-to-r from-violet-600 to-indigo-600 hover:shadow-[0_0_20px_rgba(139,92,246,0.4)] disabled:opacity-50 text-white font-bold rounded-xl transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2 group"
-            >
+            <button type="submit" disabled={isLoading} className="auth-btn" style={{ marginTop: '8px' }}>
               {isLoading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 style={{ width: 20, height: 20, animation: 'rotate-slow 1s linear infinite' }} />
               ) : (
                 <>
                   Initialize Account
-                  <Rocket className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  <Rocket style={{ width: 18, height: 18 }} />
                 </>
               )}
+              <span style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent)',
+                animation: 'shimmer 3s ease-in-out infinite',
+              }} />
             </button>
           </form>
 

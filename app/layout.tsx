@@ -1,23 +1,14 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import AnimatedBackground from "@/app/components/AnimatedBackground";
-import HolographicCore from "@/app/components/HolographicCore";
 import { Web3Provider } from "@/context/web3";
 import { Toaster } from 'sonner';
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
-  title: "PromptChain - Plateforme IA + Blockchain",
-  description: "Plateforme d'IA et Blockchain type ChainGPT",
+  title: "PromptChain — AI-Powered Smart Contract Generation",
+  description:
+    "Generate, test, audit, and deploy secure smart contracts using 13 specialized AI agents. From plain language to production-ready code in minutes.",
+  keywords: ['smart contracts', 'AI', 'blockchain', 'Solidity', 'Web3', 'DeFi', 'multi-agent'],
   icons: {
     icon: "/favicon.ico",
   },
@@ -29,16 +20,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased relative min-h-screen overflow-x-hidden`}
-      >
+    <html lang="en">
+      <body className="antialiased" style={{ position: 'relative', minHeight: '100vh', overflowX: 'hidden' }}>
         <Web3Provider>
           <AnimatedBackground />
-          <div className="fixed inset-0 pointer-events-none z-0">
-            <HolographicCore />
-          </div>
-          <div className="relative z-10">
+          <div style={{ position: 'relative', zIndex: 10 }}>
             {children}
           </div>
           <Toaster position="top-right" theme="dark" richColors />

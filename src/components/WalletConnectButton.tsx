@@ -50,70 +50,158 @@ export function WalletConnectButton() {
     }
   };
 
+  const btnStyle: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '8px 16px',
+    borderRadius: '10px',
+    border: isWalletLinked
+      ? '1px solid rgba(0, 255, 135, 0.3)'
+      : '1px solid rgba(0, 240, 255, 0.3)',
+    background: isWalletLinked
+      ? 'rgba(0, 255, 135, 0.08)'
+      : 'rgba(0, 240, 255, 0.08)',
+    color: isWalletLinked ? '#00ff87' : '#00f0ff',
+    fontSize: '0.82rem',
+    fontWeight: 600,
+    fontFamily: 'inherit',
+    cursor: 'pointer',
+    transition: 'all 0.3s ease',
+    whiteSpace: 'nowrap',
+  };
+
+  const dropdownStyle: React.CSSProperties = {
+    position: 'absolute',
+    right: 0,
+    marginTop: '8px',
+    width: '260px',
+    padding: '16px',
+    background: 'rgba(18, 20, 38, 0.95)',
+    backdropFilter: 'blur(20px)',
+    WebkitBackdropFilter: 'blur(20px)',
+    border: '1px solid rgba(255, 255, 255, 0.08)',
+    borderRadius: '14px',
+    boxShadow: '0 16px 48px rgba(0, 0, 0, 0.5)',
+    zIndex: 50,
+  };
+
   return (
-    <div className="relative">
+    <div style={{ position: 'relative' }}>
       <button
         onClick={() => setShowMenu(!showMenu)}
-        className={`flex items-center gap-2 px-4 py-2 rounded-lg transition ${
-          isWalletLinked
-            ? 'bg-green-100 hover:bg-green-200 text-green-800'
-            : 'bg-blue-100 hover:bg-blue-200 text-blue-800'
-        }`}
+        style={btnStyle}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = isWalletLinked
+            ? 'rgba(0, 255, 135, 0.15)'
+            : 'rgba(0, 240, 255, 0.15)';
+          e.currentTarget.style.boxShadow = isWalletLinked
+            ? '0 0 20px rgba(0, 255, 135, 0.15)'
+            : '0 0 20px rgba(0, 240, 255, 0.15)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = isWalletLinked
+            ? 'rgba(0, 255, 135, 0.08)'
+            : 'rgba(0, 240, 255, 0.08)';
+          e.currentTarget.style.boxShadow = 'none';
+        }}
       >
         {walletConnecting ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
+          <Loader2 style={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
         ) : isWalletLinked ? (
-          <Check className="w-4 h-4" />
+          <Check style={{ width: 16, height: 16 }} />
         ) : (
-          <Wallet className="w-4 h-4" />
+          <Wallet style={{ width: 16, height: 16 }} />
         )}
-        {isWalletLinked ? 'Wallet Connected' : 'Connect Wallet'}
+        {isWalletLinked ? 'Connected' : 'Connect Wallet'}
       </button>
 
       {/* Dropdown Menu */}
       {showMenu && (
-        <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
-          <div className="p-4">
-            {isWalletLinked ? (
-              <>
-                <p className="text-sm text-gray-600 mb-3">
-                  Wallet connected
-                </p>
-                <button
-                  onClick={handleDisconnect}
-                  disabled={walletConnecting}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded transition disabled:opacity-50"
-                >
-                  <X className="w-4 h-4" />
-                  Disconnect Wallet
-                </button>
-              </>
-            ) : (
-              <>
-                <p className="text-sm text-gray-600 mb-3">
-                  Link your wallet to enable passwordless login
-                </p>
-                <button
-                  onClick={handleConnect}
-                  disabled={walletConnecting}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 rounded transition disabled:opacity-50"
-                >
-                  {walletConnecting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Wallet className="w-4 h-4" />
-                  )}
-                  Connect Wallet
-                </button>
-              </>
-            )}
-
-            {error && (
-              <p className="text-xs text-red-600 mt-3 p-2 bg-red-50 rounded">
-                {error}
+        <div style={dropdownStyle}>
+          {isWalletLinked ? (
+            <>
+              <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.5)', marginBottom: '12px' }}>
+                Wallet connected
               </p>
-            )}
-          </div>
+              <button
+                onClick={handleDisconnect}
+                disabled={walletConnecting}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 12px',
+                  fontSize: '0.85rem',
+                  color: '#ff4080',
+                  background: 'none',
+                  border: 'none',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  transition: 'background 0.2s ease',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255, 0, 128, 0.08)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
+              >
+                <X style={{ width: 16, height: 16 }} />
+                Disconnect Wallet
+              </button>
+            </>
+          ) : (
+            <>
+              <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.5)', marginBottom: '12px' }}>
+                Link your wallet to enable passwordless login
+              </p>
+              <button
+                onClick={handleConnect}
+                disabled={walletConnecting}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 12px',
+                  fontSize: '0.85rem',
+                  color: '#00f0ff',
+                  background: 'rgba(0, 240, 255, 0.06)',
+                  border: '1px solid rgba(0, 240, 255, 0.2)',
+                  borderRadius: '8px',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                  transition: 'all 0.2s ease',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'rgba(0, 240, 255, 0.12)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'rgba(0, 240, 255, 0.06)';
+                }}
+              >
+                {walletConnecting ? (
+                  <Loader2 style={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
+                ) : (
+                  <Wallet style={{ width: 16, height: 16 }} />
+                )}
+                Connect Wallet
+              </button>
+            </>
+          )}
+
+          {error && (
+            <p style={{
+              fontSize: '0.75rem',
+              color: '#ff4080',
+              marginTop: '12px',
+              padding: '8px 10px',
+              background: 'rgba(255, 0, 128, 0.06)',
+              border: '1px solid rgba(255, 0, 128, 0.15)',
+              borderRadius: '8px',
+            }}>
+              {error}
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useDisconnect } from 'wagmi';
 import { useAuthStore } from '@/context/auth';
-import { Mail, Lock, AlertCircle, Loader2, ArrowRight, Wallet, Cpu } from 'lucide-react';
+import { Mail, Lock, AlertCircle, Loader2, ArrowRight, Wallet, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import Web3LoginButton from '@/app/components/Web3LoginButton';
 
@@ -34,78 +34,124 @@ export default function LoginPage() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    setFieldError(null); // Clear specific field error on typing
+    setFieldError(null);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFieldError(null);
 
-    // Client-side simple validation
     if (!formData.email || !formData.password) {
-      toast.error('Veuillez remplir tous les champs');
+      toast.error('Please fill in all fields');
       return;
     }
 
     try {
       await login(formData);
-      toast.success('Connexion réussie ! Bienvenue.', { duration: 3000 });
+      toast.success('Login successful! Welcome back.', { duration: 3000 });
       router.replace('/dashboard');
     } catch (error: any) {
-      console.error('Erreur de connexion:', error);
-      const msg = error.message || "Erreur inconnue";
+      console.error('Login error:', error);
+      const msg = error.message || "Unknown error";
 
-      // Smart Error Handling
-      if (msg.toLowerCase().includes('email') || msg.toLowerCase().includes('mot de passe')) {
-        toast.error('Identifiants incorrects');
+      if (msg.toLowerCase().includes('email') || msg.toLowerCase().includes('password')) {
+        toast.error('Invalid credentials');
         setFieldError('credentials');
       } else {
-        toast.error('Erreur de connexion: ' + msg);
+        toast.error('Login error: ' + msg);
       }
     }
   };
 
-  // Show loading while hydrating or if already authenticated
   if (!_hasHydrated || isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[var(--background-dark)] flex items-center justify-center">
-        <Loader2 className="w-12 h-12 text-[var(--primary)] animate-spin" />
+      <div style={{
+        minHeight: '100vh',
+        background: 'var(--bg-primary)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+        <Loader2 style={{ width: 48, height: 48, color: 'var(--neon-cyan)', animation: 'rotate-slow 1s linear infinite' }} />
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden flex items-center justify-center p-4">
-      {/* Layer 3: Content */}
-      <div className="relative z-10 w-full max-w-xl animate-fade-in-up">
+    <div style={{
+      position: 'relative',
+      minHeight: '100vh',
+      overflow: 'hidden',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '16px',
+    }}>
+      <div style={{ position: 'relative', zIndex: 10, width: '100%', maxWidth: '520px' }}>
 
         {/* Logo Area */}
-        <div className="flex items-center justify-center gap-3 mb-10">
-          <div className="p-2 bg-gradient-to-br from-violet-600 to-indigo-600 rounded-xl shadow-[0_0_20px_rgba(139,92,246,0.5)]">
-            <Cpu className="w-6 h-6 text-white" />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '40px' }}>
+          <div style={{
+            position: 'relative',
+            width: 42,
+            height: 42,
+            background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15))',
+            border: '1px solid rgba(0, 240, 255, 0.3)',
+            borderRadius: 12,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: 'var(--neon-cyan)',
+          }}>
+            <Zap size={22} />
           </div>
-          <h1 className="text-2xl font-bold tracking-widest text-white">PROMPTCHAIN</h1>
+          <h1 style={{
+            fontFamily: "'Space Grotesk', sans-serif",
+            fontSize: '1.5rem',
+            fontWeight: 700,
+            letterSpacing: '-0.02em',
+            color: 'var(--text-primary)',
+          }}>
+            Prompt<span className="gradient-text" style={{ WebkitTextFillColor: 'transparent' }}>Chain</span>
+          </h1>
         </div>
 
         {/* Glass Card */}
-        <div className="glass-card rounded-3xl p-8 shadow-2xl relative overflow-hidden backdrop-blur-xl bg-black/40 border border-white/10">
+        <div className="auth-glass-card" style={{ padding: '40px' }}>
 
           {/* Header */}
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold text-white mb-2">Login</h2>
-            <p className="text-slate-400">Welcome back to the future of blockchain.</p>
+          <div style={{ marginBottom: '32px' }}>
+            <h2 style={{
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontSize: '2rem',
+              fontWeight: 800,
+              color: 'var(--text-primary)',
+              marginBottom: '8px',
+              letterSpacing: '-0.02em',
+            }}>
+              Welcome Back
+            </h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+              Sign in to access the blockchain future.
+            </p>
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
             {/* Email Input */}
             <div>
-              <label htmlFor="email" className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">
-                EMAIL / USERNAME
-              </label>
-              <div className="relative group">
-                <Mail className={`absolute left-4 top-3.5 w-5 h-5 transition-colors ${fieldError === 'credentials' ? 'text-red-500' : 'text-slate-400 group-focus-within:text-[var(--primary)]'}`} />
+              <label className="auth-label">EMAIL</label>
+              <div style={{ position: 'relative' }}>
+                <Mail style={{
+                  position: 'absolute',
+                  left: 16,
+                  top: 14,
+                  width: 18,
+                  height: 18,
+                  color: fieldError === 'credentials' ? 'var(--neon-magenta)' : 'var(--text-tertiary)',
+                  transition: 'color 0.3s ease',
+                }} />
                 <input
                   id="email"
                   name="email"
@@ -114,22 +160,24 @@ export default function LoginPage() {
                   onChange={handleChange}
                   placeholder="user@promptchain.com"
                   required
-                  className={`w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border rounded-xl text-white placeholder-slate-600 focus:ring-2 outline-none transition-all
-                    ${fieldError === 'credentials'
-                      ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500/20'
-                      : 'border-[var(--border-color)] focus:ring-[var(--primary)] focus:border-transparent'
-                    }`}
+                  className={`auth-input ${fieldError === 'credentials' ? 'error' : ''}`}
                 />
               </div>
             </div>
 
             {/* Password Input */}
             <div>
-              <label htmlFor="password" className="block text-xs font-bold text-slate-500 mb-2 tracking-wider">
-                PASSWORD
-              </label>
-              <div className="relative group">
-                <Lock className={`absolute left-4 top-3.5 w-5 h-5 transition-colors ${fieldError === 'credentials' ? 'text-red-500' : 'text-slate-400 group-focus-within:text-[var(--primary)]'}`} />
+              <label className="auth-label">PASSWORD</label>
+              <div style={{ position: 'relative' }}>
+                <Lock style={{
+                  position: 'absolute',
+                  left: 16,
+                  top: 14,
+                  width: 18,
+                  height: 18,
+                  color: fieldError === 'credentials' ? 'var(--neon-magenta)' : 'var(--text-tertiary)',
+                  transition: 'color 0.3s ease',
+                }} />
                 <input
                   id="password"
                   name="password"
@@ -138,49 +186,67 @@ export default function LoginPage() {
                   onChange={handleChange}
                   placeholder="••••••••••••"
                   required
-                  className={`w-full pl-12 pr-4 py-3 bg-[var(--input-fill)] border rounded-xl text-white placeholder-slate-600 focus:ring-2 outline-none transition-all
-                    ${fieldError === 'credentials'
-                      ? 'border-red-500/50 focus:border-red-500 focus:ring-red-500/20'
-                      : 'border-[var(--border-color)] focus:ring-[var(--primary)] focus:border-transparent'
-                    }`}
+                  className={`auth-input ${fieldError === 'credentials' ? 'error' : ''}`}
                 />
               </div>
             </div>
 
             {/* Submit Button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full h-14 bg-gradient-to-r from-violet-600 to-indigo-600 hover:shadow-[0_0_20px_rgba(139,92,246,0.4)] disabled:opacity-50 text-white font-bold rounded-xl transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2 group"
-            >
+            <button type="submit" disabled={isLoading} className="auth-btn">
               {isLoading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 style={{ width: 20, height: 20, animation: 'rotate-slow 1s linear infinite' }} />
               ) : (
                 <>
                   Login to Dashboard
-                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight style={{ width: 18, height: 18 }} />
                 </>
               )}
+              <span className="shimmer" style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent)',
+                animation: 'shimmer 3s ease-in-out infinite',
+              }} />
             </button>
           </form>
 
-          <div className="py-6 flex items-center gap-4">
-            <div className="flex-1 h-px bg-white/10"></div>
-            <span className="text-xs font-bold text-slate-600">OR</span>
-            <div className="flex-1 h-px bg-white/10"></div>
+          {/* Divider */}
+          <div style={{ padding: '24px 0', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ flex: 1, height: 1, background: 'rgba(255, 255, 255, 0.06)' }} />
+            <span style={{
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              color: 'var(--text-tertiary)',
+              fontFamily: "'JetBrains Mono', monospace",
+              letterSpacing: '0.1em',
+            }}>OR</span>
+            <div style={{ flex: 1, height: 1, background: 'rgba(255, 255, 255, 0.06)' }} />
           </div>
 
           {/* Connect Wallet */}
           <Web3LoginButton />
 
           {/* Footer Links */}
-          <div className="mt-8 text-center space-y-4">
-            <button className="text-sm text-slate-400 hover:text-white transition-colors">
+          <div style={{ marginTop: '32px', textAlign: 'center' }}>
+            <button style={{
+              background: 'none',
+              border: 'none',
+              fontSize: '0.85rem',
+              color: 'var(--text-tertiary)',
+              cursor: 'pointer',
+              marginBottom: '12px',
+              transition: 'color 0.3s ease',
+            }}>
               Forgot Password?
             </button>
-            <p className="text-slate-400">
-              Don't have an account?{' '}
-              <Link href="/auth/register" className="text-[var(--primary)] font-bold hover:text-[var(--primary-accent)] transition-colors">
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              Don&apos;t have an account?{' '}
+              <Link href="/auth/register" style={{
+                color: 'var(--neon-cyan)',
+                fontWeight: 600,
+                textDecoration: 'none',
+                transition: 'color 0.3s ease',
+              }}>
                 Create Account
               </Link>
             </p>
@@ -189,9 +255,28 @@ export default function LoginPage() {
         </div>
 
         {/* Version Tag */}
-        <div className="mt-8 flex items-center justify-center gap-2 opacity-50">
-          <div className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse"></div>
-          <span className="text-[10px] font-bold tracking-[0.2em] text-slate-500">V1.0.5 PROTOCOL ACTIVE</span>
+        <div style={{
+          marginTop: '32px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '8px',
+          opacity: 0.5,
+        }}>
+          <div style={{
+            width: 6,
+            height: 6,
+            borderRadius: '50%',
+            background: 'var(--neon-cyan)',
+            animation: 'pulse-glow 2s ease-in-out infinite',
+          }} />
+          <span style={{
+            fontSize: '0.65rem',
+            fontWeight: 700,
+            letterSpacing: '0.15em',
+            color: 'var(--text-tertiary)',
+            fontFamily: "'JetBrains Mono', monospace",
+          }}>V1.0.5 PROTOCOL ACTIVE</span>
         </div>
 
       </div>

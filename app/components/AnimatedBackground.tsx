@@ -1,118 +1,166 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useCallback } from 'react';
 
 interface Particle {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  size: number;
+  radius: number;
+  opacity: number;
   color: string;
+  pulse: number;
+  pulseSpeed: number;
 }
 
-const AnimatedBackground = () => {
+export default function AnimatedBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const particlesRef = useRef<Particle[]>([]);
+  const mouseRef = useRef({ x: -1000, y: -1000 });
+  const animFrameRef = useRef<number>(0);
+
+  const colors = ['#00f0ff', '#8b5cf6', '#ff006e', '#00ff87', '#3b82f6'];
+
+  const initParticles = useCallback((width: number, height: number) => {
+    const count = Math.min(Math.floor((width * height) / 12000), 120);
+    particlesRef.current = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: (Math.random() - 0.5) * 0.5,
+      radius: Math.random() * 2 + 0.5,
+      opacity: Math.random() * 0.5 + 0.2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      pulse: Math.random() * Math.PI * 2,
+      pulseSpeed: Math.random() * 0.02 + 0.01,
+    }));
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let particles: Particle[] = [];
-    let animationFrameId: number;
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-
-    const colors = ['#8B5CF6', '#2DD4BF']; // Primary and Secondary
-
     const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = width;
-      canvas.height = height;
-      initParticles();
-    };
-
-    const initParticles = () => {
-      particles = [];
-      const particleCount = Math.floor((width * height) / 15000); // Density based on screen size
-      
-      for (let i = 0; i < particleCount; i++) {
-        particles.push({
-          x: Math.random() * width,
-          y: Math.random() * height,
-          vx: (Math.random() - 0.5) * 0.5,
-          vy: (Math.random() - 0.5) * 0.5,
-          size: Math.random() * 2 + 1,
-          color: colors[i % 2],
-        });
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      if (particlesRef.current.length === 0) {
+        initParticles(canvas.width, canvas.height);
       }
     };
+    resize();
+    window.addEventListener('resize', resize);
 
-    const draw = () => {
-      ctx.clearRect(0, 0, width, height);
+    const handleMouseMove = (e: MouseEvent) => {
+      mouseRef.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('mousemove', handleMouseMove);
 
-      // Draw connections
-      ctx.lineWidth = 0.5;
+    const animate = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const particles = particlesRef.current;
+      const mouse = mouseRef.current;
+
       for (let i = 0; i < particles.length; i++) {
-        const p1 = particles[i];
-        
-        // Update position
-        p1.x += p1.vx;
-        p1.y += p1.vy;
+        const p = particles[i];
+        p.pulse += p.pulseSpeed;
+        const pulseEffect = Math.sin(p.pulse) * 0.3 + 0.7;
 
-        // Bounce
-        if (p1.x < 0 || p1.x > width) p1.vx *= -1;
-        if (p1.y < 0 || p1.y > height) p1.vy *= -1;
+        // Mouse interaction
+        const dxm = mouse.x - p.x;
+        const dym = mouse.y - p.y;
+        const distMouse = Math.sqrt(dxm * dxm + dym * dym);
+        if (distMouse < 200) {
+          const force = (200 - distMouse) / 200;
+          p.vx -= (dxm / distMouse) * force * 0.02;
+          p.vy -= (dym / distMouse) * force * 0.02;
+        }
+
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.99;
+        p.vy *= 0.99;
+
+        if (p.x < 0) p.x = canvas.width;
+        if (p.x > canvas.width) p.x = 0;
+        if (p.y < 0) p.y = canvas.height;
+        if (p.y > canvas.height) p.y = 0;
 
         // Draw particle
         ctx.beginPath();
-        ctx.arc(p1.x, p1.y, p1.size, 0, Math.PI * 2);
-        ctx.fillStyle = p1.color;
-        ctx.globalAlpha = 0.6;
+        ctx.arc(p.x, p.y, p.radius * pulseEffect, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.opacity * pulseEffect;
         ctx.fill();
 
-        // Draw lines
+        // Glow
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * 4 * pulseEffect, 0, Math.PI * 2);
+        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 4);
+        glow.addColorStop(0, p.color);
+        glow.addColorStop(1, 'transparent');
+        ctx.fillStyle = glow;
+        ctx.globalAlpha = p.opacity * 0.3 * pulseEffect;
+        ctx.fill();
+
+        // Connections
         for (let j = i + 1; j < particles.length; j++) {
           const p2 = particles[j];
-          const dx = p1.x - p2.x;
-          const dy = p1.y - p2.y;
-          const distance = Math.sqrt(dx * dx + dy * dy);
+          const dx = p.x - p2.x;
+          const dy = p.y - p2.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
 
-          if (distance < 150) {
+          if (dist < 180) {
             ctx.beginPath();
-            ctx.strokeStyle = '#6366F1'; // Primary Accent
-            ctx.globalAlpha = 1 - distance / 150;
-            ctx.moveTo(p1.x, p1.y);
+            ctx.moveTo(p.x, p.y);
             ctx.lineTo(p2.x, p2.y);
+            ctx.strokeStyle = p.color;
+            ctx.globalAlpha = (1 - dist / 180) * 0.15;
+            ctx.lineWidth = 0.5;
             ctx.stroke();
           }
         }
+
+        // Mouse connections
+        if (distMouse < 250) {
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.strokeStyle = '#00f0ff';
+          ctx.globalAlpha = (1 - distMouse / 250) * 0.3;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
       }
 
-      animationFrameId = requestAnimationFrame(draw);
+      ctx.globalAlpha = 1;
+      animFrameRef.current = requestAnimationFrame(animate);
     };
 
-    window.addEventListener('resize', resize);
-    resize();
-    draw();
+    animate();
 
     return () => {
+      cancelAnimationFrame(animFrameRef.current);
       window.removeEventListener('resize', resize);
-      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('mousemove', handleMouseMove);
     };
-  }, []);
+  }, [initParticles]);
 
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 pointer-events-none z-0"
-      style={{ background: '#0B0B15' }} // Fallback background
+      style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        width: '100%',
+        height: '100%',
+        zIndex: 0,
+        pointerEvents: 'none',
+        background: '#050510',
+      }}
     />
   );
-};
-
-export default AnimatedBackground;
+}

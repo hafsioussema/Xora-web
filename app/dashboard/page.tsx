@@ -1,16 +1,88 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { useRouter } from 'next/navigation';
 import { useDisconnect } from 'wagmi';
-import { LogOut, User, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  LogOut, Loader2, Zap, Search, User, ChevronDown,
+  PenTool, TrendingUp, Palette, Newspaper, MessageSquare, ShieldCheck,
+  Code2, BrainCircuit, Dumbbell, GitBranch, Layers,
+  Server, Database, Bot, Globe,
+  Rocket, Coins, CalendarClock, Tag,
+  ArrowUpRight, Sparkles, Bell, Settings,
+} from 'lucide-react';
 import { WalletConnectButton } from '@/components/WalletConnectButton';
+import styles from './dashboard.module.css';
+
+/* ═══════ Solutions Data ═══════ */
+const solutionCategories = [
+  {
+    title: 'AI HUB',
+    subtitle: 'Try in our Web App',
+    color: '#00f0ff',
+    items: [
+      { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live' },
+      { icon: <TrendingUp size={22} />, label: 'AI Trading Assistant', desc: 'AI-powered trading signals & bots', status: 'live' },
+      { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta' },
+      { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live' },
+      { icon: <MessageSquare size={22} />, label: 'Web3 AI Chatbot', desc: 'Your personal crypto & blockchain expert', status: 'live' },
+      { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live' },
+    ],
+  },
+  {
+    title: 'DEVELOPER TOOLS',
+    subtitle: 'Build with our APIs',
+    color: '#8b5cf6',
+    items: [
+      { icon: <Code2 size={22} />, label: 'API/SDK Access', desc: 'REST & WebSocket APIs for integration', status: 'live' },
+      { icon: <BrainCircuit size={22} />, label: 'On-Chain LLM Deployment', desc: 'Deploy AI models on-chain', status: 'beta' },
+      { icon: <Dumbbell size={22} />, label: 'On-Chain LLM Training', desc: 'Train models with on-chain data', status: 'soon' },
+      { icon: <GitBranch size={22} />, label: 'Cross-Chain Bridge', desc: 'Seamless cross-chain operations', status: 'beta' },
+      { icon: <Layers size={22} />, label: 'Multi-Chain Support', desc: 'Deploy across 5+ blockchains', status: 'live' },
+    ],
+  },
+  {
+    title: 'INFRASTRUCTURE',
+    subtitle: 'AI Virtual Machine',
+    color: '#00ff87',
+    items: [
+      { icon: <Server size={22} />, label: 'GPU Marketplace', desc: 'Rent GPU compute power instantly', status: 'beta' },
+      { icon: <Database size={22} />, label: 'AI Data Marketplace', desc: 'Buy and sell training datasets', status: 'soon' },
+      { icon: <Bot size={22} />, label: 'AI Agents Infrastructure', desc: 'Deploy autonomous AI agents', status: 'live' },
+      { icon: <Zap size={22} />, label: 'On/Off Chain Inference', desc: 'Hybrid inference pipeline', status: 'beta' },
+      { icon: <Globe size={22} />, label: 'Decentralized Compute', desc: 'Distributed compute network', status: 'soon' },
+    ],
+  },
+  {
+    title: 'ENTERPRISE',
+    subtitle: 'B2B Whitelabel Solutions',
+    color: '#ff9500',
+    items: [
+      { icon: <Rocket size={22} />, label: 'Launchpad Platform', desc: 'Launch your token with ease', status: 'live' },
+      { icon: <Coins size={22} />, label: 'Staking Solution', desc: 'Custom staking infrastructure', status: 'live' },
+      { icon: <CalendarClock size={22} />, label: 'Vesting Solution', desc: 'Token vesting schedules', status: 'live' },
+      { icon: <Tag size={22} />, label: 'White-label Solutions', desc: 'Your brand, our technology', status: 'live' },
+    ],
+  },
+];
+
+/* ═══════ Quick Stats ═══════ */
+const quickStats = [
+  { label: 'AI Agents Active', value: '13', color: '#00f0ff' },
+  { label: 'Contracts Generated', value: '0', color: '#8b5cf6' },
+  { label: 'Security Score', value: '99.7%', color: '#00ff87' },
+  { label: 'API Calls Today', value: '0', color: '#ff9500' },
+];
 
 export default function DashboardPage() {
   const router = useRouter();
   const { disconnect } = useDisconnect();
   const { user, isAuthenticated, isLoading, logout, _hasHydrated } = useAuthStore();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     if (_hasHydrated && !isAuthenticated) {
@@ -18,25 +90,20 @@ export default function DashboardPage() {
     }
   }, [_hasHydrated, isAuthenticated, router]);
 
-  // Wait for hydration before showing anything
   if (!_hasHydrated) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
-          <p className="text-gray-600">Chargement...</p>
-        </div>
+      <div className={styles.loadingScreen}>
+        <Loader2 className={styles.spinner} />
+        <p className={styles.loadingText}>Loading...</p>
       </div>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
-          <p className="text-gray-600">Redirection...</p>
-        </div>
+      <div className={styles.loadingScreen}>
+        <Loader2 className={styles.spinner} />
+        <p className={styles.loadingText}>Redirecting...</p>
       </div>
     );
   }
@@ -47,93 +114,211 @@ export default function DashboardPage() {
     router.replace('/auth/login');
   };
 
+  const filteredCategories = solutionCategories.map((cat) => ({
+    ...cat,
+    items: cat.items.filter(
+      (item) =>
+        item.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.desc.toLowerCase().includes(searchQuery.toLowerCase())
+    ),
+  })).filter((cat) => activeCategory === null || cat.title === activeCategory);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      {/* Header */}
-      <header className="bg-white shadow">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-gray-800">PromptChain Dashboard</h1>
-          <div className="flex items-center gap-3">
+    <div className={styles.dashboard}>
+      {/* ─── Ambient Background ─── */}
+      <div className={styles.bgOrb1} />
+      <div className={styles.bgOrb2} />
+      <div className={styles.bgGrid} />
+
+      {/* ─── Top Bar ─── */}
+      <header className={styles.topBar}>
+        <div className={styles.topBarInner}>
+          <div className={styles.topBarLeft}>
+            <a href="/dashboard" className={styles.logoLink}>
+              <div className={styles.logoIcon}>
+                <Zap size={20} />
+              </div>
+              <span className={styles.logoText}>
+                Prompt<span className={styles.logoAccent}>Chain</span>
+              </span>
+            </a>
+          </div>
+
+          <div className={styles.searchBar}>
+            <Search size={16} className={styles.searchIcon} />
+            <input
+              type="text"
+              placeholder="Search solutions..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={styles.searchInput}
+            />
+          </div>
+
+          <div className={styles.topBarRight}>
             <WalletConnectButton />
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition"
-            >
-              <LogOut className="w-4 h-4" />
-              Déconnexion
+            <button className={styles.iconBtn} aria-label="Notifications">
+              <Bell size={18} />
             </button>
+            <div className={styles.profileWrapper}>
+              <button
+                className={styles.profileBtn}
+                onClick={() => setProfileOpen(!profileOpen)}
+              >
+                <div className={styles.avatar}>
+                  <User size={16} />
+                </div>
+                <span className={styles.userName}>
+                  {user?.firstName || 'User'}
+                </span>
+                <ChevronDown size={14} />
+              </button>
+
+              <AnimatePresence>
+                {profileOpen && (
+                  <motion.div
+                    className={styles.profileDropdown}
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <div className={styles.profileInfo}>
+                      <p className={styles.profileName}>{user?.firstName} {user?.lastName}</p>
+                      <p className={styles.profileEmail}>{user?.email}</p>
+                      <span className={styles.roleBadge}>{user?.role}</span>
+                    </div>
+                    <div className={styles.profileDivider} />
+                    <a href="#" className={styles.profileMenuItem}>
+                      <Settings size={16} /> Settings
+                    </a>
+                    <button className={styles.logoutBtn} onClick={handleLogout}>
+                      <LogOut size={16} /> Logout
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        {/* Welcome Card */}
-        <div className="bg-white rounded-lg shadow-lg p-8 mb-8">
-          <h2 className="text-3xl font-bold text-gray-800 mb-2">
-            Bienvenue, {user?.firstName} {user?.lastName}!
-          </h2>
-          <p className="text-gray-600">Connecté en tant que {user?.role}</p>
-        </div>
+      {/* ─── Main Content ─── */}
+      <main className={styles.main}>
+        {/* Welcome Banner */}
+        <section className={styles.welcomeBanner}>
+          <div className={styles.welcomeContent}>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6 }}
+            >
+              <h1 className={styles.welcomeTitle}>
+                Welcome back, <span className={styles.gradientText}>{user?.firstName || 'User'}</span>
+              </h1>
+              <p className={styles.welcomeSubtitle}>
+                Access all your blockchain AI solutions from one place.
+              </p>
+            </motion.div>
+            <motion.div
+              className={styles.welcomeIcon}
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.6, delay: 0.2 }}
+            >
+              <Sparkles size={32} />
+            </motion.div>
+          </div>
+        </section>
 
-        {/* Profile Card */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white rounded-lg shadow-lg p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <User className="w-6 h-6 text-blue-600" />
-              <h3 className="text-lg font-semibold text-gray-800">Profil</h3>
-            </div>
-            <div className="space-y-3">
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wide">Email</p>
-                <p className="text-gray-800 font-medium">{user?.email}</p>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wide">Rôle</p>
-                <p className="text-gray-800 font-medium">
-                  <span className="inline-block px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm">
-                    {user?.role}
-                  </span>
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 uppercase tracking-wide">Bio</p>
-                <p className="text-gray-800">{user?.bio || 'Pas de bio'}</p>
-              </div>
-            </div>
-          </div>
+        {/* Quick Stats */}
+        <section className={styles.statsRow}>
+          {quickStats.map((stat, i) => (
+            <motion.div
+              key={stat.label}
+              className={styles.statCard}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: i * 0.08 }}
+              style={{ '--stat-color': stat.color } as React.CSSProperties}
+            >
+              <span className={styles.statCardValue}>{stat.value}</span>
+              <span className={styles.statCardLabel}>{stat.label}</span>
+            </motion.div>
+          ))}
+        </section>
 
-          {/* Quick Info Card */}
-          <div className="bg-white rounded-lg shadow-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-800 mb-4">Informations</h3>
-            <div className="space-y-4">
-              <div className="p-4 bg-blue-50 rounded-lg">
-                <p className="text-sm text-gray-600">ID Utilisateur</p>
-                <p className="font-mono text-sm text-gray-800">{user?.id}</p>
-              </div>
-              <div className="p-4 bg-green-50 rounded-lg">
-                <p className="text-sm text-gray-600">Status</p>
-                <p className="text-green-800 font-semibold">Connecté ✓</p>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Category Filters */}
+        <section className={styles.filterBar}>
+          <button
+            className={`${styles.filterBtn} ${activeCategory === null ? styles.filterActive : ''}`}
+            onClick={() => setActiveCategory(null)}
+          >
+            All Solutions
+          </button>
+          {solutionCategories.map((cat) => (
+            <button
+              key={cat.title}
+              className={`${styles.filterBtn} ${activeCategory === cat.title ? styles.filterActive : ''}`}
+              onClick={() => setActiveCategory(cat.title === activeCategory ? null : cat.title)}
+              style={{ '--filter-color': cat.color } as React.CSSProperties}
+            >
+              {cat.title}
+            </button>
+          ))}
+        </section>
 
-        {/* Features */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white rounded-lg shadow p-6">
-            <h4 className="font-semibold text-gray-800 mb-2">🤖 IA</h4>
-            <p className="text-gray-600 text-sm">Accédez aux modèles d'IA avancés</p>
-          </div>
-          <div className="bg-white rounded-lg shadow p-6">
-            <h4 className="font-semibold text-gray-800 mb-2">⛓️ Blockchain</h4>
-            <p className="text-gray-600 text-sm">Gérez vos actifs blockchain</p>
-          </div>
-          <div className="bg-white rounded-lg shadow p-6">
-            <h4 className="font-semibold text-gray-800 mb-2">💼 Portfolio</h4>
-            <p className="text-gray-600 text-sm">Suivez vos investissements</p>
-          </div>
-        </div>
+        {/* Solutions Grid */}
+        <section className={styles.solutionsArea}>
+          {filteredCategories.map((cat, catIdx) => (
+            cat.items.length > 0 && (
+              <motion.div
+                key={cat.title}
+                className={styles.categoryBlock}
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: catIdx * 0.1 }}
+              >
+                <div className={styles.categoryHeader}>
+                  <h2 className={styles.categoryTitle} style={{ color: cat.color }}>
+                    {cat.title}
+                  </h2>
+                  <span className={styles.categorySubtitle}>{cat.subtitle}</span>
+                </div>
+
+                <div className={styles.solutionCards}>
+                  {cat.items.map((item, i) => (
+                    <motion.a
+                      key={item.label}
+                      href="#"
+                      className={styles.solutionCard}
+                      style={{ '--card-color': cat.color } as React.CSSProperties}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.4, delay: catIdx * 0.1 + i * 0.05 }}
+                      whileHover={{ y: -4, transition: { duration: 0.2 } }}
+                    >
+                      <div className={styles.solCardTop}>
+                        <div className={styles.solCardIcon}>
+                          {item.icon}
+                        </div>
+                        <span className={`${styles.statusBadge} ${styles[`status_${item.status}`]}`}>
+                          {item.status === 'live' ? '● Live' : item.status === 'beta' ? '◐ Beta' : '○ Soon'}
+                        </span>
+                      </div>
+                      <h3 className={styles.solCardTitle}>{item.label}</h3>
+                      <p className={styles.solCardDesc}>{item.desc}</p>
+                      <div className={styles.solCardCta}>
+                        {item.status === 'soon' ? 'Coming Soon' : 'Launch'}
+                        <ArrowUpRight size={14} />
+                      </div>
+                    </motion.a>
+                  ))}
+                </div>
+              </motion.div>
+            )
+          ))}
+        </section>
       </main>
     </div>
   );
