@@ -1,0 +1,171 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: rgba(5, 5, 16, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+/* ─── Tab Bar ─── */
+.tabBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.015);
+}
+
+.tabs {
+    display: flex;
+    gap: 0;
+}
+
+.tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 16px;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-tertiary);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.tab:hover {
+    color: var(--text-secondary);
+}
+
+.tabActive {
+    color: var(--neon-cyan);
+    border-bottom-color: var(--neon-cyan);
+}
+
+.actions {
+    display: flex;
+    gap: 4px;
+    padding-right: 8px;
+}
+
+.actionBtn {
+    padding: 6px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: var(--text-tertiary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.actionBtn:hover {
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+/* ─── Code Area ─── */
+.codeArea {
+    flex: 1;
+    display: flex;
+    overflow: auto;
+    padding: 16px 0;
+}
+
+.lineNumbers {
+    display: flex;
+    flex-direction: column;
+    padding: 0 12px 0 16px;
+    border-right: 1px solid rgba(255, 255, 255, 0.04);
+    position: sticky;
+    left: 0;
+    background: rgba(5, 5, 16, 0.95);
+    z-index: 1;
+}
+
+.lineNum {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    line-height: 1.8;
+    color: var(--text-tertiary);
+    text-align: right;
+    user-select: none;
+    opacity: 0.5;
+    min-width: 28px;
+}
+
+.code {
+    flex: 1;
+    padding: 0 16px;
+    margin: 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.8;
+    color: var(--text-primary);
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.codeLine {
+    position: relative;
+    padding-right: 16px;
+}
+
+.codeLine:hover {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+/* Syntax */
+.keyword {
+    color: #c678dd;
+}
+
+.string {
+    color: #98c379;
+}
+
+.type {
+    color: #e5c07b;
+}
+
+.comment {
+    color: #5c6370;
+    font-style: italic;
+}
+
+/* ─── Status Bar ─── */
+.statusBar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.01);
+    font-size: 0.68rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-tertiary);
+}
+
+.statusItem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.statusDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--neon-green);
+    box-shadow: 0 0 6px var(--neon-green);
+}
+
+.statusRight {
+    margin-left: auto;
+}

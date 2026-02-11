@@ -23,7 +23,7 @@ const solutionCategories = [
     subtitle: 'Try in our Web App',
     color: '#00f0ff',
     items: [
-      { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live' },
+      { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live', href: '/smart-contract' },
       { icon: <TrendingUp size={22} />, label: 'AI Trading Assistant', desc: 'AI-powered trading signals & bots', status: 'live' },
       { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta' },
       { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live' },
@@ -79,34 +79,10 @@ const quickStats = [
 export default function DashboardPage() {
   const router = useRouter();
   const { disconnect } = useDisconnect();
-  const { user, isAuthenticated, isLoading, logout, _hasHydrated } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-
-  useEffect(() => {
-    if (_hasHydrated && !isAuthenticated) {
-      router.replace('/auth/login');
-    }
-  }, [_hasHydrated, isAuthenticated, router]);
-
-  if (!_hasHydrated) {
-    return (
-      <div className={styles.loadingScreen}>
-        <Loader2 className={styles.spinner} />
-        <p className={styles.loadingText}>Loading...</p>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return (
-      <div className={styles.loadingScreen}>
-        <Loader2 className={styles.spinner} />
-        <p className={styles.loadingText}>Redirecting...</p>
-      </div>
-    );
-  }
 
   const handleLogout = async () => {
     disconnect();
@@ -290,7 +266,7 @@ export default function DashboardPage() {
                   {cat.items.map((item, i) => (
                     <motion.a
                       key={item.label}
-                      href="#"
+                      href={(item as any).href || '#'}
                       className={styles.solutionCard}
                       style={{ '--card-color': cat.color } as React.CSSProperties}
                       initial={{ opacity: 0, y: 20 }}

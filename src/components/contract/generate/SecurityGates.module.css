@@ -1,0 +1,139 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.headerLeft {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+.headerIcon {
+    color: var(--neon-magenta);
+}
+
+.counter {
+    font-size: 0.72rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--neon-green);
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(0, 255, 135, 0.06);
+}
+
+.gates {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.gate {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    transition: all 0.3s ease;
+}
+
+.gate.passed {
+    border-color: rgba(0, 255, 135, 0.12);
+}
+
+.gate.running {
+    border-color: rgba(0, 240, 255, 0.15);
+    background: rgba(0, 240, 255, 0.03);
+}
+
+.gate.failed {
+    border-color: rgba(255, 0, 110, 0.15);
+}
+
+.gateIcon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-tertiary);
+}
+
+.passed .gateIcon {
+    color: var(--neon-green);
+    background: rgba(0, 255, 135, 0.06);
+}
+
+.running .gateIcon {
+    color: var(--neon-cyan);
+    background: rgba(0, 240, 255, 0.06);
+}
+
+.failed .gateIcon {
+    color: var(--neon-magenta);
+}
+
+.gateInfo {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.gateLabel {
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.gateDetail {
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.gateStatus {
+    font-size: 0.8rem;
+    font-weight: 700;
+    width: 20px;
+    text-align: center;
+}
+
+.passed .gateStatus {
+    color: var(--neon-green);
+}
+
+.running .gateStatus {
+    color: var(--neon-cyan);
+}
+
+.failed .gateStatus {
+    color: var(--neon-magenta);
+}
+
+.pending .gateStatus {
+    color: var(--text-tertiary);
+    opacity: 0.4;
+}
+
+.runDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--neon-cyan);
+    animation: pulse-glow 1.5s ease-in-out infinite;
+    margin: 0 auto;
+}

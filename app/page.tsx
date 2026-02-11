@@ -33,7 +33,7 @@ const solutionCategories = [
     color: '#00f0ff',
     cta: 'ENTER AI HUB',
     items: [
-      { icon: <PenTool size={20} />, label: 'Smart-Contracts Generator' },
+      { icon: <PenTool size={20} />, label: 'Smart-Contracts Generator', href: '/smart-contract' },
       { icon: <TrendingUp size={20} />, label: 'AI Trading Assistant' },
       { icon: <Palette size={20} />, label: 'AI NFT Generator' },
       { icon: <Newspaper size={20} />, label: 'AI Generated News' },
@@ -272,17 +272,19 @@ export default function Home() {
 
           {/* Floating Tags */}
           {floatingTags.map((tag, i) => (
-            <motion.div
-              key={i}
-              className={styles.floatingTag}
-              style={{ left: tag.x, top: tag.y }}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 1.5 + tag.delay, duration: 0.6 }}
-            >
-              <span className={styles.floatingTagDot} />
-              {tag.text}
-            </motion.div>
+            <Link key={i} href={tag.text.includes('SMART CONTRACT') ? '/smart-contract' : '#'}>
+              <motion.div
+                className={styles.floatingTag}
+                style={{ left: tag.x, top: tag.y }}
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 1.5 + tag.delay, duration: 0.6 }}
+                whileHover={{ scale: 1.1, color: '#00f0ff', borderColor: '#00f0ff' }}
+              >
+                <span className={styles.floatingTagDot} />
+                {tag.text}
+              </motion.div>
+            </Link>
           ))}
 
           <div className={styles.heroContainer}>
@@ -383,11 +385,14 @@ export default function Home() {
               </div>
 
               {/* Floating solution badges */}
-              <motion.div className={styles.solutionBadge} style={{ top: '15%', right: '-10px' }}
-                animate={{ y: [0, -10, 0] }} transition={{ duration: 3, repeat: Infinity }}
-              >
-                <PenTool size={16} /> Smart Contracts
-              </motion.div>
+              <Link href="/smart-contract">
+                <motion.div className={styles.solutionBadge} style={{ top: '15%', right: '-10px' }}
+                  animate={{ y: [0, -10, 0] }} transition={{ duration: 3, repeat: Infinity }}
+                  whileHover={{ scale: 1.1, backgroundColor: 'rgba(0, 240, 255, 0.2)' }}
+                >
+                  <PenTool size={16} /> Smart Contracts
+                </motion.div>
+              </Link>
               <motion.div className={styles.solutionBadge} style={{ top: '45%', left: '-20px' }}
                 animate={{ y: [0, 10, 0] }} transition={{ duration: 3.5, repeat: Infinity, delay: 0.5 }}
               >

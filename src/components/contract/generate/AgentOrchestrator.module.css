@@ -1,0 +1,177 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+.headerIcon {
+    color: var(--neon-purple);
+}
+
+.protocol {
+    margin-left: auto;
+    font-size: 0.65rem;
+    font-family: 'JetBrains Mono', monospace;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(139, 92, 246, 0.08);
+    border: 1px solid rgba(139, 92, 246, 0.15);
+    color: var(--neon-purple);
+}
+
+/* ─── Agents ─── */
+.agents {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.agent {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: all 0.3s ease;
+    overflow: hidden;
+}
+
+.agent.running {
+    border-color: color-mix(in srgb, var(--agent-color) 25%, transparent);
+    background: color-mix(in srgb, var(--agent-color) 3%, transparent);
+}
+
+.agent.done {
+    border-color: rgba(0, 255, 135, 0.15);
+}
+
+.agentHeader {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.agentStatus {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.idle .agentStatus {
+    color: var(--text-tertiary);
+}
+
+.running .agentStatus {
+    color: var(--agent-color);
+}
+
+.done .agentStatus {
+    color: var(--neon-green);
+}
+
+.error .agentStatus {
+    color: var(--neon-magenta);
+}
+
+.spinnerIcon {
+    animation: rotate-slow 1s linear infinite;
+}
+
+.idleDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-tertiary);
+}
+
+.agentInfo {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.agentName {
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+.agentRole {
+    font-size: 0.68rem;
+    color: var(--text-tertiary);
+}
+
+.agentArrow {
+    color: var(--text-tertiary);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.agent:hover .agentArrow {
+    opacity: 1;
+}
+
+/* ─── Progress ─── */
+.progressBar {
+    height: 3px;
+    border-radius: 1.5px;
+    background: rgba(255, 255, 255, 0.06);
+    margin-top: 10px;
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    border-radius: 1.5px;
+    background: var(--agent-color);
+    box-shadow: 0 0 8px var(--agent-color);
+}
+
+/* ─── Log ─── */
+.agentLog {
+    margin-top: 8px;
+    font-size: 0.7rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-secondary);
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.02);
+    overflow: hidden;
+}
+
+/* ─── Live Message ─── */
+.liveMessage {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(0, 240, 255, 0.03);
+    border: 1px solid rgba(0, 240, 255, 0.08);
+}
+
+.liveDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--neon-cyan);
+    animation: pulse-glow 1.5s ease-in-out infinite;
+    flex-shrink: 0;
+}
+
+.liveText {
+    font-size: 0.75rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-secondary);
+}

@@ -1,0 +1,141 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.titleGroup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+.headerIcon {
+    color: var(--neon-green);
+}
+
+.runBtn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    background: rgba(0, 255, 135, 0.1);
+    color: var(--neon-green);
+    border: 1px solid rgba(0, 255, 135, 0.2);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.runBtn:hover:not(:disabled) {
+    background: rgba(0, 255, 135, 0.2);
+}
+
+.runBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.scenarios {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.scenario {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: all 0.3s ease;
+}
+
+.scenario.running {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.scenario.success {
+    border-color: rgba(0, 255, 135, 0.15);
+    background: rgba(0, 255, 135, 0.03);
+}
+
+.statusIcon {
+    width: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-tertiary);
+}
+
+.success .statusIcon {
+    color: var(--neon-green);
+}
+
+.running .statusIcon {
+    color: var(--neon-cyan);
+}
+
+.failure .statusIcon {
+    color: var(--neon-magenta);
+}
+
+.spin {
+    animation: rotate 1s linear infinite;
+}
+
+.dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-tertiary);
+    opacity: 0.5;
+}
+
+.info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.name {
+    font-size: 0.75rem;
+    color: var(--text-primary);
+}
+
+.gas {
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.error {
+    font-size: 0.65rem;
+    color: var(--neon-green);
+    /* For 'expected revert' success case */
+    font-style: italic;
+}
+
+@keyframes rotate {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}

@@ -1,0 +1,118 @@
+.container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+.headerIcon {
+    color: var(--neon-blue);
+}
+
+.timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.event {
+    display: flex;
+    gap: 12px;
+    padding: 8px 0;
+    position: relative;
+}
+
+.eventLine {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 12px;
+    position: relative;
+}
+
+.eventLine::after {
+    content: '';
+    position: absolute;
+    top: 18px;
+    bottom: -8px;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.event:last-child .eventLine::after {
+    display: none;
+}
+
+.eventDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-tertiary);
+    flex-shrink: 0;
+    margin-top: 4px;
+    z-index: 1;
+}
+
+.info .eventDot {
+    background: var(--neon-cyan);
+}
+
+.success .eventDot {
+    background: var(--neon-green);
+}
+
+.warning .eventDot {
+    background: var(--neon-orange);
+}
+
+.eventContent {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.eventMeta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.eventTime {
+    font-size: 0.65rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-tertiary);
+}
+
+.eventAgent {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--neon-purple);
+}
+
+.eventMessage {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.success .eventMessage {
+    color: var(--neon-green);
+}
+
+.warning .eventMessage {
+    color: var(--neon-orange);
+}
