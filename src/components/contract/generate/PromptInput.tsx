@@ -1,47 +1,44 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Sparkles, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { Send, Sparkles, AlertCircle, CheckCircle2, Loader2, Edit2, Check, X } from 'lucide-react';
 import styles from './PromptInput.module.css';
-
-interface IntentResult {
-    status: 'valid' | 'warning';
-    confidence: number;
-    reformulation: string;
-    template: string;
-    features: string[];
-}
+import { AnalysisResponse } from '@/types/analysis';
 
 interface Props {
-    onSubmit: (prompt: string) => void;
+    onSubmit: (prompt: string, modifiedSummary?: string) => void; // Used for "Confirm & Generate"
+    onAnalyze: (prompt: string) => void; // Used for "Validate Intent"
+    onReanalyze: (prompt: string, modifiedSummary: string) => void; // Used for re-analysis with user modifications
+    isAnalyzing: boolean;
+    analysisResult: AnalysisResponse | null;
 }
 
-export default function PromptInput({ onSubmit }: Props) {
+export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyzing, analysisResult }: Props) {
     const [prompt, setPrompt] = useState('');
-    const [isAnalyzing, setIsAnalyzing] = useState(false);
-    const [result, setResult] = useState<IntentResult | null>(null);
+    const [editingSummary, setEditingSummary] = useState(false);
+    const [modifiedSummary, setModifiedSummary] = useState('');
 
-    const handleSubmit = () => {
+    // Sync modified summary with analysis result
+    useEffect(() => {
+        if (analysisResult) {
+            setModifiedSummary(analysisResult.summary);
+        }
+    }, [analysisResult]);
+
+    const handleValidate = () => {
         if (!prompt.trim()) return;
-        setIsAnalyzing(true);
-        setResult(null);
+        onAnalyze(prompt);
+    };
 
-        // Simulate AI intent validation
-        setTimeout(() => {
-            setResult({
-                status: 'valid',
-                confidence: 97,
-                reformulation: 'Create an ERC20 token named "PromptToken" (PCT) with a max supply of 1,000,000 tokens, including burn functionality and owner-only minting privileges.',
-                template: 'ERC20 + Burnable + Ownable',
-                features: ['Minting', 'Burning', 'Access Control', 'Supply Cap'],
-            });
-            setIsAnalyzing(false);
-        }, 2500);
+    const handleDoneEditing = () => {
+        // Re-analyze with user modifications
+        onReanalyze(prompt, modifiedSummary);
+        setEditingSummary(false);
     };
 
     const handleConfirm = () => {
-        if (result) onSubmit(prompt);
+        onSubmit(prompt, modifiedSummary);
     };
 
     const suggestions = [
@@ -70,7 +67,7 @@ export default function PromptInput({ onSubmit }: Props) {
                     <span className={styles.charCount}>{prompt.length}/500</span>
                     <motion.button
                         className={styles.submitBtn}
-                        onClick={handleSubmit}
+                        onClick={handleValidate}
                         disabled={!prompt.trim() || isAnalyzing}
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
@@ -86,7 +83,7 @@ export default function PromptInput({ onSubmit }: Props) {
             </div>
 
             {/* Quick Suggestions */}
-            {!result && !isAnalyzing && (
+            {!analysisResult && !isAnalyzing && (
                 <div className={styles.suggestions}>
                     <span className={styles.sugLabel}>Quick start:</span>
                     {suggestions.map((s) => (
@@ -127,7 +124,7 @@ export default function PromptInput({ onSubmit }: Props) {
 
             {/* Validation Result */}
             <AnimatePresence>
-                {result && (
+                {analysisResult && (
                     <motion.div
                         className={styles.result}
                         initial={{ opacity: 0, y: 20 }}
@@ -136,43 +133,79 @@ export default function PromptInput({ onSubmit }: Props) {
                     >
                         {/* Header */}
                         <div className={styles.resultHeader}>
-                            {result.status === 'valid' ? (
-                                <CheckCircle2 size={18} className={styles.resultValid} />
-                            ) : (
-                                <AlertCircle size={18} className={styles.resultWarning} />
-                            )}
-                            <span>Intent {result.status === 'valid' ? 'Validated' : 'Needs Review'}</span>
+                            <CheckCircle2 size={18} className={styles.resultValid} />
+                            <span>Intent Validated</span>
                             <div className={styles.confidence}>
                                 <div className={styles.confidenceBar}>
                                     <motion.div
                                         className={styles.confidenceFill}
                                         initial={{ width: 0 }}
-                                        animate={{ width: `${result.confidence}%` }}
+                                        animate={{ width: `${analysisResult.confidenceScore}%` }}
                                         transition={{ duration: 1, delay: 0.3 }}
                                     />
                                 </div>
-                                <span>{result.confidence}%</span>
+                                <span>{analysisResult.confidenceScore}%</span>
                             </div>
                         </div>
 
-                        {/* Reformulation */}
+                        {/* Reformulation / Summary - EDITABLE */}
                         <div className={styles.reformulation}>
-                            <span className={styles.reformLabel}>AI Reformulation:</span>
-                            <p>{result.reformulation}</p>
+                            <div className={styles.reformHeader}>
+                                <span className={styles.reformLabel}>AI Summary:</span>
+                                <button
+                                    className={styles.editBtn}
+                                    onClick={() => {
+                                        if (editingSummary) {
+                                            // Trigger re-analysis when done
+                                            handleDoneEditing();
+                                        } else {
+                                            setEditingSummary(true);
+                                        }
+                                    }}
+                                >
+                                    <Edit2 size={14} />
+                                    {editingSummary ? 'Done' : 'Edit'}
+                                </button>
+                            </div>
+                            {editingSummary ? (
+                                <textarea
+                                    className={styles.summaryTextarea}
+                                    value={modifiedSummary}
+                                    onChange={(e) => setModifiedSummary(e.target.value)}
+                                    rows={4}
+                                />
+                            ) : (
+                                <p>{modifiedSummary}</p>
+                            )}
                         </div>
 
                         {/* Template & Features */}
                         <div className={styles.resultMeta}>
                             <div className={styles.metaItem}>
-                                <span className={styles.metaLabel}>Template Match</span>
-                                <span className={styles.metaValue}>{result.template}</span>
+                                <span className={styles.metaLabel}>Detected Type</span>
+                                <span className={styles.metaValue}>{analysisResult.detectedType}</span>
                             </div>
                             <div className={styles.features}>
-                                {result.features.map((f) => (
+                                {analysisResult.features.map((f) => (
                                     <span key={f} className={styles.featureTag}>{f}</span>
                                 ))}
                             </div>
                         </div>
+
+                        {/* Parameters (New Addition for Real Data) */}
+                        {Object.keys(analysisResult.parameters).length > 0 && (
+                            <div className="mt-4 p-3 bg-white/5 rounded-lg border border-white/5">
+                                <span className="text-xs uppercase text-white/40 block mb-2">Parameters</span>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {Object.entries(analysisResult.parameters).map(([k, v]) => (
+                                        <div key={k} className="text-xs truncate">
+                                            <span className="text-white/60">{k}:</span> <span className="text-white/90 font-mono">{String(v)}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
 
                         {/* Confirm */}
                         <motion.button

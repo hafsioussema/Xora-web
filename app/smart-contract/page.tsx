@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Home } from 'lucide-react';
+import { toast } from 'sonner';
 import PipelineStepper from '@/components/contract/generate/PipelineStepper';
 import PromptInput from '@/components/contract/generate/PromptInput';
 import AgentOrchestrator from '@/components/contract/generate/AgentOrchestrator';
@@ -16,6 +17,9 @@ import ContractExplainer from '@/components/contract/generate/ContractExplainer'
 import RolesManager from '@/components/contract/generate/RolesManager';
 import SimulationPanel from '@/components/contract/generate/SimulationPanel';
 import OptimizerPanel from '@/components/contract/generate/OptimizerPanel';
+import AnalysisResult from './components/AnalysisResult';
+import { analyzeIntent } from '@/lib/api/analysis';
+import { AnalysisResponse } from '@/types/analysis';
 import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
@@ -23,23 +27,74 @@ export default function SmartContractPage() {
   const [selectedTemplate, setSelectedTemplate] = useState('ERC20 + Burnable + Ownable');
   const [selectedModel, setSelectedModel] = useState('gpt-4o');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [analysisData, setAnalysisData] = useState<AnalysisResponse | null>(null);
+  const [originalPrompt, setOriginalPrompt] = useState('');
 
-  // Auto-advance simulation
-  const handlePromptSubmit = (prompt: string) => {
+  const handleAnalyze = async (prompt: string) => {
     setIsProcessing(true);
-    setCurrentStep(1); // Intent Analysis
+    setCurrentStep(1); // Analysis Step
+    setAnalysisData(null);
+    setOriginalPrompt(prompt);
 
-    // Simulate pipeline progression
-    setTimeout(() => setCurrentStep(2), 2500); // Generate
-    setTimeout(() => setCurrentStep(3), 6000); // Edit
-    setTimeout(() => setCurrentStep(4), 8000); // Security
-    setTimeout(() => setCurrentStep(5), 11000); // Tests
-    setTimeout(() => setCurrentStep(6), 14000); // Optimize
-    setTimeout(() => setCurrentStep(7), 16000); // Validate
-    setTimeout(() => {
-      setCurrentStep(8);
+    try {
+      const result = await analyzeIntent(prompt);
+      setAnalysisData(result);
+      toast.success('Analysis complete!');
+    } catch (error) {
+      console.error('Analysis failed:', error);
+      toast.error('Failed to analyze request. Check API Key.');
+      setCurrentStep(0);
+    } finally {
       setIsProcessing(false);
-    }, 18000); // Ready to deploy
+    }
+  };
+
+  const handleReanalyze = async (prompt: string, modifiedSummary: string) => {
+    setIsProcessing(true);
+    
+    try {
+      // Preserve structure consistency by passing previous analysis
+      const previousStructure = analysisData ? `
+PREVIOUS ANALYSIS STRUCTURE TO MAINTAIN:
+- Detected Type: ${analysisData.detectedType}
+- Features: ${JSON.stringify(analysisData.features)}
+- Parameters Keys: ${Object.keys(analysisData.parameters).join(', ')}
+- Risks: ${JSON.stringify(analysisData.risks)}
+
+IMPORTANT: Keep the EXACT same structure, only update values based on the new description.
+Use the SAME parameter key names: ${Object.keys(analysisData.parameters).map(k => `"${k}"`).join(', ')}` : '';
+
+      const reanalysisPrompt = `You are refining a smart contract analysis based on user modifications.
+
+USER'S REFINED DESCRIPTION: "${modifiedSummary}"
+
+${previousStructure}
+
+INSTRUCTIONS:
+1. Parse the refined description for updated values
+2. Maintain EXACT same parameter key names from previous analysis
+3. Keep features and risks in the same format
+4. Only update VALUES that changed, preserve structure
+5. Return valid JSON with the same structure
+
+Output ONLY valid JSON, NO additional text.`;
+      
+      const result = await analyzeIntent(reanalysisPrompt);
+      setAnalysisData(result);
+      toast.success('Analysis updated with your changes!');
+    } catch (error) {
+      console.error('Reanalysis failed:', error);
+      toast.error('Failed to reanalyze with your changes.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handlePromptSubmit = (prompt: string, modifiedSummary?: string) => {
+    // Logic for "Confirm & Generate" button
+    toast.info('Generating contract...');
+    console.log('Modified Summary:', modifiedSummary || 'No changes');
+    setCurrentStep(2); // Move to Generation
   };
 
   return (
@@ -76,8 +131,15 @@ export default function SmartContractPage() {
         {/* Main Panel - Interaction & Code */}
         <div className={styles.mainPanel}>
           <div className={styles.panelSection}>
-            <PromptInput onSubmit={handlePromptSubmit} />
+            <PromptInput
+              onAnalyze={handleAnalyze}
+              onReanalyze={handleReanalyze}
+              onSubmit={handlePromptSubmit}
+              isAnalyzing={isProcessing}
+              analysisResult={analysisData}
+            />
           </div>
+
           {currentStep >= 2 && (
             <>
               <div className={styles.panelSection}>
@@ -89,6 +151,7 @@ export default function SmartContractPage() {
             </>
           )}
           <div className={styles.panelSection}>
+            {/* Show Orchestrator when processing */}
             <AgentOrchestrator isActive={isProcessing} />
           </div>
         </div>

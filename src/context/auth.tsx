@@ -229,7 +229,16 @@ export const useAuthStore = create<AuthStore>()(
     }),
     {
       name: 'auth-store',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => 
+        typeof window !== 'undefined' 
+          ? localStorage 
+          : { 
+              getItem: () => null, 
+              setItem: () => {}, 
+              removeItem: () => {},
+              clear: () => {}
+            }
+      ),
       partialize: (state) => ({
         isAuthenticated: state.isAuthenticated,
         user: state.user,
