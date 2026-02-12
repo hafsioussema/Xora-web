@@ -1,0 +1,140 @@
+.dashboard {
+    min-height: 100vh;
+    background: var(--bg-primary);
+    padding-top: 80px;
+    position: relative;
+}
+
+/* ─── Top Bar ─── */
+.topBar {
+    position: sticky;
+    top: 68px;
+    z-index: 50;
+    background: rgba(5, 5, 16, 0.85);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    padding: 0 clamp(16px, 4vw, 48px);
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.homeBtn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: all 0.2s ease;
+}
+
+.homeBtn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--neon-cyan);
+    border-color: rgba(0, 240, 255, 0.3);
+}
+
+.stepperWrapper {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+}
+
+/* ─── Main Layout ─── */
+.layout {
+    display: grid;
+    grid-template-columns: 340px 1fr 320px;
+    gap: 0;
+    max-width: 1800px;
+    margin: 0 auto;
+    min-height: calc(100vh - 148px);
+}
+
+/* ─── Panels ─── */
+.leftPanel {
+    border-right: 1px solid rgba(255, 255, 255, 0.04);
+    overflow-y: auto;
+    height: calc(100vh - 148px);
+    position: sticky;
+    top: 148px;
+    scrollbar-width: none;
+}
+
+.leftPanel::-webkit-scrollbar {
+    display: none;
+}
+
+.mainPanel {
+    overflow-y: auto;
+    height: calc(100vh - 148px);
+    position: relative;
+}
+
+.rightPanel {
+    border-left: 1px solid rgba(255, 255, 255, 0.04);
+    overflow-y: auto;
+    height: calc(100vh - 148px);
+    position: sticky;
+    top: 148px;
+    scrollbar-width: none;
+}
+
+.rightPanel::-webkit-scrollbar {
+    display: none;
+}
+
+/* ─── Panel Sections ─── */
+.panelSection {
+    padding: 24px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.panelTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-tertiary);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.panelTitleIcon {
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--neon-cyan);
+}
+
+/* ─── Responsive ─── */
+@media (max-width: 1200px) {
+    .layout {
+        grid-template-columns: 1fr;
+    }
+
+    .leftPanel,
+    .rightPanel {
+        position: static;
+        height: auto;
+        border: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    }
+
+    .mainPanel {
+        height: auto;
+        min-height: 60vh;
+    }
+}
