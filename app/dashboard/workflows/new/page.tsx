@@ -43,6 +43,9 @@ export default function NewWorkflowPage() {
         metadata: {}
     });
 
+    const [googleConnected, setGoogleConnected] = useState(false);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
     useEffect(() => {
         if (token) {
             setLoadingTemplates(true);
@@ -68,14 +71,52 @@ export default function NewWorkflowPage() {
         }
     }, [token]);
 
+    // Check for Google OAuth success/error on mount
+    useEffect(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const googleStatus = urlParams.get('google_connected');
+        const errorParam = urlParams.get('error');
+
+        if (googleStatus === 'true') {
+            setGoogleConnected(true);
+            setSuccessMessage('✅ Google account connected! You can now use Google Sheets.');
+            // Clean URL
+            window.history.replaceState({}, document.title, window.location.pathname);
+        } else if (errorParam) {
+            setError('Failed to connect Google account. Please try again.');
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    }, []);
+
     /* ─── Dynamic Field Helper ─── */
     const renderConfigField = (field: any, value: any, onChange: (val: any) => void) => {
-        const handleOAuth = (type: string) => {
-            // Open n8n credential creation in new window
-            const n8nUrl = process.env.NEXT_PUBLIC_N8N_URL || 'http://localhost:5678';
-            // We use a general link to credentials because deep linking to creation might vary by version
-            // But we can try to be helpful:
-            window.open(`${n8nUrl}/dashboard/credentials/create?type=${type}`, '_blank', 'width=1000,height=800');
+        const handleOAuth = async (type: string) => {
+            if (!token) {
+                setError('You must be logged in to connect Google. Please refresh and try again.');
+                return;
+            }
+
+            try {
+                // Make authenticated API call to get OAuth URL
+                const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+                const response = await fetch(`${apiUrl}/google-auth/authorize`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to initiate OAuth');
+                }
+
+                const data = await response.json();
+
+                // Redirect to Google OAuth consent screen
+                window.location.href = data.authUrl;
+            } catch (err) {
+                console.error('OAuth error:', err);
+                setError('Failed to start Google connection. Please try again.');
+            }
         };
 
         switch (field.type) {
@@ -125,14 +166,36 @@ export default function NewWorkflowPage() {
                         <div key={field.key} className={styles.formGroup}>
                             <label className={styles.label}>{field.label}</label>
                             <div className={styles.oauthRow}>
-                                <button
-                                    type="button"
-                                    className={styles.btnOAuth}
-                                    onClick={() => handleOAuth(field.oauthType)}
-                                >
-                                    <span className={styles.oauthIcon}>🔗</span>
-                                    Connect
-                                </button>
+                                {googleConnected ? (
+                                    <button
+                                        type="button"
+                                        style={{
+                                            padding: '10px 20px',
+                                            background: 'rgba(0, 255, 150, 0.15)',
+                                            border: '1px solid rgba(0, 255, 150, 0.5)',
+                                            borderRadius: '10px',
+                                            color: '#00ff96',
+                                            fontWeight: 600,
+                                            fontSize: '0.85rem',
+                                            cursor: 'default',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                        }}
+                                        disabled
+                                    >
+                                        <Check size={16} /> Connected
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className={styles.btnOAuth}
+                                        onClick={() => handleOAuth(field.oauthType)}
+                                    >
+                                        <span className={styles.oauthIcon}>🔗</span>
+                                        Connect
+                                    </button>
+                                )}
                                 <input
                                     type="text"
                                     className={styles.input}
@@ -143,7 +206,9 @@ export default function NewWorkflowPage() {
                                 />
                             </div>
                             <p className={styles.formHint}>
-                                {field.help || 'Connect account in n8n, then paste the ID.'}
+                                {googleConnected
+                                    ? 'Google connected! Paste your Spreadsheet ID above.'
+                                    : (field.help || 'Connect account in n8n, then paste the ID.')}
                             </p>
                         </div>
                     );
@@ -321,6 +386,25 @@ export default function NewWorkflowPage() {
                                             Name your intelligent agent, choose a platform, and select a template.
                                         </p>
                                     </div>
+
+                                    {/* ─── Success Message ─── */}
+                                    {successMessage && (
+                                        <div style={{
+                                            padding: '12px 16px',
+                                            background: 'rgba(0, 255, 150, 0.1)',
+                                            border: '1px solid rgba(0, 255, 150, 0.3)',
+                                            borderRadius: '12px',
+                                            marginBottom: '24px',
+                                            color: '#00ff96',
+                                            fontSize: '0.85rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px'
+                                        }}>
+                                            <Check size={16} />
+                                            {successMessage}
+                                        </div>
+                                    )}
 
                                     <div className={styles.formGroup}>
                                         <label className={styles.formLabel}>Bot Name</label>
