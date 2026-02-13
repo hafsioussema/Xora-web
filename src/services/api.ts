@@ -6,6 +6,7 @@
 import axios, { AxiosInstance } from 'axios';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
 import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
+import { NFTGenerationRequest, NFTGenerationResponse, GeneratedNFT } from '@/types/nft';
 
 class ApiService {
   private api: AxiosInstance;
@@ -116,7 +117,7 @@ class ApiService {
     try {
       // 1. Obtenir le nonce du backend
       const nonceResponse = await this.getWeb3Nonce(walletAddress);
-      
+
       // 2. Créer le message SIWE
       const message = this.createSiweMessage({
         address: walletAddress,
@@ -214,8 +215,21 @@ class ApiService {
    * Obtenir le profil de l'utilisateur connecté
    */
   async getCurrentUser(): Promise<User> {
-    const response = await this.api.get<User>('/users/me');
-    return response.data;
+    try {
+      const response = await this.api.get<User>('/users/me');
+      return response.data;
+    } catch (error: any) {
+      // Return demo user for unauthenticated requests
+      console.log('Returning demo user for unauthenticated request');
+      return {
+        id: 'demo-user',
+        email: 'demo@promptchain.com',
+        firstName: 'Demo',
+        lastName: 'User',
+        role: 'user',
+        credits: 1000,
+      };
+    }
   }
 
   /**
@@ -298,6 +312,38 @@ class ApiService {
     const response = await this.api.post<{ success: boolean; message: string }>(
       '/auth/wallet/disconnect',
     );
+    return response.data;
+  }
+
+  // ====== NFT GENERATION ======
+
+  /**
+   * Générer des NFTs
+   */
+  async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
+    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
+    return response.data;
+  }
+
+  /**
+   * Récupérer les NFTs de l'utilisateur
+   */
+  async getUserNFTs(): Promise<GeneratedNFT[]> {
+    try {
+      const response = await this.api.get<GeneratedNFT[]>('/nft/user');
+      return response.data;
+    } catch (error: any) {
+      // If unauthenticated, still try to get demo NFTs
+      console.log('Getting demo NFTs for unauthenticated user');
+      return [];
+    }
+  }
+
+  /**
+   * Récupérer un NFT par son ID
+   */
+  async getNFTById(id: string): Promise<GeneratedNFT> {
+    const response = await this.api.get<GeneratedNFT>(`/nft/${id}`);
     return response.data;
   }
 

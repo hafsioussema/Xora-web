@@ -10,6 +10,7 @@ export interface User {
   role?: 'user' | 'admin' | 'developer';
   bio?: string;
   walletAddress?: string | null;
+  credits?: number;
 }
 
 export interface AuthResponse {

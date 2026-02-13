@@ -5,13 +5,108 @@ import Link from 'next/link';
 import {
     LayoutGrid, ChevronDown, ChevronUp, Wallet, User, Settings,
     Type, Wand2, Plus, ChevronRight, Moon, Sun, Bot,
-    Sparkles, Compass, Box, Calendar, Code, Search, Trophy, ShoppingCart
+    Sparkles, Compass, Box, Calendar, Code, Search, Trophy, ShoppingCart, Loader2, Download, Trash2, ExternalLink
 } from 'lucide-react';
+import { toast } from 'sonner';
+import { apiService } from '@/services/api';
+import { GeneratedNFT } from '@/types/nft';
 import styles from './nft-generator.module.css';
 
 export default function NftGenerator() {
     const [darkMode, setDarkMode] = useState(true);
     const [supply, setSupply] = useState(8);
+    const [prompt, setPrompt] = useState('');
+    const [isGenerating, setIsGenerating] = useState(false);
+    const [selectedModel, setSelectedModel] = useState({ name: 'VeloGen', category: 'generation2' });
+    const [generatedNFTs, setGeneratedNFTs] = useState<GeneratedNFT[]>([]);
+    const [userCredits, setUserCredits] = useState(0);
+
+    // Load user NFTs and credits on mount
+    React.useEffect(() => {
+        loadUserData();
+    }, []);
+
+    const loadUserData = async () => {
+        try {
+            // Load data for both authenticated and unauthenticated users
+            const [nfts, user] = await Promise.all([
+                apiService.getUserNFTs(),
+                apiService.getCurrentUser()
+            ]);
+            setGeneratedNFTs(nfts);
+            setUserCredits(user.credits || 0);
+        } catch (error: any) {
+            console.error('Failed to load user data:', error);
+            // Set default values for demo mode
+            setGeneratedNFTs([]);
+            setUserCredits(1000);
+        }
+    };
+
+    const handleDownload = async (nft: GeneratedNFT) => {
+        try {
+            const response = await fetch(nft.imageUrl);
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = `nft-${nft.id}.png`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            toast.success('NFT downloaded successfully!');
+        } catch (error) {
+            toast.error('Failed to download NFT');
+        }
+    };
+
+    const handleGenerate = async () => {
+        if (!prompt.trim()) {
+            toast.error('Please enter a prompt');
+            return;
+        }
+
+        setIsGenerating(true);
+        try {
+            // Call API
+            const response = await apiService.generateNFT({
+                prompt,
+                modelId: selectedModel.name,
+                supply,
+                styles: [],
+                steps: 2,
+                singleImage: true
+            });
+
+            if (response.success && response.nfts.length > 0) {
+                setGeneratedNFTs(prev => [...response.nfts, ...prev]);
+                setUserCredits(response.remainingCredits);
+                toast.success(`Successfully generated ${response.nfts.length} NFTs! Credits used: ${response.creditsUsed}`);
+            }
+        } catch (error: any) {
+            console.error('Generation error:', error);
+
+            // Handle different error types
+            if (error.response?.status === 400) {
+                if (error.response.data.message.includes('credits')) {
+                    toast.error('Insufficient credits. Please upgrade your plan.');
+                } else {
+                    toast.error(error.response.data.message || 'Invalid request parameters');
+                }
+            } else if (error.response?.status === 401) {
+                toast.error('Please login to generate NFTs');
+            } else if (error.response?.status === 500) {
+                toast.error('Server error. Please try again later.');
+            } else {
+                toast.error('Failed to generate NFT. Please try again.');
+            }
+        } finally {
+            setIsGenerating(false);
+        }
+    };
+
 
     const toggleTheme = () => {
         setDarkMode(!darkMode);
@@ -84,10 +179,10 @@ export default function NftGenerator() {
                                 </div>
                             </div>
                             <div className="h-4 w-[1px] bg-slate-200 dark:bg-[#1f2937] mx-2"></div>
-                            <a href="#" className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:text-[#00f2ff] transition-colors flex items-center gap-2">
+                            <Link href="/my-nfts" className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:text-[#00f2ff] transition-colors flex items-center gap-2">
                                 <Box size={16} />
                                 My NFTs
-                            </a>
+                            </Link>
                             <div className="h-4 w-[1px] bg-slate-200 dark:bg-[#1f2937] mx-2"></div>
                             <a href="#" className="px-4 py-2 text-slate-600 dark:text-slate-400 hover:text-[#00f2ff] transition-colors flex items-center gap-2">
                                 <Calendar size={16} />
@@ -103,7 +198,7 @@ export default function NftGenerator() {
 
                     <div className="flex items-center gap-6">
                         <div className="hidden sm:flex items-center gap-3">
-                            <span className="text-sm font-bold text-[#00f2ff]">0</span>
+                            <span className="text-sm font-bold text-[#00f2ff]">{userCredits}</span>
                             <span className="text-sm text-slate-500 font-medium">Credits</span>
                         </div>
 
@@ -171,6 +266,9 @@ export default function NftGenerator() {
                                 <textarea
                                     className={styles.textarea}
                                     placeholder="A collection of cute cyberpunk robots..."
+                                    value={prompt}
+                                    onChange={(e) => setPrompt(e.target.value)}
+                                    disabled={isGenerating}
                                 ></textarea>
                                 <div className={styles.actionRow}>
                                     <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-600 text-white rounded">NEW</span>
@@ -180,8 +278,19 @@ export default function NftGenerator() {
                                     <button className="p-2 text-slate-400 hover:text-[#00f2ff]">
                                         <Wand2 size={20} />
                                     </button>
-                                    <button className={styles.generateBtn}>
-                                        Generate
+                                    <button
+                                        className={styles.generateBtn}
+                                        onClick={handleGenerate}
+                                        disabled={isGenerating}
+                                    >
+                                        {isGenerating ? (
+                                            <>
+                                                <Loader2 size={16} className="animate-spin mr-2" />
+                                                Generating...
+                                            </>
+                                        ) : (
+                                            'Generate'
+                                        )}
                                     </button>
                                 </div>
                             </div>
@@ -196,11 +305,11 @@ export default function NftGenerator() {
                                     </button>
                                     <div className="absolute bottom-full left-0 mb-2 w-72 bg-[#1C1C1E] border border-[#2C2C2E] rounded-[14px] shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 transform origin-bottom translate-y-2 group-hover:translate-y-0">
                                         <div className="py-2 flex flex-col">
-                                            <a href="#" className="flex flex-col h-auto pl-5 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
+                                            <a href="#" className="flex flex-col h-auto pl-8 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
                                                 <span className="text-[17px] font-medium text-white">Single NFT Image</span>
                                                 <span className="text-[13px] text-slate-400 mt-0.5">1-100 images</span>
                                             </a>
-                                            <a href="#" className="flex flex-col h-auto pl-5 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
+                                            <a href="#" className="flex flex-col h-auto pl-8 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
                                                 <span className="text-[17px] font-medium text-white">Multi-NFT Collection</span>
                                                 <span className="text-[13px] text-slate-400 mt-0.5">2-10000 images</span>
                                             </a>
@@ -237,36 +346,34 @@ export default function NftGenerator() {
                                 <div className="relative group">
                                     <button className={styles.controlBtn}>
                                         <span className="text-slate-500">MODEL</span>
-                                        <span className="text-white">VELOGEN</span>
+                                        <span className="text-white">{selectedModel.name}</span>
                                         <ChevronDown size={14} className="group-hover:rotate-180 transition-transform" />
                                     </button>
                                     <div className="absolute bottom-full left-0 mb-2 w-72 bg-[#1C1C1E] border border-[#2C2C2E] rounded-[14px] shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 transform origin-bottom translate-y-2 group-hover:translate-y-0">
                                         <div className="py-2 flex flex-col">
-                                            <a href="#" className="flex flex-col h-auto pl-5 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
-                                                <span className="text-[17px] font-medium text-white">VeloGen</span>
-                                                <span className="text-[13px] text-slate-400 mt-0.5">generation2</span>
-                                            </a>
-                                            <a href="#" className="flex flex-col h-auto pl-5 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
-                                                <span className="text-[17px] font-medium text-white">NebulaForge XL</span>
-                                                <span className="text-[13px] text-slate-400 mt-0.5">generation2</span>
-                                            </a>
-                                            <a href="#" className="flex flex-col h-auto pl-5 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
-                                                <span className="text-[17px] font-medium text-white">Visionary Forge</span>
-                                                <span className="text-[13px] text-slate-400 mt-0.5">third-party-model</span>
-                                            </a>
-                                            <a href="#" className="flex flex-col h-auto pl-5 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
-                                                <span className="text-[17px] font-medium text-white">Dall-E</span>
-                                                <span className="text-[13px] text-slate-400 mt-0.5">third-party-model</span>
-                                            </a>
-                                            <a href="#" className="flex items-center justify-between h-auto pl-5 pr-4 py-3 hover:bg-white/5 transition-colors text-left">
-                                                <div className="flex flex-col">
-                                                    <span className="text-[17px] font-medium text-white">GPT-4o</span>
-                                                    <span className="text-[13px] text-slate-400 mt-0.5">third-party-model</span>
+                                            {[
+                                                { name: 'VeloGen', category: 'generation2' },
+                                                { name: 'NebulaForge XL', category: 'generation2' },
+                                                { name: 'Visionary Forge', category: 'third-party-model' },
+                                                { name: 'Dall-E', category: 'third-party-model' },
+                                                { name: 'GPT-4o', category: 'third-party-model', hasHelp: true }
+                                            ].map((model) => (
+                                                <div
+                                                    key={model.name}
+                                                    className="cursor-pointer flex items-center justify-between h-auto pl-8 pr-4 py-3 hover:bg-white/5 transition-colors text-left"
+                                                    onClick={() => setSelectedModel({ name: model.name, category: model.category })}
+                                                >
+                                                    <div className="flex flex-col">
+                                                        <span className={`text-[17px] font-medium ${selectedModel.name === model.name ? 'text-[#00f2ff]' : 'text-white'}`}>{model.name}</span>
+                                                        <span className="text-[13px] text-slate-400 mt-0.5">{model.category}</span>
+                                                    </div>
+                                                    {model.hasHelp && (
+                                                        <div className="w-6 h-6 rounded-full border-2 border-slate-400 flex items-center justify-center">
+                                                            <span className="text-slate-400 text-xs">?</span>
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <div className="w-6 h-6 rounded-full border-2 border-slate-400 flex items-center justify-center">
-                                                    <span className="text-slate-400 text-xs">?</span>
-                                                </div>
-                                            </a>
+                                            ))}
                                         </div>
                                     </div>
                                 </div>
@@ -286,6 +393,53 @@ export default function NftGenerator() {
 
 
                 </div>
+
+                {/* Results Section */}
+                {generatedNFTs.length > 0 && (
+                    <div className="max-w-[1440px] mx-auto px-4 py-12 relative z-30">
+                        <div className="flex items-center justify-between mb-8">
+                            <h2 className="text-2xl font-bold text-white font-['Space_Grotesk']">
+                                Generated <span className="text-[#00f2ff]">Results</span>
+                            </h2>
+                            <div className="flex gap-2">
+                                <span className="text-slate-400 text-sm">{generatedNFTs.length} items</span>
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            {generatedNFTs.map((nft) => (
+                                <div key={nft.id} className="bg-[#1C1C1E] border border-[#2C2C2E] rounded-xl overflow-hidden group hover:border-[#00f2ff]/50 transition-all duration-300">
+                                    <div className="relative aspect-square">
+                                        <img
+                                            src={nft.imageUrl}
+                                            alt={nft.prompt}
+                                            className="w-full h-full object-cover"
+                                        />
+                                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                                            <button
+                                                className="p-2 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"
+                                                title="Download"
+                                                onClick={() => handleDownload(nft)}
+                                            >
+                                                <Download size={18} />
+                                            </button>
+                                            <button className="p-2 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors" title="View Details">
+                                                <ExternalLink size={18} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="p-4">
+                                        <p className="text-sm text-slate-300 line-clamp-2 mb-2" title={nft.prompt}>{nft.prompt}</p>
+                                        <div className="flex items-center justify-between text-xs">
+                                            <span className="text-slate-500">{new Date(nft.createdAt).toLocaleDateString()}</span>
+                                            <span className="px-2 py-1 rounded bg-white/5 text-[#00f2ff]">{nft.modelId}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
 
             </main>
