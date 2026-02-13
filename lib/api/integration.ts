@@ -1,0 +1,97 @@
+import axios from 'axios';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+
+export interface CodeGenerationResponse {
+  analysis: {
+    detectedType: string;
+    confidenceScore: number;
+    summary: string;
+    features: string[];
+    parameters: Record<string, any>;
+    risks: string[];
+  };
+  codeGeneration: {
+    success: boolean;
+    blueprint: {
+      contractName: string;
+      description: string;
+      solidityVersion: string;
+      license: string;
+      inheritance: string[];
+      stateVariables: any[];
+      functions: any[];
+      events: any[];
+      imports: string[];
+    };
+    code: string;
+    compilation: {
+      success: boolean;
+      errors: Array<{ message: string; line: number }>;
+    };
+    iterations: Array<{
+      iteration: number;
+      code: string;
+      compilation: { success: boolean; errors: any[] };
+    }>;
+    totalIterations: number;
+    generationTime: number;
+  };
+  success: boolean;
+  totalTime: number;
+  message: string;
+}
+
+/**
+ * Generate smart contract using AI (Phase 3)
+ * Complete end-to-end: Analysis → Blueprint → Solidity Code → Compilation
+ */
+export async function generateSmartContract(
+  prompt: string,
+  maxIterations: number = 3,
+  mode: 'ai' | 'template' = 'ai',
+): Promise<CodeGenerationResponse> {
+  try {
+    const response = await axios.post(`${API_URL}/api/integration/analyze-and-generate`, {
+      prompt,
+      maxIterations,
+      mode,
+    });
+
+    if (!response.data.success) {
+      throw new Error(response.data.message || 'Code generation failed');
+    }
+
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      throw new Error(error.response?.data?.message || error.message);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Validate integration before generation
+ */
+export async function validateIntegration(prompt: string): Promise<{
+  analysis: any;
+  validation: {
+    compatible: boolean;
+    warnings: string[];
+    recommendations: string[];
+  };
+  ready: boolean;
+}> {
+  try {
+    const response = await axios.post(`${API_URL}/api/integration/validate`, {
+      prompt,
+    });
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      throw new Error(error.response?.data?.message || error.message);
+    }
+    throw error;
+  }
+}

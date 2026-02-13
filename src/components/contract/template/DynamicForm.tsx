@@ -13,29 +13,35 @@ interface Props {
   foundParameters?: string[];
 }
 
+function initializeValues(parameters: TemplateParameter[]): Record<string, any> {
+  const initial: Record<string, any> = {};
+  parameters.forEach((param) => {
+    if (param.defaultValue !== undefined) {
+      initial[param.key] = param.defaultValue;
+    } else if (param.type === 'boolean') {
+      initial[param.key] = false;
+    } else if (param.type === 'number') {
+      initial[param.key] = param.min !== undefined ? param.min : 0;
+    } else {
+      initial[param.key] = '';
+    }
+  });
+  return initial;
+}
+
 export default function DynamicForm({
   parameters,
   onSubmit,
   isLoading = false,
   foundParameters = [],
 }: Props) {
-  const [values, setValues] = useState<Record<string, any>>({});
+  const [values, setValues] = useState<Record<string, any>>(() => initializeValues(parameters));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
-  // Initialize with default values
+  // Update values when parameters change
   useEffect(() => {
-    const initial: Record<string, any> = {};
-    parameters.forEach((param) => {
-      if (param.defaultValue !== undefined) {
-        initial[param.key] = param.defaultValue;
-      } else if (param.type === 'boolean') {
-        initial[param.key] = false;
-      } else {
-        initial[param.key] = '';
-      }
-    });
-    setValues(initial);
+    setValues(initializeValues(parameters));
   }, [parameters]);
 
   const handleChange = (key: string, value: any) => {
@@ -174,8 +180,8 @@ export default function DynamicForm({
                 type="number"
                 className={styles.input}
                 placeholder={`Enter ${param.label.toLowerCase()}`}
-                value={values[param.key] !== '' ? values[param.key] : ''}
-                onChange={(e) => handleChange(param.key, e.target.value)}
+                value={values[param.key] ?? ''}
+                onChange={(e) => handleChange(param.key, e.target.value ? Number(e.target.value) : '')}
                 onBlur={() => handleBlur(param.key)}
                 min={param.min}
                 max={param.max}

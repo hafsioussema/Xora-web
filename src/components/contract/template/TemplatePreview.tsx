@@ -15,6 +15,16 @@ interface Props {
 export default function TemplatePreview({ template, code }: Props) {
   const [copied, setCopied] = useState(false);
 
+  if (!template) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.emptyState}>
+          <p>No template selected or generated yet.</p>
+        </div>
+      </div>
+    );
+  }
+
   const handleCopy = async () => {
     if (!code) return;
     await navigator.clipboard.writeText(code);
@@ -46,8 +56,8 @@ export default function TemplatePreview({ template, code }: Props) {
           <span
             className={styles.complexity}
             style={{
-              borderColor: complexityColor[template.complexity],
-              color: complexityColor[template.complexity],
+              borderColor: template.complexity ? complexityColor[template.complexity] : '#gray',
+              color: template.complexity ? complexityColor[template.complexity] : 'gray',
             }}
           >
             {template.complexity}
@@ -72,7 +82,7 @@ export default function TemplatePreview({ template, code }: Props) {
         </div>
         <div className={styles.metaItem}>
           <span className={styles.metaLabel}>Parameters</span>
-          <span className={styles.metaValue}>{template.parameters.length}</span>
+          <span className={styles.metaValue}>{template.parameters?.length || 0}</span>
         </div>
       </div>
 
@@ -80,7 +90,7 @@ export default function TemplatePreview({ template, code }: Props) {
       <div className={styles.tagsSection}>
         <h3 className={styles.sectionTitle}>Tags</h3>
         <div className={styles.tags}>
-          {template.tags.map((tag) => (
+          {template.tags?.map((tag) => (
             <span key={tag} className={styles.tag}>
               {tag}
             </span>
@@ -89,7 +99,7 @@ export default function TemplatePreview({ template, code }: Props) {
       </div>
 
       {/* Imports */}
-      {template.imports.length > 0 && (
+      {template.imports?.length > 0 && (
         <div className={styles.importsSection}>
           <h3 className={styles.sectionTitle}>Required Imports</h3>
           <div className={styles.imports}>
@@ -128,28 +138,30 @@ export default function TemplatePreview({ template, code }: Props) {
       )}
 
       {/* Parameters Description */}
-      <div className={styles.paramsSection}>
-        <h3 className={styles.sectionTitle}>Parameters to Fill</h3>
-        <div className={styles.paramsList}>
-          {template.parameters.map((param) => (
-            <div key={param.key} className={styles.paramItem}>
-              <div className={styles.paramHeader}>
-                <span className={styles.paramKey}>{param.key}</span>
-                <span
-                  className={`${styles.paramRequired} ${param.required ? styles.isRequired : ''}`}
-                >
-                  {param.required ? 'Required' : 'Optional'}
-                </span>
+      {template.parameters?.length > 0 && (
+        <div className={styles.paramsSection}>
+          <h3 className={styles.sectionTitle}>Parameters to Fill</h3>
+          <div className={styles.paramsList}>
+            {template.parameters.map((param) => (
+              <div key={param.key} className={styles.paramItem}>
+                <div className={styles.paramHeader}>
+                  <span className={styles.paramKey}>{param.key}</span>
+                  <span
+                    className={`${styles.paramRequired} ${param.required ? styles.isRequired : ''}`}
+                  >
+                    {param.required ? 'Required' : 'Optional'}
+                  </span>
+                </div>
+                <p className={styles.paramLabel}>{param.label}</p>
+                <p className={styles.paramDesc}>{param.description}</p>
+                {param.type && (
+                  <span className={styles.paramType}>Type: {param.type}</span>
+                )}
               </div>
-              <p className={styles.paramLabel}>{param.label}</p>
-              <p className={styles.paramDesc}>{param.description}</p>
-              {param.type && (
-                <span className={styles.paramType}>Type: {param.type}</span>
-              )}
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </motion.div>
   );
 }

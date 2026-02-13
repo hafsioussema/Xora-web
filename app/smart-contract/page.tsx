@@ -13,6 +13,7 @@ import ReliabilityScore from '@/components/contract/generate/ReliabilityScore';
 import EventTimeline from '@/components/contract/generate/EventTimeline';
 import TemplateSelector from '@/components/contract/generate/TemplateSelector';
 import AIModelConfig from '@/components/contract/generate/AIModelConfig';
+import GenerationModeSelector from '@/components/contract/generate/GenerationModeSelector';
 import ContractExplainer from '@/components/contract/generate/ContractExplainer';
 import RolesManager from '@/components/contract/generate/RolesManager';
 import SimulationPanel from '@/components/contract/generate/SimulationPanel';
@@ -20,24 +21,31 @@ import OptimizerPanel from '@/components/contract/generate/OptimizerPanel';
 import TemplatePreview from '@/components/contract/template/TemplatePreview';
 import DynamicForm from '@/components/contract/template/DynamicForm';
 import AnalysisResult from './components/AnalysisResult';
+import { generateSmartContract } from '@/lib/api/integration';
 import { analyzeIntent } from '@/lib/api/analysis';
 import { selectTemplate, getTemplateById, fillTemplate } from '@/lib/api/templates';
 import { AnalysisResponse } from '@/types/analysis';
 import { SmartContractTemplate, TemplateSelectionResult } from '@/lib/api/templates';
+import { CodeGenerationResponse } from '@/lib/api/integration';
 import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
   const [currentStep, setCurrentStep] = useState(0);
   const [selectedTemplate, setSelectedTemplate] = useState('ERC20 + Burnable + Ownable');
   const [selectedModel, setSelectedModel] = useState('gpt-4o');
+  const [generationMode, setGenerationMode] = useState<'ai' | 'template'>('ai');
   const [isProcessing, setIsProcessing] = useState(false);
   const [analysisData, setAnalysisData] = useState<AnalysisResponse | null>(null);
   const [originalPrompt, setOriginalPrompt] = useState('');
-  
-  // Phase 2: Template Selection
+  const [useAIGeneration, setUseAIGeneration] = useState(true); // Phase 3: AI-based
+
+  // Phase 2: Template Selection (alternative approach)
   const [selectedTemplateData, setSelectedTemplateData] = useState<SmartContractTemplate | null>(null);
   const [templateSelectionResult, setTemplateSelectionResult] = useState<TemplateSelectionResult | null>(null);
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+
+  // Phase 3: AI Generation
+  const [codeGeneration, setCodeGeneration] = useState<CodeGenerationResponse | null>(null);
 
   const handleAnalyze = async (prompt: string) => {
     setIsProcessing(true);
@@ -46,29 +54,69 @@ export default function SmartContractPage() {
     setOriginalPrompt(prompt);
 
     try {
-      const result = await analyzeIntent(prompt);
-      setAnalysisData(result);
-      
-      // Automatically select template based on analysis (Phase 2)
-      try {
-        const templateSelection = await selectTemplate(result);
-        setTemplateSelectionResult(templateSelection);
-        
-        // Fetch full template data
-        const template = await getTemplateById(templateSelection.templateId);
-        setSelectedTemplateData(template);
-        
-        toast.success('Analysis complete! Template selected automatically.');
-      } catch (templateError) {
-        console.warn('Template selection failed, moving to template selection step anyway', templateError);
-        toast.info('Analysis complete! Please select a template.');
+      if (useAIGeneration) {
+        // Phase 3: AI-based code generation (Ollama/OpenAI)
+        toast.info(generationMode === 'template' ? '⚡ Matching best template...' : '🤖 Generating smart contract with AI...');
+        const result = await generateSmartContract(prompt, 3, generationMode);
+        setCodeGeneration(result);
+        setAnalysisData(result.analysis);
+        setGeneratedCode(result.codeGeneration.code);
+
+        if (result.success) {
+          toast.success(
+            `✅ Contract generated successfully in ${result.codeGeneration.totalIterations} iteration(s)!`,
+          );
+
+          // Create a synthetic template from the AI result to satisfy the UI
+          const blueprint = result.codeGeneration.blueprint;
+          const syntheticTemplate: SmartContractTemplate = {
+            id: 'generated-' + Date.now(),
+            name: blueprint.contractName,
+            category: 'other', // Default
+            version: blueprint.solidityVersion,
+            description: blueprint.description,
+            tags: ['AI Generated', ...blueprint.inheritance],
+            baseCode: result.codeGeneration.code,
+            imports: blueprint.imports,
+            parameters: [], // We could parse constructor params here if needed
+            complexity: 'intermediate',
+            estimatedGasUsage: 'Unknown',
+            auditStatus: 'pending',
+            lastUpdated: new Date().toISOString(),
+            matchKeywords: [],
+            relatedFeatures: []
+          };
+
+          setSelectedTemplateData(syntheticTemplate);
+          setCurrentStep(3); // Move directly to code review
+        } else {
+          toast.error('❌ Generation failed after multiple attempts');
+          setCurrentStep(2);
+        }
+      } else {
+        // Phase 2: Template-based (fallback)
+        const result = await analyzeIntent(prompt);
+        setAnalysisData(result);
+
+        try {
+          const templateSelection = await selectTemplate(result);
+          setTemplateSelectionResult(templateSelection);
+
+          const template = await getTemplateById(templateSelection.templateId);
+          setSelectedTemplateData(template);
+
+          toast.success('Analysis complete! Template selected automatically.');
+        } catch (templateError) {
+          console.warn('Template selection failed', templateError);
+          toast.info('Analysis complete! Please select a template.');
+        }
+
+        setCurrentStep(2); // Phase 2 - Template Selection
       }
-      
-      // Move to template selection step
-      setCurrentStep(2); // Phase 2 - Template Selection
     } catch (error) {
-      console.error('Analysis failed:', error);
-      toast.error('Failed to analyze request. Check API Key.');
+      console.error('Generation failed:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      toast.error(`Failed: ${errorMessage}`);
       setCurrentStep(0);
     } finally {
       setIsProcessing(false);
@@ -77,7 +125,7 @@ export default function SmartContractPage() {
 
   const handleReanalyze = async (prompt: string, modifiedSummary: string) => {
     setIsProcessing(true);
-    
+
     try {
       // Preserve structure consistency by passing previous analysis
       const previousStructure = analysisData ? `
@@ -104,7 +152,7 @@ INSTRUCTIONS:
 5. Return valid JSON with the same structure
 
 Output ONLY valid JSON, NO additional text.`;
-      
+
       const result = await analyzeIntent(reanalysisPrompt);
       setAnalysisData(result);
       toast.success('Analysis updated with your changes!');
@@ -130,7 +178,7 @@ Output ONLY valid JSON, NO additional text.`;
     }
 
     setIsProcessing(true);
-    
+
     try {
       const result = await fillTemplate(selectedTemplateData.id, parameters);
       setGeneratedCode(result.filledCode);
@@ -173,6 +221,7 @@ Output ONLY valid JSON, NO additional text.`;
         <div className={styles.leftPanel}>
           <div className={styles.panelSection}>
             <div className={styles.panelTitle}>AI Configuration</div>
+            <GenerationModeSelector mode={generationMode} onChange={setGenerationMode} />
             <AIModelConfig selectedModel={selectedModel} onSelect={setSelectedModel} />
           </div>
           <div className={styles.panelSection}>
@@ -202,11 +251,11 @@ Output ONLY valid JSON, NO additional text.`;
           {currentStep >= 2 && selectedTemplateData && !generatedCode && (
             <>
               <div className={styles.panelSection}>
-                <TemplatePreview 
+                <TemplatePreview
                   template={selectedTemplateData}
                 />
               </div>
-              
+
               <div className={styles.panelSection}>
                 <DynamicForm
                   parameters={selectedTemplateData.parameters}
@@ -222,7 +271,7 @@ Output ONLY valid JSON, NO additional text.`;
           {currentStep >= 2 && generatedCode && (
             <>
               <div className={styles.panelSection}>
-                <TemplatePreview 
+                <TemplatePreview
                   template={selectedTemplateData!}
                   code={generatedCode}
                 />
