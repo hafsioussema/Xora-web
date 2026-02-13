@@ -66,7 +66,7 @@ export default function Web3LoginButton() {
         <button
           onClick={handleConnect}
           disabled={isWeb3Loading}
-          className="w-full h-14 relative overflow-hidden bg-gradient-to-r from-blue-600 to-purple-600 hover:shadow-[0_0_25px_rgba(59,130,246,0.4)] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2 group"
+          className="w-full h-14 border border-white/10 hover:bg-white/5 hover:border-white/20 rounded-xl text-white flex items-center justify-center gap-2 transition-all hover:shadow-[0_0_15px_rgba(168,85,247,0.2)] disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isWeb3Loading ? (
             <>
@@ -75,14 +75,10 @@ export default function Web3LoginButton() {
             </>
           ) : (
             <>
-              <Wallet className="w-5 h-5" />
+              <Wallet className="w-5 h-5 text-slate-400" />
               <span>Connect Wallet</span>
             </>
           )}
-          <span className="shimmer absolute inset-0" style={{
-            background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent)',
-            animation: 'shimmer 3s ease-in-out infinite',
-          }} />
         </button>
       </div>
     );
