@@ -1,19 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
-import { workflowsApi } from '@/lib/api/workflows';
+import { workflowsApi, Template } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Bot, MessageSquare, Sparkles, ArrowRight,
-    Check, Loader2, Rocket
+    Check, Loader2, Rocket, FileJson, Layout
 } from 'lucide-react';
 import styles from '../workflows.module.css';
 
 /**
  * New Workflow Wizard — 3-step setup
- * Step 1: Bot name + platform selection
+ * Step 1: Bot name + platform + template selection
  * Step 2: AI behavior prompt
  * Step 3: Connect credentials + review + launch
  */
@@ -24,12 +24,209 @@ export default function NewWorkflowPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const [formData, setFormData] = useState({
+    const [templates, setTemplates] = useState<Template[]>([]);
+    const [loadingTemplates, setLoadingTemplates] = useState(false);
+
+    const [formData, setFormData] = useState<{
+        name: string;
+        triggerType: string;
+        templateId: string;
+        prompt: string;
+        telegramToken: string;
+        metadata: Record<string, any>;
+    }>({
         name: '',
         triggerType: 'telegram',
+        templateId: '',
         prompt: '',
-        telegramToken: ''
+        telegramToken: '',
+        metadata: {}
     });
+
+    useEffect(() => {
+        if (token) {
+            setLoadingTemplates(true);
+            workflowsApi.getTemplates(token)
+                .then((data) => {
+                    // Check if templates exist, default to empty array if not
+                    const telegramTemplates = data.templates?.telegram || [];
+                    setTemplates(telegramTemplates);
+
+                    // Select first template by default if available and no template selected
+                    setFormData(prev => {
+                        if (telegramTemplates.length > 0 && !prev.templateId) {
+                            return { ...prev, templateId: telegramTemplates[0].id };
+                        }
+                        return prev;
+                    });
+                })
+                .catch(err => {
+                    console.error('Failed to load templates', err);
+                    setError('Failed to load templates. Please try refreshing the page.');
+                })
+                .finally(() => setLoadingTemplates(false));
+        }
+    }, [token]);
+
+    /* ─── Dynamic Field Helper ─── */
+    const renderConfigField = (field: any, value: any, onChange: (val: any) => void) => {
+        const handleOAuth = (type: string) => {
+            // Open n8n credential creation in new window
+            const n8nUrl = process.env.NEXT_PUBLIC_N8N_URL || 'http://localhost:5678';
+            // We use a general link to credentials because deep linking to creation might vary by version
+            // But we can try to be helpful:
+            window.open(`${n8nUrl}/dashboard/credentials/create?type=${type}`, '_blank', 'width=1000,height=800');
+        };
+
+        switch (field.type) {
+            case 'textarea':
+                return (
+                    <div key={field.key} className={styles.formGroup}>
+                        <label className={styles.label}>
+                            {field.label} {field.required && <span className={styles.required}>*</span>}
+                        </label>
+                        <textarea
+                            className={styles.textarea}
+                            rows={field.rows || 3}
+                            placeholder={field.placeholder}
+                            value={value || field.default || ''}
+                            onChange={(e) => onChange(e.target.value)}
+                        />
+                        {field.help && <p className={styles.formHint}>{field.help}</p>}
+                    </div>
+                );
+
+            case 'select':
+                return (
+                    <div key={field.key} className={styles.formGroup}>
+                        <label className={styles.label}>
+                            {field.label} {field.required && <span className={styles.required}>*</span>}
+                        </label>
+                        <select
+                            className={styles.input} // Reusing input style for select
+                            value={value || field.default || ''}
+                            onChange={(e) => onChange(e.target.value)}
+                            style={{ appearance: 'auto', paddingRight: '1rem' }}
+                        >
+                            {field.options?.map((opt: string) => (
+                                <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                        </select>
+                    </div>
+                );
+
+            case 'googleSheet':
+            case 'googleCalendar':
+            case 'email': // Treat email as text but with email type
+            case 'text':
+                // Special handling for OAuth types in 'googleSheet' config type
+                if (field.requiresOAuth) {
+                    return (
+                        <div key={field.key} className={styles.formGroup}>
+                            <label className={styles.label}>{field.label}</label>
+                            <div className={styles.oauthRow}>
+                                <button
+                                    type="button"
+                                    className={styles.btnOAuth}
+                                    onClick={() => handleOAuth(field.oauthType)}
+                                >
+                                    <span className={styles.oauthIcon}>🔗</span>
+                                    Connect
+                                </button>
+                                <input
+                                    type="text"
+                                    className={styles.input}
+                                    placeholder={field.placeholder || "Paste ID here..."}
+                                    value={value || ''}
+                                    onChange={(e) => onChange(e.target.value)}
+                                    style={{ flex: 1 }}
+                                />
+                            </div>
+                            <p className={styles.formHint}>
+                                {field.help || 'Connect account in n8n, then paste the ID.'}
+                            </p>
+                        </div>
+                    );
+                }
+            // Fallthrough for normal text/email inputs
+            case 'number':
+                return (
+                    <div key={field.key} className={styles.formGroup}>
+                        <label className={styles.label}>
+                            {field.label} {field.required && <span className={styles.required}>*</span>}
+                        </label>
+                        <input
+                            type={field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'}
+                            className={styles.input}
+                            min={field.min}
+                            max={field.max}
+                            placeholder={field.placeholder}
+                            value={value || field.default || ''}
+                            onChange={(e) => onChange(field.type === 'number' ? Number(e.target.value) : e.target.value)}
+                        />
+                        {field.help && <p className={styles.formHint}>{field.help}</p>}
+                    </div>
+                );
+
+            case 'commandList':
+                const items = Array.isArray(value) ? value : (field.default || []);
+                const addItem = () => onChange([...items, { command: '', description: '', response: '' }]);
+                const updateItem = (idx: number, key: string, val: string) => {
+                    const newItems = [...items];
+                    newItems[idx] = { ...newItems[idx], [key]: val };
+                    onChange(newItems);
+                };
+                const removeItem = (idx: number) => {
+                    onChange(items.filter((_: any, i: number) => i !== idx));
+                };
+
+                return (
+                    <div key={field.key} className={styles.formGroup}>
+                        <label className={styles.label}>{field.label}</label>
+                        <div className={styles.commandList}>
+                            {items.map((item: any, idx: number) => (
+                                <div key={idx} className={styles.commandCard}>
+                                    <div className={styles.commandHeader}>
+                                        <span className={styles.commandIndex}>#{idx + 1}</span>
+                                        <button type="button" onClick={() => removeItem(idx)} className={styles.btnRemove}>×</button>
+                                    </div>
+                                    <div className={styles.grid2}>
+                                        <input
+                                            className={styles.input}
+                                            placeholder="/command"
+                                            value={item.command}
+                                            onChange={(e) => updateItem(idx, 'command', e.target.value)}
+                                        />
+                                        <input
+                                            className={styles.input}
+                                            placeholder="Description"
+                                            value={item.description}
+                                            onChange={(e) => updateItem(idx, 'description', e.target.value)}
+                                        />
+                                    </div>
+                                    <textarea
+                                        className={styles.textarea}
+                                        rows={2}
+                                        placeholder="Response message..."
+                                        value={item.response}
+                                        onChange={(e) => updateItem(idx, 'response', e.target.value)}
+                                        style={{ marginTop: '8px' }}
+                                    />
+                                </div>
+                            ))}
+                            <button type="button" className={styles.btnAddCommand} onClick={addItem}>
+                                + Add Command
+                            </button>
+                        </div>
+                    </div>
+                );
+
+            default:
+                return null;
+        }
+    };
+
+
 
     /**
      * Submit the workflow creation request
@@ -45,10 +242,12 @@ export default function NewWorkflowPage() {
             await workflowsApi.createWorkflow({
                 name: formData.name,
                 triggerType: formData.triggerType as 'telegram',
+                templateId: formData.templateId,
                 prompt: formData.prompt,
                 metadata: {
+                    ...formData.metadata, // Spread dynamic metadata
                     telegramBotToken: formData.telegramToken,
-                    prompt: formData.prompt
+                    prompt: formData.prompt // Include prompt if it exists (for generic templates)
                 }
             }, token);
             router.push('/dashboard/workflows');
@@ -61,6 +260,8 @@ export default function NewWorkflowPage() {
     };
 
     const stepLabels = ['Setup', 'Configure', 'Deploy'];
+
+    const selectedTemplate = templates.find(t => t.id === formData.templateId);
 
     return (
         <div className={styles.shell}>
@@ -117,7 +318,7 @@ export default function NewWorkflowPage() {
                                         </div>
                                         <h2 className={styles.wizardTitle}>Bot Configuration</h2>
                                         <p className={styles.wizardSubtitle}>
-                                            Name your intelligent agent and select its primary workspace.
+                                            Name your intelligent agent, choose a platform, and select a template.
                                         </p>
                                     </div>
 
@@ -167,12 +368,49 @@ export default function NewWorkflowPage() {
                                         </div>
                                     </div>
 
+                                    {/* ─── Template Selection ─── */}
+                                    <div className={styles.formGroup}>
+                                        <label className={styles.formLabel}>Select Template</label>
+
+                                        {loadingTemplates ? (
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#666' }}>
+                                                <Loader2 size={16} className={styles.spinner} /> Loading templates...
+                                            </div>
+                                        ) : (
+                                            <div className={styles.templateGrid}>
+                                                {templates.map((tpl) => (
+                                                    <div
+                                                        key={tpl.id}
+                                                        className={`${styles.templateCard} ${formData.templateId === tpl.file.replace('.json', '') ? styles.templateSelected : ''} ${formData.templateId === tpl.id ? styles.templateSelected : ''}`}
+                                                        onClick={() => setFormData({ ...formData, templateId: tpl.id })}
+                                                        style={{
+                                                            padding: '12px',
+                                                            border: '1px solid var(--border)',
+                                                            borderRadius: '8px',
+                                                            background: formData.templateId === tpl.id ? 'var(--bg-subtle-active)' : 'var(--bg-subtle)',
+                                                            borderColor: formData.templateId === tpl.id ? 'var(--neon-cyan)' : 'var(--border)',
+                                                            cursor: 'pointer',
+                                                            transition: 'all 0.2s'
+                                                        }}
+                                                    >
+                                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                                            <span style={{ fontSize: '1.2rem' }}>{tpl.icon}</span>
+                                                            {formData.templateId === tpl.id && <Check size={16} color="var(--neon-cyan)" />}
+                                                        </div>
+                                                        <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{tpl.name}</div>
+                                                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{tpl.description}</div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
                                     <button
-                                        disabled={!formData.name.trim()}
+                                        disabled={!formData.name.trim() || !formData.templateId}
                                         onClick={() => setStep(2)}
                                         className={`${styles.btnNext} ${styles.btnFull}`}
                                     >
-                                        CONTINUE TO TRAINING
+                                        CONTINUE TO CONFIGURATION
                                         <ArrowRight size={16} />
                                     </button>
                                 </>
@@ -185,20 +423,38 @@ export default function NewWorkflowPage() {
                                         <div className={`${styles.wizardIcon} ${styles.wizardIconPurple}`}>
                                             <Sparkles size={28} />
                                         </div>
-                                        <h2 className={styles.wizardTitle}>AI Behavior</h2>
+                                        <h2 className={styles.wizardTitle}>Configuration</h2>
                                         <p className={styles.wizardSubtitle}>
-                                            Describe how your agent should respond, its personality, and knowledge base.
+                                            Configure the specific settings for your selected template.
                                         </p>
                                     </div>
 
-                                    <div className={styles.formGroup}>
-                                        <label className={styles.formLabel}>System Prompt</label>
-                                        <textarea
-                                            value={formData.prompt}
-                                            onChange={(e) => setFormData({ ...formData, prompt: e.target.value })}
-                                            className={styles.formTextarea}
-                                            placeholder="e.g., Act as a knowledgeable support agent for a crypto exchange. Answer questions about fees, listing process, and security best practices. If unsure, escalate to a human representative."
-                                        />
+                                    <div className={styles.formGrid}>
+                                        {/* Dynamic Fields */}
+                                        {selectedTemplate?.configFields?.map(field => (
+                                            renderConfigField(
+                                                field,
+                                                formData.metadata?.[field.key],
+                                                (val) => setFormData(prev => ({
+                                                    ...prev,
+                                                    metadata: { ...prev.metadata, [field.key]: val }
+                                                }))
+                                            )
+                                        ))}
+
+                                        {/* Fallback for templates without explicit config (e.g. intelligent) */}
+                                        {(!selectedTemplate?.configFields || selectedTemplate.configFields.length === 0) && (
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>System Prompt</label>
+                                                <textarea
+                                                    className={styles.formTextarea}
+                                                    rows={6}
+                                                    placeholder="You are a helpful assistant..."
+                                                    value={formData.prompt}
+                                                    onChange={(e) => setFormData({ ...formData, prompt: e.target.value })}
+                                                />
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className={styles.wizardActions}>
@@ -206,11 +462,11 @@ export default function NewWorkflowPage() {
                                             Back
                                         </button>
                                         <button
-                                            disabled={!formData.prompt.trim()}
                                             onClick={() => setStep(3)}
                                             className={styles.btnNext}
+                                            disabled={!formData.templateId} // TODO: Add better validation
                                         >
-                                            Continue
+                                            Next Step
                                             <ArrowRight size={16} />
                                         </button>
                                     </div>
@@ -264,10 +520,16 @@ export default function NewWorkflowPage() {
                                             <span className={styles.reviewValue}>{formData.triggerType}</span>
                                         </div>
                                         <div className={styles.reviewRow}>
-                                            <span className={styles.reviewLabel}>Prompt</span>
+                                            <span className={styles.reviewLabel}>Template</span>
                                             <span className={styles.reviewValue}>
-                                                {formData.prompt.length > 100
-                                                    ? `${formData.prompt.substring(0, 100)}…`
+                                                {templates.find(t => t.id === formData.templateId)?.name || formData.templateId}
+                                            </span>
+                                        </div>
+                                        <div className={styles.reviewRow}>
+                                            <span className={styles.reviewLabel}>Prompt/Config</span>
+                                            <span className={styles.reviewValue}>
+                                                {formData.prompt.length > 50
+                                                    ? `${formData.prompt.substring(0, 50)}…`
                                                     : formData.prompt}
                                             </span>
                                         </div>
