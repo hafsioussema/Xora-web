@@ -11,10 +11,18 @@ const PUBLIC_ROUTES = ['/', '/auth/login', '/auth/register'];
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const pathname = usePathname();
-    const { isAuthenticated, _hasHydrated } = useAuthStore();
+    const { isAuthenticated, _hasHydrated, initializeAuth } = useAuthStore();
 
     const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
+    // Verify session with backend on app initialization
+    useEffect(() => {
+        if (_hasHydrated && isAuthenticated) {
+            initializeAuth();
+        }
+    }, [_hasHydrated, isAuthenticated, initializeAuth]);
+
+    // Redirect if not authenticated and on protected route
     useEffect(() => {
         if (_hasHydrated && !isAuthenticated && !isPublicRoute) {
             router.replace('/auth/login');
