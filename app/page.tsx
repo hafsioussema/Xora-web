@@ -35,7 +35,7 @@ const solutionCategories = [
     items: [
       { icon: <PenTool size={20} />, label: 'Smart-Contracts Generator', href: '/smart-contract' },
       { icon: <TrendingUp size={20} />, label: 'AI Trading Assistant' },
-      { icon: <Palette size={20} />, label: 'AI NFT Generator' },
+      { icon: <Palette size={20} />, label: 'AI NFT Generator', href: '/nft-generator' },
       { icon: <Newspaper size={20} />, label: 'AI Generated News' },
       { icon: <MessageSquare size={20} />, label: 'Web3 AI Chatbot' },
       { icon: <ShieldCheck size={20} />, label: 'Smart-Contracts Auditor' },
@@ -403,11 +403,13 @@ export default function Home() {
               >
                 <TrendingUp size={16} /> Trading Bot
               </motion.div>
-              <motion.div className={styles.solutionBadge} style={{ bottom: '5%', left: '10px' }}
-                animate={{ y: [0, 8, 0] }} transition={{ duration: 3.2, repeat: Infinity, delay: 1.5 }}
-              >
-                <Palette size={16} /> NFT Generator
-              </motion.div>
+              <Link href="/nft-generator">
+                <motion.div className={styles.solutionBadge} style={{ bottom: '5%', left: '10px' }}
+                  animate={{ y: [0, 8, 0] }} transition={{ duration: 3.2, repeat: Infinity, delay: 1.5 }}
+                >
+                  <Palette size={16} /> NFT Generator
+                </motion.div>
+              </Link>
             </motion.div>
           </div>
 
@@ -461,7 +463,7 @@ export default function Home() {
                     {cat.items.map((item) => (
                       <motion.a
                         key={item.label}
-                        href="#"
+                        href={item.href || "#"}
                         className={styles.solItem}
                         whileHover={{ x: 6, transition: { duration: 0.2 } }}
                       >
