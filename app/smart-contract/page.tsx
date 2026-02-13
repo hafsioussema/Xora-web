@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Home } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,9 +17,13 @@ import ContractExplainer from '@/components/contract/generate/ContractExplainer'
 import RolesManager from '@/components/contract/generate/RolesManager';
 import SimulationPanel from '@/components/contract/generate/SimulationPanel';
 import OptimizerPanel from '@/components/contract/generate/OptimizerPanel';
+import TemplatePreview from '@/components/contract/template/TemplatePreview';
+import DynamicForm from '@/components/contract/template/DynamicForm';
 import AnalysisResult from './components/AnalysisResult';
 import { analyzeIntent } from '@/lib/api/analysis';
+import { selectTemplate, getTemplateById, fillTemplate } from '@/lib/api/templates';
 import { AnalysisResponse } from '@/types/analysis';
+import { SmartContractTemplate, TemplateSelectionResult } from '@/lib/api/templates';
 import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
@@ -29,6 +33,11 @@ export default function SmartContractPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [analysisData, setAnalysisData] = useState<AnalysisResponse | null>(null);
   const [originalPrompt, setOriginalPrompt] = useState('');
+  
+  // Phase 2: Template Selection
+  const [selectedTemplateData, setSelectedTemplateData] = useState<SmartContractTemplate | null>(null);
+  const [templateSelectionResult, setTemplateSelectionResult] = useState<TemplateSelectionResult | null>(null);
+  const [generatedCode, setGeneratedCode] = useState<string | null>(null);
 
   const handleAnalyze = async (prompt: string) => {
     setIsProcessing(true);
@@ -39,7 +48,24 @@ export default function SmartContractPage() {
     try {
       const result = await analyzeIntent(prompt);
       setAnalysisData(result);
-      toast.success('Analysis complete!');
+      
+      // Automatically select template based on analysis (Phase 2)
+      try {
+        const templateSelection = await selectTemplate(result);
+        setTemplateSelectionResult(templateSelection);
+        
+        // Fetch full template data
+        const template = await getTemplateById(templateSelection.templateId);
+        setSelectedTemplateData(template);
+        
+        toast.success('Analysis complete! Template selected automatically.');
+      } catch (templateError) {
+        console.warn('Template selection failed, moving to template selection step anyway', templateError);
+        toast.info('Analysis complete! Please select a template.');
+      }
+      
+      // Move to template selection step
+      setCurrentStep(2); // Phase 2 - Template Selection
     } catch (error) {
       console.error('Analysis failed:', error);
       toast.error('Failed to analyze request. Check API Key.');
@@ -97,6 +123,38 @@ Output ONLY valid JSON, NO additional text.`;
     setCurrentStep(2); // Move to Generation
   };
 
+  const handleDynamicFormSubmit = async (parameters: Record<string, any>) => {
+    if (!selectedTemplateData) {
+      toast.error('No template selected');
+      return;
+    }
+
+    setIsProcessing(true);
+    
+    try {
+      const result = await fillTemplate(selectedTemplateData.id, parameters);
+      setGeneratedCode(result.filledCode);
+      setCurrentStep(2); // Move to Generation/Code Review
+      toast.success('Contract generated successfully!');
+    } catch (error) {
+      console.error('Contract generation failed:', error);
+      toast.error('Failed to generate contract');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleTemplateChange = async (templateId: string) => {
+    try {
+      const template = await getTemplateById(templateId);
+      setSelectedTemplateData(template);
+      toast.success(`Template switched to ${template.name}`);
+    } catch (error) {
+      console.error('Failed to load template:', error);
+      toast.error('Failed to load template');
+    }
+  };
+
   return (
     <div className={styles.dashboard}>
       {/* Top Bar - Home & Pipeline Stepper */}
@@ -140,16 +198,44 @@ Output ONLY valid JSON, NO additional text.`;
             />
           </div>
 
-          {currentStep >= 2 && (
+          {/* Phase 2: Template Selection & Dynamic Form */}
+          {currentStep >= 2 && selectedTemplateData && !generatedCode && (
             <>
               <div className={styles.panelSection}>
-                <CodeEditor />
+                <TemplatePreview 
+                  template={selectedTemplateData}
+                />
+              </div>
+              
+              <div className={styles.panelSection}>
+                <DynamicForm
+                  parameters={selectedTemplateData.parameters}
+                  onSubmit={handleDynamicFormSubmit}
+                  isLoading={isProcessing}
+                  foundParameters={templateSelectionResult?.foundParameters}
+                />
+              </div>
+            </>
+          )}
+
+          {/* Phase 3+: Code Display */}
+          {currentStep >= 2 && generatedCode && (
+            <>
+              <div className={styles.panelSection}>
+                <TemplatePreview 
+                  template={selectedTemplateData!}
+                  code={generatedCode}
+                />
+              </div>
+              <div className={styles.panelSection}>
+                <CodeEditor code={generatedCode} />
               </div>
               <div className={styles.panelSection}>
                 <OptimizerPanel />
               </div>
             </>
           )}
+
           <div className={styles.panelSection}>
             {/* Show Orchestrator when processing */}
             <AgentOrchestrator isActive={isProcessing} />

@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import styles from './CodeEditor.module.css';
 import { Copy, Download, Check, FileCode2, PenTool, Zap } from 'lucide-react';
 
-const initialCode = `// 🤖 AI-Generated Smart Contract
+const DEFAULT_CODE = `// 🤖 AI-Generated Smart Contract
 pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
@@ -50,17 +50,22 @@ contract PromptToken is ERC20, ERC20Burnable, Ownable {
     }
 }`;
 
-export default function CodeEditor() {
+interface CodeEditorProps {
+    code?: string | null;
+}
+
+export default function CodeEditor({ code }: CodeEditorProps) {
+    const displayCode = code || DEFAULT_CODE;
     const [copied, setCopied] = useState(false);
     const [activeTab, setActiveTab] = useState<'code' | 'visual' | 'optimized'>('code');
 
     const handleCopy = () => {
-        navigator.clipboard.writeText(initialCode);
+        navigator.clipboard.writeText(displayCode);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const lines = initialCode.split('\n');
+    const lines = displayCode.split('\n');
 
     const highlightLine = (line: string) => {
         // Basic syntax highlighting
