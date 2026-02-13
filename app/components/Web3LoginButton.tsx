@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Wallet, Loader2, AlertCircle } from 'lucide-react';
+import { Wallet, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
@@ -62,32 +62,39 @@ export default function Web3LoginButton() {
   // État: wallet non connecté
   if (!isConnected) {
     return (
-      <button
-        onClick={handleConnect}
-        disabled={isWeb3Loading}
-        className="w-full py-3 border border-white/10 hover:bg-white/5 hover:border-white/20 rounded-xl text-white flex items-center justify-center gap-2 transition-all hover:shadow-[0_0_15px_rgba(168,85,247,0.2)] disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        {isWeb3Loading ? (
-          <>
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span>Connecting...</span>
-          </>
-        ) : (
-          <>
-            <Wallet className="w-5 h-5 text-slate-400" />
-            <span>Connect Wallet</span>
-          </>
-        )}
-      </button>
+      <div className="flex flex-col gap-4">
+        <button
+          onClick={handleConnect}
+          disabled={isWeb3Loading}
+          className="w-full h-14 relative overflow-hidden bg-gradient-to-r from-blue-600 to-purple-600 hover:shadow-[0_0_25px_rgba(59,130,246,0.4)] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2 group"
+        >
+          {isWeb3Loading ? (
+            <>
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span>Connecting...</span>
+            </>
+          ) : (
+            <>
+              <Wallet className="w-5 h-5" />
+              <span>Connect Wallet</span>
+            </>
+          )}
+          <span className="shimmer absolute inset-0" style={{
+            background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent)',
+            animation: 'shimmer 3s ease-in-out infinite',
+          }} />
+        </button>
+      </div>
     );
   }
 
   // État: wallet connecté, prêt à signer
   return (
-    <div className="space-y-3">
-      <div className="px-4 py-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-2">
-        <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-        <span className="text-xs text-emerald-400">
+    <div className="flex flex-col gap-4">
+      {/* Status Indicator - Badge Non-interactif */}
+      <div className="inline-flex items-center gap-2 px-3 py-2 bg-emerald-400/5 rounded-lg w-fit cursor-default">
+        <CheckCircle className="w-4 h-4 text-emerald-400" />
+        <span className="text-xs font-medium text-emerald-300">
           Wallet connected
         </span>
       </div>
@@ -122,10 +129,10 @@ export default function Web3LoginButton() {
         </div>
       )}
 
-      {/* Bouton de déconnexion */}
+      {/* Bouton Switch Wallet */}
       <button
         onClick={handleConnect}
-        className="w-full py-2 text-xs text-slate-400 hover:text-slate-300 border border-slate-600/50 hover:border-slate-400/50 rounded-lg transition-colors"
+        className="w-full h-14 flex items-center justify-center text-sm text-slate-400 hover:text-slate-300 border border-slate-600/50 hover:border-slate-400/50 rounded-xl transition-colors"
       >
         Switch Wallet
       </button>
