@@ -49,13 +49,11 @@ export interface CodeGenerationResponse {
 export async function generateSmartContract(
   prompt: string,
   maxIterations: number = 3,
-  mode: 'ai' | 'template' = 'ai',
 ): Promise<CodeGenerationResponse> {
   try {
     const response = await axios.post(`${API_URL}/api/integration/analyze-and-generate`, {
       prompt,
       maxIterations,
-      mode,
     });
 
     if (!response.data.success) {

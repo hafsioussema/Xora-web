@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import styles from './SmartContractGenerator.module.css';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const STREAM_TOKEN_DELAY_MS = 25;
 
 interface GenerationProgress {
   step: 'idle' | 'analyzing' | 'generating' | 'compiling' | 'success' | 'error';
@@ -16,6 +19,159 @@ export const SmartContractGenerator: React.FC = () => {
   });
   const [response, setResponse] = useState<any>(null);
   const [showCode, setShowCode] = useState(false);
+  const [streamedCode, setStreamedCode] = useState('');
+  const [isStreaming, setIsStreaming] = useState(false);
+  const tokenQueueRef = useRef<string[]>([]);
+  const streamTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const streamingRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      if (streamTimerRef.current) {
+        clearInterval(streamTimerRef.current);
+      }
+    };
+  }, []);
+
+  const enqueueToken = (token: string) => {
+    tokenQueueRef.current.push(token);
+
+    if (!streamTimerRef.current) {
+      streamTimerRef.current = setInterval(() => {
+        const nextToken = tokenQueueRef.current.shift();
+        if (nextToken !== undefined) {
+          setStreamedCode((prev) => prev + nextToken);
+          return;
+        }
+
+        if (!streamingRef.current) {
+          clearInterval(streamTimerRef.current as ReturnType<typeof setInterval>);
+          streamTimerRef.current = null;
+        }
+      }, STREAM_TOKEN_DELAY_MS);
+    }
+  };
+
+  const resetStreamingState = () => {
+    tokenQueueRef.current = [];
+    streamingRef.current = false;
+    setIsStreaming(false);
+    if (streamTimerRef.current) {
+      clearInterval(streamTimerRef.current);
+      streamTimerRef.current = null;
+    }
+  };
+
+  const cancelStreaming = (reason: string) => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    streamingRef.current = false;
+    setIsStreaming(false);
+    setProgress({ step: 'error', message: reason });
+  };
+
+  const updateProgressFromEvent = (eventData: any) => {
+    let step: GenerationProgress['step'] = 'generating';
+
+    switch (eventData.step) {
+      case 'analysis':
+        step = 'analyzing';
+        break;
+      case 'compilation':
+        step = 'compiling';
+        break;
+      case 'error':
+        step = 'error';
+        break;
+      case 'codegen':
+      case 'iteration':
+      case 'code_stream':
+      default:
+        step = 'generating';
+        break;
+    }
+
+    setProgress({
+      step,
+      message: eventData.message || 'Generating...',
+      iteration: eventData.iteration,
+      totalIterations: eventData.totalIterations,
+    });
+  };
+
+  const handleSseEvent = (rawEvent: string) => {
+    const lines = rawEvent.split('\n');
+    let eventName = 'message';
+    const dataLines: string[] = [];
+
+    lines.forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith(':')) {
+        return;
+      }
+      if (trimmed.startsWith('event:')) {
+        eventName = trimmed.slice('event:'.length).trim();
+        return;
+      }
+      if (trimmed.startsWith('data:')) {
+        dataLines.push(trimmed.slice('data:'.length).trim());
+      }
+    });
+
+    const dataText = dataLines.join('\n');
+    let payload: any = dataText;
+    try {
+      payload = JSON.parse(dataText);
+    } catch {
+      // Keep raw payload for non-JSON data
+    }
+
+    if (eventName === 'progress') {
+      updateProgressFromEvent(payload);
+      return;
+    }
+
+    if (eventName === 'code') {
+      if (payload?.token) {
+        enqueueToken(payload.token);
+      }
+      return;
+    }
+
+    if (eventName === 'done') {
+      const finalResponse = payload?.response;
+      if (finalResponse) {
+        setResponse(finalResponse);
+        setProgress({
+          step: finalResponse.success ? 'success' : 'error',
+          message: finalResponse.success
+            ? `✅ Contract generated successfully in ${finalResponse.codeGeneration?.totalIterations} iteration(s)`
+            : `❌ Generation failed after ${finalResponse.codeGeneration?.totalIterations} iterations`,
+          totalIterations: finalResponse.codeGeneration?.totalIterations,
+        });
+      }
+      streamingRef.current = false;
+      setIsStreaming(false);
+      abortRef.current = null;
+      return;
+    }
+
+    if (eventName === 'error') {
+      setProgress({
+        step: 'error',
+        message: payload?.message || 'Streaming error',
+      });
+      streamingRef.current = false;
+      setIsStreaming(false);
+      abortRef.current = null;
+    }
+  };
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
@@ -24,48 +180,92 @@ export const SmartContractGenerator: React.FC = () => {
     }
 
     try {
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+
+      resetStreamingState();
+      setResponse(null);
+      setStreamedCode('');
+      setShowCode(true);
+      setIsStreaming(true);
+      streamingRef.current = true;
       setProgress({ step: 'analyzing', message: 'Analyzing your requirements...' });
 
-      const res = await fetch('http://localhost:3000/api/integration/analyze-and-generate', {
+      abortRef.current = new AbortController();
+
+      const res = await fetch(`${API_URL}/api/integration/analyze-and-generate/stream`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt,
           maxIterations: 3,
         }),
+        signal: abortRef.current.signal,
       });
 
-      const data = await res.json();
-      setResponse(data);
+      if (!res.ok || !res.body) {
+        throw new Error('Streaming response unavailable');
+      }
 
-      if (data.success) {
-        setProgress({
-          step: 'success',
-          message: `✅ Contract generated successfully in ${data.codeGeneration.totalIterations} iteration(s)`,
-          totalIterations: data.codeGeneration.totalIterations,
-        });
-      } else {
-        setProgress({
-          step: 'error',
-          message: `❌ Generation failed after ${data.codeGeneration.totalIterations} iterations`,
-        });
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) {
+          break;
+        }
+
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split('\n\n');
+        buffer = parts.pop() || '';
+
+        parts.forEach(handleSseEvent);
+      }
+
+      if (buffer.trim().length > 0) {
+        handleSseEvent(buffer);
       }
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        cancelStreaming('Generation canceled');
+        resetStreamingState();
+        abortRef.current = null;
+        return;
+      }
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       setProgress({ step: 'error', message: `Error: ${errorMessage}` });
+      resetStreamingState();
+      abortRef.current = null;
     }
   };
 
+  const handleCancel = () => {
+    cancelStreaming('Generation canceled');
+    resetStreamingState();
+  };
+
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(response?.codeGeneration?.code);
+    const codeToCopy = response?.codeGeneration?.code || streamedCode;
+    if (!codeToCopy) {
+      return;
+    }
+    navigator.clipboard.writeText(codeToCopy);
     alert('Code copied to clipboard!');
   };
 
   const handleDownload = () => {
+    const codeToDownload = response?.codeGeneration?.code || streamedCode;
+    if (!codeToDownload) {
+      return;
+    }
+    const contractName = response?.codeGeneration?.blueprint?.contractName || 'GeneratedContract';
     const element = document.createElement('a');
-    const file = new Blob([response?.codeGeneration?.code], { type: 'text/plain' });
+    const file = new Blob([codeToDownload], { type: 'text/plain' });
     element.href = URL.createObjectURL(file);
-    element.download = `${response?.codeGeneration?.blueprint?.contractName}.sol`;
+    element.download = `${contractName}.sol`;
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
@@ -84,13 +284,21 @@ export const SmartContractGenerator: React.FC = () => {
           placeholder="Describe your smart contract... e.g., 'Create an ERC20 token with mint and burn functions'"
           rows={4}
         />
-        <button
-          className={styles.button}
-          onClick={handleGenerate}
-          disabled={progress.step !== 'idle' && progress.step !== 'success' && progress.step !== 'error'}
-        >
-          {progress.step === 'idle' ? 'Generate Contract' : 'Generating...'}
-        </button>
+        <div className={styles.actionsRow}>
+          <button
+            className={styles.button}
+            onClick={handleGenerate}
+            disabled={isStreaming || (progress.step !== 'idle' && progress.step !== 'success' && progress.step !== 'error')}
+          >
+            {progress.step === 'idle' ? 'Generate Contract' : 'Generating...'}
+          </button>
+          {isStreaming && (
+            <button className={styles.secondaryButton} onClick={handleCancel}>
+              Cancel
+            </button>
+          )}
+          <span className={styles.helperText}>Streaming words in real time</span>
+        </div>
       </div>
 
       {/* Progress Section */}
@@ -100,22 +308,32 @@ export const SmartContractGenerator: React.FC = () => {
           {progress.iteration && progress.totalIterations && (
             <p>Iteration: {progress.iteration}/{progress.totalIterations}</p>
           )}
+          {isStreaming && (
+            <div className={styles.statusRow}>
+              <span className={styles.streamingDot} />
+              <span className={styles.statusText}>Live streaming</span>
+            </div>
+          )}
         </div>
       )}
 
       {/* Response Section */}
-      {response && (
+      {(response || streamedCode) && (
         <div className={styles.responseSection}>
-          <h2>Generated Contract: {response.codeGeneration?.blueprint?.contractName}</h2>
+          {response && (
+            <>
+              <h2>Generated Contract: {response.codeGeneration?.blueprint?.contractName}</h2>
 
-          {/* Blueprint Details */}
-          <div className={styles.blueprintMeta}>
-            <p><strong>Description:</strong> {response.codeGeneration?.blueprint?.description}</p>
-            <p><strong>Confidence:</strong> {response.codeGeneration?.blueprint?.confidence}%</p>
-            <p><strong>Inheritance:</strong> {response.codeGeneration?.blueprint?.inheritance?.join(', ') || 'None'}</p>
-            <p><strong>Functions:</strong> {response.codeGeneration?.blueprint?.functions?.length || 0}</p>
-            <p><strong>Events:</strong> {response.codeGeneration?.blueprint?.events?.length || 0}</p>
-          </div>
+              {/* Blueprint Details */}
+              <div className={styles.blueprintMeta}>
+                <p><strong>Description:</strong> {response.codeGeneration?.blueprint?.description}</p>
+                <p><strong>Confidence:</strong> {response.codeGeneration?.blueprint?.confidence}%</p>
+                <p><strong>Inheritance:</strong> {response.codeGeneration?.blueprint?.inheritance?.join(', ') || 'None'}</p>
+                <p><strong>Functions:</strong> {response.codeGeneration?.blueprint?.functions?.length || 0}</p>
+                <p><strong>Events:</strong> {response.codeGeneration?.blueprint?.events?.length || 0}</p>
+              </div>
+            </>
+          )}
 
           {/* Code Preview */}
           <div className={styles.codeSection}>
@@ -127,7 +345,7 @@ export const SmartContractGenerator: React.FC = () => {
             </div>
             {showCode && (
               <pre className={styles.code}>
-                {response.codeGeneration?.code}
+                {streamedCode || response?.codeGeneration?.code}
               </pre>
             )}
             <div className={styles.codeActions}>
@@ -136,30 +354,34 @@ export const SmartContractGenerator: React.FC = () => {
             </div>
           </div>
 
-          {/* Iterations */}
-          <div className={styles.iterations}>
-            <h3>Generation Iterations ({response.codeGeneration?.totalIterations})</h3>
-            {response.codeGeneration?.iterations?.map((iteration: any, idx: number) => (
-              <div key={idx} className={`${styles.iteration} ${iteration.compilation.success ? styles.success : styles.error}`}>
-                <p><strong>Iteration {iteration.iteration}:</strong></p>
-                <p>Status: {iteration.compilation.success ? '✅ Success' : '❌ Error'}</p>
-                {iteration.errors && iteration.errors.length > 0 && (
-                  <p>Errors: {iteration.errors.map((e: any) => e.message).join(', ')}</p>
-                )}
+          {response && (
+            <>
+              {/* Iterations */}
+              <div className={styles.iterations}>
+                <h3>Generation Iterations ({response.codeGeneration?.totalIterations})</h3>
+                {response.codeGeneration?.iterations?.map((iteration: any, idx: number) => (
+                  <div key={idx} className={`${styles.iteration} ${iteration.compilation.success ? styles.success : styles.error}`}>
+                    <p><strong>Iteration {iteration.iteration}:</strong></p>
+                    <p>Status: {iteration.compilation.success ? '✅ Success' : '❌ Error'}</p>
+                    {iteration.errors && iteration.errors.length > 0 && (
+                      <p>Errors: {iteration.errors.map((e: any) => e.message).join(', ')}</p>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          {/* Compilation Details */}
-          {response.codeGeneration?.compilation && (
-            <div className={styles.compilation}>
-              <h3>Compilation Details</h3>
-              <p><strong>Status:</strong> {response.codeGeneration.compilation.success ? '✅ Valid' : '❌ Failed'}</p>
-              <p><strong>Compile Time:</strong> {response.codeGeneration.compilation.compileTime}ms</p>
-              {response.codeGeneration.compilation.abi && (
-                <p><strong>ABI Available:</strong> Yes ({response.codeGeneration.compilation.abi.length} chars)</p>
+              {/* Compilation Details */}
+              {response.codeGeneration?.compilation && (
+                <div className={styles.compilation}>
+                  <h3>Compilation Details</h3>
+                  <p><strong>Status:</strong> {response.codeGeneration.compilation.success ? '✅ Valid' : '❌ Failed'}</p>
+                  <p><strong>Compile Time:</strong> {response.codeGeneration.compilation.compileTime}ms</p>
+                  {response.codeGeneration.compilation.abi && (
+                    <p><strong>ABI Available:</strong> Yes ({response.codeGeneration.compilation.abi.length} chars)</p>
+                  )}
+                </div>
               )}
-            </div>
+            </>
           )}
         </div>
       )}

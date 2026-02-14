@@ -119,6 +119,12 @@
     color: var(--neon-cyan);
 }
 
+.templateError {
+    margin-top: 10px;
+    font-size: 0.72rem;
+    color: var(--neon-orange);
+}
+
 /* ─── Responsive ─── */
 @media (max-width: 1200px) {
     .layout {

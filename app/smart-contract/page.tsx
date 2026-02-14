@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Home } from 'lucide-react';
 import { toast } from 'sonner';
@@ -20,20 +20,20 @@ import SimulationPanel from '@/components/contract/generate/SimulationPanel';
 import OptimizerPanel from '@/components/contract/generate/OptimizerPanel';
 import TemplatePreview from '@/components/contract/template/TemplatePreview';
 import DynamicForm from '@/components/contract/template/DynamicForm';
+import AdvancedCustomizer from '@/components/contract/template/AdvancedCustomizer';
 import AnalysisResult from './components/AnalysisResult';
 import { generateSmartContract } from '@/lib/api/integration';
 import { analyzeIntent } from '@/lib/api/analysis';
-import { selectTemplate, getTemplateById, fillTemplate } from '@/lib/api/templates';
+import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, getTemplates } from '@/lib/api/templates';
 import { AnalysisResponse } from '@/types/analysis';
-import { SmartContractTemplate, TemplateSelectionResult } from '@/lib/api/templates';
+import { SmartContractTemplate, TemplateSelectionResult, AdvancedFillOptions } from '@/lib/api/templates';
 import { CodeGenerationResponse } from '@/lib/api/integration';
 import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
   const [currentStep, setCurrentStep] = useState(0);
-  const [selectedTemplate, setSelectedTemplate] = useState('ERC20 + Burnable + Ownable');
+  const [selectedTemplate, setSelectedTemplate] = useState('');
   const [selectedModel, setSelectedModel] = useState('gpt-4o');
-  const [generationMode, setGenerationMode] = useState<'ai' | 'template'>('ai');
   const [isProcessing, setIsProcessing] = useState(false);
   const [analysisData, setAnalysisData] = useState<AnalysisResponse | null>(null);
   const [originalPrompt, setOriginalPrompt] = useState('');
@@ -44,8 +44,71 @@ export default function SmartContractPage() {
   const [templateSelectionResult, setTemplateSelectionResult] = useState<TemplateSelectionResult | null>(null);
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
 
+  const [templates, setTemplates] = useState<SmartContractTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [templatesError, setTemplatesError] = useState<string | null>(null);
+
+  // Advanced customization
+  const [enabledFeatures, setEnabledFeatures] = useState<string[]>([]);
+  const [advancedOptions, setAdvancedOptions] = useState<AdvancedFillOptions>({
+    license: 'MIT',
+    solcVersion: '^0.8.20',
+    optimizerRuns: 200,
+    natspec: true,
+  });
+  
   // Phase 3: AI Generation
   const [codeGeneration, setCodeGeneration] = useState<CodeGenerationResponse | null>(null);
+
+  const generationMode = useAIGeneration ? 'ai' : 'template';
+
+  const handleGenerationModeChange = (mode: 'ai' | 'template') => {
+    setUseAIGeneration(mode === 'ai');
+    setCurrentStep(0);
+    setAnalysisData(null);
+    setGeneratedCode(null);
+    setCodeGeneration(null);
+    setSelectedTemplateData(null);
+    setTemplateSelectionResult(null);
+    setTemplatesError(null);
+    setEnabledFeatures([]);
+  };
+
+  useEffect(() => {
+    if (useAIGeneration) {
+      return;
+    }
+
+    let cancelled = false;
+    setTemplatesLoading(true);
+    setTemplatesError(null);
+
+    getTemplates()
+      .then((data) => {
+        if (cancelled) {
+          return;
+        }
+        setTemplates(data);
+        if (!selectedTemplate && data.length > 0) {
+          setSelectedTemplate(data[0].id);
+        }
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+        setTemplatesError(error instanceof Error ? error.message : 'Failed to load templates');
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setTemplatesLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [useAIGeneration, selectedTemplate]);
 
   const handleAnalyze = async (prompt: string) => {
     setIsProcessing(true);
@@ -55,45 +118,57 @@ export default function SmartContractPage() {
 
     try {
       if (useAIGeneration) {
+        setSelectedTemplateData(null);
+        setTemplateSelectionResult(null);
         // Phase 3: AI-based code generation (Ollama/OpenAI)
-        toast.info(generationMode === 'template' ? '⚡ Matching best template...' : '🤖 Generating smart contract with AI...');
-        const result = await generateSmartContract(prompt, 3, generationMode);
+        toast.info('🤖 Generating smart contract with AI...');
+        const result = await generateSmartContract(prompt, 3);
         setCodeGeneration(result);
         setAnalysisData(result.analysis);
         setGeneratedCode(result.codeGeneration.code);
 
         if (result.success) {
+          // Build a synthetic template from the AI generation result
+          const blueprint = result.codeGeneration.blueprint;
+          const analysis = result.analysis;
+          const syntheticTemplate: SmartContractTemplate = {
+            id: `ai-generated-${Date.now()}`,
+            name: blueprint?.contractName || analysis.detectedType || 'AI Generated Contract',
+            category: (analysis.detectedType?.toLowerCase().includes('nft') ? 'nft' :
+                       analysis.detectedType?.toLowerCase().includes('dao') ? 'dao' :
+                       analysis.detectedType?.toLowerCase().includes('defi') ? 'defi' : 'token') as SmartContractTemplate['category'],
+            version: blueprint?.solidityVersion || '^0.8.20',
+            description: analysis.summary || `AI-generated ${analysis.detectedType} contract`,
+            tags: analysis.features || [],
+            baseCode: result.codeGeneration.code,
+            imports: blueprint?.imports || [],
+            parameters: Object.entries(analysis.parameters || {}).map(([key, value]) => ({
+              key,
+              label: key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1'),
+              description: `${key}: ${value}`,
+              type: typeof value === 'number' ? 'number' as const : 'string' as const,
+              required: true,
+              defaultValue: String(value),
+            })),
+            complexity: (analysis.confidenceScore >= 80 ? 'beginner' : analysis.confidenceScore >= 50 ? 'intermediate' : 'advanced') as SmartContractTemplate['complexity'],
+            estimatedGasUsage: `~${Math.round(result.codeGeneration.code.length * 0.8)}`,
+            auditStatus: 'none',
+            lastUpdated: new Date().toISOString(),
+            matchKeywords: analysis.features || [],
+            relatedFeatures: analysis.features || [],
+          };
+          setSelectedTemplateData(syntheticTemplate);
+
           toast.success(
             `✅ Contract generated successfully in ${result.codeGeneration.totalIterations} iteration(s)!`,
           );
-
-          // Create a synthetic template from the AI result to satisfy the UI
-          const blueprint = result.codeGeneration.blueprint;
-          const syntheticTemplate: SmartContractTemplate = {
-            id: 'generated-' + Date.now(),
-            name: blueprint.contractName,
-            category: 'other', // Default
-            version: blueprint.solidityVersion,
-            description: blueprint.description,
-            tags: ['AI Generated', ...blueprint.inheritance],
-            baseCode: result.codeGeneration.code,
-            imports: blueprint.imports,
-            parameters: [], // We could parse constructor params here if needed
-            complexity: 'intermediate',
-            estimatedGasUsage: 'Unknown',
-            auditStatus: 'pending',
-            lastUpdated: new Date().toISOString(),
-            matchKeywords: [],
-            relatedFeatures: []
-          };
-
-          setSelectedTemplateData(syntheticTemplate);
           setCurrentStep(3); // Move directly to code review
         } else {
           toast.error('❌ Generation failed after multiple attempts');
           setCurrentStep(2);
         }
       } else {
+        setCodeGeneration(null);
         // Phase 2: Template-based (fallback)
         const result = await analyzeIntent(prompt);
         setAnalysisData(result);
@@ -104,6 +179,7 @@ export default function SmartContractPage() {
 
           const template = await getTemplateById(templateSelection.templateId);
           setSelectedTemplateData(template);
+          setSelectedTemplate(template.id);
 
           toast.success('Analysis complete! Template selected automatically.');
         } catch (templateError) {
@@ -165,10 +241,14 @@ Output ONLY valid JSON, NO additional text.`;
   };
 
   const handlePromptSubmit = (prompt: string, modifiedSummary?: string) => {
-    // Logic for "Confirm & Generate" button
+    const nextPrompt = (modifiedSummary || prompt).trim();
+    if (!nextPrompt) {
+      toast.error('Please provide a valid prompt');
+      return;
+    }
+
     toast.info('Generating contract...');
-    console.log('Modified Summary:', modifiedSummary || 'No changes');
-    setCurrentStep(2); // Move to Generation
+    handleAnalyze(nextPrompt);
   };
 
   const handleDynamicFormSubmit = async (parameters: Record<string, any>) => {
@@ -180,10 +260,31 @@ Output ONLY valid JSON, NO additional text.`;
     setIsProcessing(true);
 
     try {
-      const result = await fillTemplate(selectedTemplateData.id, parameters);
-      setGeneratedCode(result.filledCode);
-      setCurrentStep(2); // Move to Generation/Code Review
-      toast.success('Contract generated successfully!');
+      // Use advanced fill when features are enabled or options changed
+      if (enabledFeatures.length > 0 || advancedOptions.license !== 'MIT' || advancedOptions.natspec) {
+        const result = await fillTemplateAdvanced(
+          selectedTemplateData.id,
+          parameters,
+          enabledFeatures,
+          [],
+          advancedOptions,
+        );
+        setGeneratedCode(result.code);
+
+        if (result.warnings.length > 0) {
+          result.warnings.forEach((w) => toast.warning(w));
+        }
+
+        toast.success(
+          `Contract generated with ${enabledFeatures.length} feature(s)!`,
+        );
+      } else {
+        const result = await fillTemplate(selectedTemplateData.id, parameters);
+        setGeneratedCode(result.filledCode);
+        toast.success('Contract generated successfully!');
+      }
+
+      setCurrentStep(2);
     } catch (error) {
       console.error('Contract generation failed:', error);
       toast.error('Failed to generate contract');
@@ -196,6 +297,8 @@ Output ONLY valid JSON, NO additional text.`;
     try {
       const template = await getTemplateById(templateId);
       setSelectedTemplateData(template);
+      setSelectedTemplate(template.id);
+      setEnabledFeatures([]);
       toast.success(`Template switched to ${template.name}`);
     } catch (error) {
       console.error('Failed to load template:', error);
@@ -221,15 +324,30 @@ Output ONLY valid JSON, NO additional text.`;
         <div className={styles.leftPanel}>
           <div className={styles.panelSection}>
             <div className={styles.panelTitle}>AI Configuration</div>
-            <GenerationModeSelector mode={generationMode} onChange={setGenerationMode} />
-            <AIModelConfig selectedModel={selectedModel} onSelect={setSelectedModel} />
+            <GenerationModeSelector mode={generationMode} onChange={handleGenerationModeChange} />
+            {useAIGeneration && (
+              <AIModelConfig selectedModel={selectedModel} onSelect={setSelectedModel} />
+            )}
           </div>
           <div className={styles.panelSection}>
             <RolesManager />
           </div>
-          <div className={styles.panelSection}>
-            <TemplateSelector selected={selectedTemplate} onSelect={setSelectedTemplate} />
-          </div>
+          {!useAIGeneration && (
+            <div className={styles.panelSection}>
+              <TemplateSelector
+                templates={templates}
+                selectedId={selectedTemplateData?.id || selectedTemplate || null}
+                onSelect={handleTemplateChange}
+                isLoading={templatesLoading}
+                matchScores={templateSelectionResult
+                  ? { [templateSelectionResult.templateId]: templateSelectionResult.matchScore }
+                  : undefined}
+              />
+              {templatesError && (
+                <p className={styles.templateError}>Templates unavailable: {templatesError}</p>
+              )}
+            </div>
+          )}
           <div className={styles.panelSection}>
             <EventTimeline currentStep={currentStep} />
           </div>
@@ -255,6 +373,23 @@ Output ONLY valid JSON, NO additional text.`;
                   template={selectedTemplateData}
                 />
               </div>
+
+              {/* Advanced Customization — Feature Toggles & Compiler Options */}
+              {selectedTemplateData.features && selectedTemplateData.features.length > 0 && (
+                <div className={styles.panelSection}>
+                  <div className={styles.panelTitle}>
+                    <span className={styles.panelTitleIcon}>⚙️</span>
+                    Advanced Customization
+                  </div>
+                  <AdvancedCustomizer
+                    features={selectedTemplateData.features}
+                    enabledFeatures={enabledFeatures}
+                    onFeaturesChange={setEnabledFeatures}
+                    options={advancedOptions}
+                    onOptionsChange={setAdvancedOptions}
+                  />
+                </div>
+              )}
 
               <div className={styles.panelSection}>
                 <DynamicForm
