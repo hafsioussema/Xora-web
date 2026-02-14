@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import styles from './CodeEditor.module.css';
-import { Copy, Download, Check, FileCode2, PenTool, Zap } from 'lucide-react';
+import { Copy, Download, Check, FileCode2, Edit3, Save, X } from 'lucide-react';
 
 const DEFAULT_CODE = `// 🤖 AI-Generated Smart Contract
 pragma solidity ^0.8.20;
@@ -52,53 +52,138 @@ contract PromptToken is ERC20, ERC20Burnable, Ownable {
 
 interface CodeEditorProps {
     code?: string | null;
+    onCodeChange?: (code: string) => void;
+    contractName?: string;
 }
 
-export default function CodeEditor({ code }: CodeEditorProps) {
-    const displayCode = code || DEFAULT_CODE;
+export default function CodeEditor({ code, onCodeChange, contractName }: CodeEditorProps) {
+    const rawCode = code || DEFAULT_CODE;
+    const [editableCode, setEditableCode] = useState(rawCode);
+    const [isEditing, setIsEditing] = useState(false);
     const [copied, setCopied] = useState(false);
-    const [activeTab, setActiveTab] = useState<'code' | 'visual' | 'optimized'>('code');
+    const [isModified, setIsModified] = useState(false);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+    // Sync when external code changes
+    useEffect(() => {
+        if (!isEditing) {
+            setEditableCode(rawCode);
+            setIsModified(false);
+        }
+    }, [rawCode, isEditing]);
+
+    const currentCode = isEditing ? editableCode : rawCode;
+    const lines = currentCode.split('\n');
+    const fileName = contractName ? `${contractName}.sol` : 'Contract.sol';
 
     const handleCopy = () => {
-        navigator.clipboard.writeText(displayCode);
+        navigator.clipboard.writeText(currentCode);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const lines = displayCode.split('\n');
+    const handleDownload = () => {
+        const blob = new Blob([currentCode], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    };
+
+    const handleStartEdit = () => {
+        setEditableCode(rawCode);
+        setIsEditing(true);
+        setIsModified(false);
+        setTimeout(() => textareaRef.current?.focus(), 50);
+    };
+
+    const handleSave = () => {
+        setIsEditing(false);
+        setIsModified(false);
+        onCodeChange?.(editableCode);
+    };
+
+    const handleCancel = () => {
+        setIsEditing(false);
+        setEditableCode(rawCode);
+        setIsModified(false);
+    };
+
+    const handleCodeInput = (value: string) => {
+        setEditableCode(value);
+        setIsModified(value !== rawCode);
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const ta = textareaRef.current;
+            if (!ta) return;
+            const start = ta.selectionStart;
+            const end = ta.selectionEnd;
+            const val = editableCode.substring(0, start) + '    ' + editableCode.substring(end);
+            setEditableCode(val);
+            setIsModified(val !== rawCode);
+            requestAnimationFrame(() => {
+                ta.selectionStart = ta.selectionEnd = start + 4;
+            });
+        }
+        if (e.key === 's' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            handleSave();
+        }
+    };
 
     const highlightLine = (line: string) => {
-        // Basic syntax highlighting
-        if (line.trim().startsWith('//') || line.trim().startsWith('///')) {
+        // Full-line comments
+        if (line.trim().startsWith('//') || line.trim().startsWith('///') ||
+            line.trim().startsWith('*') || line.trim().startsWith('/**')) {
             return <span className={styles.comment}>{line}</span>;
         }
+
         let highlighted = line;
-        // Keywords
+
+        // Strings first (protect from keyword matching)
         highlighted = highlighted.replace(
-            /\b(pragma|solidity|import|contract|is|function|external|public|override|returns|require|uint256|address|constant|mapping|event|emit|modifier|constructor)\b/g,
-            '<kw>$1</kw>'
-        );
-        // Strings
-        highlighted = highlighted.replace(
-            /(".*?")/g,
+            /("(?:[^"\\]|\\.)*")/g,
             '<str>$1</str>'
         );
-        // Functions/types
+        // Numbers
         highlighted = highlighted.replace(
-            /\b(ERC20|ERC20Burnable|Ownable|MAX_SUPPLY|PromptToken|msg\.sender|super|onlyOwner)\b/g,
+            /\b(\d+(?:_\d+)*)\b/g,
+            '<num>$1</num>'
+        );
+        // Keywords
+        highlighted = highlighted.replace(
+            /\b(pragma|solidity|import|contract|is|function|external|public|internal|private|view|pure|payable|override|virtual|returns?|require|revert|assert|uint256|uint128|uint8|int256|address|bool|string|bytes|bytes32|mapping|event|emit|modifier|constructor|if|else|for|while|do|break|continue|struct|enum|abstract|interface|library|using|memory|storage|calldata|constant|immutable|indexed|error|unchecked|assembly|try|catch|delete|new)\b/g,
+            '<kw>$1</kw>'
+        );
+        // Built-in values
+        highlighted = highlighted.replace(
+            /\b(msg\.sender|msg\.value|block\.timestamp|block\.number|true|false|this|super)\b/g,
             '<tp>$1</tp>'
         );
+        // Decorators
+        highlighted = highlighted.replace(/(@\w+)/g, '<dec>$1</dec>');
 
         return (
             <span
                 dangerouslySetInnerHTML={{
                     __html: highlighted
-                        .replace(/<kw>/g, '<span class="' + styles.keyword + '">')
+                        .replace(/<kw>/g, `<span class="${styles.keyword}">`)
                         .replace(/<\/kw>/g, '</span>')
-                        .replace(/<str>/g, '<span class="' + styles.string + '">')
+                        .replace(/<str>/g, `<span class="${styles.string}">`)
                         .replace(/<\/str>/g, '</span>')
-                        .replace(/<tp>/g, '<span class="' + styles.type + '">')
-                        .replace(/<\/tp>/g, '</span>'),
+                        .replace(/<tp>/g, `<span class="${styles.type}">`)
+                        .replace(/<\/tp>/g, '</span>')
+                        .replace(/<num>/g, `<span class="${styles.number}">`)
+                        .replace(/<\/num>/g, '</span>')
+                        .replace(/<dec>/g, `<span class="${styles.decorator}">`)
+                        .replace(/<\/dec>/g, '</span>'),
                 }}
             />
         );
@@ -106,25 +191,49 @@ export default function CodeEditor({ code }: CodeEditorProps) {
 
     return (
         <div className={styles.container}>
-            {/* Tab Bar */}
+            {/* Header */}
             <div className={styles.tabBar}>
                 <div className={styles.tabs}>
-                    {[
-                        { id: 'code' as const, label: 'Source Code', icon: <FileCode2 size={14} /> },
-                        { id: 'visual' as const, label: 'Visual Editor', icon: <PenTool size={14} /> },
-                        { id: 'optimized' as const, label: 'Optimized', icon: <Zap size={14} /> },
-                    ].map((tab) => (
-                        <button
-                            key={tab.id}
-                            className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ''}`}
-                            onClick={() => setActiveTab(tab.id)}
-                        >
-                            {tab.icon}
-                            {tab.label}
-                        </button>
-                    ))}
+                    <div className={styles.fileTab}>
+                        <FileCode2 size={14} />
+                        <span>{fileName}</span>
+                        {isModified && <span className={styles.modifiedDot} />}
+                    </div>
                 </div>
                 <div className={styles.actions}>
+                    {isEditing ? (
+                        <>
+                            <motion.button
+                                className={`${styles.actionBtn} ${styles.saveBtn}`}
+                                onClick={handleSave}
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                                title="Save (⌘S)"
+                            >
+                                <Save size={14} />
+                                <span>Save</span>
+                            </motion.button>
+                            <motion.button
+                                className={`${styles.actionBtn} ${styles.cancelBtn}`}
+                                onClick={handleCancel}
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                            >
+                                <X size={14} />
+                            </motion.button>
+                        </>
+                    ) : (
+                        <motion.button
+                            className={`${styles.actionBtn} ${styles.editBtn}`}
+                            onClick={handleStartEdit}
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                            title="Edit Code"
+                        >
+                            <Edit3 size={14} />
+                            <span>Edit</span>
+                        </motion.button>
+                    )}
                     <motion.button
                         className={styles.actionBtn}
                         onClick={handleCopy}
@@ -135,28 +244,46 @@ export default function CodeEditor({ code }: CodeEditorProps) {
                     </motion.button>
                     <motion.button
                         className={styles.actionBtn}
+                        onClick={handleDownload}
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
+                        title="Download .sol"
                     >
                         <Download size={14} />
                     </motion.button>
                 </div>
             </div>
 
-            {/* Code View */}
+            {/* Code Area */}
             <div className={styles.codeArea}>
-                <div className={styles.lineNumbers}>
-                    {lines.map((_, i) => (
-                        <span key={i} className={styles.lineNum}>{i + 1}</span>
-                    ))}
-                </div>
-                <pre className={styles.code}>
-                    {lines.map((line, i) => (
-                        <div key={i} className={styles.codeLine}>
-                            {highlightLine(line)}
-                        </div>
-                    ))}
-                </pre>
+                {!isEditing && (
+                    <div className={styles.lineNumbers}>
+                        {lines.map((_, i) => (
+                            <span key={i} className={styles.lineNum}>{i + 1}</span>
+                        ))}
+                    </div>
+                )}
+                {isEditing ? (
+                    <textarea
+                        ref={textareaRef}
+                        className={styles.editTextarea}
+                        value={editableCode}
+                        onChange={(e) => handleCodeInput(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        spellCheck={false}
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                    />
+                ) : (
+                    <pre className={styles.code}>
+                        {lines.map((line, i) => (
+                            <div key={i} className={styles.codeLine}>
+                                {highlightLine(line)}
+                            </div>
+                        ))}
+                    </pre>
+                )}
             </div>
 
             {/* Status Bar */}
@@ -164,10 +291,11 @@ export default function CodeEditor({ code }: CodeEditorProps) {
                 <span className={styles.statusItem}>Solidity 0.8.20</span>
                 <span className={styles.statusItem}>UTF-8</span>
                 <span className={styles.statusItem}>
-                    <span className={styles.statusDot} />
-                    AI Generated
+                    <span className={isEditing ? styles.statusDotEditing : styles.statusDot} />
+                    {isEditing ? 'Editing' : 'AI Generated'}
                 </span>
-                <span className={styles.statusRight}>Lines: {lines.length}</span>
+                {isModified && <span className={styles.statusModified}>● Modified</span>}
+                <span className={styles.statusRight}>Ln {lines.length} · {currentCode.length} chars</span>
             </div>
         </div>
     );

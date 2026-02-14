@@ -120,53 +120,14 @@ export default function SmartContractPage() {
       if (useAIGeneration) {
         setSelectedTemplateData(null);
         setTemplateSelectionResult(null);
-        // Phase 3: AI-based code generation (Ollama/OpenAI)
-        toast.info('🤖 Generating smart contract with AI...');
-        const result = await generateSmartContract(prompt, 3);
-        setCodeGeneration(result);
-        setAnalysisData(result.analysis);
-        setGeneratedCode(result.codeGeneration.code);
+        setGeneratedCode(null);
+        setCodeGeneration(null);
 
-        if (result.success) {
-          // Build a synthetic template from the AI generation result
-          const blueprint = result.codeGeneration.blueprint;
-          const analysis = result.analysis;
-          const syntheticTemplate: SmartContractTemplate = {
-            id: `ai-generated-${Date.now()}`,
-            name: blueprint?.contractName || analysis.detectedType || 'AI Generated Contract',
-            category: (analysis.detectedType?.toLowerCase().includes('nft') ? 'nft' :
-                       analysis.detectedType?.toLowerCase().includes('dao') ? 'dao' :
-                       analysis.detectedType?.toLowerCase().includes('defi') ? 'defi' : 'token') as SmartContractTemplate['category'],
-            version: blueprint?.solidityVersion || '^0.8.20',
-            description: analysis.summary || `AI-generated ${analysis.detectedType} contract`,
-            tags: analysis.features || [],
-            baseCode: result.codeGeneration.code,
-            imports: blueprint?.imports || [],
-            parameters: Object.entries(analysis.parameters || {}).map(([key, value]) => ({
-              key,
-              label: key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1'),
-              description: `${key}: ${value}`,
-              type: typeof value === 'number' ? 'number' as const : 'string' as const,
-              required: true,
-              defaultValue: String(value),
-            })),
-            complexity: (analysis.confidenceScore >= 80 ? 'beginner' : analysis.confidenceScore >= 50 ? 'intermediate' : 'advanced') as SmartContractTemplate['complexity'],
-            estimatedGasUsage: `~${Math.round(result.codeGeneration.code.length * 0.8)}`,
-            auditStatus: 'none',
-            lastUpdated: new Date().toISOString(),
-            matchKeywords: analysis.features || [],
-            relatedFeatures: analysis.features || [],
-          };
-          setSelectedTemplateData(syntheticTemplate);
-
-          toast.success(
-            `✅ Contract generated successfully in ${result.codeGeneration.totalIterations} iteration(s)!`,
-          );
-          setCurrentStep(3); // Move directly to code review
-        } else {
-          toast.error('❌ Generation failed after multiple attempts');
-          setCurrentStep(2);
-        }
+        // Phase 3: AI mode — analysis only (code generation happens on "Confirm & Generate")
+        toast.info('🔍 Analyzing your intent...');
+        const result = await analyzeIntent(prompt);
+        setAnalysisData(result);
+        setCurrentStep(1); // Stay on analysis step — wait for user confirmation
       } else {
         setCodeGeneration(null);
         // Phase 2: Template-based (fallback)
@@ -190,7 +151,7 @@ export default function SmartContractPage() {
         setCurrentStep(2); // Phase 2 - Template Selection
       }
     } catch (error) {
-      console.error('Generation failed:', error);
+      console.error('Analysis failed:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       toast.error(`Failed: ${errorMessage}`);
       setCurrentStep(0);
@@ -240,15 +201,75 @@ Output ONLY valid JSON, NO additional text.`;
     }
   };
 
-  const handlePromptSubmit = (prompt: string, modifiedSummary?: string) => {
+  const handlePromptSubmit = async (prompt: string, modifiedSummary?: string) => {
     const nextPrompt = (modifiedSummary || prompt).trim();
     if (!nextPrompt) {
       toast.error('Please provide a valid prompt');
       return;
     }
 
-    toast.info('Generating contract...');
-    handleAnalyze(nextPrompt);
+    if (useAIGeneration) {
+      // "Confirm & Generate" in AI mode — now generate the actual code
+      setIsProcessing(true);
+      toast.info('🤖 Generating smart contract with AI...');
+
+      try {
+        const result = await generateSmartContract(nextPrompt, 3);
+        setCodeGeneration(result);
+        setAnalysisData(result.analysis);
+        setGeneratedCode(result.codeGeneration.code);
+
+        if (result.success) {
+          const blueprint = result.codeGeneration.blueprint;
+          const analysis = result.analysis;
+          const syntheticTemplate: SmartContractTemplate = {
+            id: `ai-generated-${Date.now()}`,
+            name: blueprint?.contractName || analysis.detectedType || 'AI Generated Contract',
+            category: (analysis.detectedType?.toLowerCase().includes('nft') ? 'nft' :
+                       analysis.detectedType?.toLowerCase().includes('dao') ? 'dao' :
+                       analysis.detectedType?.toLowerCase().includes('defi') ? 'defi' : 'token') as SmartContractTemplate['category'],
+            version: blueprint?.solidityVersion || '^0.8.20',
+            description: analysis.summary || `AI-generated ${analysis.detectedType} contract`,
+            tags: analysis.features || [],
+            baseCode: result.codeGeneration.code,
+            imports: blueprint?.imports || [],
+            parameters: Object.entries(analysis.parameters || {}).map(([key, value]) => ({
+              key,
+              label: key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1'),
+              description: `${key}: ${value}`,
+              type: typeof value === 'number' ? 'number' as const : 'string' as const,
+              required: true,
+              defaultValue: String(value),
+            })),
+            complexity: (analysis.confidenceScore >= 80 ? 'beginner' : analysis.confidenceScore >= 50 ? 'intermediate' : 'advanced') as SmartContractTemplate['complexity'],
+            estimatedGasUsage: `~${Math.round(result.codeGeneration.code.length * 0.8)}`,
+            auditStatus: 'none',
+            lastUpdated: new Date().toISOString(),
+            matchKeywords: analysis.features || [],
+            relatedFeatures: analysis.features || [],
+          };
+          setSelectedTemplateData(syntheticTemplate);
+
+          toast.success(
+            `✅ Contract generated successfully in ${result.codeGeneration.totalIterations} iteration(s)!`,
+          );
+          setCurrentStep(3);
+        } else {
+          toast.error('❌ Generation failed after multiple attempts');
+          setCurrentStep(2);
+        }
+      } catch (error) {
+        console.error('Generation failed:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        toast.error(`Failed: ${errorMessage}`);
+      } finally {
+        setIsProcessing(false);
+      }
+    } else {
+      // Template mode — same as before
+      toast.info('Generating contract...');
+      handleAnalyze(nextPrompt);
+    }
   };
 
   const handleDynamicFormSubmit = async (parameters: Record<string, any>) => {
@@ -412,7 +433,11 @@ Output ONLY valid JSON, NO additional text.`;
                 />
               </div>
               <div className={styles.panelSection}>
-                <CodeEditor code={generatedCode} />
+                <CodeEditor
+                  code={generatedCode}
+                  onCodeChange={(c: string) => setGeneratedCode(c)}
+                  contractName={selectedTemplateData?.name}
+                />
               </div>
               <div className={styles.panelSection}>
                 <OptimizerPanel />
