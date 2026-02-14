@@ -58,7 +58,15 @@ export default function NewWorkflowPage() {
                     // Select first template by default if available and no template selected
                     setFormData(prev => {
                         if (telegramTemplates.length > 0 && !prev.templateId) {
-                            return { ...prev, templateId: telegramTemplates[0].id };
+                            // Pre-populate metadata with config field defaults
+                            const firstTpl = telegramTemplates[0];
+                            const defaultMeta: Record<string, any> = {};
+                            firstTpl.configFields?.forEach((f: any) => {
+                                if (f.default !== undefined) {
+                                    defaultMeta[f.key] = f.default;
+                                }
+                            });
+                            return { ...prev, templateId: firstTpl.id, metadata: { ...defaultMeta, ...prev.metadata } };
                         }
                         return prev;
                     });
@@ -466,7 +474,16 @@ export default function NewWorkflowPage() {
                                                     <div
                                                         key={tpl.id}
                                                         className={`${styles.templateCard} ${formData.templateId === tpl.file.replace('.json', '') ? styles.templateSelected : ''} ${formData.templateId === tpl.id ? styles.templateSelected : ''}`}
-                                                        onClick={() => setFormData({ ...formData, templateId: tpl.id })}
+                                                        onClick={() => {
+                                                            // Pre-populate metadata with config field defaults for the selected template
+                                                            const defaultMeta: Record<string, any> = {};
+                                                            tpl.configFields?.forEach((f: any) => {
+                                                                if (f.default !== undefined) {
+                                                                    defaultMeta[f.key] = f.default;
+                                                                }
+                                                            });
+                                                            setFormData({ ...formData, templateId: tpl.id, metadata: { ...defaultMeta, ...formData.metadata } });
+                                                        }}
                                                         style={{
                                                             padding: '12px',
                                                             border: '1px solid var(--border)',
