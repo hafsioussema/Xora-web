@@ -6,10 +6,11 @@ import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter } from 'next/navigation';
 import {
     Plus, Bot, Calendar, ArrowRight, Loader2,
-    Zap, Activity, Shield, BarChart3
+    Zap, Activity, Shield, BarChart3, Trash2, Play, Pause, Key
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import styles from './workflows.module.css';
+import { toast } from 'sonner';
 
 /**
  * AI Workflows Dashboard — List page
@@ -21,17 +22,69 @@ export default function WorkflowsPage() {
     const [workflows, setWorkflows] = useState<Workflow[]>([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState<'all' | 'active' | 'paused'>('all');
+    const [processingId, setProcessingId] = useState<string | null>(null);
+    const [summaryStats, setSummaryStats] = useState<any>(null);
 
-    useEffect(() => {
+    const fetchWorkflows = async () => {
         if (token) {
-            workflowsApi.getWorkflows(token)
-                .then(setWorkflows)
-                .catch(() => setWorkflows([]))
-                .finally(() => setLoading(false));
+            try {
+                // Fetch with stats
+                const data = await workflowsApi.getWorkflows(token, true);
+                setWorkflows(data);
+            } catch (error) {
+                setWorkflows([]);
+            } finally {
+                setLoading(false);
+            }
         } else {
             setLoading(false);
         }
+    };
+
+    useEffect(() => {
+        fetchWorkflows();
+        if (token) {
+            workflowsApi.getStatsSummary(token)
+                .then(data => setSummaryStats(data))
+                .catch(() => { /* ignore */ });
+        }
     }, [token]);
+
+    const handleToggle = async (e: React.MouseEvent, workflow: Workflow) => {
+        e.stopPropagation();
+        if (!token) return;
+        setProcessingId(workflow._id);
+        try {
+            if (workflow.isActive) {
+                await workflowsApi.deactivateWorkflow(workflow._id, token);
+                toast.success('Workflow deactivated');
+            } else {
+                await workflowsApi.activateWorkflow(workflow._id, token);
+                toast.success('Workflow activated');
+            }
+            await fetchWorkflows();
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to update status');
+        } finally {
+            setProcessingId(null);
+        }
+    };
+
+    const handleDelete = async (e: React.MouseEvent, id: string) => {
+        e.stopPropagation();
+        if (!confirm('Are you sure you want to delete this workflow?')) return;
+        if (!token) return;
+        setProcessingId(id);
+        try {
+            await workflowsApi.deleteWorkflow(id, token);
+            toast.success('Workflow deleted');
+            await fetchWorkflows();
+        } catch (error) {
+            toast.error('Failed to delete workflow');
+        } finally {
+            setProcessingId(null);
+        }
+    };
 
     const filtered = workflows.filter((w) => {
         if (filter === 'active') return w.isActive;
@@ -64,13 +117,22 @@ export default function WorkflowsPage() {
                             Manage your autonomous agents and deployment pipelines.
                         </p>
                     </div>
-                    <button
-                        className={styles.createBtn}
-                        onClick={() => router.push('/dashboard/workflows/new')}
-                    >
-                        <Plus size={18} />
-                        Create New
-                    </button>
+                    <div style={{ display: 'flex', gap: '1rem' }}>
+                        <button
+                            className={styles.manageCredsBtn}
+                            onClick={() => router.push('/dashboard/credentials')}
+                        >
+                            <Key size={18} />
+                            Credentials
+                        </button>
+                        <button
+                            className={styles.createBtn}
+                            onClick={() => router.push('/dashboard/workflows/new')}
+                        >
+                            <Plus size={18} />
+                            Create New
+                        </button>
+                    </div>
                 </header>
 
                 {/* ─── Stats Row ─── */}
@@ -79,21 +141,21 @@ export default function WorkflowsPage() {
                         <div className={`${styles.statIcon} ${styles.statIconCyan}`}>
                             <Bot size={18} />
                         </div>
-                        <div className={styles.statValue}>{activeCount}</div>
+                        <div className={styles.statValue}>{summaryStats?.activeAgents ?? activeCount}</div>
                         <div className={styles.statLabel}>Active Bots</div>
                     </div>
                     <div className={`${styles.statCard} ${styles.statCardPurple}`}>
                         <div className={`${styles.statIcon} ${styles.statIconPurple}`}>
                             <Zap size={18} />
                         </div>
-                        <div className={styles.statValue}>{workflows.length > 0 ? '—' : '0'}</div>
+                        <div className={styles.statValue}>{summaryStats?.totalRuns ?? 0}</div>
                         <div className={styles.statLabel}>Total Runs</div>
                     </div>
                     <div className={`${styles.statCard} ${styles.statCardGreen}`}>
                         <div className={`${styles.statIcon} ${styles.statIconGreen}`}>
                             <Shield size={18} />
                         </div>
-                        <div className={styles.statValue}>{workflows.length > 0 ? '99.7%' : '—'}</div>
+                        <div className={styles.statValue}>{summaryStats ? `${summaryStats.uptime}%` : '—'}</div>
                         <div className={styles.statLabel}>Uptime</div>
                     </div>
                     <div className={`${styles.statCard} ${styles.statCardOrange}`}>
@@ -164,15 +226,25 @@ export default function WorkflowsPage() {
                                         animate={{ opacity: 1, y: 0 }}
                                         transition={{ delay: i * 0.08 }}
                                         className={styles.workflowCard}
-                                        onClick={() => {/* TODO: navigate to detail */ }}
+                                        onClick={() => router.push(`/dashboard/workflows/${workflow._id}`)}
                                     >
-                                        <div className={styles.cardTop}>
-                                            <div className={styles.cardIcon}>
-                                                <Bot size={22} />
+                                        <div className={styles.cardHeader}>
+                                            <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                                                <div className={styles.cardIcon}>
+                                                    <Bot size={22} />
+                                                </div>
+                                                <div className={`${styles.statusBadge} ${workflow.isActive ? styles.statusActive : styles.statusPaused}`}>
+                                                    {workflow.isActive ? '● ACTIVE' : 'IDLE'}
+                                                </div>
                                             </div>
-                                            <span className={`${styles.statusBadge} ${workflow.isActive ? styles.statusActive : styles.statusPaused}`}>
-                                                {workflow.isActive ? '● ACTIVE' : 'IDLE'}
-                                            </span>
+                                            <button
+                                                className={styles.deleteBtn}
+                                                onClick={(e) => handleDelete(e, workflow._id)}
+                                                title="Delete"
+                                                disabled={processingId === workflow._id}
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
                                         </div>
 
                                         <div className={styles.cardTitle}>{workflow.name}</div>
@@ -180,15 +252,15 @@ export default function WorkflowsPage() {
                                             {workflow.description || 'Autonomous AI agent processing incoming requests and generating responses.'}
                                         </div>
 
-                                        {/* Mini sparkline */}
-                                        <div className={styles.cardActivity}>
-                                            {sparkline().map((h, j) => (
-                                                <div
-                                                    key={j}
-                                                    className={styles.activityBar}
-                                                    style={{ height: `${Math.max(h, 12)}%` }}
-                                                />
-                                            ))}
+                                        <div style={{ display: 'flex', gap: '1rem', margin: '0.8rem 0', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                <Activity size={14} color="var(--neon-cyan)" />
+                                                <span>{(workflow as any).stats?.total || 0} runs</span>
+                                            </div>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                <Shield size={14} color="var(--neon-green)" />
+                                                <span>{(workflow as any).stats?.successRate || 0}% success</span>
+                                            </div>
                                         </div>
 
                                         <div className={styles.cardMeta}>
@@ -201,6 +273,19 @@ export default function WorkflowsPage() {
                                                 {new Date(workflow.createdAt).toLocaleDateString()}
                                             </div>
                                             <ArrowRight size={16} className={styles.cardArrow} />
+                                        </div>
+
+                                        <div className={styles.cardActions}>
+                                            <button
+                                                className={styles.actionBtn}
+                                                onClick={(e) => handleToggle(e, workflow)}
+                                                title={workflow.isActive ? "Pause" : "Activate"}
+                                                disabled={processingId === workflow._id}
+                                                style={{ width: '100%', borderRadius: '8px', justifyContent: 'center' }}
+                                            >
+                                                {processingId === workflow._id ? <Loader2 size={16} className="animate-spin" /> : (workflow.isActive ? <Pause size={16} /> : <Play size={16} />)}
+                                                <span style={{ marginLeft: '8px' }}>{workflow.isActive ? 'Pause Agent' : 'Activate Agent'}</span>
+                                            </button>
                                         </div>
                                     </motion.div>
                                 ))}

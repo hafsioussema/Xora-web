@@ -14,6 +14,7 @@ import {
   ArrowUpRight, Sparkles, Bell, Settings,
 } from 'lucide-react';
 import { WalletConnectButton } from '@/components/WalletConnectButton';
+import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -80,10 +81,35 @@ const quickStats = [
 export default function DashboardPage() {
   const router = useRouter();
   const { disconnect } = useDisconnect();
-  const { user, logout } = useAuthStore();
+  const { user, logout, token } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [statsData, setStatsData] = useState<any>(null);
+  const [loadingStats, setLoadingStats] = useState(true);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      if (token) {
+        try {
+          const data = await workflowsApi.getStatsSummary(token);
+          setStatsData(data);
+        } catch (error) {
+          console.error('Failed to fetch dashboard stats', error);
+        } finally {
+          setLoadingStats(false);
+        }
+      }
+    };
+    fetchStats();
+  }, [token]);
+
+  const dynamicStats = [
+    { label: 'AI Agents Active', value: statsData?.activeAgents?.toString() || '0', color: '#00f0ff' },
+    { label: 'Total Runs', value: statsData?.totalRuns?.toString() || '0', color: '#8b5cf6' },
+    { label: 'Success Rate (Uptime)', value: statsData ? `${statsData.uptime}%` : '100%', color: '#00ff87' },
+    { label: 'API Calls Today', value: statsData?.apiCallsToday?.toString() || '0', color: '#ff9500' },
+  ];
 
   const handleLogout = async () => {
     disconnect();
@@ -210,7 +236,7 @@ export default function DashboardPage() {
 
         {/* Quick Stats */}
         <section className={styles.statsRow}>
-          {quickStats.map((stat, i) => (
+          {dynamicStats.map((stat, i) => (
             <motion.div
               key={stat.label}
               className={styles.statCard}
@@ -219,7 +245,9 @@ export default function DashboardPage() {
               transition={{ duration: 0.5, delay: i * 0.08 }}
               style={{ '--stat-color': stat.color } as React.CSSProperties}
             >
-              <span className={styles.statCardValue}>{stat.value}</span>
+              <span className={styles.statCardValue}>
+                {loadingStats ? <Loader2 size={16} className="animate-spin" /> : stat.value}
+              </span>
               <span className={styles.statCardLabel}>{stat.label}</span>
             </motion.div>
           ))}

@@ -69,8 +69,9 @@ export interface TemplatesResponse {
 }
 
 export const workflowsApi = {
-    getWorkflows: async (token: string): Promise<Workflow[]> => {
-        const response = await axios.get(`${API_URL}/workflows`, {
+    getWorkflows: async (token: string, withStats = false): Promise<Workflow[]> => {
+        const url = withStats ? `${API_URL}/workflows?withStats=true` : `${API_URL}/workflows`;
+        const response = await axios.get(url, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
@@ -78,6 +79,13 @@ export const workflowsApi = {
 
     getTemplates: async (token: string): Promise<TemplatesResponse> => {
         const response = await axios.get(`${API_URL}/workflows/templates`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getStatsSummary: async (token: string): Promise<any> => {
+        const response = await axios.get(`${API_URL}/workflows/summary-stats`, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
@@ -97,5 +105,57 @@ export const workflowsApi = {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
+    },
+
+    getWorkflow: async (id: string, token: string): Promise<Workflow> => {
+        const response = await axios.get(`${API_URL}/workflows/${id}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    deleteWorkflow: async (id: string, token: string): Promise<void> => {
+        await axios.delete(`${API_URL}/workflows/${id}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+    },
+
+    activateWorkflow: async (id: string, token: string): Promise<void> => {
+        await axios.patch(`${API_URL}/workflows/${id}/activate`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+    },
+
+    deactivateWorkflow: async (id: string, token: string): Promise<void> => {
+        await axios.patch(`${API_URL}/workflows/${id}/deactivate`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+    },
+
+    getWorkflowExecutions: async (id: string, token: string, limit: number = 20): Promise<any[]> => {
+        const response = await axios.get(`${API_URL}/workflows/${id}/executions?limit=${limit}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getWorkflowStats: async (id: string, token: string): Promise<any> => {
+        const response = await axios.get(`${API_URL}/workflows/${id}/stats`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getCredentials: async (token: string): Promise<any[]> => {
+        const response = await axios.get(`${API_URL}/workflows/n8n/credentials`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    deleteCredential: async (id: string, token: string): Promise<void> => {
+        await axios.delete(`${API_URL}/workflows/n8n/credentials/${id}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
     },
 };
