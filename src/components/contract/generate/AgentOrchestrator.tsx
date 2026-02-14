@@ -35,6 +35,10 @@ export default function AgentOrchestrator({ isActive }: Props) {
     useEffect(() => {
         if (!isActive) return;
 
+        // Reset agents when a new generation starts
+        setAgents(initialAgents.map(a => ({ ...a, status: 'idle', progress: 0, log: undefined })));
+        setCurrentMessage('');
+
         const messages = [
             'Coordinator: Initiating pipeline...',
             'Analyzer: Parsing user intent...',

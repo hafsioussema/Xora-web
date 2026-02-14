@@ -62,6 +62,7 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
                     rows={4}
+                    maxLength={500}
                 />
                 <div className={styles.inputFooter}>
                     <span className={styles.charCount}>{prompt.length}/500</span>

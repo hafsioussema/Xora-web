@@ -432,7 +432,7 @@ Output ONLY valid JSON, NO additional text.`;
             <ReliabilityScore currentStep={currentStep} />
           </div>
           <div className={styles.panelSection}>
-            <SimulationPanel />
+            <SimulationPanel code={generatedCode} />
           </div>
           <div className={styles.panelSection}>
             <SecurityGates currentStep={currentStep} />
