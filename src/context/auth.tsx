@@ -44,7 +44,9 @@ export const useAuthStore = create<AuthStore>()(
       setHasHydrated: (state) => set({ _hasHydrated: state }),
 
       // Actions
-      setUser: (user) => set({ user, isAuthenticated: user !== null, walletConnected: user?.walletAddress ? true : false }),
+      setUser: (user) => {
+        set({ user, isAuthenticated: user !== null, walletConnected: user?.walletAddress ? true : false });
+      },
       setLoading: (isLoading) => set({ isLoading }),
       setError: (error) => set({ error }),
       setWalletConnected: (connected) => set({ walletConnected: connected }),

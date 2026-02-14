@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { apiService } from '@/services/api';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Template } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,7 +20,7 @@ import styles from '../workflows.module.css';
  */
 export default function NewWorkflowPage() {
     const router = useRouter();
-    const { token } = useAuthStore();
+    const { token, user } = useAuthStore();
     const [step, setStep] = useState(1);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -42,9 +43,6 @@ export default function NewWorkflowPage() {
         telegramToken: '',
         metadata: {}
     });
-
-    const [googleConnected, setGoogleConnected] = useState(false);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     useEffect(() => {
         if (token) {
@@ -79,15 +77,35 @@ export default function NewWorkflowPage() {
         }
     }, [token]);
 
-    // Check for Google OAuth success/error on mount
+    // Derive initial connected state from user profile or URL param
+    const [sheetsConnected, setSheetsConnected] = useState(false);
+    const [gmailConnected, setGmailConnected] = useState(false);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+    // Sync connection status with user profile
+    useEffect(() => {
+        if (user) {
+            const hasSheets = !!(user.n8nCredentials?.googleSheetsOAuth2Api || user.googleTokens?.n8nCredentialId);
+            const hasGmail = !!(user.n8nCredentials?.gmailOAuth2);
+
+            setSheetsConnected(hasSheets);
+            setGmailConnected(hasGmail);
+        }
+    }, [user]);
+
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
         const googleStatus = urlParams.get('google_connected');
         const errorParam = urlParams.get('error');
 
         if (googleStatus === 'true') {
-            setGoogleConnected(true);
-            setSuccessMessage('✅ Google account connected! You can now use Google Sheets.');
+            setSuccessMessage('✅ Google account connected! All services (Sheets & Gmail) are ready.');
+
+            // Force refresh user profile to get the new credentials
+            apiService.getCurrentUser().then(updatedUser => {
+                useAuthStore.getState().setUser(updatedUser);
+            });
+
             // Clean URL
             window.history.replaceState({}, document.title, window.location.pathname);
         } else if (errorParam) {
@@ -170,11 +188,12 @@ export default function NewWorkflowPage() {
             case 'text':
                 // Special handling for OAuth types in 'googleSheet' config type
                 if (field.requiresOAuth) {
+                    const isConnected = field.oauthType === 'gmail' ? gmailConnected : sheetsConnected;
                     return (
                         <div key={field.key} className={styles.formGroup}>
                             <label className={styles.label}>{field.label}</label>
                             <div className={styles.oauthRow}>
-                                {googleConnected ? (
+                                {isConnected ? (
                                     <button
                                         type="button"
                                         style={{
@@ -207,15 +226,15 @@ export default function NewWorkflowPage() {
                                 <input
                                     type="text"
                                     className={styles.input}
-                                    placeholder={field.placeholder || "Paste ID here..."}
+                                    placeholder={field.placeholder || (field.oauthType === 'gmail' ? "Sender Email..." : "Paste ID here...")}
                                     value={value || ''}
                                     onChange={(e) => onChange(e.target.value)}
                                     style={{ flex: 1 }}
                                 />
                             </div>
                             <p className={styles.formHint}>
-                                {googleConnected
-                                    ? 'Google connected! Paste your Spreadsheet ID above.'
+                                {isConnected
+                                    ? (field.oauthType === 'gmail' ? 'Gmail connected!' : 'Google connected! Paste your Spreadsheet ID above.')
                                     : (field.help || 'Connect account in n8n, then paste the ID.')}
                             </p>
                         </div>
