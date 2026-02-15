@@ -2,15 +2,45 @@ import axios from 'axios';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
+import { AnalysisResponse } from '../../types/analysis';
+
+// ── Security Audit Types ──
+
+export interface Vulnerability {
+  id: string;
+  category: 'reentrancy' | 'overflow' | 'access-control' | 'gas' | 'logic' | 'frontrunning' | 'dos' | 'oracle' | 'other';
+  severity: 'critical' | 'high' | 'medium' | 'low' | 'info';
+  title: string;
+  description: string;
+  lineNumbers?: number[];
+  recommendation: string;
+  cweId?: string;
+}
+
+export interface CategoryScore {
+  category: string;
+  score: number;
+  maxScore: number;
+  findings: number;
+  icon: string;
+}
+
+export interface SecurityAuditResult {
+  overallScore: number;
+  badge: 'Safe' | 'Warning' | 'Critical';
+  badgeColor: string;
+  categories: CategoryScore[];
+  vulnerabilities: Vulnerability[];
+  gasOptimizations: string[];
+  bestPractices: string[];
+  summary: string;
+  auditedAt: string;
+  contractName?: string;
+  linesOfCode: number;
+}
+
 export interface CodeGenerationResponse {
-  analysis: {
-    detectedType: string;
-    confidenceScore: number;
-    summary: string;
-    features: string[];
-    parameters: Record<string, any>;
-    risks: string[];
-  };
+  analysis: AnalysisResponse;
   codeGeneration: {
     success: boolean;
     blueprint: {
@@ -40,6 +70,7 @@ export interface CodeGenerationResponse {
   success: boolean;
   totalTime: number;
   message: string;
+  securityAudit?: SecurityAuditResult;
 }
 
 /**
@@ -54,7 +85,7 @@ export async function generateSmartContract(
     const response = await axios.post(`${API_URL}/api/integration/analyze-and-generate`, {
       prompt,
       maxIterations,
-    });
+    }, { timeout: 300000 });
 
     if (!response.data.success) {
       throw new Error(response.data.message || 'Code generation failed');
@@ -85,6 +116,27 @@ export async function validateIntegration(prompt: string): Promise<{
     const response = await axios.post(`${API_URL}/api/integration/validate`, {
       prompt,
     });
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error)) {
+      throw new Error(error.response?.data?.message || error.message);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Run a standalone security audit on Solidity code
+ */
+export async function auditContract(
+  code: string,
+  contractName?: string,
+): Promise<SecurityAuditResult> {
+  try {
+    const response = await axios.post(`${API_URL}/api/security-audit/audit`, {
+      code,
+      contractName,
+    }, { timeout: 120000 });
     return response.data;
   } catch (error) {
     if (axios.isAxiosError(error)) {

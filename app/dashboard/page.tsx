@@ -14,6 +14,7 @@ import {
   ArrowUpRight, Sparkles, Bell, Settings,
 } from 'lucide-react';
 import { WalletConnectButton } from '@/components/WalletConnectButton';
+import { apiService } from '@/services/api';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -24,6 +25,7 @@ const solutionCategories = [
     color: '#00f0ff',
     items: [
       { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live', href: '/smart-contract' },
+      { icon: <CalendarClock size={22} />, label: 'Contract History', desc: 'Browse & manage generated contracts', status: 'live', href: '/history' },
       { icon: <TrendingUp size={22} />, label: 'AI Trading Assistant', desc: 'AI-powered trading signals & bots', status: 'live' },
       { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta' },
       { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live' },
@@ -83,6 +85,20 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
+
+  useEffect(() => {
+    apiService.getContractStats()
+      .then(setContractStats)
+      .catch(() => setContractStats({ total: 0, successful: 0, deployed: 0 }));
+  }, []);
+
+  const dynamicStats = [
+    { label: 'AI Agents Active', value: '13', color: '#00f0ff' },
+    { label: 'Contracts Generated', value: contractStats?.total?.toString() ?? '...', color: '#8b5cf6' },
+    { label: 'Successful Builds', value: contractStats?.successful?.toString() ?? '...', color: '#00ff87' },
+    { label: 'Deployed', value: contractStats?.deployed?.toString() ?? '...', color: '#ff9500' },
+  ];
 
   const handleLogout = async () => {
     disconnect();
@@ -209,7 +225,7 @@ export default function DashboardPage() {
 
         {/* Quick Stats */}
         <section className={styles.statsRow}>
-          {quickStats.map((stat, i) => (
+          {dynamicStats.map((stat, i) => (
             <motion.div
               key={stat.label}
               className={styles.statCard}

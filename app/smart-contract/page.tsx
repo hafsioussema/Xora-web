@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import PipelineStepper from '@/components/contract/generate/PipelineStepper';
 import PromptInput from '@/components/contract/generate/PromptInput';
 import AgentOrchestrator from '@/components/contract/generate/AgentOrchestrator';
-import CodeEditor from '@/components/contract/generate/CodeEditor';
+import VisualEditor from '@/components/contract/generate/VisualEditor';
 import SecurityGates from '@/components/contract/generate/SecurityGates';
 import ReliabilityScore from '@/components/contract/generate/ReliabilityScore';
 import EventTimeline from '@/components/contract/generate/EventTimeline';
@@ -18,11 +18,13 @@ import ContractExplainer from '@/components/contract/generate/ContractExplainer'
 import RolesManager from '@/components/contract/generate/RolesManager';
 import SimulationPanel from '@/components/contract/generate/SimulationPanel';
 import OptimizerPanel from '@/components/contract/generate/OptimizerPanel';
+import SecurityAuditPanel from '@/components/contract/generate/SecurityAuditPanel';
 import TemplatePreview from '@/components/contract/template/TemplatePreview';
 import DynamicForm from '@/components/contract/template/DynamicForm';
 import AdvancedCustomizer from '@/components/contract/template/AdvancedCustomizer';
 import AnalysisResult from './components/AnalysisResult';
 import { generateSmartContract } from '@/lib/api/integration';
+import { SecurityAuditResult } from '@/lib/api/integration';
 import { analyzeIntent } from '@/lib/api/analysis';
 import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, getTemplates } from '@/lib/api/templates';
 import { AnalysisResponse } from '@/types/analysis';
@@ -37,7 +39,8 @@ export default function SmartContractPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [analysisData, setAnalysisData] = useState<AnalysisResponse | null>(null);
   const [originalPrompt, setOriginalPrompt] = useState('');
-  const [useAIGeneration, setUseAIGeneration] = useState(true); // Phase 3: AI-based
+  const [useAIGeneration, setUseAIGeneration] = useState(true);
+  const [securityAudit, setSecurityAudit] = useState<SecurityAuditResult | null>(null); // Phase 3: AI-based
 
   // Phase 2: Template Selection (alternative approach)
   const [selectedTemplateData, setSelectedTemplateData] = useState<SmartContractTemplate | null>(null);
@@ -72,6 +75,7 @@ export default function SmartContractPage() {
     setTemplateSelectionResult(null);
     setTemplatesError(null);
     setEnabledFeatures([]);
+    setSecurityAudit(null);
   };
 
   useEffect(() => {
@@ -202,22 +206,31 @@ Output ONLY valid JSON, NO additional text.`;
   };
 
   const handlePromptSubmit = async (prompt: string, modifiedSummary?: string) => {
-    const nextPrompt = (modifiedSummary || prompt).trim();
-    if (!nextPrompt) {
+    if (!prompt.trim()) {
       toast.error('Please provide a valid prompt');
       return;
     }
 
     if (useAIGeneration) {
-      // "Confirm & Generate" in AI mode — now generate the actual code
+      // "Confirm & Generate" in AI mode — use the AI summary (edited or not) as the prompt
+      // This ensures the user's edits to the summary are reflected in code generation
+      const generationPrompt = modifiedSummary && modifiedSummary !== prompt
+        ? `${modifiedSummary}\n\nOriginal request: ${prompt}`
+        : prompt;
+
       setIsProcessing(true);
       toast.info('🤖 Generating smart contract with AI...');
 
       try {
-        const result = await generateSmartContract(nextPrompt, 3);
+        const result = await generateSmartContract(generationPrompt, 3);
         setCodeGeneration(result);
         setAnalysisData(result.analysis);
         setGeneratedCode(result.codeGeneration.code);
+
+        // Extract security audit from integrated pipeline
+        if (result.securityAudit) {
+          setSecurityAudit(result.securityAudit);
+        }
 
         if (result.success) {
           const blueprint = result.codeGeneration.blueprint;
@@ -268,7 +281,7 @@ Output ONLY valid JSON, NO additional text.`;
     } else {
       // Template mode — same as before
       toast.info('Generating contract...');
-      handleAnalyze(nextPrompt);
+      handleAnalyze(prompt);
     }
   };
 
@@ -433,7 +446,7 @@ Output ONLY valid JSON, NO additional text.`;
                 />
               </div>
               <div className={styles.panelSection}>
-                <CodeEditor
+                <VisualEditor
                   code={generatedCode}
                   onCodeChange={(c: string) => setGeneratedCode(c)}
                   contractName={selectedTemplateData?.name}
@@ -441,6 +454,14 @@ Output ONLY valid JSON, NO additional text.`;
               </div>
               <div className={styles.panelSection}>
                 <OptimizerPanel />
+              </div>
+              <div className={styles.panelSection}>
+                <SecurityAuditPanel
+                  code={generatedCode}
+                  contractName={selectedTemplateData?.name}
+                  auditResult={securityAudit}
+                  onAuditComplete={(result) => setSecurityAudit(result)}
+                />
               </div>
             </>
           )}

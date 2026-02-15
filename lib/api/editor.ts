@@ -1,0 +1,118 @@
+import axios from 'axios';
+
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
+
+// ── Types ──
+
+export interface ContractStructure {
+  contractName: string;
+  pragmaVersion: string;
+  imports: string[];
+  inheritance: string[];
+  stateVariables: StructureVariable[];
+  functions: StructureFunction[];
+  events: StructureEvent[];
+  modifiers: StructureModifier[];
+  errors: StructureError[];
+  structs: StructureStruct[];
+  enums: StructureEnum[];
+  lineCount: number;
+}
+
+export interface StructureVariable {
+  name: string;
+  type: string;
+  visibility: string;
+  mutability?: string;
+  line: number;
+}
+
+export interface StructureFunction {
+  name: string;
+  visibility: string;
+  mutability?: string;
+  params: string[];
+  returns: string[];
+  modifiers: string[];
+  isConstructor: boolean;
+  line: number;
+  endLine: number;
+}
+
+export interface StructureEvent {
+  name: string;
+  params: string[];
+  line: number;
+}
+
+export interface StructureModifier {
+  name: string;
+  params: string[];
+  line: number;
+}
+
+export interface StructureError {
+  name: string;
+  params: string[];
+  line: number;
+}
+
+export interface StructureStruct {
+  name: string;
+  fields: { name: string; type: string }[];
+  line: number;
+}
+
+export interface StructureEnum {
+  name: string;
+  values: string[];
+  line: number;
+}
+
+export interface CodeChange {
+  type: 'added' | 'removed' | 'modified';
+  description: string;
+  startLine: number;
+  endLine: number;
+}
+
+export interface EditResult {
+  editedCode: string;
+  changes: CodeChange[];
+  explanation: string;
+  compilationCheck?: {
+    success: boolean;
+    errors: string[];
+  };
+}
+
+export interface CompileCheckResult {
+  success: boolean;
+  errors: { message: string; line?: number; severity: string }[];
+  warnings: string[];
+}
+
+// ── API Functions ──
+
+export async function parseStructure(code: string): Promise<ContractStructure> {
+  const res = await axios.post(`${API_URL}/codegen/editor/parse-structure`, { code });
+  return res.data;
+}
+
+export async function aiEdit(
+  code: string,
+  instruction: string,
+  selection?: { startLine: number; endLine: number },
+): Promise<EditResult> {
+  const res = await axios.post(`${API_URL}/codegen/editor/ai-edit`, {
+    code,
+    instruction,
+    selection,
+  });
+  return res.data;
+}
+
+export async function compileCheck(code: string): Promise<CompileCheckResult> {
+  const res = await axios.post(`${API_URL}/codegen/editor/compile-check`, { code });
+  return res.data;
+}

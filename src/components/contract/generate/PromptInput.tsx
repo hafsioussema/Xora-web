@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Sparkles, AlertCircle, CheckCircle2, Loader2, Edit2, Check, X } from 'lucide-react';
+import { Send, Sparkles, AlertCircle, CheckCircle2, Loader2, Edit2, Check, X, Lightbulb, AlertTriangle, ShieldAlert } from 'lucide-react';
 import styles from './PromptInput.module.css';
 import { AnalysisResponse } from '@/types/analysis';
 
@@ -48,6 +48,10 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
         'Create a multi-sig wallet with 3/5 approval',
     ];
 
+    const isValid = analysisResult?.isValid !== false;
+    const hasClarification = analysisResult?.clarification && analysisResult.clarification !== 'null';
+    const hasSuggestions = analysisResult?.suggestions && analysisResult.suggestions.length > 0;
+
     return (
         <div className={styles.container}>
             {/* Input Area */}
@@ -63,6 +67,7 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                     onChange={(e) => setPrompt(e.target.value)}
                     rows={4}
                     maxLength={500}
+                    disabled={isAnalyzing}
                 />
                 <div className={styles.inputFooter}>
                     <span className={styles.charCount}>{prompt.length}/500</span>
@@ -134,8 +139,12 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                     >
                         {/* Header */}
                         <div className={styles.resultHeader}>
-                            <CheckCircle2 size={18} className={styles.resultValid} />
-                            <span>Intent Validated</span>
+                            {isValid ? (
+                                <CheckCircle2 size={18} className={styles.resultValid} />
+                            ) : (
+                                <AlertTriangle size={18} style={{ color: '#f59e0b' }} />
+                            )}
+                            <span>{isValid ? 'Intent Validated' : 'Needs Clarification'}</span>
                             <div className={styles.confidence}>
                                 <div className={styles.confidenceBar}>
                                     <motion.div
@@ -149,6 +158,31 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                             </div>
                         </div>
 
+                        {/* Clarification / Not-Valid Warning */}
+                        {hasClarification && (
+                            <motion.div
+                                className={styles.clarification}
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'flex-start',
+                                    gap: '8px',
+                                    padding: '10px 12px',
+                                    borderRadius: '8px',
+                                    backgroundColor: isValid ? 'rgba(59,130,246,0.1)' : 'rgba(245,158,11,0.1)',
+                                    border: `1px solid ${isValid ? 'rgba(59,130,246,0.2)' : 'rgba(245,158,11,0.2)'}`,
+                                    marginBottom: '12px',
+                                    fontSize: '13px',
+                                    lineHeight: '1.5',
+                                    color: isValid ? 'rgba(147,197,253,0.9)' : 'rgba(252,211,77,0.9)',
+                                }}
+                            >
+                                <AlertCircle size={16} style={{ marginTop: '2px', flexShrink: 0 }} />
+                                <span>{analysisResult.clarification}</span>
+                            </motion.div>
+                        )}
+
                         {/* Reformulation / Summary - EDITABLE */}
                         <div className={styles.reformulation}>
                             <div className={styles.reformHeader}>
@@ -157,7 +191,6 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                                     className={styles.editBtn}
                                     onClick={() => {
                                         if (editingSummary) {
-                                            // Trigger re-analysis when done
                                             handleDoneEditing();
                                         } else {
                                             setEditingSummary(true);
@@ -180,6 +213,48 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                             )}
                         </div>
 
+                        {/* AI Suggestions */}
+                        {hasSuggestions && (
+                            <div style={{
+                                padding: '10px 12px',
+                                borderRadius: '8px',
+                                backgroundColor: 'rgba(16,185,129,0.08)',
+                                border: '1px solid rgba(16,185,129,0.15)',
+                                marginBottom: '12px',
+                            }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                                    <Lightbulb size={14} style={{ color: '#10b981' }} />
+                                    <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'rgba(16,185,129,0.7)', fontWeight: 600 }}>Suggestions</span>
+                                </div>
+                                <ul style={{ margin: 0, padding: '0 0 0 16px', fontSize: '12.5px', color: 'rgba(255,255,255,0.75)', lineHeight: '1.7' }}>
+                                    {analysisResult.suggestions!.map((s, i) => (
+                                        <li key={i}>{s}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+
+                        {/* Risks */}
+                        {analysisResult.risks && analysisResult.risks.length > 0 && (
+                            <div style={{
+                                padding: '10px 12px',
+                                borderRadius: '8px',
+                                backgroundColor: 'rgba(239,68,68,0.06)',
+                                border: '1px solid rgba(239,68,68,0.12)',
+                                marginBottom: '12px',
+                            }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+                                    <ShieldAlert size={14} style={{ color: '#ef4444' }} />
+                                    <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'rgba(239,68,68,0.6)', fontWeight: 600 }}>Security Risks</span>
+                                </div>
+                                <ul style={{ margin: 0, padding: '0 0 0 16px', fontSize: '12.5px', color: 'rgba(255,255,255,0.65)', lineHeight: '1.7' }}>
+                                    {analysisResult.risks.map((r, i) => (
+                                        <li key={i}>{r}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+
                         {/* Template & Features */}
                         <div className={styles.resultMeta}>
                             <div className={styles.metaItem}>
@@ -193,7 +268,7 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                             </div>
                         </div>
 
-                        {/* Parameters (New Addition for Real Data) */}
+                        {/* Parameters */}
                         {Object.keys(analysisResult.parameters).length > 0 && (
                             <div className="mt-4 p-3 bg-white/5 rounded-lg border border-white/5">
                                 <span className="text-xs uppercase text-white/40 block mb-2">Parameters</span>
@@ -207,17 +282,23 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                             </div>
                         )}
 
-
-                        {/* Confirm */}
-                        <motion.button
-                            className={styles.confirmBtn}
-                            onClick={handleConfirm}
-                            whileHover={{ scale: 1.03 }}
-                            whileTap={{ scale: 0.97 }}
-                        >
-                            Confirm & Generate
-                            <Sparkles size={16} />
-                        </motion.button>
+                        {/* Confirm — only if valid */}
+                        {isValid && (
+                            <motion.button
+                                className={styles.confirmBtn}
+                                onClick={handleConfirm}
+                                disabled={isAnalyzing}
+                                whileHover={{ scale: isAnalyzing ? 1 : 1.03 }}
+                                whileTap={{ scale: isAnalyzing ? 1 : 0.97 }}
+                                style={{ opacity: isAnalyzing ? 0.6 : 1, cursor: isAnalyzing ? 'not-allowed' : 'pointer' }}
+                            >
+                                {isAnalyzing ? (
+                                    <><Loader2 size={16} className={styles.spinner} /> Generating...</>
+                                ) : (
+                                    <>Confirm & Generate <Sparkles size={16} /></>
+                                )}
+                            </motion.button>
+                        )}
                     </motion.div>
                 )}
             </AnimatePresence>

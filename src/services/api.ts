@@ -9,7 +9,7 @@ import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types
 
 class ApiService {
   private api: AxiosInstance;
-  private readonly BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+  private readonly BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
 
   constructor() {
     this.api = axios.create({
@@ -163,7 +163,7 @@ class ApiService {
     const iso8601 = now.toISOString();
 
     return (
-      `promptchain.app wants you to sign in with your Ethereum account:\n` +
+      `promptchain.app wants you to sign in with your Hedera account:\n` +
       `${address}\n` +
       `\n` +
       `${statement}\n` +
@@ -350,6 +350,55 @@ class ApiService {
    */
   isAuthenticated(): boolean {
     return this.getAccessToken() !== null;
+  }
+
+  // ====== CONTRACT HISTORY ======
+
+  /**
+   * List all contracts (paginated)
+   */
+  async getContracts(limit: number = 20, skip: number = 0): Promise<{ contracts: any[]; total: number }> {
+    const response = await this.api.get('/contracts', { params: { limit, skip } });
+    return response.data;
+  }
+
+  /**
+   * Get a contract by ID
+   */
+  async getContractById(contractId: string): Promise<any> {
+    const response = await this.api.get(`/contracts/${contractId}`);
+    return response.data;
+  }
+
+  /**
+   * Search contracts
+   */
+  async searchContracts(query: string, status?: string): Promise<any[]> {
+    const response = await this.api.post('/contracts/search', { query, status });
+    return response.data;
+  }
+
+  /**
+   * Delete a contract
+   */
+  async deleteContract(contractId: string): Promise<void> {
+    await this.api.post(`/contracts/${contractId}/delete`);
+  }
+
+  /**
+   * Get global contract stats
+   */
+  async getContractStats(): Promise<{ total: number; successful: number; deployed: number; byNetwork: Record<string, number> }> {
+    const response = await this.api.get('/contracts/stats');
+    return response.data;
+  }
+
+  /**
+   * Update contract status
+   */
+  async updateContractStatus(contractId: string, status: 'draft' | 'validated' | 'deployed' | 'archived'): Promise<any> {
+    const response = await this.api.post(`/contracts/${contractId}/status`, { status });
+    return response.data;
   }
 }
 
