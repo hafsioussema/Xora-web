@@ -103,13 +103,21 @@ export function WalletManagementModal({ isOpen, onClose }: WalletManagementModal
         }
     };
 
-    const handleDisconnect = async (walletId: string) => {
-        if (!confirm('Are you sure you want to disconnect this wallet?')) return;
+    const [walletToUnlink, setWalletToUnlink] = useState<string | null>(null);
+
+    const handleDisconnect = (walletId: string) => {
+        setWalletToUnlink(walletId);
+    };
+
+    const confirmUnlink = async () => {
+        if (!walletToUnlink) return;
         try {
-            await apiService.disconnectWalletById(walletId);
+            await apiService.disconnectWalletById(walletToUnlink);
+            setWalletToUnlink(null);
             await loadWallets();
         } catch (err: any) {
-            setError(err?.message || 'Failed to disconnect wallet');
+            setError(err?.message || 'Failed to remove wallet');
+            setWalletToUnlink(null);
         }
     };
 
@@ -215,7 +223,45 @@ export function WalletManagementModal({ isOpen, onClose }: WalletManagementModal
                 )}
 
                 {/* Content */}
-                {isAdding ? (
+                {walletToUnlink ? (
+                    // CONFIRMATION VIEW
+                    <div style={{ textAlign: 'center', padding: '20px 0', animation: 'fadeIn 0.2s' }}>
+                        <div style={{
+                            width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(239, 68, 68, 0.1)',
+                            color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px'
+                        }}>
+                            <Trash2 size={28} />
+                        </div>
+                        <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: '#fff', marginBottom: '8px' }}>Unlink Wallet?</h3>
+                        <p style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.9rem', marginBottom: '24px', lineHeight: '1.5' }}>
+                            Are you sure you want to remove this wallet from your account? <br />
+                            <span style={{ color: '#ef4444' }}>This action cannot be undone.</span>
+                        </p>
+
+                        <div style={{ display: 'flex', gap: '12px' }}>
+                            <button
+                                onClick={() => setWalletToUnlink(null)}
+                                style={{
+                                    flex: 1, padding: '12px', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.1)',
+                                    background: 'transparent', color: '#fff', cursor: 'pointer', fontWeight: 500
+                                }}
+                                className="hover-btn"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={confirmUnlink}
+                                style={{
+                                    flex: 1, padding: '12px', borderRadius: '12px', border: 'none',
+                                    background: '#ef4444', color: '#fff', cursor: 'pointer', fontWeight: 600,
+                                    boxShadow: '0 4px 12px rgba(239, 68, 68, 0.3)'
+                                }}
+                            >
+                                Unlink
+                            </button>
+                        </div>
+                    </div>
+                ) : isAdding ? (
                     // ADD WALLET VIEW
                     <div style={{ display: 'grid', gap: '12px' }}>
                         {(['ethereum', 'hedera'] as ChainType[]).map((chain) => {
@@ -329,9 +375,12 @@ export function WalletManagementModal({ isOpen, onClose }: WalletManagementModal
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                 <div style={{
                                                     fontFamily: 'monospace', color: 'rgba(255, 255, 255, 0.5)', fontSize: '0.85rem', background: 'rgba(0,0,0,0.2)',
-                                                    padding: '4px 8px', borderRadius: '6px', cursor: 'pointer'
+                                                    padding: '4px 8px', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
                                                 }} title={wallet.address} onClick={() => navigator.clipboard.writeText(wallet.address)}>
                                                     {formatAddress(wallet.address)}
+                                                    {address?.toLowerCase() === wallet.address.toLowerCase() && isConnected && (
+                                                        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4ade80', boxShadow: '0 0 8px #4ade80' }} title="Active Session" />
+                                                    )}
                                                 </div>
 
                                                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -343,10 +392,24 @@ export function WalletManagementModal({ isOpen, onClose }: WalletManagementModal
                                                             Make Primary
                                                         </button>
                                                     )}
-                                                    <button onClick={() => handleDisconnect(wallet.id)} style={{
-                                                        background: 'transparent', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '6px',
-                                                        color: '#ef4444', fontSize: '0.75rem', padding: '4px 8px', cursor: 'pointer', display: 'flex', alignItems: 'center'
-                                                    }} className="hover-danger">
+
+                                                    {/* Unlink Button (Trash) */}
+                                                    <button
+                                                        onClick={() => handleDisconnect(wallet.id)}
+                                                        title="Unlink Wallet"
+                                                        style={{
+                                                            background: 'transparent',
+                                                            border: '1px solid rgba(239, 68, 68, 0.2)',
+                                                            borderRadius: '6px',
+                                                            color: '#ef4444',
+                                                            fontSize: '0.75rem',
+                                                            padding: '4px 8px',
+                                                            cursor: 'pointer',
+                                                            display: 'flex',
+                                                            alignItems: 'center'
+                                                        }}
+                                                        className="hover-danger"
+                                                    >
                                                         <Trash2 size={12} />
                                                     </button>
                                                 </div>
