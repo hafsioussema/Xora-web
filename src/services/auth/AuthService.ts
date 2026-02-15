@@ -104,25 +104,27 @@ class AuthService {
                 { headers: { Authorization: `Bearer ${token}` } }
             );
         } catch (e: any) {
-            // Ignore if already exists (might be unverified)
-            if (!e.response?.data?.message?.includes('already linked')) {
+            // If it exists, we must check if it belongs to THIS user
+            if (e.response?.data?.message?.includes('already linked')) {
+                // We'll verify ownership in the next step
+            } else {
                 throw e;
             }
         }
 
         // Step B: Get Nonce (for verification)
-        // We need a specific endpoint to get nonce for a specific wallet ID or address
-        // Assume /wallets/nonce endpoint exists or similar logic
-        // For now we reuse the auth flow logic or call wallet specific verify endpoint
-
-        // We actually need the wallet ID to call verify
-        // So let's fetch user wallets to find the new one
+        // Fetch user wallets to find the new one or check if it exists
         const wallets = await axios.get(`${API_URL}/wallets`, {
             headers: { Authorization: `Bearer ${token}` }
         });
 
         const wallet = wallets.data.wallets.find((w: any) => w.address.toLowerCase() === address.toLowerCase());
-        if (!wallet) throw new Error('Wallet creation failed');
+
+        if (!wallet) {
+            // If createWallet failed with "already linked" BUT it's not in our list,
+            // it means it belongs to ANOTHER user.
+            throw new Error('This wallet is already linked to another account.');
+        }
 
         // Generate nonce for this wallet
         const nonceRes = await axios.post(
@@ -179,13 +181,23 @@ class AuthService {
     }
 
     private createVerificationMessage(address: string, nonce: string): string {
-        // Message format expected by backend `verifyWalletSignature`
-        // It verifies SIWE for EVM or Hedera signature
-        // Must contain specific fields
-
         const domain = window.location.host;
+        const origin = window.location.origin;
+        const statement = 'Verify wallet ownership';
 
-        return `${domain} wants to verify your wallet ownership:\n${address}\n\nNonce: ${nonce}`;
+        // SIWE format:
+        // ${domain} wants you to sign in with your Ethereum account:
+        // ${address}
+        //
+        // ${statement}
+        //
+        // URI: ${origin}
+        // Version: 1
+        // Chain ID: 1
+        // Nonce: ${nonce}
+        // Issued At: ${new Date().toISOString()}
+
+        return `${domain} wants you to sign in with your Ethereum account:\n${address}\n\n${statement}\n\nURI: ${origin}\nVersion: 1\nChain ID: 1\nNonce: ${nonce}\nIssued At: ${new Date().toISOString()}`;
     }
 
     setSession(accessToken: string, refreshToken: string) {

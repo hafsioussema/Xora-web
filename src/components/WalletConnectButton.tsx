@@ -9,7 +9,11 @@ import { walletManager } from '@/services/wallet/WalletManager';
 import { WalletSelectionModal } from '@/components/WalletSelectionModal';
 import type { WalletType } from '@/services/wallet/WalletManager';
 
-export function WalletConnectButton() {
+interface WalletConnectButtonProps {
+  onConnect?: () => void;
+}
+
+export function WalletConnectButton({ onConnect }: WalletConnectButtonProps) {
   const { user, walletConnected, connectWallet: authConnectWallet, disconnectWallet: authDisconnectWallet, walletConnecting, error: authError } = useAuthStore();
   const { disconnect } = useDisconnect();
 
@@ -140,11 +144,49 @@ export function WalletConnectButton() {
     zIndex: 50,
   };
 
+  /* ═══════ Label Logic ═══════ */
+  const [walletLabel, setWalletLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchLabel = async () => {
+      if (!isWalletLinked || !address || !user) {
+        setWalletLabel(null);
+        return;
+      }
+
+      try {
+        // Check if we can find the label in the user's wallet list
+        // We need to fetch the list because 'user' object might not have it
+        // Optimally this should be in a store, but for now we fetch
+        // We only fetch if we are connected
+        const { apiService } = await import('@/services/api');
+        const data = await apiService.getWallets();
+        const currentWallet = data.wallets.find(w => w.address.toLowerCase() === address.toLowerCase());
+
+        if (currentWallet?.label) {
+          setWalletLabel(currentWallet.label);
+        } else {
+          setWalletLabel(null);
+        }
+      } catch (e) {
+        console.error('Failed to fetch wallet label', e);
+      }
+    };
+    fetchLabel();
+  }, [isWalletLinked, address, user]);
+
   return (
     <div style={{ position: 'relative' }}>
       <button
-        onClick={() => setShowMenu(!showMenu)}
+        onClick={() => {
+          if (!isWalletLinked && onConnect) {
+            onConnect();
+          } else {
+            setShowMenu(!showMenu);
+          }
+        }}
         style={btnStyle}
+        // ...
         onMouseEnter={(e) => {
           e.currentTarget.style.background = isWalletLinked
             ? 'rgba(0, 255, 135, 0.15)'
@@ -167,7 +209,11 @@ export function WalletConnectButton() {
         ) : (
           <Wallet style={{ width: 16, height: 16 }} />
         )}
-        {isWalletLinked ? 'Connected' : 'Connect Wallet'}
+        {isWalletLinked ? (
+          <span style={{ fontFamily: 'monospace' }}>
+            {walletLabel || (address ? `${address.slice(0, 6)}...${address.slice(-4)}` : 'Connected')}
+          </span>
+        ) : 'Connect Wallet'}
       </button>
 
       {/* Dropdown Menu */}

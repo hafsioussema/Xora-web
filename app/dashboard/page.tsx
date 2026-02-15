@@ -14,7 +14,7 @@ import {
   ArrowUpRight, Sparkles, Bell, Settings,
 } from 'lucide-react';
 import { WalletConnectButton } from '@/components/WalletConnectButton';
-import { WalletManagementPanel } from '@/components/WalletManagementPanel';
+import { WalletManagementModal } from '@/components/WalletManagementModal';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -84,6 +84,7 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
 
   const handleLogout = async () => {
     disconnect();
@@ -133,7 +134,7 @@ export default function DashboardPage() {
           </div>
 
           <div className={styles.topBarRight}>
-            <WalletConnectButton />
+            <WalletConnectButton onConnect={() => setIsWalletModalOpen(true)} />
             <button className={styles.iconBtn} aria-label="Notifications">
               <Bell size={18} />
             </button>
@@ -166,6 +167,15 @@ export default function DashboardPage() {
                       <span className={styles.roleBadge}>{user?.role}</span>
                     </div>
                     <div className={styles.profileDivider} />
+                    <button
+                      className={styles.profileMenuItem}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setIsWalletModalOpen(true);
+                      }}
+                    >
+                      <User size={16} /> My Wallets
+                    </button>
                     <a href="#" className={styles.profileMenuItem}>
                       <Settings size={16} /> Settings
                     </a>
@@ -225,7 +235,7 @@ export default function DashboardPage() {
           ))}
         </section>
 
-        <WalletManagementPanel />
+
 
         {/* Category Filters */}
         <section className={styles.filterBar}>
@@ -299,6 +309,11 @@ export default function DashboardPage() {
           ))}
         </section>
       </main>
+
+      <WalletManagementModal
+        isOpen={isWalletModalOpen}
+        onClose={() => setIsWalletModalOpen(false)}
+      />
     </div>
   );
 }

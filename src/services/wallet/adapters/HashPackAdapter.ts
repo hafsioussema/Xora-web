@@ -165,6 +165,9 @@ export class HashPackAdapter implements WalletAdapter {
       chainType: this.chainType,
       network,
     });
+
+    // Also emit accountChanged for listeners (like useWallet)
+    this.eventEmitter.emit('accountChanged', { newAddress: address });
   }
 
   async connect(): Promise<WalletConnection> {
