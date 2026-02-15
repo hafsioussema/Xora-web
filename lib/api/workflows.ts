@@ -19,6 +19,7 @@ export interface Workflow {
     isActive: boolean;
     n8nWorkflowId?: string;
     n8nActive?: boolean;
+    n8nWorkflowJson?: any;
     createdAt: string;
     metadata?: Record<string, any>;
 }
@@ -139,8 +140,8 @@ export const workflowsApi = {
         return response.data;
     },
 
-    getWorkflowStats: async (id: string, token: string): Promise<any> => {
-        const response = await axios.get(`${API_URL}/workflows/${id}/stats`, {
+    getWorkflowStats: async (id: string, token: string, range: string = '24h'): Promise<any> => {
+        const response = await axios.get(`${API_URL}/workflows/${id}/stats?range=${range}`, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;

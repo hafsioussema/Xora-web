@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi } from '@/lib/api/workflows';
-import { Loader2, Trash2, Key, ShieldCheck } from 'lucide-react';
+import { Loader2, Key, ShieldCheck } from 'lucide-react';
 import styles from './credentials.module.css';
 import { toast } from 'sonner';
+import CredentialCard from '@/components/dashboard/CredentialCard';
 
 export default function CredentialsPage() {
     const { token } = useAuthStore();
@@ -72,27 +73,13 @@ export default function CredentialsPage() {
             ) : (
                 <div className={styles.cardGrid}>
                     {credentials.map((cred) => (
-                        <div key={cred.id} className={styles.credentialCard}>
-                            <div className={styles.cardHeader}>
-                                <div className={styles.iconWrapper}>
-                                    <Key size={20} />
-                                </div>
-                                <button
-                                    className={styles.deleteBtn}
-                                    onClick={() => handleDelete(cred.id)}
-                                    title="Delete Credential"
-                                >
-                                    <Trash2 size={18} />
-                                </button>
-                            </div>
-                            <div className={styles.cardTitle}>{cred.name}</div>
-                            <div className={styles.cardType}>{cred.type}</div>
-                            <div className={styles.cardMeta}>
-                                <span style={{ fontFamily: 'monospace', fontSize: '10px', opacity: 0.5 }}>
-                                    ID: {cred.id}
-                                </span>
-                            </div>
-                        </div>
+                        <CredentialCard
+                            key={cred.id}
+                            id={cred.id}
+                            name={cred.name}
+                            type={cred.type}
+                            onDelete={handleDelete}
+                        />
                     ))}
                 </div>
             )}
