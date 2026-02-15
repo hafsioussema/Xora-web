@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import WorkflowPreview from '@/components/workflow/WorkflowPreview';
 import StatsCard from '@/components/dashboard/StatsCard';
 import ExecutionChart from '@/components/dashboard/ExecutionChart';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 export default function WorkflowDetailsPage() {
     const { token } = useAuthStore();
@@ -25,6 +26,7 @@ export default function WorkflowDetailsPage() {
     const [executions, setExecutions] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [processing, setProcessing] = useState(false);
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
     const [range, setRange] = useState<'24h' | '7d'>('24h');
 
@@ -70,10 +72,10 @@ export default function WorkflowDetailsPage() {
         }
     };
 
-    const handleDelete = async () => {
-        if (!confirm('Are you sure? This action cannot be undone.')) return;
+    const handleConfirmDelete = async () => {
         if (!token) return;
         setProcessing(true);
+        setIsDeleteModalOpen(false);
         try {
             await workflowsApi.deleteWorkflow(id, token);
             toast.success('Workflow deleted');
@@ -155,7 +157,7 @@ export default function WorkflowDetailsPage() {
                     </button>
 
                     <button
-                        onClick={handleDelete}
+                        onClick={() => setIsDeleteModalOpen(true)}
                         disabled={processing}
                         style={{
                             background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '10px', padding: '10px 20px',
@@ -370,6 +372,16 @@ export default function WorkflowDetailsPage() {
                 </div>
 
             </div>
+
+            <ConfirmModal
+                isOpen={isDeleteModalOpen}
+                title="Delete Workflow"
+                message={`Are you sure you want to delete "${workflow.name}"? This action is permanent and all associated analytics and logs will be lost forever.`}
+                confirmLabel="Delete Permanently"
+                onConfirm={handleConfirmDelete}
+                onCancel={() => setIsDeleteModalOpen(false)}
+                type="danger"
+            />
         </div>
     );
 }

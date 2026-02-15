@@ -7,11 +7,16 @@ import { Loader2, Key, ShieldCheck } from 'lucide-react';
 import styles from './credentials.module.css';
 import { toast } from 'sonner';
 import CredentialCard from '@/components/dashboard/CredentialCard';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 export default function CredentialsPage() {
     const { token } = useAuthStore();
     const [credentials, setCredentials] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; credId: string | null }>({
+        isOpen: false,
+        credId: null
+    });
 
     const fetchCredentials = async () => {
         if (!token) return;
@@ -30,10 +35,15 @@ export default function CredentialsPage() {
         fetchCredentials();
     }, [token]);
 
-    const handleDelete = async (id: string) => {
-        if (!confirm('Are you sure you want to delete this credential? This might break connected workflows.')) return;
-        if (!token) return;
+    const handleDeleteClick = (id: string) => {
+        setDeleteModal({ isOpen: true, credId: id });
+    };
 
+    const handleConfirmDelete = async () => {
+        const id = deleteModal.credId;
+        if (!id || !token) return;
+
+        setDeleteModal({ isOpen: false, credId: null });
         try {
             await workflowsApi.deleteCredential(id, token);
             toast.success('Credential deleted successfully');
@@ -78,11 +88,21 @@ export default function CredentialsPage() {
                             id={cred.id}
                             name={cred.name}
                             type={cred.type}
-                            onDelete={handleDelete}
+                            onDelete={handleDeleteClick}
                         />
                     ))}
                 </div>
             )}
+
+            <ConfirmModal
+                isOpen={deleteModal.isOpen}
+                title="Delete Credential"
+                message="Are you sure you want to delete this credential? This might break any active workflows that rely on these authentication keys."
+                confirmLabel="Delete Security Key"
+                onConfirm={handleConfirmDelete}
+                onCancel={() => setDeleteModal({ isOpen: false, credId: null })}
+                type="danger"
+            />
         </div>
     );
 }

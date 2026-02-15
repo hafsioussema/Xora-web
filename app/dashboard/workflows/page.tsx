@@ -11,6 +11,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import styles from './workflows.module.css';
 import { toast } from 'sonner';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 /**
  * AI Workflows Dashboard — List page
@@ -24,6 +25,10 @@ export default function WorkflowsPage() {
     const [filter, setFilter] = useState<'all' | 'active' | 'paused'>('all');
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [summaryStats, setSummaryStats] = useState<any>(null);
+    const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; workflowId: string | null }>({
+        isOpen: false,
+        workflowId: null
+    });
 
     const fetchWorkflows = async () => {
         if (token) {
@@ -70,11 +75,19 @@ export default function WorkflowsPage() {
         }
     };
 
-    const handleDelete = async (e: React.MouseEvent, id: string) => {
+    const handleDeleteClick = (e: React.MouseEvent, id: string) => {
         e.stopPropagation();
-        if (!confirm('Are you sure you want to delete this workflow?')) return;
-        if (!token) return;
+        setDeleteModal({ isOpen: true, workflowId: id });
+    };
+
+    const handleConfirmDelete = async () => {
+        const id = deleteModal.workflowId;
+        if (!id || !token) return;
+
         setProcessingId(id);
+        const modalId = deleteModal.workflowId;
+        setDeleteModal({ isOpen: false, workflowId: null });
+
         try {
             await workflowsApi.deleteWorkflow(id, token);
             toast.success('Workflow deleted');
@@ -239,7 +252,7 @@ export default function WorkflowsPage() {
                                             </div>
                                             <button
                                                 className={styles.deleteBtn}
-                                                onClick={(e) => handleDelete(e, workflow._id)}
+                                                onClick={(e) => handleDeleteClick(e, workflow._id)}
                                                 title="Delete"
                                                 disabled={processingId === workflow._id}
                                             >
@@ -308,6 +321,16 @@ export default function WorkflowsPage() {
                     </>
                 )}
             </div>
+
+            <ConfirmModal
+                isOpen={deleteModal.isOpen}
+                title="Delete Workflow"
+                message="Are you sure you want to delete this workflow? This action is permanent and all associated data will be removed."
+                confirmLabel="Delete Agent"
+                onConfirm={handleConfirmDelete}
+                onCancel={() => setDeleteModal({ isOpen: false, workflowId: null })}
+                type="danger"
+            />
         </div>
     );
 }
