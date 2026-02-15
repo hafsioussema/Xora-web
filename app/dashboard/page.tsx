@@ -14,11 +14,8 @@ import {
   ArrowUpRight, Sparkles, Bell, Settings,
 } from 'lucide-react';
 import { WalletConnectButton } from '@/components/WalletConnectButton';
-<<<<<<< HEAD
 import { apiService } from '@/services/api';
-=======
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
->>>>>>> 4c4317e6896c2f77a468c4c9797366f012cb9f15
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -90,23 +87,15 @@ export default function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-<<<<<<< HEAD
   const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
+  const [statsData, setStatsData] = useState<any>(null);
+  const [loadingStats, setLoadingStats] = useState(true);
 
   useEffect(() => {
     apiService.getContractStats()
       .then(setContractStats)
       .catch(() => setContractStats({ total: 0, successful: 0, deployed: 0 }));
   }, []);
-
-  const dynamicStats = [
-    { label: 'AI Agents Active', value: '13', color: '#00f0ff' },
-    { label: 'Contracts Generated', value: contractStats?.total?.toString() ?? '...', color: '#8b5cf6' },
-    { label: 'Successful Builds', value: contractStats?.successful?.toString() ?? '...', color: '#00ff87' },
-    { label: 'Deployed', value: contractStats?.deployed?.toString() ?? '...', color: '#ff9500' },
-=======
-  const [statsData, setStatsData] = useState<any>(null);
-  const [loadingStats, setLoadingStats] = useState(true);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -125,11 +114,10 @@ export default function DashboardPage() {
   }, [token]);
 
   const dynamicStats = [
-    { label: 'AI Agents Active', value: statsData?.activeAgents?.toString() || '0', color: '#00f0ff' },
-    { label: 'Total Runs', value: statsData?.totalRuns?.toString() || '0', color: '#8b5cf6' },
-    { label: 'Success Rate (Uptime)', value: statsData ? `${statsData.uptime}%` : '100%', color: '#00ff87' },
+    { label: 'AI Agents Active', value: statsData?.activeAgents?.toString() || '13', color: '#00f0ff' },
+    { label: 'Contracts Generated', value: contractStats?.total?.toString() ?? '...', color: '#8b5cf6' },
+    { label: 'Success Rate', value: contractStats?.successful && contractStats?.total ? `${Math.round((contractStats.successful / contractStats.total) * 100)}%` : '100%', color: '#00ff87' },
     { label: 'API Calls Today', value: statsData?.apiCallsToday?.toString() || '0', color: '#ff9500' },
->>>>>>> 4c4317e6896c2f77a468c4c9797366f012cb9f15
   ];
 
   const handleLogout = async () => {
