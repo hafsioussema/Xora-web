@@ -1,0 +1,348 @@
+
+> promptchain-web@0.1.0 build
+> next build
+
+▲ Next.js 16.1.6 (Turbopack)
+
+  Creating an optimized production build ...
+
+> Build error occurred
+Error: Turbopack build failed with 13 errors:
+./app/smart-contract/generate/page.tsx:12:1
+Module not found: Can't resolve '../../components/generate/AIModelConfig'
+[0m [90m 10 |[39m [36mimport[39m [33mEventTimeline[39m [36mfrom[39m [32m'../../components/generate/EventTimeline'[39m[33m;[39m
+ [90m 11 |[39m [36mimport[39m [33mTemplateSelector[39m [36mfrom[39m [32m'../../components/generate/TemplateSelector'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 12 |[39m [36mimport[39m [33mAIModelConfig[39m [36mfrom[39m [32m'../../components/generate/AIModelConfig'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 13 |[39m [36mimport[39m [33mContractExplainer[39m [36mfrom[39m [32m'../../components/generate/ContractExplainer'[39m[33m;[39m
+ [90m 14 |[39m [36mimport[39m [33mRolesManager[39m [36mfrom[39m [32m'../../components/generate/RolesManager'[39m[33m;[39m
+ [90m 15 |[39m [36mimport[39m [33mSimulationPanel[39m [36mfrom[39m [32m'../../components/generate/SimulationPanel'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:6:1
+Module not found: Can't resolve '../../components/generate/AgentOrchestrator'
+[0m [90m 4 |[39m [36mimport[39m [33mPipelineStepper[39m [36mfrom[39m [32m'../../components/generate/PipelineStepper'[39m[33m;[39m
+ [90m 5 |[39m [36mimport[39m [33mPromptInput[39m [36mfrom[39m [32m'../../components/generate/PromptInput'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 6 |[39m [36mimport[39m [33mAgentOrchestrator[39m [36mfrom[39m [32m'../../components/generate/AgentOrchestrator'[39m[33m;[39m
+ [90m   |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 7 |[39m [36mimport[39m [33mCodeEditor[39m [36mfrom[39m [32m'../../components/generate/CodeEditor'[39m[33m;[39m
+ [90m 8 |[39m [36mimport[39m [33mSecurityGates[39m [36mfrom[39m [32m'../../components/generate/SecurityGates'[39m[33m;[39m
+ [90m 9 |[39m [36mimport[39m [33mReliabilityScore[39m [36mfrom[39m [32m'../../components/generate/ReliabilityScore'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:7:1
+Module not found: Can't resolve '../../components/generate/CodeEditor'
+[0m [90m  5 |[39m [36mimport[39m [33mPromptInput[39m [36mfrom[39m [32m'../../components/generate/PromptInput'[39m[33m;[39m
+ [90m  6 |[39m [36mimport[39m [33mAgentOrchestrator[39m [36mfrom[39m [32m'../../components/generate/AgentOrchestrator'[39m[33m;[39m
+[31m[1m>[22m[39m[90m  7 |[39m [36mimport[39m [33mCodeEditor[39m [36mfrom[39m [32m'../../components/generate/CodeEditor'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m  8 |[39m [36mimport[39m [33mSecurityGates[39m [36mfrom[39m [32m'../../components/generate/SecurityGates'[39m[33m;[39m
+ [90m  9 |[39m [36mimport[39m [33mReliabilityScore[39m [36mfrom[39m [32m'../../components/generate/ReliabilityScore'[39m[33m;[39m
+ [90m 10 |[39m [36mimport[39m [33mEventTimeline[39m [36mfrom[39m [32m'../../components/generate/EventTimeline'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:13:1
+Module not found: Can't resolve '../../components/generate/ContractExplainer'
+[0m [90m 11 |[39m [36mimport[39m [33mTemplateSelector[39m [36mfrom[39m [32m'../../components/generate/TemplateSelector'[39m[33m;[39m
+ [90m 12 |[39m [36mimport[39m [33mAIModelConfig[39m [36mfrom[39m [32m'../../components/generate/AIModelConfig'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 13 |[39m [36mimport[39m [33mContractExplainer[39m [36mfrom[39m [32m'../../components/generate/ContractExplainer'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 14 |[39m [36mimport[39m [33mRolesManager[39m [36mfrom[39m [32m'../../components/generate/RolesManager'[39m[33m;[39m
+ [90m 15 |[39m [36mimport[39m [33mSimulationPanel[39m [36mfrom[39m [32m'../../components/generate/SimulationPanel'[39m[33m;[39m
+ [90m 16 |[39m [36mimport[39m [33mOptimizerPanel[39m [36mfrom[39m [32m'../../components/generate/OptimizerPanel'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:10:1
+Module not found: Can't resolve '../../components/generate/EventTimeline'
+[0m [90m  8 |[39m [36mimport[39m [33mSecurityGates[39m [36mfrom[39m [32m'../../components/generate/SecurityGates'[39m[33m;[39m
+ [90m  9 |[39m [36mimport[39m [33mReliabilityScore[39m [36mfrom[39m [32m'../../components/generate/ReliabilityScore'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 10 |[39m [36mimport[39m [33mEventTimeline[39m [36mfrom[39m [32m'../../components/generate/EventTimeline'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 11 |[39m [36mimport[39m [33mTemplateSelector[39m [36mfrom[39m [32m'../../components/generate/TemplateSelector'[39m[33m;[39m
+ [90m 12 |[39m [36mimport[39m [33mAIModelConfig[39m [36mfrom[39m [32m'../../components/generate/AIModelConfig'[39m[33m;[39m
+ [90m 13 |[39m [36mimport[39m [33mContractExplainer[39m [36mfrom[39m [32m'../../components/generate/ContractExplainer'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:16:1
+Module not found: Can't resolve '../../components/generate/OptimizerPanel'
+[0m [90m 14 |[39m [36mimport[39m [33mRolesManager[39m [36mfrom[39m [32m'../../components/generate/RolesManager'[39m[33m;[39m
+ [90m 15 |[39m [36mimport[39m [33mSimulationPanel[39m [36mfrom[39m [32m'../../components/generate/SimulationPanel'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 16 |[39m [36mimport[39m [33mOptimizerPanel[39m [36mfrom[39m [32m'../../components/generate/OptimizerPanel'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 17 |[39m [36mimport[39m styles [36mfrom[39m [32m'./generate.module.css'[39m[33m;[39m
+ [90m 18 |[39m
+ [90m 19 |[39m [36mexport[39m [36mdefault[39m [36mfunction[39m [33mGeneratePage[39m() {[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:4:1
+Module not found: Can't resolve '../../components/generate/PipelineStepper'
+[0m [90m 2 |[39m
+ [90m 3 |[39m [36mimport[39m { useState[33m,[39m useEffect } [36mfrom[39m [32m'react'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 4 |[39m [36mimport[39m [33mPipelineStepper[39m [36mfrom[39m [32m'../../components/generate/PipelineStepper'[39m[33m;[39m
+ [90m   |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 5 |[39m [36mimport[39m [33mPromptInput[39m [36mfrom[39m [32m'../../components/generate/PromptInput'[39m[33m;[39m
+ [90m 6 |[39m [36mimport[39m [33mAgentOrchestrator[39m [36mfrom[39m [32m'../../components/generate/AgentOrchestrator'[39m[33m;[39m
+ [90m 7 |[39m [36mimport[39m [33mCodeEditor[39m [36mfrom[39m [32m'../../components/generate/CodeEditor'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:5:1
+Module not found: Can't resolve '../../components/generate/PromptInput'
+[0m [90m 3 |[39m [36mimport[39m { useState[33m,[39m useEffect } [36mfrom[39m [32m'react'[39m[33m;[39m
+ [90m 4 |[39m [36mimport[39m [33mPipelineStepper[39m [36mfrom[39m [32m'../../components/generate/PipelineStepper'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 5 |[39m [36mimport[39m [33mPromptInput[39m [36mfrom[39m [32m'../../components/generate/PromptInput'[39m[33m;[39m
+ [90m   |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 6 |[39m [36mimport[39m [33mAgentOrchestrator[39m [36mfrom[39m [32m'../../components/generate/AgentOrchestrator'[39m[33m;[39m
+ [90m 7 |[39m [36mimport[39m [33mCodeEditor[39m [36mfrom[39m [32m'../../components/generate/CodeEditor'[39m[33m;[39m
+ [90m 8 |[39m [36mimport[39m [33mSecurityGates[39m [36mfrom[39m [32m'../../components/generate/SecurityGates'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:9:1
+Module not found: Can't resolve '../../components/generate/ReliabilityScore'
+[0m [90m  7 |[39m [36mimport[39m [33mCodeEditor[39m [36mfrom[39m [32m'../../components/generate/CodeEditor'[39m[33m;[39m
+ [90m  8 |[39m [36mimport[39m [33mSecurityGates[39m [36mfrom[39m [32m'../../components/generate/SecurityGates'[39m[33m;[39m
+[31m[1m>[22m[39m[90m  9 |[39m [36mimport[39m [33mReliabilityScore[39m [36mfrom[39m [32m'../../components/generate/ReliabilityScore'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 10 |[39m [36mimport[39m [33mEventTimeline[39m [36mfrom[39m [32m'../../components/generate/EventTimeline'[39m[33m;[39m
+ [90m 11 |[39m [36mimport[39m [33mTemplateSelector[39m [36mfrom[39m [32m'../../components/generate/TemplateSelector'[39m[33m;[39m
+ [90m 12 |[39m [36mimport[39m [33mAIModelConfig[39m [36mfrom[39m [32m'../../components/generate/AIModelConfig'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:14:1
+Module not found: Can't resolve '../../components/generate/RolesManager'
+[0m [90m 12 |[39m [36mimport[39m [33mAIModelConfig[39m [36mfrom[39m [32m'../../components/generate/AIModelConfig'[39m[33m;[39m
+ [90m 13 |[39m [36mimport[39m [33mContractExplainer[39m [36mfrom[39m [32m'../../components/generate/ContractExplainer'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 14 |[39m [36mimport[39m [33mRolesManager[39m [36mfrom[39m [32m'../../components/generate/RolesManager'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 15 |[39m [36mimport[39m [33mSimulationPanel[39m [36mfrom[39m [32m'../../components/generate/SimulationPanel'[39m[33m;[39m
+ [90m 16 |[39m [36mimport[39m [33mOptimizerPanel[39m [36mfrom[39m [32m'../../components/generate/OptimizerPanel'[39m[33m;[39m
+ [90m 17 |[39m [36mimport[39m styles [36mfrom[39m [32m'./generate.module.css'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:8:1
+Module not found: Can't resolve '../../components/generate/SecurityGates'
+[0m [90m  6 |[39m [36mimport[39m [33mAgentOrchestrator[39m [36mfrom[39m [32m'../../components/generate/AgentOrchestrator'[39m[33m;[39m
+ [90m  7 |[39m [36mimport[39m [33mCodeEditor[39m [36mfrom[39m [32m'../../components/generate/CodeEditor'[39m[33m;[39m
+[31m[1m>[22m[39m[90m  8 |[39m [36mimport[39m [33mSecurityGates[39m [36mfrom[39m [32m'../../components/generate/SecurityGates'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m  9 |[39m [36mimport[39m [33mReliabilityScore[39m [36mfrom[39m [32m'../../components/generate/ReliabilityScore'[39m[33m;[39m
+ [90m 10 |[39m [36mimport[39m [33mEventTimeline[39m [36mfrom[39m [32m'../../components/generate/EventTimeline'[39m[33m;[39m
+ [90m 11 |[39m [36mimport[39m [33mTemplateSelector[39m [36mfrom[39m [32m'../../components/generate/TemplateSelector'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:15:1
+Module not found: Can't resolve '../../components/generate/SimulationPanel'
+[0m [90m 13 |[39m [36mimport[39m [33mContractExplainer[39m [36mfrom[39m [32m'../../components/generate/ContractExplainer'[39m[33m;[39m
+ [90m 14 |[39m [36mimport[39m [33mRolesManager[39m [36mfrom[39m [32m'../../components/generate/RolesManager'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 15 |[39m [36mimport[39m [33mSimulationPanel[39m [36mfrom[39m [32m'../../components/generate/SimulationPanel'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 16 |[39m [36mimport[39m [33mOptimizerPanel[39m [36mfrom[39m [32m'../../components/generate/OptimizerPanel'[39m[33m;[39m
+ [90m 17 |[39m [36mimport[39m styles [36mfrom[39m [32m'./generate.module.css'[39m[33m;[39m
+ [90m 18 |[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+./app/smart-contract/generate/page.tsx:11:1
+Module not found: Can't resolve '../../components/generate/TemplateSelector'
+[0m [90m  9 |[39m [36mimport[39m [33mReliabilityScore[39m [36mfrom[39m [32m'../../components/generate/ReliabilityScore'[39m[33m;[39m
+ [90m 10 |[39m [36mimport[39m [33mEventTimeline[39m [36mfrom[39m [32m'../../components/generate/EventTimeline'[39m[33m;[39m
+[31m[1m>[22m[39m[90m 11 |[39m [36mimport[39m [33mTemplateSelector[39m [36mfrom[39m [32m'../../components/generate/TemplateSelector'[39m[33m;[39m
+ [90m    |[39m [31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m[31m[1m^[22m[39m
+ [90m 12 |[39m [36mimport[39m [33mAIModelConfig[39m [36mfrom[39m [32m'../../components/generate/AIModelConfig'[39m[33m;[39m
+ [90m 13 |[39m [36mimport[39m [33mContractExplainer[39m [36mfrom[39m [32m'../../components/generate/ContractExplainer'[39m[33m;[39m
+ [90m 14 |[39m [36mimport[39m [33mRolesManager[39m [36mfrom[39m [32m'../../components/generate/RolesManager'[39m[33m;[39m[0m
+
+
+
+Import traces:
+  Client Component Browser:
+    ./app/smart-contract/generate/page.tsx [Client Component Browser]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+  Client Component SSR:
+    ./app/smart-contract/generate/page.tsx [Client Component SSR]
+    ./app/smart-contract/generate/page.tsx [Server Component]
+
+https://nextjs.org/docs/messages/module-not-found
+
+
+    at <unknown> (./app/smart-contract/generate/page.tsx:12:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:6:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:7:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:13:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:10:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:16:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:4:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:5:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:9:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:14:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:8:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:15:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)
+    at <unknown> (./app/smart-contract/generate/page.tsx:11:1)
+    at <unknown> (https://nextjs.org/docs/messages/module-not-found)

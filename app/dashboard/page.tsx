@@ -14,7 +14,11 @@ import {
   ArrowUpRight, Sparkles, Bell, Settings,
 } from 'lucide-react';
 import { WalletConnectButton } from '@/components/WalletConnectButton';
+<<<<<<< HEAD
 import { apiService } from '@/services/api';
+=======
+import { workflowsApi, Workflow } from '@/lib/api/workflows';
+>>>>>>> 4c4317e6896c2f77a468c4c9797366f012cb9f15
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -30,6 +34,7 @@ const solutionCategories = [
       { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta' },
       { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live' },
       { icon: <MessageSquare size={22} />, label: 'Web3 AI Chatbot', desc: 'Your personal crypto & blockchain expert', status: 'live' },
+      { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
       { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live' },
     ],
   },
@@ -81,10 +86,11 @@ const quickStats = [
 export default function DashboardPage() {
   const router = useRouter();
   const { disconnect } = useDisconnect();
-  const { user, logout } = useAuthStore();
+  const { user, logout, token } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+<<<<<<< HEAD
   const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
 
   useEffect(() => {
@@ -98,6 +104,32 @@ export default function DashboardPage() {
     { label: 'Contracts Generated', value: contractStats?.total?.toString() ?? '...', color: '#8b5cf6' },
     { label: 'Successful Builds', value: contractStats?.successful?.toString() ?? '...', color: '#00ff87' },
     { label: 'Deployed', value: contractStats?.deployed?.toString() ?? '...', color: '#ff9500' },
+=======
+  const [statsData, setStatsData] = useState<any>(null);
+  const [loadingStats, setLoadingStats] = useState(true);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      if (token) {
+        try {
+          const data = await workflowsApi.getStatsSummary(token);
+          setStatsData(data);
+        } catch (error) {
+          console.error('Failed to fetch dashboard stats', error);
+        } finally {
+          setLoadingStats(false);
+        }
+      }
+    };
+    fetchStats();
+  }, [token]);
+
+  const dynamicStats = [
+    { label: 'AI Agents Active', value: statsData?.activeAgents?.toString() || '0', color: '#00f0ff' },
+    { label: 'Total Runs', value: statsData?.totalRuns?.toString() || '0', color: '#8b5cf6' },
+    { label: 'Success Rate (Uptime)', value: statsData ? `${statsData.uptime}%` : '100%', color: '#00ff87' },
+    { label: 'API Calls Today', value: statsData?.apiCallsToday?.toString() || '0', color: '#ff9500' },
+>>>>>>> 4c4317e6896c2f77a468c4c9797366f012cb9f15
   ];
 
   const handleLogout = async () => {
@@ -234,7 +266,9 @@ export default function DashboardPage() {
               transition={{ duration: 0.5, delay: i * 0.08 }}
               style={{ '--stat-color': stat.color } as React.CSSProperties}
             >
-              <span className={styles.statCardValue}>{stat.value}</span>
+              <span className={styles.statCardValue}>
+                {loadingStats ? <Loader2 size={16} className="animate-spin" /> : stat.value}
+              </span>
               <span className={styles.statCardLabel}>{stat.label}</span>
             </motion.div>
           ))}
