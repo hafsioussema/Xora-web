@@ -145,6 +145,13 @@ export default function NewWorkflowPage() {
             }
         };
 
+        // Hide specific fields based on template
+        if (field.key === 'SHEET_NAME' && ['telegram-faq', 'telegram-lead-collector'].includes(formData.templateId)) {
+            return null;
+        }
+
+        const isOAuthTemplate = ['telegram-faq', 'telegram-lead-collector', 'telegram-appointment'].includes(formData.templateId);
+
         switch (field.type) {
             case 'textarea':
                 return (
@@ -197,21 +204,23 @@ export default function NewWorkflowPage() {
                                     <button
                                         type="button"
                                         style={{
-                                            padding: '10px 20px',
-                                            background: 'rgba(0, 255, 150, 0.15)',
-                                            border: '1px solid rgba(0, 255, 150, 0.5)',
-                                            borderRadius: '10px',
+                                            width: '100%',
+                                            height: '52px',
+                                            background: 'rgba(0, 255, 150, 0.1)',
+                                            border: '1px solid rgba(0, 255, 150, 0.3)',
+                                            borderRadius: '14px',
                                             color: '#00ff96',
-                                            fontWeight: 600,
-                                            fontSize: '0.85rem',
+                                            fontWeight: 700,
+                                            fontSize: '0.9rem',
                                             cursor: 'default',
                                             display: 'flex',
                                             alignItems: 'center',
-                                            gap: '8px',
+                                            justifyContent: 'center',
+                                            gap: '10px',
                                         }}
                                         disabled
                                     >
-                                        <Check size={16} /> Connected
+                                        <Check size={18} /> Account Connected
                                     </button>
                                 ) : (
                                     <button
@@ -223,21 +232,23 @@ export default function NewWorkflowPage() {
                                         Connect
                                     </button>
                                 )}
-                                <input
-                                    type="text"
-                                    className={styles.input}
-                                    placeholder={field.placeholder || (field.oauthType === 'gmail' ? "Sender Email..." : "Paste ID here...")}
-                                    value={value || ''}
-                                    onChange={(e) => onChange(e.target.value)}
-                                    style={{ flex: 1 }}
-                                />
+                                {!isOAuthTemplate && (
+                                    <input
+                                        type="text"
+                                        className={styles.input}
+                                        placeholder={field.placeholder || (field.oauthType === 'gmail' ? "Sender Email..." : "Paste ID here...")}
+                                        value={value || ''}
+                                        onChange={(e) => onChange(e.target.value)}
+                                        style={{ flex: 1 }}
+                                    />
+                                )}
                             </div>
                             <p className={styles.formHint}>
                                 {isConnected
-                                    ? (field.oauthType === 'gmail' ? 'Gmail connected!' : 'Google connected! Paste your Spreadsheet ID above.')
-                                    : (field.help || 'Connect account in n8n, then paste the ID.')}
+                                    ? (field.oauthType === 'gmail' ? 'Gmail connected!' : 'Google connected!')
+                                    : (field.help || 'Connect account to continue.')}
                             </p>
-                        </div>
+                        </div >
                     );
                 }
             // Fallthrough for normal text/email inputs
