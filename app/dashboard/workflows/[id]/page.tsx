@@ -97,7 +97,7 @@ export default function WorkflowDetailsPage() {
     if (!workflow) return null;
 
     return (
-        <div style={{ padding: '32px', background: '#0B0E14', minHeight: '100vh', color: '#fff', fontFamily: 'Inter, sans-serif' }}>
+        <div style={{ padding: '32px', minHeight: '100vh', color: '#fff', fontFamily: 'Inter, sans-serif', position: 'relative' }}>
             {/* Header / Breadcrumb */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
                 <button

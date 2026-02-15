@@ -113,12 +113,6 @@ export default function WorkflowsPage() {
 
     return (
         <div className={styles.shell}>
-            {/* ─── Ambient Background ─── */}
-            <div className={styles.bgOrb1} />
-            <div className={styles.bgOrb2} />
-            <div className={styles.bgOrb3} />
-            <div className={styles.bgGrid} />
-
             <div className={styles.content}>
                 {/* ─── Header ─── */}
                 <header className={styles.header}>
