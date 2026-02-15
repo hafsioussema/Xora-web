@@ -198,14 +198,15 @@ export const SmartContractGenerator: React.FC = () => {
       resetStreamingState();
       setResponse(null);
       setStreamedCode('');
-      setShowCode(true);
-      setIsStreaming(true);
+      setShowCode(true); // Don't show code immediately, wait for response
+      setIsStreaming(true); // Keep loading state
       streamingRef.current = true;
-      setProgress({ step: 'analyzing', message: 'Analyzing your requirements...' });
+      setProgress({ step: 'analyzing', message: 'Analyzing and generating smart contract...' });
 
       abortRef.current = new AbortController();
 
-      const res = await fetch(`${API_URL}/api/integration/analyze-and-generate/stream`, {
+      // Use the synchronous endpoint as the backend does not support streaming
+      const res = await fetch(`${API_URL}/api/integration/analyze-and-generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -215,30 +216,28 @@ export const SmartContractGenerator: React.FC = () => {
         signal: abortRef.current.signal,
       });
 
-      if (!res.ok || !res.body) {
-        throw new Error('Streaming response unavailable');
+      if (!res.ok) {
+        throw new Error(`Server returned ${res.status}: ${res.statusText}`);
       }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let buffer = '';
+      const data = await res.json();
 
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) {
-          break;
+      // Simulate the 'done' event from the stream
+      if (data && data.success) {
+        setResponse(data);
+        setProgress({
+          step: 'success',
+          message: `✅ Contract generated successfully in ${data.codeGeneration?.totalIterations || 1} iteration(s)`,
+          totalIterations: data.codeGeneration?.totalIterations,
+        });
+        // If there is code, show it
+        if (data.codeGeneration?.code) {
+          setShowCode(true);
         }
-
-        buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split('\n\n');
-        buffer = parts.pop() || '';
-
-        parts.forEach(handleSseEvent);
+      } else {
+        throw new Error(data.message || 'Generation failed');
       }
 
-      if (buffer.trim().length > 0) {
-        handleSseEvent(buffer);
-      }
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
         cancelStreaming('Generation canceled');
@@ -250,6 +249,9 @@ export const SmartContractGenerator: React.FC = () => {
       setProgress({ step: 'error', message: `Error: ${errorMessage}` });
       resetStreamingState();
       abortRef.current = null;
+    } finally {
+      setIsStreaming(false);
+      streamingRef.current = false;
     }
   };
 
