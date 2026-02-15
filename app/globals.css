@@ -361,6 +361,33 @@ body {
   background: rgba(255, 255, 255, 0.05);
 }
 
+.auth-wallet-btn {
+  width: 100%;
+  padding: 14px 16px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 14px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.auth-wallet-btn:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.auth-wallet-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .auth-input.error {
   border-color: rgba(255, 0, 110, 0.4);
   box-shadow: 0 0 20px rgba(255, 0, 110, 0.08);

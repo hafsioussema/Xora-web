@@ -6,9 +6,11 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { AuthContextType, User, LoginCredentials, RegisterCredentials, UpdateProfileData } from '@/types/auth';
+import { ChainType } from '@/types/wallets';
 
 
 import { apiService } from '@/services/api';
+import { authService } from '@/services/auth/AuthService';
 
 interface AuthStore extends AuthContextType {
   setUser: (user: User | null) => void;
@@ -17,7 +19,7 @@ interface AuthStore extends AuthContextType {
   setWalletConnected: (connected: boolean) => void;
   setWalletConnecting: (connecting: boolean) => void;
   initializeAuth: () => Promise<void>;
-  loginWithWeb3: (walletAddress: string, signMessage: (message: string) => Promise<string>) => Promise<void>;
+  loginWithWeb3: (walletAddress: string, chainType?: ChainType) => Promise<void>;
   _hasHydrated: boolean;
   setHasHydrated: (state: boolean) => void;
 }
@@ -152,12 +154,15 @@ export const useAuthStore = create<AuthStore>()(
       /**
        * Connexion avec Web3 (SIWE)
        */
-      loginWithWeb3: async (walletAddress: string, signMessage: (message: string) => Promise<string>) => {
+      loginWithWeb3: async (walletAddress: string, chainType: ChainType = 'ethereum') => {
         set({ isWeb3Loading: true, error: null });
         try {
-          const response = await apiService.loginWithWeb3(walletAddress, signMessage);
-          apiService.setTokens(response.access_token, response.refresh_token);
-          set({ user: response.user, isAuthenticated: true, walletConnected: !!response.user?.walletAddress, error: null });
+          // Use AuthService which handles the flow via WalletManager
+          const user = await authService.loginWithWallet(walletAddress, chainType);
+
+          // AuthService already sets tokens in localStorage
+          // We just need to update the store state
+          set({ user, isAuthenticated: true, walletConnected: !!user?.walletAddress, error: null });
         } catch (error: any) {
           let errorMessage = 'Web3 login failed';
           if (error?.response?.data?.message) {
@@ -178,10 +183,13 @@ export const useAuthStore = create<AuthStore>()(
       /**
        * Connecter un wallet à un compte existant (authentifié)
        */
-      connectWallet: async (walletAddress: string, signMessage: (message: string) => Promise<string>) => {
+      connectWallet: async (walletAddress: string, chainType: ChainType) => {
         set({ walletConnecting: true, error: null });
         try {
-          await apiService.connectWallet(walletAddress, signMessage);
+          // Use AuthService to link wallet
+          await authService.linkWallet(walletAddress, chainType);
+
+          // Refresh user data to get updated wallet list
           const user = await apiService.getCurrentUser();
           set({ user, walletConnected: !!user?.walletAddress, error: null });
         } catch (error: any) {

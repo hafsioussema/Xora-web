@@ -6,6 +6,7 @@
 import axios, { AxiosInstance } from 'axios';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
 import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
+import { WalletsListResponse, WalletResponse, WalletNonceResponse, ChainType } from '@/types/wallets';
 
 class ApiService {
   private api: AxiosInstance;
@@ -112,16 +113,26 @@ class ApiService {
   /**
    * Authentification complète avec Web3 (nonce + verify)
    */
-  async loginWithWeb3(walletAddress: string, signMessage: (message: string) => Promise<string>): Promise<Web3LoginResponse> {
+  async loginWithWeb3(
+    walletAddress: string,
+    signMessage: (message: string) => Promise<string>,
+    chainType: ChainType = 'ethereum',
+  ): Promise<Web3LoginResponse> {
     try {
       // 1. Obtenir le nonce du backend
       const nonceResponse = await this.getWeb3Nonce(walletAddress);
       
-      // 2. Créer le message SIWE
-      const message = this.createSiweMessage({
-        address: walletAddress,
-        nonce: nonceResponse.nonce,
-      });
+      // 2. Créer le message de signature
+      const message = chainType === 'hedera'
+        ? this.createHederaMessage({
+            address: walletAddress,
+            nonce: nonceResponse.nonce,
+            statement: 'Sign in to PromptChain',
+          })
+        : this.createSiweMessage({
+            address: walletAddress,
+            nonce: nonceResponse.nonce,
+          });
 
       // 3. Demander la signature au wallet
       const signature = await signMessage(message);
@@ -173,6 +184,26 @@ class ApiService {
       `Chain ID: ${chainId}\n` +
       `Nonce: ${nonce}\n` +
       `Issued At: ${iso8601}`
+    );
+  }
+
+  /**
+   * Create Hedera verification message
+   */
+  private createHederaMessage(params: {
+    address: string;
+    nonce: string;
+    statement?: string;
+  }): string {
+    const { address, nonce, statement = 'Verify wallet ownership for PromptChain' } = params;
+    const now = new Date().toISOString();
+
+    return (
+      `PromptChain Wallet Verification\n` +
+      `Account: ${address}\n` +
+      `${statement}\n` +
+      `Nonce: ${nonce}\n` +
+      `Issued At: ${now}`
     );
   }
 
@@ -234,57 +265,61 @@ class ApiService {
     return response.data;
   }
 
-  // ====== WALLET LINKING ======
+  // ====== WALLET MANAGEMENT ======
 
   /**
-   * Obtenir un nonce pour lier un wallet (endpoint authentifié)
+   * List all wallets for the authenticated user
    */
-  private async getWalletLinkNonce(walletAddress: string): Promise<Web3NonceResponse> {
-    const response = await this.api.get<Web3NonceResponse>(
-      `/auth/wallet/nonce?walletAddress=${walletAddress}`,
-    );
+  async getWallets(): Promise<WalletsListResponse> {
+    const response = await this.api.get<WalletsListResponse>('/wallets');
     return response.data;
   }
 
   /**
-   * Vérifier la signature Web3 pour lier le wallet
-   */
-  private async verifyWalletLink(verifyRequest: Web3VerifyRequest): Promise<{ success: boolean; user: User; message: string }> {
-    const response = await this.api.post<{ success: boolean; user: User; message: string }>(
-      '/auth/wallet/verify',
-      verifyRequest,
-    );
-    return response.data;
-  }
-
-  /**
-   * Connecter un wallet au compte existant (flux complet nonce + verify)
+   * Connect a new wallet (create + verify)
    */
   async connectWallet(
     walletAddress: string,
+    chainType: ChainType,
     signMessage: (message: string) => Promise<string>,
-  ): Promise<{ success: boolean; user: User; message: string }> {
+    label?: string,
+  ): Promise<WalletResponse> {
     try {
-      // 1. Obtenir le nonce du backend
-      const nonceResponse = await this.getWalletLinkNonce(walletAddress);
-
-      // 2. Créer le message SIWE
-      const message = this.createSiweMessage({
+      // 1. Create wallet connection
+      const created = await this.api.post<WalletResponse>('/wallets', {
         address: walletAddress,
-        nonce: nonceResponse.nonce,
-        statement: 'Link your wallet to PromptChain',
+        chainType,
+        label,
       });
 
-      // 3. Demander la signature au wallet
+      // 2. Generate nonce
+      const nonceResponse = await this.api.post<WalletNonceResponse>(
+        `/wallets/${created.data.id}/nonce`,
+        {},
+      );
+
+      // 3. Create message based on chain type
+      const message = chainType === 'hedera'
+        ? this.createHederaMessage({
+            address: walletAddress,
+            nonce: nonceResponse.data.nonce,
+          })
+        : this.createSiweMessage({
+            address: walletAddress,
+            nonce: nonceResponse.data.nonce,
+            statement: 'Link your wallet to PromptChain',
+          });
+
+      // 4. Sign message
       const signature = await signMessage(message);
 
-      // 4. Vérifier la signature et lier le wallet
-      const linkResponse = await this.verifyWalletLink({
-        message,
-        signature,
-      });
+      // 5. Verify wallet
+      const verified = await this.api.post<WalletResponse>(
+        `/wallets/${created.data.id}/verify`,
+        { message, signature } as Web3VerifyRequest,
+      );
 
-      return linkResponse;
+      return verified.data;
     } catch (error) {
       console.error('Wallet connection error:', error);
       throw error;
@@ -292,13 +327,45 @@ class ApiService {
   }
 
   /**
-   * Déconnecter (délier) le wallet du compte existant
+   * Set primary wallet
    */
-  async disconnectWallet(): Promise<{ success: boolean; message: string }> {
-    const response = await this.api.post<{ success: boolean; message: string }>(
-      '/auth/wallet/disconnect',
+  async setPrimaryWallet(walletId: string): Promise<WalletResponse> {
+    const response = await this.api.patch<WalletResponse>(
+      `/wallets/${walletId}/set-primary`,
     );
     return response.data;
+  }
+
+  /**
+   * Update wallet label
+   */
+  async updateWalletLabel(walletId: string, label: string): Promise<WalletResponse> {
+    const response = await this.api.patch<WalletResponse>(
+      `/wallets/${walletId}/label`,
+      { label },
+    );
+    return response.data;
+  }
+
+  /**
+   * Disconnect a wallet by id
+   */
+  async disconnectWalletById(walletId: string): Promise<{ success: boolean; message: string }> {
+    const response = await this.api.delete<{ success: boolean; message: string }>(
+      `/wallets/${walletId}`,
+    );
+    return response.data;
+  }
+
+  /**
+   * Disconnect primary wallet (fallback)
+   */
+  async disconnectWallet(): Promise<{ success: boolean; message: string }> {
+    const wallets = await this.getWallets();
+    if (!wallets.primaryWallet) {
+      throw new Error('No primary wallet to disconnect');
+    }
+    return this.disconnectWalletById(wallets.primaryWallet.id);
   }
 
   // ====== TOKEN MANAGEMENT ======

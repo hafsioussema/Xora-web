@@ -239,7 +239,7 @@ export default function LoginPage() {
             }}>
               Forgot Password?
             </button>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '8px' }}>
               Don&apos;t have an account?{' '}
               <Link href="/auth/register" style={{
                 color: 'var(--neon-cyan)',
@@ -248,6 +248,19 @@ export default function LoginPage() {
                 transition: 'color 0.3s ease',
               }}>
                 Create Account
+              </Link>
+            </p>
+            <p style={{ color: 'var(--text-tertiary)', fontSize: '0.8rem' }}>
+              <Link href="/wallets" style={{
+                color: 'var(--neon-magenta)',
+                fontWeight: 500,
+                textDecoration: 'none',
+                transition: 'color 0.3s ease',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}>
+                🔗 View Supported Wallets
               </Link>
             </p>
           </div>

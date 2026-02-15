@@ -1,49 +1,103 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useDisconnect } from 'wagmi';
 import { useAuthStore } from '@/context/auth';
-import { Wallet, Loader2, Check, X } from 'lucide-react';
-import { useWeb3Account, useWeb3ModalOpen, useWeb3Sign } from '@/context/web3';
+import { Wallet, Loader2, Check, X, AlertCircle } from 'lucide-react';
+import { useWallet } from '@/hooks/useWallet';
+import { walletManager } from '@/services/wallet/WalletManager';
+import { WalletSelectionModal } from '@/components/WalletSelectionModal';
+import type { WalletType } from '@/services/wallet/WalletManager';
 
 export function WalletConnectButton() {
-  const { user, walletConnected, connectWallet, disconnectWallet, walletConnecting, error } = useAuthStore();
-  const { address, isConnected } = useWeb3Account();
-  const { open } = useWeb3ModalOpen();
-  const { signMessage } = useWeb3Sign();
+  const { user, walletConnected, connectWallet: authConnectWallet, disconnectWallet: authDisconnectWallet, walletConnecting, error: authError } = useAuthStore();
   const { disconnect } = useDisconnect();
+
+  // Use new wallet system
+  const {
+    isConnected: walletIsConnected,
+    address,
+    walletType,
+    availableWallets,
+    connect,
+    disconnect: walletDisconnect,
+    signMessage,
+    error: walletError,
+    isConnecting: walletIsConnecting,
+  } = useWallet();
+
   const [showMenu, setShowMenu] = useState(false);
+  const [showWalletModal, setShowWalletModal] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
 
-  const isWalletLinked = walletConnected;
+  const isWalletLinked = walletConnected || walletIsConnected;
+  const isConnecting = walletConnecting || walletIsConnecting;
 
+  /**
+   * Main connection handler - Auto-detect or show modal
+   */
   const handleConnect = async () => {
-    if (!isConnected) {
-      try {
-        await open();
-      } catch (err) {
-        console.error('Failed to connect wallet:', err);
-        return;
-      }
-    }
-
-    if (!address) {
-      return;
-    }
+    setConnectionError(null);
 
     try {
-      await connectWallet(address, signMessage);
-      setShowMenu(false);
+      // Case 1: No wallets detected
+      if (availableWallets.length === 0) {
+        setConnectionError('No wallet providers detected. Please install MetaMask or HashPack.');
+        return;
+      }
+
+      // Case 2: Only one wallet detected - auto-connect
+      if (availableWallets.length === 1) {
+        const wallet = availableWallets[0];
+        await connectToWallet(wallet.type);
+        setShowMenu(false);
+        return;
+      }
+
+      // Case 3: Multiple wallets - show selection modal
+      setShowWalletModal(true);
     } catch (err) {
-      console.error('Failed to link wallet:', err);
+      console.error('Connection error:', err);
+      setConnectionError(err instanceof Error ? err.message : 'Connection failed');
     }
   };
 
+  /**
+   * Connect to specific wallet provider
+   */
+  const connectToWallet = async (providerType: WalletType) => {
+    try {
+      setConnectionError(null);
+
+      // Use new WalletManager to connect (throws on error)
+      await connect(providerType);
+
+      // Get connected address directly from WalletManager after connect
+      const walletChainType = availableWallets.find(w => w.type === providerType)?.chainType || 'ethereum';
+
+      const currentConnection = walletManager.getConnection();
+      const currentAddress = currentConnection?.address || null;
+      if (!currentAddress) {
+        throw new Error('Wallet connected but address not available');
+      }
+
+      await authConnectWallet(currentAddress, walletChainType as any);
+
+      setShowMenu(false);
+      setShowWalletModal(false);
+    } catch (err) {
+      console.error('Failed to connect wallet:', err);
+      setConnectionError(err instanceof Error ? err.message : 'Connection failed');
+    }
+  };
+
+  // Helper removed: WalletManager provides connection synchronously after connect
+
   const handleDisconnect = async () => {
     try {
-      await disconnectWallet();
-      if (isConnected) {
-        disconnect();
-      }
+      await authDisconnectWallet();
+      await walletDisconnect();
+      disconnect();
       setShowMenu(false);
     } catch (err) {
       console.error('Failed to disconnect wallet:', err);
@@ -106,7 +160,7 @@ export function WalletConnectButton() {
           e.currentTarget.style.boxShadow = 'none';
         }}
       >
-        {walletConnecting ? (
+        {isConnecting || walletConnecting ? (
           <Loader2 style={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
         ) : isWalletLinked ? (
           <Check style={{ width: 16, height: 16 }} />
@@ -152,11 +206,15 @@ export function WalletConnectButton() {
           ) : (
             <>
               <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.5)', marginBottom: '12px' }}>
-                Link your wallet to enable passwordless login
+                {availableWallets.length > 0
+                  ? availableWallets.length === 1
+                    ? `${availableWallets[0].name} detected`
+                    : `${availableWallets.length} wallets detected`
+                  : 'No wallet detected'}
               </p>
               <button
                 onClick={handleConnect}
-                disabled={walletConnecting}
+                disabled={isConnecting}
                 style={{
                   width: '100%',
                   display: 'flex',
@@ -164,33 +222,49 @@ export function WalletConnectButton() {
                   gap: '8px',
                   padding: '10px 12px',
                   fontSize: '0.85rem',
-                  color: '#00f0ff',
-                  background: 'rgba(0, 240, 255, 0.06)',
-                  border: '1px solid rgba(0, 240, 255, 0.2)',
+                  color: availableWallets.some(w => w.chainType === 'hedera') ? '#00ff87' : '#00f0ff',
+                  background: availableWallets.some(w => w.chainType === 'hedera')
+                    ? 'rgba(0, 255, 135, 0.06)'
+                    : 'rgba(0, 240, 255, 0.06)',
+                  border: availableWallets.some(w => w.chainType === 'hedera')
+                    ? '1px solid rgba(0, 255, 135, 0.2)'
+                    : '1px solid rgba(0, 240, 255, 0.2)',
                   borderRadius: '8px',
-                  cursor: 'pointer',
+                  cursor: availableWallets.length === 0 || isConnecting ? 'not-allowed' : 'pointer',
                   fontFamily: 'inherit',
                   transition: 'all 0.2s ease',
+                  opacity: availableWallets.length === 0 || isConnecting ? 0.5 : 1,
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'rgba(0, 240, 255, 0.12)';
+                  if (availableWallets.length > 0 && !isConnecting) {
+                    e.currentTarget.style.background = availableWallets.some(w => w.chainType === 'hedera')
+                      ? 'rgba(0, 255, 135, 0.12)'
+                      : 'rgba(0, 240, 255, 0.12)';
+                  }
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'rgba(0, 240, 255, 0.06)';
+                  e.currentTarget.style.background = availableWallets.some(w => w.chainType === 'hedera')
+                    ? 'rgba(0, 255, 135, 0.06)'
+                    : 'rgba(0, 240, 255, 0.06)';
                 }}
               >
-                {walletConnecting ? (
+                {isConnecting ? (
                   <Loader2 style={{ width: 16, height: 16, animation: 'spin 1s linear infinite' }} />
                 ) : (
                   <Wallet style={{ width: 16, height: 16 }} />
                 )}
-                Connect Wallet
+                {availableWallets.length > 0
+                  ? availableWallets.length === 1
+                    ? `Connect ${availableWallets[0].name}`
+                    : 'Select Wallet'
+                  : 'No Wallet Available'}
               </button>
             </>
           )}
 
-          {error && (
-            <p style={{
+          {/* Error Display */}
+          {(connectionError || authError || walletError) && (
+            <div style={{
               fontSize: '0.75rem',
               color: '#ff4080',
               marginTop: '12px',
@@ -198,12 +272,31 @@ export function WalletConnectButton() {
               background: 'rgba(255, 0, 128, 0.06)',
               border: '1px solid rgba(255, 0, 128, 0.15)',
               borderRadius: '8px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '8px',
             }}>
-              {error}
-            </p>
+              <AlertCircle style={{ width: 14, height: 14, marginTop: '1px', flexShrink: 0 }} />
+              <span>{connectionError || authError || walletError}</span>
+            </div>
           )}
         </div>
       )}
+
+      {/* Wallet Selection Modal */}
+      <WalletSelectionModal
+        isOpen={showWalletModal}
+        onClose={() => setShowWalletModal(false)}
+        onSelectWallet={connectToWallet}
+        wallets={availableWallets}
+      />
+
+      <style jsx>{`
+        @keyframes spin {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+      `}</style>
     </div>
   );
 }

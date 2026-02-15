@@ -14,6 +14,7 @@ import {
   ArrowUpRight, Sparkles, Bell, Settings,
 } from 'lucide-react';
 import { WalletConnectButton } from '@/components/WalletConnectButton';
+import { WalletManagementPanel } from '@/components/WalletManagementPanel';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -223,6 +224,8 @@ export default function DashboardPage() {
             </motion.div>
           ))}
         </section>
+
+        <WalletManagementPanel />
 
         {/* Category Filters */}
         <section className={styles.filterBar}>

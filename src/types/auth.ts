@@ -52,7 +52,7 @@ export interface AuthContextType {
   register: (credentials: RegisterCredentials) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (data: UpdateProfileData) => Promise<void>;
-  connectWallet: (walletAddress: string, signMessage: (message: string) => Promise<string>) => Promise<void>;
+  connectWallet: (walletAddress: string, chainType: 'ethereum' | 'hedera' | 'polygon' | 'bsc') => Promise<void>;
   disconnectWallet: () => Promise<void>;
   clearError: () => void;
 }
