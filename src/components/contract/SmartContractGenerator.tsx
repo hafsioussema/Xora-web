@@ -21,10 +21,21 @@ export const SmartContractGenerator: React.FC = () => {
   const [showCode, setShowCode] = useState(false);
   const [streamedCode, setStreamedCode] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isExpertMode, setIsExpertMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('isExpertMode') === 'true';
+    }
+    return false;
+  });
   const tokenQueueRef = useRef<string[]>([]);
   const streamTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const streamingRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
+
+  const handleToggleMode = (expert: boolean) => {
+    setIsExpertMode(expert);
+    localStorage.setItem('isExpertMode', String(expert));
+  };
 
   useEffect(() => {
     return () => {
@@ -273,7 +284,23 @@ export const SmartContractGenerator: React.FC = () => {
 
   return (
     <div className={styles.container}>
-      <h1>🤖 Smart Contract AI Generator</h1>
+      <div className={styles.headerRow}>
+        <h1>🤖 Smart Contract AI Generator</h1>
+        <div className={styles.modeToggle}>
+          <button
+            className={`${styles.modeTab} ${!isExpertMode ? styles.modeTabActive : ''}`}
+            onClick={() => handleToggleMode(false)}
+          >
+            ⚡ Simple
+          </button>
+          <button
+            className={`${styles.modeTab} ${isExpertMode ? styles.modeTabActive : ''}`}
+            onClick={() => handleToggleMode(true)}
+          >
+            🔧 Expert
+          </button>
+        </div>
+      </div>
 
       {/* Input Section */}
       <div className={styles.inputSection}>
@@ -301,11 +328,11 @@ export const SmartContractGenerator: React.FC = () => {
         </div>
       </div>
 
-      {/* Progress Section */}
+      {/* Progress Section (expert-only iteration details) */}
       {progress.step !== 'idle' && (
         <div className={`${styles.progress} ${styles[progress.step]}`}>
           <p>{progress.message}</p>
-          {progress.iteration && progress.totalIterations && (
+          {isExpertMode && progress.iteration && progress.totalIterations && (
             <p>Iteration: {progress.iteration}/{progress.totalIterations}</p>
           )}
           {isStreaming && (
@@ -324,14 +351,66 @@ export const SmartContractGenerator: React.FC = () => {
             <>
               <h2>Generated Contract: {response.codeGeneration?.blueprint?.contractName}</h2>
 
-              {/* Blueprint Details */}
-              <div className={styles.blueprintMeta}>
-                <p><strong>Description:</strong> {response.codeGeneration?.blueprint?.description}</p>
-                <p><strong>Confidence:</strong> {response.codeGeneration?.blueprint?.confidence}%</p>
-                <p><strong>Inheritance:</strong> {response.codeGeneration?.blueprint?.inheritance?.join(', ') || 'None'}</p>
-                <p><strong>Functions:</strong> {response.codeGeneration?.blueprint?.functions?.length || 0}</p>
-                <p><strong>Events:</strong> {response.codeGeneration?.blueprint?.events?.length || 0}</p>
-              </div>
+              {/* Blueprint Details (expert-only) */}
+              {isExpertMode && (
+                <div className={styles.blueprintMeta}>
+                  <p><strong>Description:</strong> {response.codeGeneration?.blueprint?.description}</p>
+                  <p><strong>Confidence:</strong> {response.codeGeneration?.blueprint?.confidence}%</p>
+                  <p><strong>Inheritance:</strong> {response.codeGeneration?.blueprint?.inheritance?.join(', ') || 'None'}</p>
+                  <p><strong>Functions:</strong> {response.codeGeneration?.blueprint?.functions?.length || 0}</p>
+                  <p><strong>Events:</strong> {response.codeGeneration?.blueprint?.events?.length || 0}</p>
+                </div>
+              )}
+
+              {/* AI Analysis Panel (expert-only) */}
+              {isExpertMode && response.analysis && (
+                <div className={styles.analysisPanel}>
+                  <h3>🔍 AI Analysis</h3>
+                  <p className={styles.analysisSummary}>{response.analysis.summary}</p>
+                  <div className={styles.analysisGrid}>
+                    {response.analysis.features?.length > 0 && (
+                      <div className={styles.analysisCard}>
+                        <h4>⚡ Features</h4>
+                        <ul>
+                          {response.analysis.features.map((f: string, i: number) => (
+                            <li key={i}>{f}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {response.analysis.risks?.length > 0 && (
+                      <div className={`${styles.analysisCard} ${styles.risksCard}`}>
+                        <h4>⚠️ Risks</h4>
+                        <ul>
+                          {response.analysis.risks.map((r: string, i: number) => (
+                            <li key={i}>{r}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {response.analysis.suggestions?.length > 0 && (
+                      <div className={`${styles.analysisCard} ${styles.suggestionsCard}`}>
+                        <h4>💡 Suggestions</h4>
+                        <ul>
+                          {response.analysis.suggestions.map((s: string, i: number) => (
+                            <li key={i}>{s}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {response.analysis.advice?.length > 0 && (
+                      <div className={`${styles.analysisCard} ${styles.adviceCard}`}>
+                        <h4>📋 Advice</h4>
+                        <ul>
+                          {response.analysis.advice.map((a: string, i: number) => (
+                            <li key={i}>{a}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </>
           )}
 
@@ -354,9 +433,9 @@ export const SmartContractGenerator: React.FC = () => {
             </div>
           </div>
 
-          {response && (
+          {/* Iterations & Compilation (expert-only) */}
+          {isExpertMode && response && (
             <>
-              {/* Iterations */}
               <div className={styles.iterations}>
                 <h3>Generation Iterations ({response.codeGeneration?.totalIterations})</h3>
                 {response.codeGeneration?.iterations?.map((iteration: any, idx: number) => (
@@ -370,7 +449,6 @@ export const SmartContractGenerator: React.FC = () => {
                 ))}
               </div>
 
-              {/* Compilation Details */}
               {response.codeGeneration?.compilation && (
                 <div className={styles.compilation}>
                   <h3>Compilation Details</h3>

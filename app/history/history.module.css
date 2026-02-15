@@ -4,33 +4,8 @@
 
 .historyPage {
   min-height: 100vh;
-  background: var(--bg-primary);
   position: relative;
   overflow-x: hidden;
-}
-
-.bgOrb1 {
-  position: fixed;
-  width: 600px;
-  height: 600px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 240, 255, 0.05), transparent 60%);
-  top: -200px;
-  right: -200px;
-  pointer-events: none;
-  z-index: 0;
-}
-
-.bgOrb2 {
-  position: fixed;
-  width: 500px;
-  height: 500px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.04), transparent 60%);
-  bottom: -150px;
-  left: -150px;
-  pointer-events: none;
-  z-index: 0;
 }
 
 .container {
@@ -363,7 +338,9 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .loadingText {

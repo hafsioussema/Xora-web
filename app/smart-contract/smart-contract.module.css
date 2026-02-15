@@ -1,6 +1,6 @@
 .dashboard {
     min-height: 100vh;
-    background: var(--bg-primary);
+    /* background: var(--bg-primary); Removed to show animated background */
     padding-top: 80px;
     position: relative;
 }
@@ -142,5 +142,369 @@
     .mainPanel {
         height: auto;
         min-height: 60vh;
+    }
+}
+
+/* ─── Dual Mode Styles ─── */
+.modeToggle {
+    display: flex;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    margin-left: auto;
+    /* Push to right if needed, or put in flex container */
+}
+
+.modeBtn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.modeBtn:hover {
+    color: var(--text-primary);
+}
+
+.modeBtnActive {
+    background: rgba(0, 240, 255, 0.1);
+    color: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.1);
+}
+
+/* Simple Mode Layout Override */
+.layoutSimple {
+    display: block !important;
+    max-width: 900px;
+    margin: 40px auto;
+    padding: 0 24px;
+    min-height: auto;
+}
+
+.layoutSimple .leftPanel,
+.layoutSimple .rightPanel {
+    display: none !important;
+}
+
+.layoutSimple .mainPanel {
+    height: auto;
+    overflow: visible;
+}
+
+/* ─── AI Progress Overlay ─── */
+.aiProgressOverlay {
+    width: 100%;
+    padding: 60px 24px;
+    border-radius: 20px;
+    border: 1px solid rgba(0, 240, 255, 0.12);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.03), rgba(139, 92, 246, 0.03));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    animation: fadeSlideIn 0.5s ease-out;
+}
+
+.aiRingContainer {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.aiRingOuter {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 240, 255, 0.2);
+    animation: pulseRing 2s ease-in-out infinite;
+    box-shadow: 0 0 25px rgba(0, 240, 255, 0.15);
+}
+
+.aiSpinner {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    border-top-color: var(--neon-cyan);
+    border-right-color: #8b5cf6;
+    animation: spin 1.2s linear infinite;
+}
+
+.aiIcon {
+    position: absolute;
+    color: var(--neon-cyan);
+    opacity: 0.85;
+    animation: pulseIcon 2s ease-in-out infinite;
+}
+
+.aiStatusText {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: 0.3px;
+    animation: fadeSwitch 2.5s ease-in-out infinite;
+}
+
+.aiSubText {
+    font-size: 0.85rem;
+    color: var(--text-tertiary);
+}
+
+/* ─── Success Celebration Card ─── */
+.successCard {
+    width: 100%;
+    padding: 24px;
+    border-radius: 16px;
+    border: 1px solid rgba(0, 255, 135, 0.25);
+    background: linear-gradient(135deg, rgba(0, 255, 135, 0.06), rgba(0, 240, 255, 0.04));
+    box-shadow: 0 0 20px rgba(0, 255, 135, 0.05);
+    animation: fadeSlideIn 0.5s ease-out;
+}
+
+.successHeader {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.successIcon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #00ff87, #00f0ff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #000;
+    box-shadow: 0 0 16px rgba(0, 255, 135, 0.3);
+    flex-shrink: 0;
+}
+
+.successTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #00ff87;
+}
+
+.successSubtitle {
+    font-size: 0.8rem;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+}
+
+.statsRow {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.statChip {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 8px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.statChip.cyan {
+    background: rgba(0, 240, 255, 0.06);
+    border-color: rgba(0, 240, 255, 0.15);
+}
+
+.statChip.purple {
+    background: rgba(139, 92, 246, 0.06);
+    border-color: rgba(139, 92, 246, 0.15);
+}
+
+.statChip.green {
+    background: rgba(0, 255, 135, 0.06);
+    border-color: rgba(0, 255, 135, 0.15);
+}
+
+.statValue {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.statChip.cyan .statValue {
+    color: var(--neon-cyan);
+}
+
+.statChip.purple .statValue {
+    color: #8b5cf6;
+}
+
+.statChip.green .statValue {
+    color: #00ff87;
+}
+
+.statLabel {
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
+}
+
+.quickActions {
+    display: flex;
+    gap: 10px;
+}
+
+.quickActionBtn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--neon-cyan);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: 'Space Grotesk', sans-serif;
+}
+
+.quickActionBtn:hover {
+    background: rgba(0, 240, 255, 0.08);
+    border-color: rgba(0, 240, 255, 0.25);
+    transform: translateY(-1px);
+}
+
+.quickActionLabel {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+/* ─── Premium Deploy Button ─── */
+.premiumDeployBtn {
+    position: relative;
+    width: 100%;
+    padding: 18px;
+    border-radius: 14px;
+    border: none;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: linear-gradient(135deg, var(--neon-cyan), #6D28D9);
+    box-shadow: 0 4px 20px rgba(0, 240, 255, 0.2);
+    overflow: hidden;
+    transition: box-shadow 0.3s ease, transform 0.2s ease;
+    animation: fadeSlideIn 0.6s ease-out;
+}
+
+.premiumDeployBtn::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg,
+            transparent,
+            rgba(255, 255, 255, 0.2),
+            transparent);
+    animation: shimmerSweep 2.5s ease-in-out infinite;
+}
+
+.premiumDeployBtn:hover {
+    box-shadow: 0 6px 30px rgba(0, 240, 255, 0.35);
+    transform: translateY(-2px);
+}
+
+/* ─── Keyframe Animations ─── */
+@keyframes fadeSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pulseRing {
+
+    0%,
+    100% {
+        transform: scale(1);
+        opacity: 0.4;
+    }
+
+    50% {
+        transform: scale(1.08);
+        opacity: 0.8;
+    }
+}
+
+@keyframes pulseIcon {
+
+    0%,
+    100% {
+        opacity: 0.7;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes shimmerSweep {
+    0% {
+        left: -100%;
+    }
+
+    50%,
+    100% {
+        left: 100%;
+    }
+}
+
+@keyframes pulse-glow {
+
+    0%,
+    100% {
+        opacity: 0.3;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 0.7;
+        transform: scale(1.05);
     }
 }

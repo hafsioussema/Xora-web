@@ -12,9 +12,10 @@ interface Props {
     onReanalyze: (prompt: string, modifiedSummary: string) => void; // Used for re-analysis with user modifications
     isAnalyzing: boolean;
     analysisResult: AnalysisResponse | null;
+    isExpertMode?: boolean;
 }
 
-export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyzing, analysisResult }: Props) {
+export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyzing, analysisResult, isExpertMode = true }: Props) {
     const [prompt, setPrompt] = useState('');
     const [editingSummary, setEditingSummary] = useState(false);
     const [modifiedSummary, setModifiedSummary] = useState('');
@@ -28,7 +29,11 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
 
     const handleValidate = () => {
         if (!prompt.trim()) return;
-        onAnalyze(prompt);
+        if (!isExpertMode) {
+            onSubmit(prompt);
+        } else {
+            onAnalyze(prompt);
+        }
     };
 
     const handleDoneEditing = () => {
@@ -83,7 +88,7 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                         ) : (
                             <Send size={16} />
                         )}
-                        <span>{isAnalyzing ? 'Analyzing...' : 'Validate Intent'}</span>
+                        <span>{isAnalyzing ? 'Processing...' : (!isExpertMode ? 'Generate Contract' : 'Validate Intent')}</span>
                     </motion.button>
                 </div>
             </div>
@@ -128,9 +133,9 @@ export default function PromptInput({ onSubmit, onAnalyze, onReanalyze, isAnalyz
                 )}
             </AnimatePresence>
 
-            {/* Validation Result */}
+            {/* Validation Result - Expert Only */}
             <AnimatePresence>
-                {analysisResult && (
+                {isExpertMode && analysisResult && (
                     <motion.div
                         className={styles.result}
                         initial={{ opacity: 0, y: 20 }}

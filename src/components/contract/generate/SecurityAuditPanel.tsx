@@ -16,7 +16,8 @@ export default function SecurityAuditPanel({
   contractName,
   auditResult: initialAudit,
   onAuditComplete,
-}: SecurityAuditPanelProps) {
+  isExpertMode = true,
+}: SecurityAuditPanelProps & { isExpertMode?: boolean }) {
   const [audit, setAudit] = useState<SecurityAuditResult | null>(initialAudit || null);
   const [isAuditing, setIsAuditing] = useState(false);
   const [expandedVuln, setExpandedVuln] = useState<string | null>(null);
@@ -159,107 +160,112 @@ export default function SecurityAuditPanel({
             </div>
           </div>
 
-          {/* Category Grid */}
-          <div className={styles.categoriesGrid}>
-            {audit.categories.map((cat) => (
-              <div key={cat.category} className={styles.categoryCard}>
-                <div className={styles.categoryIcon}>{cat.icon}</div>
-                <div className={styles.categoryName}>{cat.category}</div>
-                <div className={styles.categoryScoreBar}>
-                  <div
-                    className={styles.categoryScoreFill}
-                    style={{
-                      width: `${cat.score}%`,
-                      backgroundColor: getScoreColor(cat.score),
-                    }}
-                  />
+          {/* Expert Details */}
+          {isExpertMode && (
+            <>
+              {/* Category Grid */}
+              <div className={styles.categoriesGrid}>
+                {audit.categories.map((cat) => (
+                  <div key={cat.category} className={styles.categoryCard}>
+                    <div className={styles.categoryIcon}>{cat.icon}</div>
+                    <div className={styles.categoryName}>{cat.category}</div>
+                    <div className={styles.categoryScoreBar}>
+                      <div
+                        className={styles.categoryScoreFill}
+                        style={{
+                          width: `${cat.score}%`,
+                          backgroundColor: getScoreColor(cat.score),
+                        }}
+                      />
+                    </div>
+                    <div
+                      className={styles.categoryScoreText}
+                      style={{ color: getScoreColor(cat.score) }}
+                    >
+                      {cat.score}/100
+                    </div>
+                    {cat.findings > 0 && (
+                      <div className={styles.categoryFindings}>
+                        {cat.findings} finding(s)
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Vulnerabilities */}
+              <div className={styles.section}>
+                <div className={styles.sectionTitle}>
+                  🔴 Vulnerabilities ({audit.vulnerabilities.length})
                 </div>
-                <div
-                  className={styles.categoryScoreText}
-                  style={{ color: getScoreColor(cat.score) }}
-                >
-                  {cat.score}/100
-                </div>
-                {cat.findings > 0 && (
-                  <div className={styles.categoryFindings}>
-                    {cat.findings} finding(s)
+                {audit.vulnerabilities.length === 0 ? (
+                  <div className={styles.noVulns}>
+                    ✨ No vulnerabilities found! Your contract looks secure.
+                  </div>
+                ) : (
+                  <div className={styles.vulnList}>
+                    {audit.vulnerabilities
+                      .sort((a, b) => {
+                        const order = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+                        return (order[a.severity] ?? 5) - (order[b.severity] ?? 5);
+                      })
+                      .map((vuln) => (
+                        <div
+                          key={vuln.id}
+                          className={`${styles.vulnCard} ${getVulnCardClass(vuln.severity)}`}
+                          onClick={() => setExpandedVuln(expandedVuln === vuln.id ? null : vuln.id)}
+                        >
+                          <div className={styles.vulnHeader}>
+                            <span className={styles.vulnTitle}>{vuln.title}</span>
+                            <span className={`${styles.severityBadge} ${getSeverityClass(vuln.severity)}`}>
+                              {vuln.severity}
+                            </span>
+                          </div>
+                          <div className={styles.vulnDescription}>{vuln.description}</div>
+                          {expandedVuln === vuln.id && (
+                            <>
+                              <div className={styles.vulnRecommendation}>
+                                <strong>Fix: </strong>{vuln.recommendation}
+                              </div>
+                              <div className={styles.vulnMeta}>
+                                {vuln.lineNumbers && vuln.lineNumbers.length > 0 && (
+                                  <span>Lines: {vuln.lineNumbers.join(', ')}</span>
+                                )}
+                                {vuln.cweId && <span>{vuln.cweId}</span>}
+                                <span>Category: {vuln.category}</span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      ))}
                   </div>
                 )}
               </div>
-            ))}
-          </div>
 
-          {/* Vulnerabilities */}
-          <div className={styles.section}>
-            <div className={styles.sectionTitle}>
-              🔴 Vulnerabilities ({audit.vulnerabilities.length})
-            </div>
-            {audit.vulnerabilities.length === 0 ? (
-              <div className={styles.noVulns}>
-                ✨ No vulnerabilities found! Your contract looks secure.
-              </div>
-            ) : (
-              <div className={styles.vulnList}>
-                {audit.vulnerabilities
-                  .sort((a, b) => {
-                    const order = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
-                    return (order[a.severity] ?? 5) - (order[b.severity] ?? 5);
-                  })
-                  .map((vuln) => (
-                    <div
-                      key={vuln.id}
-                      className={`${styles.vulnCard} ${getVulnCardClass(vuln.severity)}`}
-                      onClick={() => setExpandedVuln(expandedVuln === vuln.id ? null : vuln.id)}
-                    >
-                      <div className={styles.vulnHeader}>
-                        <span className={styles.vulnTitle}>{vuln.title}</span>
-                        <span className={`${styles.severityBadge} ${getSeverityClass(vuln.severity)}`}>
-                          {vuln.severity}
-                        </span>
-                      </div>
-                      <div className={styles.vulnDescription}>{vuln.description}</div>
-                      {expandedVuln === vuln.id && (
-                        <>
-                          <div className={styles.vulnRecommendation}>
-                            <strong>Fix: </strong>{vuln.recommendation}
-                          </div>
-                          <div className={styles.vulnMeta}>
-                            {vuln.lineNumbers && vuln.lineNumbers.length > 0 && (
-                              <span>Lines: {vuln.lineNumbers.join(', ')}</span>
-                            )}
-                            {vuln.cweId && <span>{vuln.cweId}</span>}
-                            <span>Category: {vuln.category}</span>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  ))}
-              </div>
-            )}
-          </div>
+              {/* Gas Optimizations */}
+              {audit.gasOptimizations.length > 0 && (
+                <div className={styles.section}>
+                  <div className={styles.sectionTitle}>⛽ Gas Optimizations</div>
+                  <div className={styles.listItems}>
+                    {audit.gasOptimizations.map((opt, i) => (
+                      <div key={i} className={styles.gasItem}>{opt}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-          {/* Gas Optimizations */}
-          {audit.gasOptimizations.length > 0 && (
-            <div className={styles.section}>
-              <div className={styles.sectionTitle}>⛽ Gas Optimizations</div>
-              <div className={styles.listItems}>
-                {audit.gasOptimizations.map((opt, i) => (
-                  <div key={i} className={styles.gasItem}>{opt}</div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Best Practices */}
-          {audit.bestPractices.length > 0 && (
-            <div className={styles.section}>
-              <div className={styles.sectionTitle}>✅ Best Practices</div>
-              <div className={styles.listItems}>
-                {audit.bestPractices.map((bp, i) => (
-                  <div key={i} className={styles.bestPracticeItem}>{bp}</div>
-                ))}
-              </div>
-            </div>
+              {/* Best Practices */}
+              {audit.bestPractices.length > 0 && (
+                <div className={styles.section}>
+                  <div className={styles.sectionTitle}>✅ Best Practices</div>
+                  <div className={styles.listItems}>
+                    {audit.bestPractices.map((bp, i) => (
+                      <div key={i} className={styles.bestPracticeItem}>{bp}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

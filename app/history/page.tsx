@@ -9,6 +9,7 @@ import {
   Zap, Code2, Calendar, Hash,
 } from 'lucide-react';
 import { apiService } from '@/services/api';
+import AnimatedBackground from '../components/AnimatedBackground';
 import styles from './history.module.css';
 
 interface Contract {
@@ -132,8 +133,7 @@ export default function HistoryPage() {
 
   return (
     <div className={styles.historyPage}>
-      <div className={styles.bgOrb1} />
-      <div className={styles.bgOrb2} />
+      <AnimatedBackground />
 
       <div className={styles.container}>
         {/* Header */}

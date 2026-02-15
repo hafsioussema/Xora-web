@@ -10,8 +10,48 @@
 .container h1 {
   text-align: center;
   font-size: 2.5em;
-  margin-bottom: 30px;
+  margin-bottom: 0;
   text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.headerRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.modeToggle {
+  display: flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 4px;
+  border-radius: 10px;
+}
+
+.modeTab {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.modeTab:hover {
+  color: white;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.modeTabActive {
+  background: rgba(255, 255, 255, 0.2);
+  color: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 /* Input Section */
@@ -115,6 +155,7 @@
     opacity: 0;
     transform: translateX(-20px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -173,10 +214,12 @@
     transform: scale(0.9);
     opacity: 0.6;
   }
+
   50% {
     transform: scale(1.1);
     opacity: 1;
   }
+
   100% {
     transform: scale(0.9);
     opacity: 0.6;
@@ -326,6 +369,84 @@
   font-size: 14px;
 }
 
+/* AI Analysis Panel */
+.analysisPanel {
+  background: #f0f4ff;
+  border: 1px solid #d0d8f0;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.analysisPanel h3 {
+  color: #667eea;
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
+.analysisSummary {
+  font-size: 15px;
+  color: #555;
+  line-height: 1.5;
+  margin-bottom: 15px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d0d8f0;
+}
+
+.analysisGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.analysisCard {
+  background: white;
+  border-radius: 6px;
+  padding: 14px;
+  border-left: 4px solid #667eea;
+}
+
+.analysisCard h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #333;
+}
+
+.analysisCard ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: #555;
+  line-height: 1.6;
+}
+
+.risksCard {
+  border-left-color: #ff6b6b;
+  background: #fff5f5;
+}
+
+.risksCard h4 {
+  color: #d63031;
+}
+
+.suggestionsCard {
+  border-left-color: #fdcb6e;
+  background: #fffcf0;
+}
+
+.suggestionsCard h4 {
+  color: #e17055;
+}
+
+.adviceCard {
+  border-left-color: #00b894;
+  background: #f0fff8;
+}
+
+.adviceCard h4 {
+  color: #00b894;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .container {
@@ -349,5 +470,9 @@
   .code {
     font-size: 11px;
     max-height: 300px;
+  }
+
+  .analysisGrid {
+    grid-template-columns: 1fr;
   }
 }

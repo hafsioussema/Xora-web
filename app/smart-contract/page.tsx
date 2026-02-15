@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { Home } from 'lucide-react';
+import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code } from 'lucide-react';
 import { toast } from 'sonner';
 import PipelineStepper from '@/components/contract/generate/PipelineStepper';
 import PromptInput from '@/components/contract/generate/PromptInput';
@@ -42,6 +42,23 @@ export default function SmartContractPage() {
   const [useAIGeneration, setUseAIGeneration] = useState(true);
   const [securityAudit, setSecurityAudit] = useState<SecurityAuditResult | null>(null); // Phase 3: AI-based
 
+  // Dual Mode State
+  const [isExpertMode, setIsExpertMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('isExpertMode') === 'true';
+    }
+    return false; // Default to simple for better UX
+  });
+
+  const toggleMode = (expert: boolean) => {
+    setIsExpertMode(expert);
+    localStorage.setItem('isExpertMode', String(expert));
+    if (!expert) {
+      // Reset steps when switching to simple
+      setCurrentStep(0);
+    }
+  };
+
   // Phase 2: Template Selection (alternative approach)
   const [selectedTemplateData, setSelectedTemplateData] = useState<SmartContractTemplate | null>(null);
   const [templateSelectionResult, setTemplateSelectionResult] = useState<TemplateSelectionResult | null>(null);
@@ -59,11 +76,32 @@ export default function SmartContractPage() {
     optimizerRuns: 200,
     natspec: true,
   });
-  
+
   // Phase 3: AI Generation
   const [codeGeneration, setCodeGeneration] = useState<CodeGenerationResponse | null>(null);
 
   const generationMode = useAIGeneration ? 'ai' : 'template';
+
+  // Processing stages for AI progress overlay
+  const processingStages = [
+    '🧠 Analyzing your requirements...',
+    '🔍 AI is thinking...',
+    '⚡ Generating Solidity code...',
+    '🔄 Compiling & validating...',
+    '✨ Almost there...'
+  ];
+  const [processingStage, setProcessingStage] = useState(0);
+
+  useEffect(() => {
+    if (!isProcessing) {
+      setProcessingStage(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setProcessingStage(prev => (prev + 1) % processingStages.length);
+    }, 2500);
+    return () => clearInterval(interval);
+  }, [isProcessing, processingStages.length]);
 
   const handleGenerationModeChange = (mode: 'ai' | 'template') => {
     setUseAIGeneration(mode === 'ai');
@@ -239,8 +277,8 @@ Output ONLY valid JSON, NO additional text.`;
             id: `ai-generated-${Date.now()}`,
             name: blueprint?.contractName || analysis.detectedType || 'AI Generated Contract',
             category: (analysis.detectedType?.toLowerCase().includes('nft') ? 'nft' :
-                       analysis.detectedType?.toLowerCase().includes('dao') ? 'dao' :
-                       analysis.detectedType?.toLowerCase().includes('defi') ? 'defi' : 'token') as SmartContractTemplate['category'],
+              analysis.detectedType?.toLowerCase().includes('dao') ? 'dao' :
+                analysis.detectedType?.toLowerCase().includes('defi') ? 'defi' : 'token') as SmartContractTemplate['category'],
             version: blueprint?.solidityVersion || '^0.8.20',
             description: analysis.summary || `AI-generated ${analysis.detectedType} contract`,
             tags: analysis.features || [],
@@ -348,12 +386,35 @@ Output ONLY valid JSON, NO additional text.`;
           <Home size={20} />
           <span className={styles.homeText}>Dashboard</span>
         </Link>
-        <div className={styles.stepperWrapper}>
-          <PipelineStepper currentStep={currentStep} onStepClick={setCurrentStep} />
+
+        {(isExpertMode || currentStep > 0) ? (
+          <div className={styles.stepperWrapper}>
+            <PipelineStepper currentStep={currentStep} onStepClick={setCurrentStep} />
+          </div>
+        ) : (
+          <div className={styles.stepperWrapper} />
+        )}
+
+        {/* Mode Toggle */}
+        <div className={styles.modeToggle}>
+          <button
+            className={`${styles.modeBtn} ${!isExpertMode ? styles.modeBtnActive : ''}`}
+            onClick={() => toggleMode(false)}
+          >
+            <Sparkles size={14} />
+            Simple
+          </button>
+          <button
+            className={`${styles.modeBtn} ${isExpertMode ? styles.modeBtnActive : ''}`}
+            onClick={() => toggleMode(true)}
+          >
+            <Zap size={14} />
+            Expert
+          </button>
         </div>
       </div>
 
-      <div className={styles.layout}>
+      <div className={`${styles.layout} ${!isExpertMode ? styles.layoutSimple : ''}`}>
         {/* Left Panel - Configuration & Context */}
         <div className={styles.leftPanel}>
           <div className={styles.panelSection}>
@@ -396,6 +457,7 @@ Output ONLY valid JSON, NO additional text.`;
               onSubmit={handlePromptSubmit}
               isAnalyzing={isProcessing}
               analysisResult={analysisData}
+              isExpertMode={isExpertMode}
             />
           </div>
 
@@ -408,8 +470,8 @@ Output ONLY valid JSON, NO additional text.`;
                 />
               </div>
 
-              {/* Advanced Customization — Feature Toggles & Compiler Options */}
-              {selectedTemplateData.features && selectedTemplateData.features.length > 0 && (
+              {/* Advanced Customization — Expert Only */}
+              {isExpertMode && selectedTemplateData.features && selectedTemplateData.features.length > 0 && (
                 <div className={styles.panelSection}>
                   <div className={styles.panelTitle}>
                     <span className={styles.panelTitleIcon}>⚙️</span>
@@ -425,14 +487,16 @@ Output ONLY valid JSON, NO additional text.`;
                 </div>
               )}
 
-              <div className={styles.panelSection}>
-                <DynamicForm
-                  parameters={selectedTemplateData.parameters}
-                  onSubmit={handleDynamicFormSubmit}
-                  isLoading={isProcessing}
-                  foundParameters={templateSelectionResult?.foundParameters}
-                />
-              </div>
+              {isExpertMode && (
+                <div className={styles.panelSection}>
+                  <DynamicForm
+                    parameters={selectedTemplateData.parameters}
+                    onSubmit={handleDynamicFormSubmit}
+                    isLoading={isProcessing}
+                    foundParameters={templateSelectionResult?.foundParameters}
+                  />
+                </div>
+              )}
             </>
           )}
 
@@ -452,23 +516,110 @@ Output ONLY valid JSON, NO additional text.`;
                   contractName={selectedTemplateData?.name}
                 />
               </div>
-              <div className={styles.panelSection}>
-                <OptimizerPanel />
-              </div>
+              {isExpertMode && (
+                <div className={styles.panelSection}>
+                  <OptimizerPanel />
+                </div>
+              )}
               <div className={styles.panelSection}>
                 <SecurityAuditPanel
                   code={generatedCode}
                   contractName={selectedTemplateData?.name}
                   auditResult={securityAudit}
                   onAuditComplete={(result) => setSecurityAudit(result)}
+                  isExpertMode={isExpertMode}
                 />
               </div>
             </>
           )}
 
+          {/* AI Progress Overlay — Simple Mode */}
+          {isProcessing && !isExpertMode && currentStep > 0 && (
+            <div className={styles.panelSection}>
+              <div className={styles.aiProgressOverlay}>
+                <div className={styles.aiRingContainer}>
+                  <div className={styles.aiRingOuter} />
+                  <div className={styles.aiSpinner} />
+                  <Sparkles size={24} className={styles.aiIcon} />
+                </div>
+                <span className={styles.aiStatusText} key={processingStage}>
+                  {processingStages[processingStage]}
+                </span>
+                <span className={styles.aiSubText}>This usually takes 15-30 seconds</span>
+              </div>
+            </div>
+          )}
+
+          {/* Success Celebration Card */}
+          {!isProcessing && generatedCode && codeGeneration?.success && (
+            <div className={styles.panelSection}>
+              <div className={styles.successCard}>
+                <div className={styles.successHeader}>
+                  <div className={styles.successIcon}>
+                    <Check size={20} />
+                  </div>
+                  <div>
+                    <div className={styles.successTitle}>Contract Ready! 🎉</div>
+                    <div className={styles.successSubtitle}>Your smart contract has been generated and compiled</div>
+                  </div>
+                </div>
+                <div className={styles.statsRow}>
+                  <div className={`${styles.statChip} ${styles.cyan}`}>
+                    <RefreshCw size={16} />
+                    <span className={styles.statValue}>{codeGeneration.codeGeneration?.totalIterations ?? '-'}</span>
+                    <span className={styles.statLabel}>Iterations</span>
+                  </div>
+                  <div className={`${styles.statChip} ${styles.purple}`}>
+                    <Timer size={16} />
+                    <span className={styles.statValue}>{codeGeneration.totalTime ? `${(codeGeneration.totalTime / 1000).toFixed(1)}s` : '-'}</span>
+                    <span className={styles.statLabel}>Time</span>
+                  </div>
+                  <div className={`${styles.statChip} ${styles.green}`}>
+                    <Code size={16} />
+                    <span className={styles.statValue}>{generatedCode.split('\n').length}</span>
+                    <span className={styles.statLabel}>Lines</span>
+                  </div>
+                </div>
+                <div className={styles.quickActions}>
+                  <button
+                    className={styles.quickActionBtn}
+                    onClick={() => { navigator.clipboard.writeText(generatedCode); toast.success('Code copied!'); }}
+                  >
+                    <Copy size={16} />
+                    <span className={styles.quickActionLabel}>Copy Code</span>
+                  </button>
+                  <button
+                    className={styles.quickActionBtn}
+                    onClick={() => setCurrentStep(4)}
+                  >
+                    <ShieldCheck size={16} />
+                    <span className={styles.quickActionLabel}>Audit</span>
+                  </button>
+                  <button
+                    className={styles.quickActionBtn}
+                    onClick={() => setCurrentStep(8)}
+                  >
+                    <Rocket size={16} />
+                    <span className={styles.quickActionLabel}>Deploy</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Premium Deploy Button */}
+          {currentStep >= 4 && generatedCode && (
+            <div className={styles.panelSection}>
+              <button className={styles.premiumDeployBtn}>
+                <Rocket size={20} />
+                Deploy to Hedera
+              </button>
+            </div>
+          )}
+
           <div className={styles.panelSection}>
-            {/* Show Orchestrator when processing */}
-            <AgentOrchestrator isActive={isProcessing} />
+            {/* Show Orchestrator when processing - Expert Only */}
+            {isExpertMode && <AgentOrchestrator isActive={isProcessing} />}
           </div>
         </div>
 
