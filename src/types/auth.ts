@@ -10,6 +10,13 @@ export interface User {
   role?: 'user' | 'admin' | 'developer';
   bio?: string;
   walletAddress?: string | null;
+  googleTokens?: {
+    accessToken: string;
+    refreshToken: string;
+    expiryDate: number;
+    n8nCredentialId?: string;
+  };
+  n8nCredentials?: Record<string, string>;
 }
 
 export interface AuthResponse {

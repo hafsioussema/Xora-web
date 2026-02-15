@@ -116,7 +116,7 @@ class ApiService {
     try {
       // 1. Obtenir le nonce du backend
       const nonceResponse = await this.getWeb3Nonce(walletAddress);
-      
+
       // 2. Créer le message SIWE
       const message = this.createSiweMessage({
         address: walletAddress,
