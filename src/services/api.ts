@@ -215,21 +215,8 @@ class ApiService {
    * Obtenir le profil de l'utilisateur connecté
    */
   async getCurrentUser(): Promise<User> {
-    try {
-      const response = await this.api.get<User>('/users/me');
-      return response.data;
-    } catch (error: any) {
-      // Return demo user for unauthenticated requests
-      console.log('Returning demo user for unauthenticated request');
-      return {
-        id: 'demo-user',
-        email: 'demo@promptchain.com',
-        firstName: 'Demo',
-        lastName: 'User',
-        role: 'user',
-        credits: 1000,
-      };
-    }
+    const response = await this.api.get<User>('/users/me');
+    return response.data;
   }
 
   /**

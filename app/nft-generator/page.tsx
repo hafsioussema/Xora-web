@@ -2,10 +2,14 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useAuthStore } from '@/context/auth';
+import { useDisconnect, useAccount, useBalance } from 'wagmi';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutGrid, ChevronDown, ChevronUp, Wallet, User, Settings,
     Type, Wand2, Plus, ChevronRight, Moon, Sun, Bot,
-    Sparkles, Compass, Box, Calendar, Code, Search, Trophy, ShoppingCart, Loader2, Download, Trash2, ExternalLink
+    Sparkles, Compass, Box, Calendar, Code, Search, Trophy, ShoppingCart, Loader2, Download, Trash2, ExternalLink, LogOut
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiService } from '@/services/api';
@@ -13,6 +17,13 @@ import { GeneratedNFT } from '@/types/nft';
 import styles from './nft-generator.module.css';
 
 export default function NftGenerator() {
+    const router = useRouter();
+    const { user, logout, setUser } = useAuthStore();
+    const { disconnect } = useDisconnect();
+    const { address } = useAccount();
+    const { data: balance } = useBalance({
+        address: user?.walletAddress as `0x${string}` || address,
+    });
     const [darkMode, setDarkMode] = useState(true);
     const [supply, setSupply] = useState(8);
     const [prompt, setPrompt] = useState('');
@@ -20,6 +31,18 @@ export default function NftGenerator() {
     const [selectedModel, setSelectedModel] = useState({ name: 'VeloGen', category: 'generation2' });
     const [generatedNFTs, setGeneratedNFTs] = useState<GeneratedNFT[]>([]);
     const [userCredits, setUserCredits] = useState(0);
+    const [profileOpen, setProfileOpen] = useState(false);
+
+    const handleLogout = async () => {
+        disconnect();
+        await logout();
+        router.replace('/auth/login');
+    };
+
+    const shortenAddress = (address: string) => {
+        if (!address) return '';
+        return `${address.slice(0, 6)}...${address.slice(-4)}`;
+    };
 
     // Load user NFTs and credits on mount
     React.useEffect(() => {
@@ -34,12 +57,12 @@ export default function NftGenerator() {
                 apiService.getCurrentUser()
             ]);
             setGeneratedNFTs(nfts);
+            setUser(user);
             setUserCredits(user.credits || 0);
         } catch (error: any) {
             console.error('Failed to load user data:', error);
-            // Set default values for demo mode
             setGeneratedNFTs([]);
-            setUserCredits(1000);
+            setUserCredits(0);
         }
     };
 
@@ -83,6 +106,9 @@ export default function NftGenerator() {
             if (response.success && response.nfts.length > 0) {
                 setGeneratedNFTs(prev => [...response.nfts, ...prev]);
                 setUserCredits(response.remainingCredits);
+                if (user) {
+                    setUser({ ...user, credits: response.remainingCredits });
+                }
                 toast.success(`Successfully generated ${response.nfts.length} NFTs! Credits used: ${response.creditsUsed}`);
             }
         } catch (error: any) {
@@ -198,22 +224,75 @@ export default function NftGenerator() {
 
                     <div className="flex items-center gap-6">
                         <div className="hidden sm:flex items-center gap-3">
-                            <span className="text-sm font-bold text-[#00f2ff]">{userCredits}</span>
+                            <span className="text-sm font-bold text-[#00f2ff]">{user?.credits || userCredits}</span>
                             <span className="text-sm text-slate-500 font-medium">Credits</span>
                         </div>
 
                         <div className="h-6 w-[1px] bg-slate-200 dark:bg-[#1f2937]"></div>
 
-                        <div className="flex items-center gap-3">
-                            <Wallet size={20} className="text-[#00f2ff]" />
-                            <span className="text-sm font-mono text-slate-600 dark:text-slate-300">0x03...eC</span>
+                        {user?.walletAddress || address ? (
+                            <div className="flex items-center gap-3">
+                                {balance && (
+                                    <div className="hidden md:flex flex-col items-end mr-2">
+                                        <span className="text-xs font-bold text-slate-400">Balance</span>
+                                        <span className="text-sm font-mono text-[#00f2ff]">
+                                            {parseFloat(balance.formatted).toFixed(4)} {balance.symbol}
+                                        </span>
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-2">
+                                    <Wallet size={20} className="text-[#00f2ff]" />
+                                    <span className="text-sm font-mono text-slate-600 dark:text-slate-300">
+                                        {shortenAddress(user?.walletAddress || address || '')}
+                                    </span>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-3">
+                                <Wallet size={20} className="text-slate-500" />
+                                <span className="text-sm font-mono text-slate-500">No Wallet</span>
+                            </div>
+                        )}
+
+                        <div className="relative">
+                            <button
+                                className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#1f2937] flex items-center justify-center hover:bg-slate-300 dark:hover:bg-[#374151] transition-colors"
+                                onClick={() => setProfileOpen(!profileOpen)}
+                            >
+                                <User size={20} />
+                            </button>
+
+                            <AnimatePresence>
+                                {profileOpen && (
+                                    <motion.div
+                                        className="absolute right-0 top-full mt-2 w-64 bg-[#1C1C1E] border border-[#2C2C2E] rounded-xl shadow-2xl z-50 overflow-hidden"
+                                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                                        transition={{ duration: 0.2 }}
+                                    >
+                                        <div className="p-4 border-b border-[#2C2C2E]">
+                                            <p className="text-white font-medium">{user?.firstName} {user?.lastName}</p>
+                                            <p className="text-sm text-slate-400 truncate">{user?.email}</p>
+                                            <span className="inline-block mt-2 px-2 py-0.5 rounded bg-white/10 text-xs text-[#00f2ff] capitalize border border-[#00f2ff]/20">
+                                                {user?.role || 'User'}
+                                            </span>
+                                        </div>
+                                        <div className="p-2">
+                                            <button className="w-full flex items-center gap-3 px-3 py-2 text-sm text-slate-300 hover:text-white hover:bg-white/5 rounded-lg transition-colors">
+                                                <Settings size={16} /> Settings
+                                            </button>
+                                            <button
+                                                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors"
+                                                onClick={handleLogout}
+                                            >
+                                                <LogOut size={16} /> Logout
+                                            </button>
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
                         </div>
-                        <button className="w-10 h-10 rounded-full bg-slate-200 dark:bg-[#1f2937] flex items-center justify-center hover:bg-slate-300 dark:hover:bg-[#374151] transition-colors">
-                            <User size={20} />
-                        </button>
-                        <button className="text-slate-500 hover:text-[#00f2ff] transition-colors">
-                            <Settings size={22} />
-                        </button>
                     </div>
                 </div>
             </header>
