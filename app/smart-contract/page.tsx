@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code } from 'lucide-react';
+import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code, Globe } from 'lucide-react';
 import { toast } from 'sonner';
 import PipelineStepper from '@/components/contract/generate/PipelineStepper';
 import PromptInput from '@/components/contract/generate/PromptInput';
@@ -23,6 +23,7 @@ import TemplatePreview from '@/components/contract/template/TemplatePreview';
 import DynamicForm from '@/components/contract/template/DynamicForm';
 import AdvancedCustomizer from '@/components/contract/template/AdvancedCustomizer';
 import AnalysisResult from './components/AnalysisResult';
+import DeployPanel from '@/components/contract/generate/DeployPanel';
 import { generateSmartContract } from '@/lib/api/integration';
 import { SecurityAuditResult } from '@/lib/api/integration';
 import { analyzeIntent } from '@/lib/api/analysis';
@@ -425,7 +426,11 @@ Output ONLY valid JSON, NO additional text.`;
             )}
           </div>
           <div className={styles.panelSection}>
-            <RolesManager />
+            <div className={styles.panelTitle}>AI Configuration</div>
+            <GenerationModeSelector mode={generationMode} onChange={handleGenerationModeChange} />
+            {useAIGeneration && (
+              <AIModelConfig selectedModel={selectedModel} onSelect={setSelectedModel} />
+            )}
           </div>
           {!useAIGeneration && (
             <div className={styles.panelSection}>
@@ -444,7 +449,15 @@ Output ONLY valid JSON, NO additional text.`;
             </div>
           )}
           <div className={styles.panelSection}>
-            <EventTimeline currentStep={currentStep} />
+            {/* Show Orchestrator when processing or when data exists - Expert Only */}
+            {isExpertMode && (
+              <AgentOrchestrator
+                currentStep={currentStep}
+                analysisData={analysisData}
+                codeGeneration={codeGeneration}
+                securityAudit={securityAudit}
+              />
+            )}
           </div>
         </div>
 
@@ -516,11 +529,6 @@ Output ONLY valid JSON, NO additional text.`;
                   contractName={selectedTemplateData?.name}
                 />
               </div>
-              {isExpertMode && (
-                <div className={styles.panelSection}>
-                  <OptimizerPanel />
-                </div>
-              )}
               <div className={styles.panelSection}>
                 <SecurityAuditPanel
                   code={generatedCode}
@@ -597,45 +605,98 @@ Output ONLY valid JSON, NO additional text.`;
                   </button>
                   <button
                     className={styles.quickActionBtn}
-                    onClick={() => setCurrentStep(8)}
+                    onClick={() => setCurrentStep(5)}
                   >
-                    <Rocket size={16} />
-                    <span className={styles.quickActionLabel}>Deploy</span>
+                    <Globe size={16} />
+                    <span className={styles.quickActionLabel}>Testnet</span>
                   </button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Premium Deploy Button */}
-          {currentStep >= 4 && generatedCode && (
+          {/* Premium Deploy Button - Mainnet */}
+          {currentStep >= 8 && generatedCode && (
             <div className={styles.panelSection}>
               <button className={styles.premiumDeployBtn}>
                 <Rocket size={20} />
-                Deploy to Hedera
+                Deploy to Mainnet
               </button>
             </div>
           )}
 
+          {/* Phase 4: Testnet Deployment */}
+          {currentStep === 5 && generatedCode && (
+            <div className={styles.panelSection}>
+              <DeployPanel
+                generatedCode={generatedCode}
+                bytecode={codeGeneration?.codeGeneration?.compilation?.bytecode}
+                contractName={selectedTemplateData?.name}
+                onDeploySuccess={(id) => {
+                  toast.success(`Deployed to Testnet! ID: ${id}`);
+                  setCurrentStep(8); // Go to Mainnet/Final step
+                }}
+              />
+            </div>
+          )}
+
           <div className={styles.panelSection}>
-            {/* Show Orchestrator when processing - Expert Only */}
-            {isExpertMode && <AgentOrchestrator isActive={isProcessing} />}
+            {/* Show Orchestrator when processing or when data exists - Expert Only */}
+            {isExpertMode && (
+              <AgentOrchestrator
+                currentStep={currentStep}
+                analysisData={analysisData}
+                codeGeneration={codeGeneration}
+                securityAudit={securityAudit}
+              />
+            )}
           </div>
         </div>
 
         {/* Right Panel - Validation & Metrics */}
         <div className={styles.rightPanel}>
           <div className={styles.panelSection}>
-            <ReliabilityScore currentStep={currentStep} />
+            <ReliabilityScore
+              currentStep={currentStep}
+              analysisData={analysisData}
+              codeGeneration={codeGeneration}
+              securityAudit={securityAudit}
+            />
           </div>
           <div className={styles.panelSection}>
-            <SimulationPanel code={generatedCode} />
+            <SimulationPanel
+              code={generatedCode}
+              contractName={selectedTemplateData?.name}
+            />
           </div>
           <div className={styles.panelSection}>
-            <SecurityGates currentStep={currentStep} />
+            <SecurityGates
+              currentStep={currentStep}
+              analysisData={analysisData}
+              codeGeneration={codeGeneration}
+              securityAudit={securityAudit}
+            />
           </div>
           <div className={styles.panelSection}>
-            <ContractExplainer currentStep={currentStep} />
+            <ContractExplainer
+              currentStep={currentStep}
+              analysisData={analysisData}
+              codeGeneration={codeGeneration}
+            />
+          </div>
+          <div className={styles.panelSection}>
+            <OptimizerPanel securityAudit={securityAudit} />
+          </div>
+          <div className={styles.panelSection}>
+            <RolesManager codeGeneration={codeGeneration} />
+          </div>
+          <div className={styles.panelSection}>
+            <EventTimeline
+              currentStep={currentStep}
+              analysisData={analysisData}
+              codeGeneration={codeGeneration}
+              securityAudit={securityAudit}
+            />
           </div>
         </div>
       </div>

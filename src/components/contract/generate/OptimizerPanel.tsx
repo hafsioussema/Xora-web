@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Zap, ArrowRight, Check } from 'lucide-react';
 import styles from './OptimizerPanel.module.css';
+import { SecurityAuditResult } from '@/lib/api/integration';
 
 interface Optimization {
     id: string;
@@ -13,23 +14,52 @@ interface Optimization {
     applied: boolean;
 }
 
-export default function OptimizerPanel() {
-    const [optimizations, setOptimizations] = useState<Optimization[]>([
-        { id: '1', title: 'Pack storage variables', impact: 'High', gasSaved: '~15k', applied: false },
-        { id: '2', title: 'Use custom errors instead of strings', impact: 'Medium', gasSaved: '~8k', applied: false },
-        { id: '3', title: 'Optimize loop increment (unchecked)', impact: 'Low', gasSaved: '~2k', applied: false },
-    ]);
+interface Props {
+    securityAudit?: SecurityAuditResult | null;
+}
+
+export default function OptimizerPanel({ securityAudit }: Props) {
+    const [optimizations, setOptimizations] = useState<Optimization[]>([]);
+
+    useEffect(() => {
+        if (securityAudit?.gasOptimizations) {
+            // Map real optimizations or use mock if string array doesn't match structure (assuming string[] derived from api for now, let's map it simpler)
+            // If gasOptimizations is just strings, we map them to objects. 
+            // NOTE: The previous type in integration.ts was string[].
+
+            const realOpts: Optimization[] = securityAudit.gasOptimizations.map((opt, i) => ({
+                id: `opt-${i}`,
+                title: opt || 'Gas optimization found',
+                impact: 'Medium', // Defaulting since simple string doesn't have impact
+                gasSaved: 'Unknown',
+                applied: false
+            }));
+            setOptimizations(realOpts);
+        }
+    }, [securityAudit]);
 
     const applyOpt = (id: string) => {
         setOptimizations(prev => prev.map(o => o.id === id ? { ...o, applied: true } : o));
     };
+
+    if (!securityAudit || optimizations.length === 0) {
+        return (
+            <div className={styles.container}>
+                <div className={styles.header}>
+                    <Zap size={14} className={styles.headerIcon} />
+                    <span>AI Optimizer</span>
+                </div>
+                <div className={styles.empty}>No optimizations available yet.</div>
+            </div>
+        );
+    }
 
     return (
         <div className={styles.container}>
             <div className={styles.header}>
                 <Zap size={14} className={styles.headerIcon} />
                 <span>AI Optimizer</span>
-                <span className={styles.badge}>3 suggestions</span>
+                <span className={styles.badge}>{optimizations.length} suggestions</span>
             </div>
 
             <div className={styles.list}>

@@ -58,6 +58,7 @@ export interface CodeGenerationResponse {
     compilation: {
       success: boolean;
       errors: Array<{ message: string; line: number }>;
+      bytecode?: string;
     };
     iterations: Array<{
       iteration: number;

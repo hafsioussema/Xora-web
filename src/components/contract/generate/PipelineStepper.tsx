@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import styles from './PipelineStepper.module.css';
 import {
     MessageSquareText, Database, BrainCircuit, PenTool,
-    ShieldCheck, TestTubeDiagonal, Gauge, Lock, Rocket,
+    ShieldCheck, TestTubeDiagonal, Gauge, Lock, Rocket, Globe,
 } from 'lucide-react';
 
 const steps = [
@@ -12,11 +12,12 @@ const steps = [
     { icon: <Database size={16} />, label: 'Template', color: '#8b5cf6' },
     { icon: <BrainCircuit size={16} />, label: 'Generate', color: '#00ff87' },
     { icon: <PenTool size={16} />, label: 'Edit', color: '#ff9500' },
+    { icon: <Globe size={16} />, label: 'Testnet', color: '#10b981' }, // New step 5 (index 4)
     { icon: <ShieldCheck size={16} />, label: 'Security', color: '#ff006e' },
+    { icon: <Rocket size={16} />, label: 'Deploy', color: '#00ff87' }, // Moved to step 7 (index 6)
     { icon: <TestTubeDiagonal size={16} />, label: 'Tests', color: '#3b82f6' },
     { icon: <Gauge size={16} />, label: 'Optimize', color: '#00f0ff' },
     { icon: <Lock size={16} />, label: 'Validate', color: '#8b5cf6' },
-    { icon: <Rocket size={16} />, label: 'Deploy', color: '#00ff87' },
 ];
 
 interface Props {

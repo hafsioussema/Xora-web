@@ -69,6 +69,7 @@ export default function SimulationPanel({ code, contractName }: Props) {
     }, [code]);
 
     const runSimulation = () => {
+        if (!code) return; // Prevent run if no code
         setIsRunning(true);
         setScenarios(s => s.map(sc => ({ ...sc, status: 'pending', gasUsed: undefined, error: undefined })));
 
@@ -94,7 +95,7 @@ export default function SimulationPanel({ code, contractName }: Props) {
                 <button
                     className={styles.runBtn}
                     onClick={runSimulation}
-                    disabled={isRunning}
+                    disabled={isRunning || !code}
                 >
                     {isRunning ? <RefreshCw size={12} className={styles.spin} /> : <Play size={12} />}
                     {isRunning ? 'Running...' : 'Run All'}
@@ -102,22 +103,28 @@ export default function SimulationPanel({ code, contractName }: Props) {
             </div>
 
             <div className={styles.scenarios}>
-                {scenarios.map((sc) => (
-                    <div key={sc.id} className={`${styles.scenario} ${styles[sc.status]}`}>
-                        <div className={styles.statusIcon}>
-                            {sc.status === 'pending' && <div className={styles.dot} />}
-                            {sc.status === 'running' && <RefreshCw size={14} className={styles.spin} />}
-                            {sc.status === 'success' && <CheckCircle2 size={14} />}
-                            {sc.status === 'failure' && <XCircle size={14} />}
-                        </div>
+                {scenarios.length > 0 ? (
+                    scenarios.map((sc) => (
+                        <div key={sc.id} className={`${styles.scenario} ${styles[sc.status]}`}>
+                            <div className={styles.statusIcon}>
+                                {sc.status === 'pending' && <div className={styles.dot} />}
+                                {sc.status === 'running' && <RefreshCw size={14} className={styles.spin} />}
+                                {sc.status === 'success' && <CheckCircle2 size={14} />}
+                                {sc.status === 'failure' && <XCircle size={14} />}
+                            </div>
 
-                        <div className={styles.info}>
-                            <span className={styles.name}>{sc.name}</span>
-                            {sc.gasUsed && <span className={styles.gas}>Gas: {sc.gasUsed}</span>}
-                            {sc.error && <span className={styles.error}>{sc.error}</span>}
+                            <div className={styles.info}>
+                                <span className={styles.name}>{sc.name}</span>
+                                {sc.gasUsed && <span className={styles.gas}>Gas: {sc.gasUsed}</span>}
+                                {sc.error && <span className={styles.error}>{sc.error}</span>}
+                            </div>
                         </div>
+                    ))
+                ) : (
+                    <div className={styles.emptyState}>
+                        Generate code to run simulations
                     </div>
-                ))}
+                )}
             </div>
         </div>
     );

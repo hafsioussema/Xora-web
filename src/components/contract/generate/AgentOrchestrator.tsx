@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BrainCircuit, CheckCircle2, Loader2, AlertCircle, ChevronRight } from 'lucide-react';
 import styles from './AgentOrchestrator.module.css';
+import { AnalysisResponse } from '@/types/analysis';
+import { CodeGenerationResponse, SecurityAuditResult } from '@/lib/api/integration';
 
 interface Agent {
     id: string;
@@ -25,70 +27,121 @@ const initialAgents: Agent[] = [
 ];
 
 interface Props {
-    isActive: boolean;
+    currentStep: number;
+    analysisData?: AnalysisResponse | null;
+    codeGeneration?: CodeGenerationResponse | null;
+    securityAudit?: SecurityAuditResult | null;
 }
 
-export default function AgentOrchestrator({ isActive }: Props) {
+export default function AgentOrchestrator({ currentStep, analysisData, codeGeneration, securityAudit }: Props) {
     const [agents, setAgents] = useState<Agent[]>(initialAgents);
     const [currentMessage, setCurrentMessage] = useState('');
 
     useEffect(() => {
-        if (!isActive) return;
+        // Derive agent states from real props
+        setAgents(prev => prev.map(agent => {
+            let status: Agent['status'] = 'idle';
+            let progress = 0;
+            let log = undefined;
 
-        // Reset agents when a new generation starts
-        setAgents(initialAgents.map(a => ({ ...a, status: 'idle', progress: 0, log: undefined })));
-        setCurrentMessage('');
+            switch (agent.id) {
+                case 'coordinator':
+                    // Always active if started, done if complete
+                    if (currentStep > 0 && currentStep < 8) {
+                        status = 'running';
+                        progress = (currentStep / 8) * 100;
+                        log = `Orchestrating step ${currentStep}/8...`;
+                    } else if (currentStep >= 8) {
+                        status = 'done';
+                        progress = 100;
+                        log = 'Pipeline completed successfully';
+                    }
+                    break;
 
-        const messages = [
-            'Coordinator: Initiating pipeline...',
-            'Analyzer: Parsing user intent...',
-            'Analyzer: Intent validated with 97% confidence',
-            'Generator: Selecting ERC20 + Burnable template...',
-            'Generator: Generating contract code...',
-            'Security: Running vulnerability scan...',
-            'Security: No critical vulnerabilities found',
-            'Tester: Generating test suite...',
-            'Tester: 24/24 tests passed',
-            'Optimizer: Analyzing gas consumption...',
-            'Optimizer: Reduced gas by 15%',
-            'Coordinator: All checks passed ✓',
-        ];
+                case 'analyzer':
+                    if (currentStep === 1) {
+                        status = 'running';
+                        progress = 60;
+                        log = 'Analyzing prompt intent...';
+                    } else if (currentStep > 1 || analysisData) {
+                        status = 'done';
+                        progress = 100;
+                        log = analysisData ? `Intent: ${analysisData.detectedType} (${Math.round(analysisData.confidenceScore)}%)` : 'Analysis complete';
+                    }
+                    break;
 
-        const sequence = [
-            { agent: 'coordinator', status: 'running' as const, progress: 30, msgIdx: 0 },
-            { agent: 'analyzer', status: 'running' as const, progress: 50, msgIdx: 1 },
-            { agent: 'coordinator', status: 'running' as const, progress: 40, msgIdx: 0 },
-            { agent: 'analyzer', status: 'done' as const, progress: 100, msgIdx: 2 },
-            { agent: 'generator', status: 'running' as const, progress: 30, msgIdx: 3 },
-            { agent: 'generator', status: 'running' as const, progress: 70, msgIdx: 4 },
-            { agent: 'generator', status: 'done' as const, progress: 100, msgIdx: 4 },
-            { agent: 'security', status: 'running' as const, progress: 60, msgIdx: 5 },
-            { agent: 'security', status: 'done' as const, progress: 100, msgIdx: 6 },
-            { agent: 'tester', status: 'running' as const, progress: 50, msgIdx: 7 },
-            { agent: 'tester', status: 'done' as const, progress: 100, msgIdx: 8 },
-            { agent: 'optimizer', status: 'running' as const, progress: 60, msgIdx: 9 },
-            { agent: 'optimizer', status: 'done' as const, progress: 100, msgIdx: 10 },
-            { agent: 'coordinator', status: 'done' as const, progress: 100, msgIdx: 11 },
-        ];
+                case 'generator':
+                    // Typically step 2 (Template) and 3 (Generation)
+                    if (currentStep === 2) {
+                        status = 'idle'; // Waiting for template selection
+                        log = 'Waiting for template selection...';
+                    } else if (currentStep === 3) {
+                        status = 'running';
+                        progress = 50;
+                        log = 'Generating Solidity code...';
+                    } else if (currentStep > 3 || codeGeneration) {
+                        status = 'done';
+                        progress = 100;
+                        log = codeGeneration ? `Generated ${codeGeneration.codeGeneration.code.split('\n').length} lines` : 'Code generated';
+                    }
+                    break;
 
-        let step = 0;
-        const interval = setInterval(() => {
-            if (step >= sequence.length) {
-                clearInterval(interval);
-                return;
+                case 'security':
+                    // Analysis done after generation? In existing flow, maybe step 4
+                    if (currentStep === 4) {
+                        status = 'running';
+                        progress = 40;
+                        log = 'Scanning for vulnerabilities...';
+                    } else if (currentStep > 4 || securityAudit) {
+                        status = 'done';
+                        progress = 100;
+                        log = securityAudit ? `Found ${securityAudit.vulnerabilities.length} issues` : 'Scan complete';
+                    }
+                    break;
+
+                case 'tester':
+                    // Usually compile check
+                    if (currentStep === 5) {
+                        status = 'running';
+                        progress = 80;
+                        log = 'Compiling and verifying...';
+                    } else if (currentStep > 5 || (codeGeneration?.codeGeneration?.compilation?.success)) {
+                        status = 'done';
+                        progress = 100;
+                        log = 'Compilation successful';
+                    }
+                    break;
+
+                case 'optimizer':
+                    if (currentStep === 6) {
+                        status = 'running';
+                        progress = 70;
+                        log = 'Optimizing gas usage...';
+                    } else if (currentStep > 6 || (securityAudit?.gasOptimizations)) {
+                        status = 'done';
+                        progress = 100;
+                        log = securityAudit?.gasOptimizations ? `${securityAudit.gasOptimizations.length} optimizations found` : 'Optimization complete';
+                    }
+                    break;
             }
-            const s = sequence[step];
-            setAgents((prev) =>
-                prev.map((a) =>
-                    a.id === s.agent ? { ...a, status: s.status, progress: s.progress, log: messages[s.msgIdx] } : a
-                )
-            );
-            setCurrentMessage(messages[s.msgIdx]);
-            step++;
-        }, 1200);
 
-        return () => clearInterval(interval);
-    }, [isActive]);
+            // Keep 'idle' if step is 0
+            if (currentStep === 0) {
+                status = 'idle';
+                progress = 0;
+                log = undefined;
+            }
+
+            return { ...agent, status, progress, log };
+        }));
+
+        // Update main message
+        if (currentStep === 1) setCurrentMessage('Analyzer: Processing user requirement...');
+        else if (currentStep === 3) setCurrentMessage('Generator: Writing smart contract code...');
+        else if (currentStep === 4) setCurrentMessage('Security: Auditing contract safety...');
+        else if (currentStep === 8) setCurrentMessage('Coordinator: All systems go. Ready to deploy.');
+
+    }, [currentStep, analysisData, codeGeneration, securityAudit]);
 
     const getStatusIcon = (status: Agent['status']) => {
         switch (status) {

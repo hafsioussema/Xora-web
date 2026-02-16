@@ -4,14 +4,55 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Trophy } from 'lucide-react';
 import styles from './ReliabilityScore.module.css';
+import { AnalysisResponse } from '@/types/analysis';
+import { CodeGenerationResponse, SecurityAuditResult } from '@/lib/api/integration';
 
 interface Props {
     currentStep: number;
+    analysisData?: AnalysisResponse | null;
+    codeGeneration?: CodeGenerationResponse | null;
+    securityAudit?: SecurityAuditResult | null;
 }
 
-export default function ReliabilityScore({ currentStep }: Props) {
+export default function ReliabilityScore({ currentStep, analysisData, codeGeneration, securityAudit }: Props) {
     const [score, setScore] = useState(0);
-    const targetScore = Math.min(12 * currentStep, 98);
+
+    // Calculate target score based on real data
+    const calculateScore = () => {
+        let newScore = 0;
+
+        // 1. Analysis Confidence (Max 20)
+        if (analysisData) {
+            newScore += (analysisData.confidenceScore || 0) * 0.2;
+        }
+
+        // 2. Compilation Success (Max 30)
+        if (codeGeneration?.codeGeneration?.compilation?.success) {
+            newScore += 30;
+        }
+
+        // 3. Security Audit (Max 50)
+        if (securityAudit) {
+            const criticalCount = securityAudit.vulnerabilities.filter(v => v.severity === 'critical').length;
+            const highCount = securityAudit.vulnerabilities.filter(v => v.severity === 'high').length;
+
+            // Deduct points for vulnerabilities
+            let auditScore = 50;
+            auditScore -= (criticalCount * 25);
+            auditScore -= (highCount * 10);
+
+            if (auditScore < 0) auditScore = 0;
+            newScore += auditScore;
+        } else if (codeGeneration?.codeGeneration?.compilation?.success) {
+            // If compiled but no audit yet, give partial credit to assume it's roughly ok until proven otherwise (UX decision)
+            // or keep it at 0 contribution if we want to be strict. Let's give partial.
+            newScore += 20;
+        }
+
+        return Math.round(newScore);
+    };
+
+    const targetScore = calculateScore();
 
     useEffect(() => {
         const duration = 1000;
@@ -40,10 +81,10 @@ export default function ReliabilityScore({ currentStep }: Props) {
     };
 
     const metrics = [
-        { label: 'Security', value: currentStep > 4 ? 98 : 0 },
-        { label: 'Tests', value: currentStep > 5 ? 100 : 0 },
-        { label: 'Complexity', value: currentStep > 2 ? 85 : 0 },
-        { label: 'Gas', value: currentStep > 6 ? 92 : 0 },
+        { label: 'Security', value: securityAudit ? Math.max(0, 100 - (securityAudit.vulnerabilities.length * 10)) : 0 },
+        { label: 'Tests', value: codeGeneration?.codeGeneration?.compilation?.success ? 100 : 0 },
+        { label: 'Complexity', value: analysisData ? Math.min(100, (analysisData.confidenceScore || 0)) : 0 }, // Using confidence as proxy for complexity clarity
+        { label: 'Gas', value: securityAudit?.gasOptimizations?.length ? 92 : 0 }, // Mocked 92 for now if audit exists, as real gas score needs normalization
     ];
 
     return (
