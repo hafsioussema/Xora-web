@@ -1,0 +1,1130 @@
+/* ═══════════════════════════════════════════════════════════
+   Trading Assistant — Scoped CSS Module
+   Uses existing CSS variables from globals.css
+   ═══════════════════════════════════════════════════════════ */
+
+/* ─── Page Shell ─── */
+.tradingPage {
+    min-height: 100vh;
+    background: var(--bg-primary);
+    position: relative;
+    overflow-x: hidden;
+}
+
+.bgOrb1 {
+    position: fixed;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 240, 255, 0.04), transparent 60%);
+    top: -200px;
+    right: -200px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bgOrb2 {
+    position: fixed;
+    width: 500px;
+    height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.04), transparent 60%);
+    bottom: -200px;
+    left: -200px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* ─── Top Bar ─── */
+.topBar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10, 11, 20, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.topBarInner {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 32px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.backLink {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.backLink:hover {
+    color: var(--neon-cyan);
+}
+
+.pageTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    letter-spacing: -0.02em;
+}
+
+.pageTitleIcon {
+    color: var(--neon-cyan);
+}
+
+/* ─── Main Content ─── */
+.main {
+    position: relative;
+    z-index: 1;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 32px 40px;
+}
+
+/* ─── Wallet Gate ─── */
+.walletGate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 60vh;
+    gap: 24px;
+    text-align: center;
+}
+
+.walletGateIcon {
+    width: 80px;
+    height: 80px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.1), rgba(139, 92, 246, 0.1));
+    border: 1px solid rgba(0, 240, 255, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--neon-cyan);
+}
+
+.walletGateTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.walletGateSubtitle {
+    color: var(--text-tertiary);
+    font-size: 0.9rem;
+    max-width: 400px;
+}
+
+/* ─── Trading Header ─── */
+.tradingHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 20px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+}
+
+.symbolSelect {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.symbolLabel {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.timeframeSelect {
+    padding: 6px 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    font-family: 'JetBrains Mono', monospace;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.timeframeSelect:focus {
+    outline: none;
+    border-color: rgba(0, 240, 255, 0.4);
+}
+
+.timeframeSelect option {
+    background: var(--bg-secondary);
+}
+
+.headerRight {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.statusDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    animation: pulse-glow-dot 2s infinite;
+}
+
+.statusDotOnline {
+    background: var(--neon-green);
+    box-shadow: 0 0 8px rgba(0, 255, 135, 0.5);
+}
+
+.statusDotOffline {
+    background: var(--neon-magenta);
+    box-shadow: 0 0 8px rgba(255, 0, 110, 0.5);
+}
+
+@keyframes pulse-glow-dot {
+
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.5;
+    }
+}
+
+.statusText {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.refreshBtn {
+    padding: 6px 14px;
+    background: rgba(0, 240, 255, 0.06);
+    border: 1px solid rgba(0, 240, 255, 0.2);
+    border-radius: 8px;
+    color: var(--neon-cyan);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.2s;
+}
+
+.refreshBtn:hover {
+    background: rgba(0, 240, 255, 0.12);
+    border-color: rgba(0, 240, 255, 0.4);
+}
+
+/* ─── Tab Bar ─── */
+.tabBar {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 30px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    padding: 6px;
+    width: fit-content;
+    backdrop-filter: blur(10px);
+}
+
+.tabBtn {
+    padding: 10px 24px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.tabBtn:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.tabBtnActive {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.1)) !important;
+    color: var(--neon-cyan) !important;
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.15);
+}
+
+/* ─── Grid Layout ─── */
+.gridMain {
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 24px;
+    animation: fadeInGrid 0.5s ease-out;
+}
+
+@keyframes fadeInGrid {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.gridLeft {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.gridRight {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* ─── Glass Card ─── */
+.card {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 16px;
+    padding: 20px;
+    position: relative;
+    backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+}
+
+.card:hover {
+    background: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.cardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.cardTitle {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.cardIcon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 240, 255, 0.08);
+    color: var(--neon-cyan);
+}
+
+/* ─── Prediction Card ─── */
+.predictionContent {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 0;
+}
+
+.directionBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 24px;
+    border-radius: 30px;
+    font-size: 1.1rem;
+    font-weight: 800;
+    font-family: 'Space Grotesk', sans-serif;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.bullish {
+    background: rgba(0, 255, 135, 0.1);
+    border: 1px solid rgba(0, 255, 135, 0.3);
+    color: var(--neon-green);
+    box-shadow: 0 0 20px rgba(0, 255, 135, 0.1);
+}
+
+.bearish {
+    background: rgba(255, 0, 110, 0.1);
+    border: 1px solid rgba(255, 0, 110, 0.3);
+    color: var(--neon-magenta);
+    box-shadow: 0 0 20px rgba(255, 0, 110, 0.1);
+}
+
+.neutral {
+    background: rgba(255, 149, 0, 0.1);
+    border: 1px solid rgba(255, 149, 0, 0.3);
+    color: var(--neon-orange);
+    box-shadow: 0 0 20px rgba(255, 149, 0, 0.1);
+}
+
+.modelLabel {
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* ─── Confidence Gauge ─── */
+.gaugeWrapper {
+    position: relative;
+    width: 140px;
+    height: 140px;
+}
+
+.gaugeCircle {
+    transform: rotate(-90deg);
+}
+
+.gaugeTrack {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.06);
+    stroke-width: 8;
+}
+
+.gaugeFill {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s ease, stroke 0.5s ease;
+}
+
+.gaugeCenter {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.gaugeValue {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1;
+}
+
+.gaugeLabel {
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+}
+
+/* ─── Risk Panel ─── */
+.riskContent {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.riskRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.riskLabel {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.riskValue {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.riskBar {
+    height: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.riskBarFill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1s ease, background 0.5s ease;
+}
+
+.riskLevelBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.riskLow {
+    background: rgba(0, 255, 135, 0.1);
+    border: 1px solid rgba(0, 255, 135, 0.25);
+    color: #00ff87;
+}
+
+.riskMedium {
+    background: rgba(255, 149, 0, 0.1);
+    border: 1px solid rgba(255, 149, 0, 0.25);
+    color: #ff9500;
+}
+
+.riskHigh {
+    background: rgba(255, 0, 110, 0.1);
+    border: 1px solid rgba(255, 0, 110, 0.25);
+    color: #ff006e;
+}
+
+/* ─── Feature Importance ─── */
+.featureList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.featureRow {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.featureTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.featureName {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.featureValue {
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.featurePositive {
+    color: var(--neon-green);
+}
+
+.featureNegative {
+    color: var(--neon-magenta);
+}
+
+.featureBar {
+    height: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.featureBarFill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.8s ease;
+}
+
+.featureInterpretation {
+    font-size: 0.68rem;
+    color: var(--text-tertiary);
+    font-style: italic;
+}
+
+/* ─── Alerts Panel ─── */
+.alertsList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.alertItem {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    transition: all 0.2s;
+}
+
+.alertItem:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.alertAcknowledged {
+    opacity: 0.5;
+}
+
+.alertDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-top: 4px;
+    flex-shrink: 0;
+}
+
+.alertDotWarning {
+    background: var(--neon-orange);
+}
+
+.alertDotCritical {
+    background: var(--neon-magenta);
+}
+
+.alertDotInfo {
+    background: var(--neon-cyan);
+}
+
+.alertContent {
+    flex: 1;
+}
+
+.alertMessage {
+    font-size: 0.8rem;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+}
+
+.alertMeta {
+    font-size: 0.68rem;
+    color: var(--text-tertiary);
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.alertAckBtn {
+    padding: 3px 8px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    color: var(--text-tertiary);
+    font-size: 0.65rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.alertAckBtn:hover {
+    border-color: var(--neon-cyan);
+    color: var(--neon-cyan);
+}
+
+.emptyState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    gap: 12px;
+    color: var(--text-tertiary);
+    font-size: 0.82rem;
+}
+
+.emptyIcon {
+    opacity: 0.3;
+}
+
+/* ─── Chart Container ─── */
+.chartContainer {
+    width: 100%;
+    height: 380px;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+/* ─── Backtest View ─── */
+.backtestGrid {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 24px;
+    animation: fadeInGrid 0.5s ease-out;
+}
+
+.backtestForm {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.formGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.formLabel {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.formInput {
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    font-family: inherit;
+    transition: all 0.2s;
+    width: 100%;
+    height: 36px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+}
+
+.formInput:focus {
+    outline: none;
+    border-color: rgba(0, 240, 255, 0.4);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.1);
+}
+
+/* Better styling for select elements */
+select.formInput {
+    appearance: none;
+    width: 100%;
+    height: 36px;
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 16px;
+    padding-right: 32px;
+    cursor: pointer;
+    color: rgba(255, 255, 255, 0.9);
+    box-sizing: border-box;
+    line-height: 20px;
+}
+
+select.formInput option {
+    background: rgba(17, 24, 39, 0.95);
+    color: rgba(255, 255, 255, 0.9);
+    padding: 6px 12px;
+}
+
+.formCheckbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.formCheckbox input {
+    accent-color: var(--neon-cyan);
+}
+
+.formCheckbox span {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.runBtn {
+    padding: 12px 24px;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15));
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 10px;
+    color: var(--neon-cyan);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+}
+
+.runBtn:hover {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(139, 92, 246, 0.25));
+    box-shadow: 0 0 24px rgba(0, 240, 255, 0.2);
+    transform: translateY(-2px);
+}
+
+.runBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ─── Backtest Metrics ─── */
+.metricsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 16px;
+}
+
+.metricCard {
+    padding: 16px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    backdrop-filter: blur(8px);
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.metricCard:hover {
+    background: rgba(255, 255, 255, 0.035);
+    border-color: rgba(255, 255, 255, 0.12);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.metricValue {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+
+.metricLabel {
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.metricPositive {
+    color: var(--neon-green) !important;
+}
+
+.metricNegative {
+    color: var(--neon-magenta) !important;
+}
+
+/* ─── Backtest Results Table ─── */
+.backtestTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-feature-settings: "tnum";
+}
+
+.backtestTable th {
+    padding: 12px 14px;
+    text-align: left;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-family: 'JetBrains Mono', monospace;
+    border-bottom: 2px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.01);
+}
+
+.backtestTable td {
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    transition: background 0.2s ease;
+}
+
+.backtestTable tr:hover td {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+/* ─── Equity Curve Container ─── */
+.equityChartContainer {
+    width: 100%;
+    height: 250px;
+}
+
+/* ─── Loading ─── */
+.loadingPulse {
+    animation: pulse-glow-dot 1.5s ease infinite;
+    opacity: 0.5;
+    text-align: center;
+    padding: 40px;
+    color: var(--text-tertiary);
+    font-size: 0.85rem;
+}
+
+.skeleton {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.04) 75%);
+    background-size: 200% 100%;
+    animation: shimmer-skeleton 1.5s infinite;
+    border-radius: 8px;
+}
+
+@keyframes shimmer-skeleton {
+    0% {
+        background-position: -200% 0;
+    }
+
+    100% {
+        background-position: 200% 0;
+    }
+}
+
+/* ─── Narrative ─── */
+.narrative {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    padding: 12px 16px;
+    background: rgba(0, 240, 255, 0.03);
+    border: 1px solid rgba(0, 240, 255, 0.08);
+    border-radius: 10px;
+    margin-top: 12px;
+}
+
+/* ═══════ Responsive ═══════ */
+@media (max-width: 1200px) {
+    .gridMain {
+        grid-template-columns: 1fr;
+    }
+
+    .gridRight {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+
+    .backtestGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .main {
+        padding: 16px;
+    }
+
+    .topBarInner {
+        padding: 0 16px;
+    }
+
+    .gridRight {
+        grid-template-columns: 1fr;
+    }
+
+    .tradingHeader {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .metricsGrid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .chartContainer {
+        height: 280px;
+    }
+}
+
+@media (max-width: 480px) {
+    .chartContainer {
+        height: 220px;
+    }
+}
+
+/* ─── Real-time Chart Styles ─── */
+
+.chartTitleSection {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.liveIndicator {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: rgba(0, 255, 135, 0.1);
+    border: 1px solid rgba(0, 255, 135, 0.25);
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--neon-green);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-family: 'JetBrains Mono', monospace;
+    transition: all 0.3s ease;
+}
+
+.liveIndicator:hover {
+    background: rgba(0, 255, 135, 0.15);
+    box-shadow: 0 0 12px rgba(0, 255, 135, 0.2);
+}
+
+.liveDot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--neon-green);
+    animation: pulse-live-dot 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-live-dot {
+    0%, 100% {
+        opacity: 1;
+        box-shadow: 0 0 0 0 rgba(0, 255, 135, 0.7);
+    }
+    50% {
+        opacity: 0.8;
+        box-shadow: 0 0 0 4px rgba(0, 255, 135, 0.4);
+    }
+}
+
+.priceDisplay {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.currentPrice {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+
+.priceChange {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.9rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: all 0.3s ease;
+}
+
+.priceChange.positive {
+    color: var(--neon-green);
+    background: rgba(0, 255, 135, 0.08);
+}
+
+.priceChange.negative {
+    color: var(--neon-magenta);
+    background: rgba(255, 0, 110, 0.08);
+}
+
+/* Educational Tooltip */
+.educationalTip {
+    padding: 12px;
+    background: rgba(0, 240, 255, 0.05);
+    border: 1px solid rgba(0, 240, 255, 0.15);
+    border-radius: 8px;
+    margin-bottom: 12px;
+}
+
+.educationalTip summary {
+    cursor: pointer;
+    user-select: none;
+}
+
+.educationalTip summary:hover {
+    color: var(--neon-cyan) !important;
+}
+
+.educationalTip p {
+    margin: 8px 0;
+}
+
+.educationalTip strong {
+    color: var(--neon-cyan);
+}
+
+/* Stats Row */
+.statsRow {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    margin-top: 8px;
+}
+
+.statItem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+}
+
+.statLabel {
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.statValue {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
