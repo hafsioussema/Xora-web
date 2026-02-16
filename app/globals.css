@@ -416,3 +416,11 @@ body {
   text-transform: uppercase;
   font-family: 'JetBrains Mono', monospace;
 }
+/* ─── Scrollbar Hide Utility ─── */
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}

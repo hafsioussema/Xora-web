@@ -212,11 +212,18 @@ class ApiService {
   // ====== UTILISATEUR ======
 
   /**
-   * Obtenir le profil de l'utilisateur connecté
+   * Obtient le profil de l'utilisateur connecté
    */
-  async getCurrentUser(): Promise<User> {
-    const response = await this.api.get<User>('/users/me');
-    return response.data;
+  async getCurrentUser(): Promise<User | null> {
+    if (!this.isAuthenticated()) {
+      return null;
+    }
+    try {
+      const response = await this.api.get<User>('/users/me');
+      return response.data;
+    } catch (error) {
+      return null;
+    }
   }
 
   /**
@@ -317,11 +324,13 @@ class ApiService {
    */
   async getUserNFTs(): Promise<GeneratedNFT[]> {
     try {
+      console.log('[getUserNFTs] isAuthenticated:', this.isAuthenticated());
+      console.log('[getUserNFTs] token:', this.getAccessToken()?.substring(0, 20) + '...');
       const response = await this.api.get<GeneratedNFT[]>('/nft/user');
+      console.log('[getUserNFTs] response data:', response.data);
       return response.data;
     } catch (error: any) {
-      // If unauthenticated, still try to get demo NFTs
-      console.log('Getting demo NFTs for unauthenticated user');
+      console.log('Error fetching user NFTs:', error);
       return [];
     }
   }

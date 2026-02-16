@@ -1,27 +1,663 @@
-/* Dashboard specific styles from code.html */
+/* ═══════════════════════════════════════════════════════════
+   My NFTs — Collection Manager
+   ═══════════════════════════════════════════════════════════ */
 
-.gridPattern {
-    background-image: linear-gradient(to right, rgba(0, 242, 255, 0.05) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(0, 242, 255, 0.05) 1px, transparent 1px);
-    background-size: 32px 32px;
+.page {
+    min-height: 100vh;
+    background: transparent;
+    position: relative;
+    overflow-x: hidden;
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    z-index: 1;
 }
 
-.glowCyan {
-    box-shadow: 0 0 15px rgba(0, 242, 255, 0.2);
+/* ─── Ambient Background ─── */
+.bgOrb1,
+.bgOrb2 {
+    position: fixed;
+    pointer-events: none;
+    z-index: 0;
+    border-radius: 50%;
 }
 
-.glassPanel {
-    background-color: rgba(18, 20, 26, 0.6);
+.bgOrb1 {
+    width: 700px;
+    height: 700px;
+    background: radial-gradient(circle, rgba(0, 240, 255, 0.04), transparent 60%);
+    top: -250px;
+    right: -150px;
+}
+
+.bgOrb2 {
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.04), transparent 60%);
+    bottom: -200px;
+    left: -200px;
+}
+
+/* ─── Main Layout ─── */
+.mainContent {
+    position: relative;
+    z-index: 1;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 32px;
+    display: flex;
+    gap: 32px;
+}
+
+.contentArea {
+    flex: 1;
+    min-width: 0;
+}
+
+/* ─── Page Header ─── */
+.pageHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+}
+
+.pageTitle {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.pageTitleText {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    color: white;
+    letter-spacing: -0.02em;
+}
+
+.countBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 14px;
+    background: rgba(0, 240, 255, 0.08);
+    border: 1px solid rgba(0, 240, 255, 0.15);
+    border-radius: 100px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--neon-cyan);
+}
+
+.createBtn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    background: linear-gradient(135deg, var(--neon-cyan), #00aaff);
+    border: none;
+    border-radius: 100px;
+    color: #000;
+    font-weight: 800;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.15);
+    text-decoration: none;
+}
+
+.createBtn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 40px rgba(0, 240, 255, 0.3);
+}
+
+/* ─── Search & Filters ─── */
+.searchSection {
+    margin-bottom: 28px;
+}
+
+.searchBar {
+    position: relative;
+    margin-bottom: 16px;
+}
+
+.searchIcon {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-tertiary);
+    pointer-events: none;
+    transition: color 0.3s;
+}
+
+.searchInput {
+    width: 100%;
+    padding: 14px 16px 14px 48px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    outline: none;
+    transition: all 0.3s ease;
+}
+
+.searchInput::placeholder {
+    color: var(--text-tertiary);
+}
+
+.searchInput:focus {
+    border-color: rgba(0, 240, 255, 0.3);
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.06);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.searchInput:focus+.searchIcon,
+.searchInput:focus~.searchIcon {
+    color: var(--neon-cyan);
+}
+
+.filters {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.filters::-webkit-scrollbar {
+    display: none;
+}
+
+.filterPill {
+    padding: 8px 22px;
+    border-radius: 100px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.filterPill:hover {
+    border-color: rgba(255, 255, 255, 0.15);
+    color: white;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.filterPillActive {
+    composes: filterPill;
+    background: var(--neon-cyan);
+    border-color: var(--neon-cyan);
+    color: #000;
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+}
+
+.filterPillActive:hover {
+    background: var(--neon-cyan);
+    color: #000;
+}
+
+/* ─── NFT Grid ─── */
+.nftGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 24px;
+}
+
+.nftCard {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 20px;
+    overflow: hidden;
+    transition: all 0.4s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.nftCard:hover {
+    border-color: rgba(0, 240, 255, 0.25);
+    transform: translateY(-6px);
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.4), 0 0 20px rgba(0, 240, 255, 0.05);
+}
+
+.nftImageWrap {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: #060608;
+}
+
+.nftImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.7s ease;
+}
+
+.nftCard:hover .nftImage {
+    transform: scale(1.08);
+}
+
+.nftImageGradient {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 50%, rgba(5, 5, 8, 0.7) 100%);
+    pointer-events: none;
+}
+
+/* Status Badge */
+.statusBadge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 8px;
     backdrop-filter: blur(12px);
-    border: 1px solid #1f2937;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
 }
 
-.nftCardOverlay {
-    background-color: rgba(0, 0, 0, 0.8);
+.statusMinted {
+    composes: statusBadge;
+    background: rgba(0, 255, 135, 0.1);
+    border: 1px solid rgba(0, 255, 135, 0.25);
+    color: var(--neon-green);
+}
+
+.statusDraft {
+    composes: statusBadge;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+}
+
+.statusDot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+}
+
+.statusDotMinted {
+    composes: statusDot;
+    background: var(--neon-green);
+    box-shadow: 0 0 8px rgba(0, 255, 135, 0.5);
+}
+
+.statusDotDraft {
+    composes: statusDot;
+    background: var(--text-tertiary);
+}
+
+/* Hover Overlay */
+.nftOverlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+    opacity: 0;
     transition: opacity 0.3s ease;
 }
 
-/* Animations */
+.nftCard:hover .nftOverlay {
+    opacity: 1;
+}
+
+.overlayBtn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    backdrop-filter: blur(8px);
+}
+
+.overlayBtn:hover {
+    background: rgba(255, 255, 255, 0.25);
+    transform: scale(1.1);
+}
+
+.overlayActionBtn {
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 100px;
+    border: none;
+    font-weight: 800;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+}
+
+.mintBtn {
+    composes: overlayActionBtn;
+    background: var(--neon-cyan);
+    color: #000;
+}
+
+.mintBtn:hover {
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
+}
+
+.viewChainBtn {
+    composes: overlayActionBtn;
+    background: var(--neon-green);
+    color: #000;
+}
+
+.viewChainBtn:hover {
+    box-shadow: 0 0 20px rgba(0, 255, 135, 0.4);
+}
+
+/* Card Content */
+.nftContent {
+    padding: 16px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.nftTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    color: white;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+    transition: color 0.3s;
+}
+
+.nftCard:hover .nftTitle {
+    color: var(--neon-cyan);
+}
+
+.nftPrompt {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.5;
+}
+
+.nftMeta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.nftDate {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.7rem;
+    color: var(--text-tertiary);
+}
+
+.nftLabel {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--neon-cyan);
+    text-transform: uppercase;
+}
+
+/* ─── Empty State ─── */
+.emptyState {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 40px;
+    border: 2px dashed rgba(255, 255, 255, 0.06);
+    border-radius: 24px;
+    text-align: center;
+}
+
+.emptyIcon {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.04);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    color: var(--text-tertiary);
+}
+
+.emptyTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: white;
+    margin-bottom: 8px;
+}
+
+.emptyDesc {
+    font-size: 0.85rem;
+    color: var(--text-tertiary);
+    max-width: 300px;
+    margin-bottom: 24px;
+    line-height: 1.6;
+}
+
+.emptyLink {
+    color: var(--neon-cyan);
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-decoration: none;
+    transition: text-shadow 0.3s;
+}
+
+.emptyLink:hover {
+    text-shadow: 0 0 12px rgba(0, 240, 255, 0.5);
+}
+
+/* ─── Loading State ─── */
+.loading {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 80px 40px;
+    gap: 16px;
+}
+
+.loadingSpinner {
+    color: var(--neon-cyan);
+    animation: spin 1s linear infinite;
+}
+
+.loadingText {
+    color: var(--text-tertiary);
+    font-size: 0.85rem;
+    animation: pulse 2s ease-in-out infinite;
+}
+
+/* ─── Sidebar ─── */
+.sidebar {
+    width: 300px;
+    flex-shrink: 0;
+}
+
+.sidebarCard {
+    position: sticky;
+    top: 96px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 20px;
+    padding: 24px;
+    backdrop-filter: blur(12px);
+}
+
+.sidebarTitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--neon-cyan);
+    margin-bottom: 24px;
+}
+
+.statsGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 28px;
+}
+
+.statBox {
+    background: rgba(5, 5, 16, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    border-radius: 14px;
+    padding: 16px;
+}
+
+.statValue {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
+}
+
+.statValueDefault {
+    composes: statValue;
+    color: white;
+}
+
+.statValueGreen {
+    composes: statValue;
+    color: var(--neon-green);
+}
+
+.statLabel {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.55rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-tertiary);
+}
+
+/* Recent Activity */
+.activityTitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-tertiary);
+    margin-bottom: 16px;
+}
+
+.activityItem {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 8px 0;
+    cursor: pointer;
+}
+
+.activityItem:hover .activityName {
+    color: var(--neon-cyan);
+}
+
+.activityThumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+    transition: border-color 0.3s;
+}
+
+.activityItem:hover .activityThumb {
+    border-color: rgba(0, 240, 255, 0.3);
+}
+
+.activityThumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.activityInfo {
+    flex: 1;
+    min-width: 0;
+}
+
+.activityName {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: white;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.3s;
+}
+
+.activityDate {
+    font-size: 0.65rem;
+    color: var(--text-tertiary);
+    margin-top: 2px;
+}
+
+.activityEmpty {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+    font-style: italic;
+}
+
+/* ─── Keyframes ─── */
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 @keyframes pulse {
 
     0%,
@@ -30,10 +666,46 @@
     }
 
     50% {
-        opacity: .5;
+        opacity: 0.5;
     }
 }
 
-.animatePulse {
-    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+/* ─── Responsive ─── */
+@media (max-width: 1024px) {
+    .sidebar {
+        display: none;
+    }
+
+    .mainContent {
+        padding: 24px 20px;
+    }
+}
+
+@media (max-width: 768px) {
+    .topBarInner {
+        padding: 0 16px;
+    }
+
+    .mainContent {
+        padding: 20px 16px;
+    }
+
+    .pageHeader {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .nftGrid {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 16px;
+    }
+
+    .pageTitleText {
+        font-size: 1.5rem;
+    }
+
+    .creditsBox {
+        display: none;
+    }
 }

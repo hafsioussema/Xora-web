@@ -105,7 +105,7 @@
     font-weight: 700;
     letter-spacing: -0.025em;
     margin-bottom: 1.5rem;
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     text-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
     position: relative;
     z-index: 20;
@@ -157,6 +157,7 @@
     z-index: 30;
     background: rgba(18, 20, 26, 0.8);
     backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
     border-radius: 1rem;
     border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.4);
@@ -183,6 +184,12 @@
     color: #e2e8f0;
     font-weight: 300;
     width: 100%;
+    font-family: inherit;
+}
+
+.textarea::placeholder {
+    color: #64748b;
+    opacity: 1;
 }
 
 .actionRow {
@@ -208,7 +215,7 @@
     font-size: 0.875rem;
     white-space: nowrap;
     box-shadow: 0 0 20px rgba(0, 242, 255, 0.4);
-    transition: all 0.2s;
+    transition: all 0.2s ease;
     border: none;
     cursor: pointer;
 }
@@ -219,12 +226,25 @@
     box-shadow: 0 0 30px rgba(0, 242, 255, 0.6);
 }
 
+.generateBtn:active {
+    transform: translateY(0);
+}
+
+.generateBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
 /* Tool Buttons */
 .toolBtn {
     color: #64748b;
-    transition: color 0.2s;
+    transition: color 0.2s ease, background-color 0.2s ease;
     padding: 0.5rem;
     border-radius: 0.375rem;
+    background: transparent;
+    border: none;
+    cursor: pointer;
 }
 
 .toolBtn:hover {
@@ -256,16 +276,20 @@
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
-    transition: all 0.2s;
+    transition: all 0.2s ease;
     cursor: pointer;
     flex-shrink: 0;
     white-space: nowrap;
 }
 
-
 .controlBtn:hover {
     border-color: rgba(0, 242, 255, 0.3);
     color: #e2e8f0;
+    background: rgba(18, 20, 26, 0.8);
+}
+
+.controlBtn:active {
+    transform: scale(0.98);
 }
 
 /* Screen sizes */
@@ -309,5 +333,41 @@
 
     .footerControls {
         justify-content: space-between;
+    }
+}
+
+/* Additional responsive breakpoints */
+@media (max-width: 767px) {
+    .pageTitle {
+        font-size: 2.5rem;
+    }
+
+    .contentWrapper {
+        padding: 4rem 1rem 6rem 1rem;
+    }
+
+    .card3DWrapper {
+        display: none;
+    }
+}
+
+@media (min-width: 1024px) {
+    .pageTitle {
+        font-size: 5.5rem;
+    }
+}
+
+/* Safari-specific fixes */
+@supports (-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px)) {
+    .inputGroup {
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+    }
+}
+
+/* Fallback for browsers that don't support backdrop-filter */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .inputGroup {
+        background: rgba(18, 20, 26, 0.95);
     }
 }
