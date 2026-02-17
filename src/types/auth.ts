@@ -9,7 +9,13 @@ export interface User {
   lastName?: string;
   role?: 'user' | 'admin' | 'developer';
   bio?: string;
-  walletAddress?: string | null;
+  googleTokens?: {
+    accessToken: string;
+    refreshToken: string;
+    expiryDate: number;
+    n8nCredentialId?: string;
+  };
+  n8nCredentials?: Record<string, string>;
 }
 
 export interface AuthResponse {
@@ -29,30 +35,23 @@ export interface RegisterCredentials {
   firstName: string;
   lastName: string;
   bio?: string;
-  walletAddress?: string;
 }
 
 export interface UpdateProfileData {
   firstName?: string;
   lastName?: string;
   bio?: string;
-  walletAddress?: string;
   profilePicture?: string;
 }
 
 export interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  isWeb3Loading: boolean;
   isAuthenticated: boolean;
   error: string | null;
-  walletConnected: boolean;
-  walletConnecting: boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   register: (credentials: RegisterCredentials) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (data: UpdateProfileData) => Promise<void>;
-  connectWallet: (walletAddress: string, chainType: 'ethereum' | 'hedera' | 'polygon' | 'bsc') => Promise<void>;
-  disconnectWallet: () => Promise<void>;
   clearError: () => void;
 }

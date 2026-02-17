@@ -109,7 +109,8 @@ export default function ChatInterface() {
             if (['buy', 'sell', 'portfolio', 'reset'].includes(res.tool)) {
                 refreshPortfolio();
             }
-        } catch {
+        } catch (err) {
+            console.error('[ChatInterface] sendMessage error:', err);
             setMessages(prev => [...prev, {
                 id: `e-${Date.now()}`,
                 role: 'assistant',

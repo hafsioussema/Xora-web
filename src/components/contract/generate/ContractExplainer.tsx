@@ -3,13 +3,21 @@
 import { motion } from 'framer-motion';
 import { BookOpen, Lightbulb } from 'lucide-react';
 import styles from './ContractExplainer.module.css';
+import { AnalysisResponse } from '@/types/analysis';
+import { CodeGenerationResponse } from '@/lib/api/integration';
 
 interface Props {
     currentStep: number;
+    analysisData?: AnalysisResponse | null;
+    codeGeneration?: CodeGenerationResponse | null;
 }
 
-export default function ContractExplainer({ currentStep }: Props) {
-    if (currentStep < 3) return null;
+export default function ContractExplainer({ currentStep, analysisData, codeGeneration }: Props) {
+    if (!analysisData && !codeGeneration) return null;
+
+    const contractName = codeGeneration?.codeGeneration?.blueprint?.contractName || 'Smart Contract';
+    const features = analysisData?.features || [];
+    const description = codeGeneration?.codeGeneration?.blueprint?.description || analysisData?.summary || 'No description available.';
 
     return (
         <div className={styles.container}>
@@ -21,22 +29,22 @@ export default function ContractExplainer({ currentStep }: Props) {
             <div className={styles.content}>
                 <div className={styles.section}>
                     <span className={styles.label}>Core Functionality</span>
-                    <p>This contract creates a new token named <strong>PromptToken (PCT)</strong>. It follows the <strong>ERC20</strong> standard, meaning it works with all compatible wallets and exchanges.</p>
+                    <p>This contract <strong>{contractName}</strong> is designed to: {description}</p>
                 </div>
 
-                <div className={styles.section}>
-                    <span className={styles.label}>Control Features</span>
-                    <ul className={styles.list}>
-                        <li>
-                            <Lightbulb size={12} className={styles.bulletIcon} />
-                            <span><strong>Burnable:</strong> Token holders can destroy their tokens to reduce total supply.</span>
-                        </li>
-                        <li>
-                            <Lightbulb size={12} className={styles.bulletIcon} />
-                            <span><strong>Ownable:</strong> Only you (the deployer) can mint more tokens initially.</span>
-                        </li>
-                    </ul>
-                </div>
+                {features.length > 0 && (
+                    <div className={styles.section}>
+                        <span className={styles.label}>Features Detected</span>
+                        <ul className={styles.list}>
+                            {features.map((feature, i) => (
+                                <li key={i}>
+                                    <Lightbulb size={12} className={styles.bulletIcon} />
+                                    <span><strong>{feature}</strong></span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
             </div>
         </div>
     );

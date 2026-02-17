@@ -61,8 +61,18 @@ export default function ChartRenderer({
         console.log('[ChartRenderer] Starting initialization...');
 
         // Dynamically import lightweight-charts
-        const module = await import('lightweight-charts');
-        const { createChart, ColorType } = module;
+        const lgHeaders = await import('lightweight-charts');
+        const module = lgHeaders as any;
+
+        // Handle different import structures (ESM vs CJS interop)
+        const createChart = module.createChart || module.default?.createChart;
+        const ColorType = module.ColorType || module.default?.ColorType;
+
+        console.log('[ChartRenderer] Module loaded:', {
+          hasCreateChart: !!createChart,
+          hasColorType: !!ColorType,
+          moduleKeys: Object.keys(module)
+        });
 
         // Verify imports
         console.log('[ChartRenderer] Imports loaded, verifying...');

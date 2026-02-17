@@ -215,14 +215,14 @@ export default function BacktestView() {
     ] : [];
 
     const advancedMetrics = r ? [
-        { label: 'Avg Win', value: `${(r.avg_win_pct || 0).toFixed(2)}%`, positive: (r.avg_win_pct || 0) > 0 },
-        { label: 'Avg Loss', value: `${(r.avg_loss_pct || 0).toFixed(2)}%`, positive: false },
-        { label: 'Best Trade', value: `${(r.best_trade_pct || 0).toFixed(2)}%`, positive: (r.best_trade_pct || 0) > 0 },
-        { label: 'Worst Trade', value: `${(r.worst_trade_pct || 0).toFixed(2)}%`, positive: false },
+        { label: 'Avg Win', value: `${((r as any).avg_win_pct || 0).toFixed(2)}%`, positive: ((r as any).avg_win_pct || 0) > 0 },
+        { label: 'Avg Loss', value: `${((r as any).avg_loss_pct || 0).toFixed(2)}%`, positive: false },
+        { label: 'Best Trade', value: `${((r as any).best_trade_pct || 0).toFixed(2)}%`, positive: ((r as any).best_trade_pct || 0) > 0 },
+        { label: 'Worst Trade', value: `${((r as any).worst_trade_pct || 0).toFixed(2)}%`, positive: false },
         { label: 'Expectancy', value: `${(r.expectancy || 0).toFixed(2)}%`, positive: (r.expectancy || 0) > 0 },
-        { label: 'Max DD Duration', value: String(r.max_drawdown_duration_bars || 0), positive: false },
+        { label: 'Max DD Duration', value: String((r as any).max_drawdown_duration_bars || 0), positive: false },
         { label: 'Final Equity', value: `${(r.final_equity || 0).toFixed(2)}`, positive: (r.final_equity || 0) >= initialCapitalNum },
-        { label: 'Peak Equity', value: `${(r.peak_equity || 0).toFixed(2)}`, positive: true },
+        { label: 'Peak Equity', value: `${((r as any).peak_equity || 0).toFixed(2)}`, positive: true },
     ] : [];
 
     return (
@@ -463,7 +463,7 @@ export default function BacktestView() {
                             </div>
                         )}
 
-                        {Array.isArray(r?.validation_warnings) && r.validation_warnings.length > 0 && (
+                        {Array.isArray((r as any)?.validation_warnings) && (r as any).validation_warnings.length > 0 && (
                             <div style={{
                                 marginTop: 12,
                                 padding: '10px 12px',
@@ -476,7 +476,7 @@ export default function BacktestView() {
                             }}>
                                 <strong>⚠️ Validation Warnings</strong>
                                 <div style={{ marginTop: 6 }}>
-                                    {r.validation_warnings.map((w: string, i: number) => (
+                                    {(r as any).validation_warnings.map((w: string, i: number) => (
                                         <div key={i}>• {w}</div>
                                     ))}
                                 </div>

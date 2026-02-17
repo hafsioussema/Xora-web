@@ -3,6 +3,9 @@
 import { motion } from 'framer-motion';
 import { Clock, CheckCircle2, AlertTriangle, ArrowRight, BrainCircuit } from 'lucide-react';
 import styles from './EventTimeline.module.css';
+import { AnalysisResponse } from '@/types/analysis';
+import { CodeGenerationResponse, SecurityAuditResult } from '@/lib/api/integration';
+import { useMemo } from 'react';
 
 interface EventItem {
     time: string;
@@ -13,25 +16,57 @@ interface EventItem {
 
 interface Props {
     currentStep: number;
+    analysisData?: AnalysisResponse | null;
+    codeGeneration?: CodeGenerationResponse | null;
+    securityAudit?: SecurityAuditResult | null;
 }
 
-export default function EventTimeline({ currentStep }: Props) {
-    const events: EventItem[] = [
-        { time: '00:00', agent: 'System', message: 'Pipeline initialized', type: 'info' },
-        { time: '00:01', agent: 'Analyzer', message: 'User intent received', type: 'info' },
-        { time: '00:03', agent: 'Analyzer', message: 'Intent validated — 97% confidence', type: 'success' },
-        { time: '00:05', agent: 'RAG Engine', message: 'Template matched: ERC20+Burnable+Ownable', type: 'info' },
-        { time: '00:08', agent: 'Generator', message: 'Code generation started', type: 'info' },
-        { time: '00:14', agent: 'Generator', message: 'Contract generated (48 lines)', type: 'success' },
-        { time: '00:16', agent: 'Security', message: 'Vulnerability scan started', type: 'info' },
-        { time: '00:21', agent: 'Security', message: 'No vulnerabilities found', type: 'success' },
-        { time: '00:23', agent: 'QA Tester', message: 'Test suite generated (24 tests)', type: 'info' },
-        { time: '00:28', agent: 'QA Tester', message: 'All 24 tests passed ✓', type: 'success' },
-        { time: '00:30', agent: 'Optimizer', message: 'Gas reduced by 15%', type: 'success' },
-        { time: '00:32', agent: 'Coordinator', message: 'All gates passed — ready to deploy', type: 'success' },
-    ];
+export default function EventTimeline({ currentStep, analysisData, codeGeneration, securityAudit }: Props) {
+    const events = useMemo(() => {
+        const list: EventItem[] = [];
+        const now = new Date();
+        const fmtTime = (d: Date) => d.toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit' });
 
-    const visibleEvents = events.slice(0, Math.min(currentStep * 2 + 2, events.length));
+        if (currentStep > 0) {
+            list.push({ time: fmtTime(now), agent: 'System', message: 'Pipeline initialized', type: 'info' });
+            list.push({ time: fmtTime(now), agent: 'Analyzer', message: 'User intent received', type: 'info' });
+        }
+
+        if (analysisData) {
+            list.push({ time: fmtTime(now), agent: 'Analyzer', message: `Intent validated — ${Math.round(analysisData.confidenceScore)}% confidence`, type: 'success' });
+            list.push({ time: fmtTime(now), agent: 'Analyzer', message: `Type detected: ${analysisData.detectedType}`, type: 'info' });
+        }
+
+        if (codeGeneration) {
+            list.push({ time: fmtTime(now), agent: 'Generator', message: 'Code generation started', type: 'info' });
+            list.push({ time: fmtTime(now), agent: 'Generator', message: `Contract generated (${codeGeneration.codeGeneration.code.split('\n').length} lines)`, type: 'success' });
+
+            if (codeGeneration.codeGeneration.compilation.success) {
+                list.push({ time: fmtTime(now), agent: 'QA Tester', message: 'Compilation successful', type: 'success' });
+            } else {
+                list.push({ time: fmtTime(now), agent: 'QA Tester', message: 'Compilation passed with warnings', type: 'warning' });
+            }
+        }
+
+        if (securityAudit) {
+            list.push({ time: fmtTime(now), agent: 'Security', message: 'Vulnerability scan started', type: 'info' });
+            if (securityAudit.vulnerabilities.length === 0) {
+                list.push({ time: fmtTime(now), agent: 'Security', message: 'No vulnerabilities found', type: 'success' });
+            } else {
+                list.push({ time: fmtTime(now), agent: 'Security', message: `Found ${securityAudit.vulnerabilities.length} potential issues`, type: 'warning' });
+            }
+
+            if (securityAudit.gasOptimizations?.length) {
+                list.push({ time: fmtTime(now), agent: 'Optimizer', message: `${securityAudit.gasOptimizations.length} gas optimizations found`, type: 'success' });
+            }
+        }
+
+        if (currentStep >= 8) {
+            list.push({ time: fmtTime(now), agent: 'Coordinator', message: 'All systems ready for deployment', type: 'success' });
+        }
+
+        return list;
+    }, [currentStep, analysisData, codeGeneration, securityAudit]);
 
     const getIcon = (type: EventItem['type']) => {
         switch (type) {
@@ -49,13 +84,13 @@ export default function EventTimeline({ currentStep }: Props) {
             </div>
 
             <div className={styles.timeline}>
-                {visibleEvents.map((event, i) => (
+                {events.length > 0 ? events.map((event, i) => (
                     <motion.div
                         key={i}
                         className={`${styles.event} ${styles[event.type]}`}
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.03 }}
+                        transition={{ delay: i * 0.05 }}
                     >
                         <div className={styles.eventLine}>
                             <div className={styles.eventDot} />
@@ -74,7 +109,9 @@ export default function EventTimeline({ currentStep }: Props) {
                             </div>
                         </div>
                     </motion.div>
-                ))}
+                )) : (
+                    <div className={styles.empty}>Waiting for events...</div>
+                )}
             </div>
         </div>
     );

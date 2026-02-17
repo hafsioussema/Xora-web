@@ -127,7 +127,7 @@ export default function TradingAssistantPage() {
                             {/* Left column: Chart + Feature Importance */}
                             <div className={styles.gridLeft}>
                                 <PriceChartImproved
-                                    candles={candles}
+                                    candles={candles as any}
                                     loading={chartLoading}
                                     symbol={symbol}
                                     showVolume={true}
