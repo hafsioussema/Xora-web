@@ -6,6 +6,7 @@
 import axios, { AxiosInstance } from 'axios';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
 import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
+import { NFTGenerationRequest, NFTGenerationResponse, GeneratedNFT } from '@/types/nft';
 
 class ApiService {
   private api: AxiosInstance;
@@ -211,11 +212,18 @@ class ApiService {
   // ====== UTILISATEUR ======
 
   /**
-   * Obtenir le profil de l'utilisateur connecté
+   * Obtient le profil de l'utilisateur connecté
    */
-  async getCurrentUser(): Promise<User> {
-    const response = await this.api.get<User>('/users/me');
-    return response.data;
+  async getCurrentUser(): Promise<User | null> {
+    if (!this.isAuthenticated()) {
+      return null;
+    }
+    try {
+      const response = await this.api.get<User>('/users/me');
+      return response.data;
+    } catch (error) {
+      return null;
+    }
   }
 
   /**
@@ -298,6 +306,40 @@ class ApiService {
     const response = await this.api.post<{ success: boolean; message: string }>(
       '/auth/wallet/disconnect',
     );
+    return response.data;
+  }
+
+  // ====== NFT GENERATION ======
+
+  /**
+   * Générer des NFTs
+   */
+  async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
+    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
+    return response.data;
+  }
+
+  /**
+   * Récupérer les NFTs de l'utilisateur
+   */
+  async getUserNFTs(): Promise<GeneratedNFT[]> {
+    try {
+      console.log('[getUserNFTs] isAuthenticated:', this.isAuthenticated());
+      console.log('[getUserNFTs] token:', this.getAccessToken()?.substring(0, 20) + '...');
+      const response = await this.api.get<GeneratedNFT[]>('/nft/user');
+      console.log('[getUserNFTs] response data:', response.data);
+      return response.data;
+    } catch (error: any) {
+      console.log('Error fetching user NFTs:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Récupérer un NFT par son ID
+   */
+  async getNFTById(id: string): Promise<GeneratedNFT> {
+    const response = await this.api.get<GeneratedNFT>(`/nft/${id}`);
     return response.data;
   }
 
