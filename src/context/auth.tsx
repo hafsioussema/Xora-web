@@ -233,15 +233,15 @@ export const useAuthStore = create<AuthStore>()(
     }),
     {
       name: 'auth-store',
-      storage: createJSONStorage(() => 
-        typeof window !== 'undefined' 
-          ? localStorage 
-          : { 
-              getItem: () => null, 
-              setItem: () => {}, 
-              removeItem: () => {},
-              clear: () => {}
-            }
+      storage: createJSONStorage(() =>
+        typeof window !== 'undefined'
+          ? localStorage
+          : {
+            getItem: () => null,
+            setItem: () => { },
+            removeItem: () => { },
+            clear: () => { }
+          }
       ),
       partialize: (state) => ({
         isAuthenticated: state.isAuthenticated,
@@ -254,3 +254,8 @@ export const useAuthStore = create<AuthStore>()(
     }
   )
 );
+
+// Register unauthorized callback to clear store when API detects session expiry
+apiService.setUnauthorizedCallback(() => {
+  useAuthStore.getState().logout();
+});

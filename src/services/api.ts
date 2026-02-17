@@ -11,6 +11,7 @@ import { NFTGenerationRequest, NFTGenerationResponse, GeneratedNFT } from '@/typ
 class ApiService {
   private api: AxiosInstance;
   private readonly BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
+  private onUnauthorized: (() => void) | null = null;
 
   constructor() {
     this.api = axios.create({
@@ -62,7 +63,10 @@ class ApiService {
             return this.api(originalRequest);
           } catch (refreshError) {
             this.clearTokens();
-            // Redirection vers login géré par le contexte
+            // Trigger redirection via callback
+            if (this.onUnauthorized) {
+              this.onUnauthorized();
+            }
             throw refreshError;
           }
         }
@@ -70,6 +74,14 @@ class ApiService {
         return Promise.reject(error);
       }
     );
+  }
+
+  /**
+   * Register a callback to be called when the user is unauthorized (401)
+   * and token refresh fails.
+   */
+  setUnauthorizedCallback(callback: () => void): void {
+    this.onUnauthorized = callback;
   }
 
   // ====== AUTHENTIFICATION ======
