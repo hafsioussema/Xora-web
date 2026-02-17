@@ -93,7 +93,7 @@ const steps = [
                     <span className={styles.scoreLabel}>Reliability Score</span>
                 </div>
                 <div className={styles.chains}>
-                    {['Ethereum', 'Polygon', 'BSC', 'Arbitrum', 'Base'].map((chain) => (
+                    {['Hedera', 'Hedera Testnet'].map((chain) => (
                         <span key={chain} className={styles.chainBadge}>{chain}</span>
                     ))}
                 </div>

@@ -14,6 +14,8 @@ import {
   ArrowUpRight, Sparkles, Bell, Settings,
 } from 'lucide-react';
 import { WalletConnectButton } from '@/components/WalletConnectButton';
+import { apiService } from '@/services/api';
+import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -24,10 +26,12 @@ const solutionCategories = [
     color: '#00f0ff',
     items: [
       { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live', href: '/smart-contract' },
+      { icon: <CalendarClock size={22} />, label: 'Contract History', desc: 'Browse & manage generated contracts', status: 'live', href: '/history' },
       { icon: <TrendingUp size={22} />, label: 'AI Trading Assistant', desc: 'AI-powered trading signals & bots', status: 'live' },
       { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta', href: '/nft-generator' },
       { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live' },
       { icon: <MessageSquare size={22} />, label: 'Web3 AI Chatbot', desc: 'Your personal crypto & blockchain expert', status: 'live' },
+      { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
       { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live' },
     ],
   },
@@ -79,10 +83,42 @@ const quickStats = [
 export default function DashboardPage() {
   const router = useRouter();
   const { disconnect } = useDisconnect();
-  const { user, logout } = useAuthStore();
+  const { user, logout, token } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
+  const [statsData, setStatsData] = useState<any>(null);
+  const [loadingStats, setLoadingStats] = useState(true);
+
+  useEffect(() => {
+    apiService.getContractStats()
+      .then(setContractStats)
+      .catch(() => setContractStats({ total: 0, successful: 0, deployed: 0 }));
+  }, []);
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      if (token) {
+        try {
+          const data = await workflowsApi.getStatsSummary(token);
+          setStatsData(data);
+        } catch (error) {
+          console.error('Failed to fetch dashboard stats', error);
+        } finally {
+          setLoadingStats(false);
+        }
+      }
+    };
+    fetchStats();
+  }, [token]);
+
+  const dynamicStats = [
+    { label: 'AI Agents Active', value: statsData?.activeAgents?.toString() || '13', color: '#00f0ff' },
+    { label: 'Contracts Generated', value: contractStats?.total?.toString() ?? '...', color: '#8b5cf6' },
+    { label: 'Success Rate', value: contractStats?.successful && contractStats?.total ? `${Math.round((contractStats.successful / contractStats.total) * 100)}%` : '100%', color: '#00ff87' },
+    { label: 'API Calls Today', value: statsData?.apiCallsToday?.toString() || '0', color: '#ff9500' },
+  ];
 
   const handleLogout = async () => {
     disconnect();
@@ -209,7 +245,7 @@ export default function DashboardPage() {
 
         {/* Quick Stats */}
         <section className={styles.statsRow}>
-          {quickStats.map((stat, i) => (
+          {dynamicStats.map((stat, i) => (
             <motion.div
               key={stat.label}
               className={styles.statCard}
@@ -218,7 +254,9 @@ export default function DashboardPage() {
               transition={{ duration: 0.5, delay: i * 0.08 }}
               style={{ '--stat-color': stat.color } as React.CSSProperties}
             >
-              <span className={styles.statCardValue}>{stat.value}</span>
+              <span className={styles.statCardValue}>
+                {loadingStats ? <Loader2 size={16} className="animate-spin" /> : stat.value}
+              </span>
               <span className={styles.statCardLabel}>{stat.label}</span>
             </motion.div>
           ))}

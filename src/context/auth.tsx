@@ -11,6 +11,7 @@ import { AuthContextType, User, LoginCredentials, RegisterCredentials, UpdatePro
 import { apiService } from '@/services/api';
 
 interface AuthStore extends AuthContextType {
+  token: string | null;
   setUser: (user: User | null) => void;
   setLoading: (loading: boolean) => void;
   setError: (error: string | null) => void;
@@ -30,6 +31,7 @@ export const useAuthStore = create<AuthStore>()(
     (set, get) => ({
       // État initial
       user: null,
+      token: null,
       isLoading: false,
       isWeb3Loading: false,
       isAuthenticated: false,
@@ -42,7 +44,9 @@ export const useAuthStore = create<AuthStore>()(
       setHasHydrated: (state) => set({ _hasHydrated: state }),
 
       // Actions
-      setUser: (user) => set({ user, isAuthenticated: user !== null, walletConnected: user?.walletAddress ? true : false }),
+      setUser: (user) => {
+        set({ user, isAuthenticated: user !== null, walletConnected: user?.walletAddress ? true : false });
+      },
       setLoading: (isLoading) => set({ isLoading }),
       setError: (error) => set({ error }),
       setWalletConnected: (connected) => set({ walletConnected: connected }),
@@ -75,7 +79,7 @@ export const useAuthStore = create<AuthStore>()(
         try {
           const response = await apiService.login(credentials);
           apiService.setTokens(response.access_token, response.refresh_token);
-          set({ user: response.user, isAuthenticated: true, walletConnected: !!response.user?.walletAddress, error: null });
+          set({ user: response.user, token: response.access_token, isAuthenticated: true, walletConnected: !!response.user?.walletAddress, error: null });
         } catch (error: any) {
           let errorMessage = 'Login failed';
           // Robust error extraction
@@ -102,7 +106,7 @@ export const useAuthStore = create<AuthStore>()(
         try {
           const response = await apiService.register(credentials);
           apiService.setTokens(response.access_token, response.refresh_token);
-          set({ user: response.user, isAuthenticated: true, walletConnected: !!response.user?.walletAddress, error: null });
+          set({ user: response.user, token: response.access_token, isAuthenticated: true, walletConnected: !!response.user?.walletAddress, error: null });
         } catch (error: any) {
           let errorMessage = 'Registration failed';
           if (error?.response?.data?.message) {
@@ -128,7 +132,7 @@ export const useAuthStore = create<AuthStore>()(
         try {
           await apiService.logout();
         } finally {
-          set({ user: null, isAuthenticated: false, isLoading: false, error: null });
+          set({ user: null, token: null, isAuthenticated: false, isLoading: false, error: null });
         }
       },
 
@@ -157,7 +161,7 @@ export const useAuthStore = create<AuthStore>()(
         try {
           const response = await apiService.loginWithWeb3(walletAddress, signMessage);
           apiService.setTokens(response.access_token, response.refresh_token);
-          set({ user: response.user, isAuthenticated: true, walletConnected: !!response.user?.walletAddress, error: null });
+          set({ user: response.user, token: response.access_token, isAuthenticated: true, walletConnected: !!response.user?.walletAddress, error: null });
         } catch (error: any) {
           let errorMessage = 'Web3 login failed';
           if (error?.response?.data?.message) {
@@ -229,10 +233,20 @@ export const useAuthStore = create<AuthStore>()(
     }),
     {
       name: 'auth-store',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => 
+        typeof window !== 'undefined' 
+          ? localStorage 
+          : { 
+              getItem: () => null, 
+              setItem: () => {}, 
+              removeItem: () => {},
+              clear: () => {}
+            }
+      ),
       partialize: (state) => ({
         isAuthenticated: state.isAuthenticated,
         user: state.user,
+        token: state.token,
       }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);

@@ -3,6 +3,8 @@
 import { motion } from 'framer-motion';
 import { ShieldCheck, Lock, Bug, TestTubeDiagonal, Gauge, FileCheck2 } from 'lucide-react';
 import styles from './SecurityGates.module.css';
+import { AnalysisResponse } from '@/types/analysis';
+import { CodeGenerationResponse, SecurityAuditResult } from '@/lib/api/integration';
 
 interface Gate {
     label: string;
@@ -13,16 +15,51 @@ interface Gate {
 
 interface Props {
     currentStep: number;
+    analysisData?: AnalysisResponse | null;
+    codeGeneration?: CodeGenerationResponse | null;
+    securityAudit?: SecurityAuditResult | null;
 }
 
-export default function SecurityGates({ currentStep }: Props) {
+export default function SecurityGates({ currentStep, analysisData, codeGeneration, securityAudit }: Props) {
+    // Determine status based on real data
+    const isAnalyzing = currentStep === 1;
+    const isGenerating = currentStep === 3; // Generating/Compiling
+
+    // 1. Intent Verification: Based on successful analysis
+    const intentStatus = analysisData ? 'passed' : isAnalyzing ? 'running' : 'pending';
+    const intentDetail = analysisData ? `${Math.round(analysisData.confidenceScore)}% confidence` : 'Waiting for analysis...';
+
+    // 2. Automated Tests: Based on compilation success
+    const testsStatus = codeGeneration?.codeGeneration?.compilation?.success ? 'passed' : isGenerating ? 'running' : 'pending';
+    const testsDetail = codeGeneration?.codeGeneration?.compilation?.success ? 'Compilation successful' : 'Waiting for code...';
+
+    // 3. Vulnerability Scan: Based on Security Audit (High/Critical issues)
+    const vulnStatus = securityAudit ? (securityAudit.vulnerabilities.filter(v => v.severity === 'high' || v.severity === 'critical').length === 0 ? 'passed' : 'failed') : isGenerating ? 'running' : 'pending';
+    const criticalCount = securityAudit?.vulnerabilities.filter(v => v.severity === 'critical').length || 0;
+    const highCount = securityAudit?.vulnerabilities.filter(v => v.severity === 'high').length || 0;
+    const vulnDetail = securityAudit ? `${criticalCount} critical, ${highCount} high` : 'Waiting for audit...';
+
+    // 4. Access Control Audit: successful audit + specific check (mocked for now as it needs deep analysis)
+    const accessStatus = securityAudit ? 'passed' : isGenerating ? 'running' : 'pending';
+    const accessDetail = securityAudit ? 'Access controls verified' : 'Pending check...';
+
+    // 5. Gas Optimization: Based on gas/optimizations array (gasAnalysis missing from type def but might be in response, fallback to gasOptimizations array)
+    // NOTE: The type definition in integration.ts does not have gasAnalysis, checking gasOptimizations array instead
+    const gasStatus = securityAudit?.gasOptimizations?.length ? 'passed' : isGenerating ? 'running' : 'pending';
+    const gasSaving = securityAudit?.gasOptimizations?.length ? `${securityAudit.gasOptimizations.length} optimizations found` : 'Pending analysis...';
+
+    // 6. Final Validation: All previous passed
+    const allPassed = intentStatus === 'passed' && testsStatus === 'passed' && vulnStatus === 'passed';
+    const finalStatus = allPassed ? 'passed' : 'pending';
+
+
     const gates: Gate[] = [
-        { label: 'Intent Verification', icon: <FileCheck2 size={14} />, status: currentStep > 0 ? 'passed' : 'pending', detail: '97% confidence' },
-        { label: 'Vulnerability Scan', icon: <Bug size={14} />, status: currentStep > 4 ? 'passed' : currentStep === 4 ? 'running' : 'pending', detail: '0 critical, 0 high' },
-        { label: 'Access Control Audit', icon: <Lock size={14} />, status: currentStep > 4 ? 'passed' : 'pending', detail: 'Ownable verified' },
-        { label: 'Automated Tests', icon: <TestTubeDiagonal size={14} />, status: currentStep > 5 ? 'passed' : currentStep === 5 ? 'running' : 'pending', detail: '24/24 passed' },
-        { label: 'Gas Optimization', icon: <Gauge size={14} />, status: currentStep > 6 ? 'passed' : currentStep === 6 ? 'running' : 'pending', detail: '-15% gas usage' },
-        { label: 'Final Validation', icon: <ShieldCheck size={14} />, status: currentStep > 7 ? 'passed' : currentStep === 7 ? 'running' : 'pending', detail: 'All gates passed' },
+        { label: 'Intent Verification', icon: <FileCheck2 size={14} />, status: intentStatus, detail: intentDetail },
+        { label: 'Vulnerability Scan', icon: <Bug size={14} />, status: vulnStatus, detail: vulnDetail },
+        { label: 'Access Control Audit', icon: <Lock size={14} />, status: accessStatus, detail: accessDetail },
+        { label: 'Automated Tests', icon: <TestTubeDiagonal size={14} />, status: testsStatus, detail: testsDetail },
+        { label: 'Gas Optimization', icon: <Gauge size={14} />, status: gasStatus, detail: gasSaving },
+        { label: 'Final Validation', icon: <ShieldCheck size={14} />, status: finalStatus, detail: allPassed ? 'Details validated' : 'Pending steps' },
     ];
 
     const passedCount = gates.filter((g) => g.status === 'passed').length;

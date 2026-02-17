@@ -3,18 +3,46 @@
 import { ReactNode } from 'react';
 import { createWeb3Modal } from '@web3modal/wagmi/react';
 import { WagmiProvider, createConfig, http } from 'wagmi';
-import { mainnet } from 'wagmi/chains';
+import type { Chain } from 'wagmi/chains';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAccount, useWalletClient } from 'wagmi';
 import { useWeb3Modal } from '@web3modal/wagmi/react';
 
+// Hedera Mainnet chain definition
+const hederaMainnet: Chain = {
+  id: 295,
+  name: 'Hedera Mainnet',
+  nativeCurrency: { name: 'HBAR', symbol: 'HBAR', decimals: 18 },
+  rpcUrls: {
+    default: { http: ['https://mainnet.hashio.io/api'] },
+  },
+  blockExplorers: {
+    default: { name: 'HashScan', url: 'https://hashscan.io/mainnet' },
+  },
+};
+
+// Hedera Testnet chain definition
+const hederaTestnet: Chain = {
+  id: 296,
+  name: 'Hedera Testnet',
+  nativeCurrency: { name: 'HBAR', symbol: 'HBAR', decimals: 18 },
+  rpcUrls: {
+    default: { http: ['https://testnet.hashio.io/api'] },
+  },
+  blockExplorers: {
+    default: { name: 'HashScan', url: 'https://hashscan.io/testnet' },
+  },
+  testnet: true,
+};
+
 // Configuration Wagmi
 const wagmiConfig = createConfig({
-  chains: [mainnet],
+  chains: [hederaMainnet, hederaTestnet],
   transports: {
-    [mainnet.id]: http(
-      process.env.NEXT_PUBLIC_RPC_URL || 'https://eth.llamarpc.com'
+    [hederaMainnet.id]: http(
+      process.env.NEXT_PUBLIC_RPC_URL || 'https://mainnet.hashio.io/api'
     ),
+    [hederaTestnet.id]: http('https://testnet.hashio.io/api'),
   },
   ssr: true,
 });

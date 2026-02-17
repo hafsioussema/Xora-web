@@ -23,6 +23,15 @@
     gap: 8px;
 }
 
+.emptyState {
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px dashed rgba(255, 255, 255, 0.1);
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+}
+
 .template {
     display: flex;
     flex-direction: column;
