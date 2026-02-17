@@ -92,16 +92,38 @@ export interface AdvancedFillResult {
 
 // ─── API client functions ────────────────────────────────────
 
+// ─── API client functions ────────────────────────────────────
+
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
 
+function getAuthHeaders(): Record<string, string> {
+  const token = localStorage.getItem('access_token');
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+function getHeaders(): Record<string, string> {
+  const token = localStorage.getItem('access_token');
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 export async function getTemplates(): Promise<SmartContractTemplate[]> {
-  const res = await fetch(`${API_BASE}/templates`);
+  const res = await fetch(`${API_BASE}/templates`, { headers: getHeaders() });
   if (!res.ok) throw new Error('Failed to fetch templates');
   return res.json();
 }
 
 export async function getTemplateById(id: string): Promise<SmartContractTemplate> {
-  const res = await fetch(`${API_BASE}/templates/${id}`);
+  const res = await fetch(`${API_BASE}/templates/${id}`, { headers: getHeaders() });
   if (!res.ok) throw new Error('Failed to fetch template');
   return res.json();
 }
@@ -111,7 +133,7 @@ export async function selectTemplate(
 ): Promise<TemplateSelectionResult> {
   const res = await fetch(`${API_BASE}/templates/select`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify(analysis),
   });
   if (!res.ok) throw new Error('Failed to select template');
@@ -124,7 +146,7 @@ export async function fillTemplate(
 ): Promise<{ template: SmartContractTemplate; filledCode: string }> {
   const res = await fetch(`${API_BASE}/templates/fill`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ templateId, parameters }),
   });
   if (!res.ok) throw new Error('Failed to fill template');
@@ -140,7 +162,7 @@ export async function fillTemplateAdvanced(
 ): Promise<AdvancedFillResult> {
   const res = await fetch(`${API_BASE}/templates/fill-advanced`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ templateId, parameters, enabledFeatures, customEvents, options }),
   });
   if (!res.ok) throw new Error('Failed to fill template with advanced options');
