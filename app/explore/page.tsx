@@ -19,6 +19,24 @@ export default function ExplorePage() {
     const [selectedCollection, setSelectedCollection] = useState<string | null>(null);
     const [nextCursor, setNextCursor] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const [collectionImages, setCollectionImages] = useState<Record<string, string>>({});
+
+    // Fetch real collection images from OpenSea
+    useEffect(() => {
+        const fetchImages = async () => {
+            for (const col of TOP_COLLECTIONS) {
+                try {
+                    const info = await openSeaService.fetchCollectionInfo(col.slug);
+                    if (info.image_url) {
+                        setCollectionImages(prev => ({ ...prev, [col.slug]: info.image_url }));
+                    }
+                } catch (e) {
+                    // Silently fail, fallback image will be used
+                }
+            }
+        };
+        fetchImages();
+    }, []);
 
     // Initial load
     useEffect(() => {
@@ -91,7 +109,7 @@ export default function ExplorePage() {
                                 whileTap={{ scale: 0.95 }}
                             >
                                 <img
-                                    src={collection.image}
+                                    src={collectionImages[collection.slug] || collection.image}
                                     alt={collection.name}
                                     className={styles.collectionImage}
                                     onError={(e) => {

@@ -155,6 +155,27 @@ class OpenSeaService {
             return { nfts: this.getMockNFTs() };
         }
     }
+
+    async fetchCollectionInfo(slug: string): Promise<{ name: string; image_url: string }> {
+        try {
+            const response = await axios.get(
+                `https://api.opensea.io/api/v2/collections/${slug}`,
+                {
+                    headers: {
+                        'X-API-KEY': this.apiKey,
+                        'accept': 'application/json',
+                    },
+                }
+            );
+            return {
+                name: response.data.name || slug,
+                image_url: response.data.image_url || '',
+            };
+        } catch (error) {
+            console.warn(`Failed to fetch collection info for ${slug}:`, error);
+            return { name: slug, image_url: '' };
+        }
+    }
 }
 
 export const openSeaService = new OpenSeaService();
