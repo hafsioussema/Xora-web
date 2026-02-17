@@ -94,8 +94,17 @@ export interface CompileCheckResult {
 
 // ── API Functions ──
 
+function getAuthHeaders() {
+  const token = localStorage.getItem('access_token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export async function parseStructure(code: string): Promise<ContractStructure> {
-  const res = await axios.post(`${API_URL}/codegen/editor/parse-structure`, { code });
+  const res = await axios.post(
+    `${API_URL}/codegen/editor/parse-structure`,
+    { code },
+    { headers: getAuthHeaders() }
+  );
   return res.data;
 }
 
@@ -108,11 +117,15 @@ export async function aiEdit(
     code,
     instruction,
     selection,
-  });
+  }, { headers: getAuthHeaders() });
   return res.data;
 }
 
 export async function compileCheck(code: string): Promise<CompileCheckResult> {
-  const res = await axios.post(`${API_URL}/codegen/editor/compile-check`, { code });
+  const res = await axios.post(
+    `${API_URL}/codegen/editor/compile-check`,
+    { code },
+    { headers: getAuthHeaders() }
+  );
   return res.data;
 }

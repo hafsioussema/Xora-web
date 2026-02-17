@@ -1,0 +1,373 @@
+/* NFT Generator Page Styles */
+
+.container {
+    min-height: calc(100vh - 64px);
+    position: relative;
+    overflow: hidden;
+    perspective: 1200px;
+    /* Enable 3D perspective */
+}
+
+/* Background Effects */
+.backgroundWrapper {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+    /* Allow 3D elements to extend */
+    z-index: 0;
+}
+
+.gridPattern {
+    position: absolute;
+    inset: 0;
+    opacity: 0.15;
+    background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 60px 60px;
+    -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
+    mask-image: radial-gradient(circle at center, black 40%, transparent 100%);
+}
+
+.heroGradient {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 1000px;
+    height: 1000px;
+    opacity: 0.4;
+    background: radial-gradient(circle at center, rgba(0, 242, 255, 0.08) 0%, transparent 70%);
+}
+
+/* 3D Slanted Cards Background */
+.card3DWrapper {
+    position: absolute;
+    top: 5%;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 2rem;
+    z-index: 1;
+    /* Behind content but in front of very back */
+    transform-style: preserve-3d;
+}
+
+.card3D {
+    position: relative;
+    width: 500px;
+    height: 600px;
+    border-radius: 2rem;
+    overflow: hidden;
+    opacity: 0.6;
+    transition: all 0.5s ease;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    border: 1px solid rgba(0, 242, 255, 0.1);
+}
+
+.cardLeft {
+    transform: perspective(1000px) rotateY(25deg) rotateX(5deg) translateZ(-50px) translateX(-50px);
+    -webkit-mask-image: linear-gradient(to right, black 20%, transparent 100%);
+    mask-image: linear-gradient(to right, black 20%, transparent 100%);
+}
+
+.cardRight {
+    transform: perspective(1000px) rotateY(-25deg) rotateX(5deg) translateZ(-50px) translateX(50px);
+    -webkit-mask-image: linear-gradient(to left, black 20%, transparent 100%);
+    mask-image: linear-gradient(to left, black 20%, transparent 100%);
+}
+
+.cardImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.8;
+}
+
+/* Content */
+.contentWrapper {
+    position: relative;
+    z-index: 20;
+    /* Ensure on top of 3D cards */
+    max-width: 70rem;
+    /* Wider max width */
+    margin: 0 auto;
+    padding: 8rem 1rem 10rem 1rem;
+    text-align: center;
+}
+
+.pageTitle {
+    font-size: 3.5rem;
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    margin-bottom: 1.5rem;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    text-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    position: relative;
+    z-index: 20;
+}
+
+.nftBadgeWrapper {
+    display: inline-block;
+    position: relative;
+    padding: 0.25rem 1rem;
+    /* Smaller padding */
+    border: 2px solid #00f2ff;
+    color: #00f2ff;
+    border-radius: 0.75rem;
+    transform: skewX(-10deg);
+    margin: 0 0.75rem;
+    background-color: rgba(0, 242, 255, 0.05);
+    box-shadow: 0 0 20px rgba(0, 242, 255, 0.2);
+}
+
+.nftBadgeText {
+    display: inline-block;
+    transform: skewX(10deg);
+}
+
+.subtitle {
+    color: #94a3b8;
+    font-size: 1.25rem;
+    margin-bottom: 5rem;
+    text-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
+    font-weight: 300;
+    position: relative;
+    z-index: 20;
+}
+
+/* Controls */
+.controlsContainer {
+    max-width: 54rem;
+    /* Match target */
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    position: relative;
+    z-index: 30;
+}
+
+.inputGroup {
+    position: relative;
+    z-index: 30;
+    background: rgba(18, 20, 26, 0.8);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-radius: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.4);
+    padding: 0.5rem;
+    /* Inner padding */
+}
+
+.inputBox {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-radius: 0.75rem;
+    overflow: hidden;
+}
+
+.textarea {
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 1.1rem;
+    padding: 1.5rem;
+    resize: none;
+    height: 6rem;
+    color: #e2e8f0;
+    font-weight: 300;
+    width: 100%;
+    font-family: inherit;
+}
+
+.textarea::placeholder {
+    color: #64748b;
+    opacity: 1;
+}
+
+.actionRow {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+    padding: 0.75rem 1.5rem 1rem 1.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.generateBtn {
+    background-color: #00f2ff;
+    color: #000;
+    font-weight: 800;
+    padding: 0.75rem 2rem;
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    box-shadow: 0 0 20px rgba(0, 242, 255, 0.4);
+    transition: all 0.2s ease;
+    border: none;
+    cursor: pointer;
+}
+
+.generateBtn:hover {
+    background-color: #22d3ee;
+    transform: translateY(-1px);
+    box-shadow: 0 0 30px rgba(0, 242, 255, 0.6);
+}
+
+.generateBtn:active {
+    transform: translateY(0);
+}
+
+.generateBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Tool Buttons */
+.toolBtn {
+    color: #64748b;
+    transition: color 0.2s ease, background-color 0.2s ease;
+    padding: 0.5rem;
+    border-radius: 0.375rem;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+}
+
+.toolBtn:hover {
+    color: #00f2ff;
+    background: rgba(0, 242, 255, 0.05);
+}
+
+/* Footer Controls */
+.footerControls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+    padding-top: 1rem;
+}
+
+.controlBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    height: 2.5rem;
+    background: rgba(18, 20, 26, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 0.5rem;
+    color: #94a3b8;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.controlBtn:hover {
+    border-color: rgba(0, 242, 255, 0.3);
+    color: #e2e8f0;
+    background: rgba(18, 20, 26, 0.8);
+}
+
+.controlBtn:active {
+    transform: scale(0.98);
+}
+
+/* Screen sizes */
+@media (min-width: 768px) {
+    .pageTitle {
+        font-size: 5rem;
+    }
+
+    .inputBox {
+        flex-direction: column;
+    }
+
+    /* Keep stacked layout */
+    .actionRow {
+        justify-content: flex-end;
+    }
+
+    .inputGroup {
+        flex-direction: row;
+        align-items: stretch;
+    }
+
+    .inputBox {
+        flex-direction: row;
+        align-items: center;
+        width: 100%;
+    }
+
+    .textarea {
+        flex: 1;
+        height: auto;
+        padding: 1.5rem 2rem;
+    }
+
+    .actionRow {
+        border-top: none;
+        border-left: 1px solid rgba(255, 255, 255, 0.05);
+        padding: 1rem;
+        width: auto;
+    }
+
+    .footerControls {
+        justify-content: space-between;
+    }
+}
+
+/* Additional responsive breakpoints */
+@media (max-width: 767px) {
+    .pageTitle {
+        font-size: 2.5rem;
+    }
+
+    .contentWrapper {
+        padding: 4rem 1rem 6rem 1rem;
+    }
+
+    .card3DWrapper {
+        display: none;
+    }
+}
+
+@media (min-width: 1024px) {
+    .pageTitle {
+        font-size: 5.5rem;
+    }
+}
+
+/* Safari-specific fixes */
+@supports (-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px)) {
+    .inputGroup {
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+    }
+}
+
+/* Fallback for browsers that don't support backdrop-filter */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .inputGroup {
+        background: rgba(18, 20, 26, 0.95);
+    }
+}

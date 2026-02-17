@@ -9,6 +9,8 @@ export interface User {
   lastName?: string;
   role?: 'user' | 'admin' | 'developer';
   bio?: string;
+  walletAddress?: string | null;
+  credits?: number;
   googleTokens?: {
     accessToken: string;
     refreshToken: string;

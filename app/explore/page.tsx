@@ -1,0 +1,181 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useAuthStore } from '@/context/auth';
+import { useRouter } from 'next/navigation';
+import { TOP_COLLECTIONS, OpenSeaNftModel } from '@/types/opensea';
+import { openSeaService } from '@/services/opensea';
+import { Loader2 } from 'lucide-react';
+import { motion } from 'framer-motion';
+import TopBar from '@/app/components/TopBar';
+import styles from './explore.module.css';
+
+export default function ExplorePage() {
+    const router = useRouter();
+    const { user } = useAuthStore();
+    const [nfts, setNfts] = useState<OpenSeaNftModel[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [selectedCollection, setSelectedCollection] = useState<string | null>(null);
+    const [nextCursor, setNextCursor] = useState<string | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [collectionImages, setCollectionImages] = useState<Record<string, string>>({});
+
+    // Fetch real collection images from OpenSea
+    useEffect(() => {
+        const fetchImages = async () => {
+            for (const col of TOP_COLLECTIONS) {
+                try {
+                    const info = await openSeaService.fetchCollectionInfo(col.slug);
+                    if (info.image_url) {
+                        setCollectionImages(prev => ({ ...prev, [col.slug]: info.image_url }));
+                    }
+                } catch (e) {
+                    // Silently fail, fallback image will be used
+                }
+            }
+        };
+        fetchImages();
+    }, []);
+
+    // Initial load
+    useEffect(() => {
+        loadNFTs(true);
+    }, [selectedCollection]);
+
+    // Load NFTs function
+    const loadNFTs = async (reset = false) => {
+        if (reset) {
+            setLoading(true);
+            setNfts([]);
+            setNextCursor(null);
+        } else {
+            setLoadingMore(true);
+        }
+
+        try {
+            // Get the contract address for the selected collection
+            const collection = TOP_COLLECTIONS.find(c => c.slug === (selectedCollection || 'boredapeyachtclub'));
+            const contractAddress = collection?.contract || TOP_COLLECTIONS[0].contract;
+
+            const result = await openSeaService.fetchNFTs(
+                undefined, // wallet
+                contractAddress,
+                reset ? undefined : (nextCursor || undefined)
+            );
+
+            if (reset) {
+                setNfts(result.nfts);
+            } else {
+                setNfts(prev => [...prev, ...result.nfts]);
+            }
+            setNextCursor(result.nextCursor || null);
+        } catch (error) {
+            console.error('Failed to load NFTs', error);
+        } finally {
+            setLoading(false);
+            setLoadingMore(false);
+        }
+    };
+
+    const handleCollectionSelect = (slug: string) => {
+        if (selectedCollection === slug) return;
+        setSelectedCollection(slug);
+    };
+
+    return (
+        <div className={styles.explore}>
+            {/* ─── Ambient Background ─── */}
+            <div className={styles.bgOrb1} />
+            <div className={styles.bgOrb2} />
+            <div className={styles.bgGrid} />
+
+            {/* ─── Shared Top Bar ─── */}
+            <TopBar />
+
+            {/* ─── Main Content ─── */}
+            <main className={styles.main}>
+
+                {/* Collections List */}
+                <section className={styles.collectionsSection}>
+                    <h2 className={styles.sectionTitle}>Top Collections</h2>
+                    <div className={styles.collectionList}>
+                        {TOP_COLLECTIONS.map((collection) => (
+                            <motion.div
+                                key={collection.slug}
+                                className={`${styles.collectionCard} ${selectedCollection === collection.slug ? styles.collectionActive : ''}`}
+                                onClick={() => handleCollectionSelect(collection.slug)}
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
+                            >
+                                <img
+                                    src={collectionImages[collection.slug] || collection.image}
+                                    alt={collection.name}
+                                    className={styles.collectionImage}
+                                    onError={(e) => {
+                                        // Fallback if image fails
+                                        (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${collection.name}&background=random`;
+                                    }}
+                                />
+                                <span className={styles.collectionName}>{collection.name}</span>
+                            </motion.div>
+                        ))}
+                    </div>
+                </section>
+
+                {/* NFT Grid */}
+                <section>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+                        <h2 className={styles.sectionTitle}>
+                            {selectedCollection ? TOP_COLLECTIONS.find(c => c.slug === selectedCollection)?.name : 'Trending NFTs'}
+                        </h2>
+                        {/* Search could go here */}
+                    </div>
+
+                    {loading ? (
+                        <div className={styles.loadingContainer}>
+                            <Loader2 size={40} className={styles.loadingSpinner} />
+                        </div>
+                    ) : (
+                        <>
+                            <motion.div
+                                className={styles.nftGrid}
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.5 }}
+                            >
+                                {nfts.map((nft, index) => (
+                                    <motion.div
+                                        key={`${nft.collectionName}-${nft.name}-${index}`}
+                                        className={styles.nftCard}
+                                        initial={{ opacity: 0, y: 20 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        transition={{ delay: index * 0.05 }}
+                                    >
+                                        <div className={styles.nftImageContainer}>
+                                            <img src={nft.imageUrl} alt={nft.name} className={styles.nftImage} loading="lazy" />
+                                        </div>
+                                        <div className={styles.nftInfo}>
+                                            <div className={styles.nftCollection}>{nft.collectionName}</div>
+                                            <div className={styles.nftName}>{nft.name}</div>
+                                            <p className={styles.nftDesc}>{nft.description}</p>
+                                        </div>
+                                    </motion.div>
+                                ))}
+                            </motion.div>
+
+                            {/* Load More Button */}
+                            <button
+                                className={styles.loadMoreBtn}
+                                onClick={() => loadNFTs()}
+                                disabled={loadingMore}
+                            >
+                                {loadingMore ? 'Loading...' : 'Load More'}
+                            </button>
+                        </>
+                    )}
+                </section>
+            </main>
+        </div>
+    );
+}

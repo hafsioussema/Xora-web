@@ -124,7 +124,7 @@ export default function NewWorkflowPage() {
 
             try {
                 // Make authenticated API call to get OAuth URL
-                const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+                const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
                 const response = await fetch(`${apiUrl}/google-auth/authorize`, {
                     headers: {
                         'Authorization': `Bearer ${token}`,

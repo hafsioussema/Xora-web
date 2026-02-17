@@ -5,10 +5,13 @@
 
 import axios, { AxiosInstance } from 'axios';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
+import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
+import { NFTGenerationRequest, NFTGenerationResponse, GeneratedNFT } from '@/types/nft';
 
 class ApiService {
   private api: AxiosInstance;
-  private readonly BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+  private readonly BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
+  private onUnauthorized: (() => void) | null = null;
 
   constructor() {
     this.api = axios.create({
@@ -44,6 +47,10 @@ class ApiService {
             return this.api(originalRequest);
           } catch (refreshError) {
             this.clearTokens();
+            // Trigger redirection via callback
+            if (this.onUnauthorized) {
+              this.onUnauthorized();
+            }
             throw refreshError;
           }
         }
@@ -52,6 +59,19 @@ class ApiService {
     );
   }
 
+  /**
+   * Register a callback to be called when the user is unauthorized (401)
+   * and token refresh fails.
+   */
+  setUnauthorizedCallback(callback: () => void): void {
+    this.onUnauthorized = callback;
+  }
+
+  // ====== AUTHENTIFICATION ======
+
+  /**
+   * Enregistrer un nouvel utilisateur
+   */
   async register(credentials: RegisterCredentials): Promise<AuthResponse> {
     const response = await this.api.post<AuthResponse>('/auth/register', credentials);
     return response.data;
@@ -79,9 +99,21 @@ class ApiService {
     return response.data;
   }
 
-  async getCurrentUser(): Promise<User> {
-    const response = await this.api.get<User>('/users/me');
-    return response.data;
+  // ====== UTILISATEUR ======
+
+  /**
+   * Obtient le profil de l'utilisateur connecté
+   */
+  async getCurrentUser(): Promise<User | null> {
+    if (!this.isAuthenticated()) {
+      return null;
+    }
+    try {
+      const response = await this.api.get<User>('/users/me');
+      return response.data;
+    } catch (error) {
+      return null;
+    }
   }
 
   async getContractStats(): Promise<{ total: number; successful: number; deployed: number; byNetwork: Record<string, number> }> {
@@ -116,6 +148,112 @@ class ApiService {
     return response.data;
   }
 
+  // ====== WALLET LINKING ======
+
+  /**
+   * Obtenir un nonce pour lier un wallet (endpoint authentifié)
+   */
+  private async getWalletLinkNonce(walletAddress: string): Promise<Web3NonceResponse> {
+    const response = await this.api.get<Web3NonceResponse>(
+      `/auth/wallet/nonce?walletAddress=${walletAddress}`,
+    );
+    return response.data;
+  }
+
+  /**
+   * Vérifier la signature Web3 pour lier le wallet
+   */
+  private async verifyWalletLink(verifyRequest: Web3VerifyRequest): Promise<{ success: boolean; user: User; message: string }> {
+    const response = await this.api.post<{ success: boolean; user: User; message: string }>(
+      '/auth/wallet/verify',
+      verifyRequest,
+    );
+    return response.data;
+  }
+
+  /**
+   * Connecter un wallet au compte existant (flux complet nonce + verify)
+   */
+  async connectWallet(
+    walletAddress: string,
+    signMessage: (message: string) => Promise<string>,
+  ): Promise<{ success: boolean; user: User; message: string }> {
+    try {
+      // 1. Obtenir le nonce du backend
+      const nonceResponse = await this.getWalletLinkNonce(walletAddress);
+
+      // 2. Créer le message SIWE
+      const message = this.createSiweMessage({
+        address: walletAddress,
+        nonce: nonceResponse.nonce,
+        statement: 'Link your wallet to PromptChain',
+      });
+
+      // 3. Demander la signature au wallet
+      const signature = await signMessage(message);
+
+      // 4. Vérifier la signature et lier le wallet
+      const linkResponse = await this.verifyWalletLink({
+        message,
+        signature,
+      });
+
+      return linkResponse;
+    } catch (error) {
+      console.error('Wallet connection error:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Déconnecter (délier) le wallet du compte existant
+   */
+  async disconnectWallet(): Promise<{ success: boolean; message: string }> {
+    const response = await this.api.post<{ success: boolean; message: string }>(
+      '/auth/wallet/disconnect',
+    );
+    return response.data;
+  }
+
+  // ====== NFT GENERATION ======
+
+  /**
+   * Générer des NFTs
+   */
+  async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
+    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
+    return response.data;
+  }
+
+  /**
+   * Récupérer les NFTs de l'utilisateur
+   */
+  async getUserNFTs(): Promise<GeneratedNFT[]> {
+    try {
+      console.log('[getUserNFTs] isAuthenticated:', this.isAuthenticated());
+      console.log('[getUserNFTs] token:', this.getAccessToken()?.substring(0, 20) + '...');
+      const response = await this.api.get<GeneratedNFT[]>('/nft/user');
+      console.log('[getUserNFTs] response data:', response.data);
+      return response.data;
+    } catch (error: any) {
+      console.log('Error fetching user NFTs:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Récupérer un NFT par son ID
+   */
+  async getNFTById(id: string): Promise<GeneratedNFT> {
+    const response = await this.api.get<GeneratedNFT>(`/nft/${id}`);
+    return response.data;
+  }
+
+  // ====== TOKEN MANAGEMENT ======
+
+  /**
+   * Stocker les tokens dans le localStorage
+   */
   setTokens(accessToken: string, refreshToken: string): void {
     if (typeof window !== 'undefined') {
       localStorage.setItem('access_token', accessToken);

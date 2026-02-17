@@ -83,10 +83,16 @@ export async function generateSmartContract(
   maxIterations: number = 3,
 ): Promise<CodeGenerationResponse> {
   try {
+    const token = localStorage.getItem('access_token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
     const response = await axios.post(`${API_URL}/api/integration/analyze-and-generate`, {
       prompt,
       maxIterations,
-    }, { timeout: 300000 });
+    }, {
+      headers,
+      timeout: 300000
+    });
 
     if (!response.data.success) {
       throw new Error(response.data.message || 'Code generation failed');
@@ -114,11 +120,16 @@ export async function validateIntegration(prompt: string): Promise<{
   ready: boolean;
 }> {
   try {
+    const token = localStorage.getItem('access_token');
+    console.log('[Frontend Debug] validateIntegration - Token:', token ? 'Yes' : 'No');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
     const response = await axios.post(`${API_URL}/api/integration/validate`, {
       prompt,
-    });
+    }, { headers });
     return response.data;
   } catch (error) {
+    console.error('[Frontend Debug] validateIntegration - Error:', error);
     if (axios.isAxiosError(error)) {
       throw new Error(error.response?.data?.message || error.message);
     }
@@ -134,10 +145,16 @@ export async function auditContract(
   contractName?: string,
 ): Promise<SecurityAuditResult> {
   try {
+    const token = localStorage.getItem('access_token');
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
     const response = await axios.post(`${API_URL}/api/security-audit/audit`, {
       code,
       contractName,
-    }, { timeout: 120000 });
+    }, {
+      headers,
+      timeout: 120000
+    });
     return response.data;
   } catch (error) {
     if (axios.isAxiosError(error)) {
