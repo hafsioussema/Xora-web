@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { OpenSeaNftModel, OpenSeaFetchResult } from '@/types/opensea';
+import { OpenSeaNftModel, OpenSeaFetchResult, TopCollectionModel, TOP_COLLECTIONS } from '@/types/opensea';
 
 class OpenSeaService {
     private readonly endpoint = 'https://api.opensea.io/api/v2/chain/ethereum';
@@ -174,6 +174,54 @@ class OpenSeaService {
         } catch (error) {
             console.warn(`Failed to fetch collection info for ${slug}:`, error);
             return { name: slug, image_url: '' };
+        }
+    }
+
+    async fetchTopCollections(limit = 10): Promise<TopCollectionModel[]> {
+        try {
+            const response = await axios.get(
+                `https://api.opensea.io/api/v2/collections`,
+                {
+                    headers: {
+                        'X-API-KEY': this.apiKey,
+                        'accept': 'application/json',
+                    },
+                    params: {
+                        chain: 'ethereum',
+                        order_by: 'one_day_volume',
+                        limit,
+                    },
+                }
+            );
+
+            const collections: TopCollectionModel[] = (response.data.collections || []).map((col: any) => ({
+                name: col.name || col.collection,
+                slug: col.collection,
+                image: col.image_url || '',
+                contract: col.contracts?.[0]?.address || '',
+                floorPrice: col.floor_price,
+                totalVolume: col.total_volume,
+            }));
+
+            if (collections.length > 0) {
+                return collections;
+            }
+
+            // Fallback if API returns empty
+            return TOP_COLLECTIONS.map(c => ({
+                name: c.name,
+                slug: c.slug,
+                image: c.image,
+                contract: c.contract,
+            }));
+        } catch (error) {
+            console.warn('Failed to fetch top collections from OpenSea, using fallback:', error);
+            return TOP_COLLECTIONS.map(c => ({
+                name: c.name,
+                slug: c.slug,
+                image: c.image,
+                contract: c.contract,
+            }));
         }
     }
 }

@@ -3,12 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { useRouter } from 'next/navigation';
-import { TOP_COLLECTIONS, OpenSeaNftModel } from '@/types/opensea';
+import { OpenSeaNftModel, TopCollectionModel } from '@/types/opensea';
 import { openSeaService } from '@/services/opensea';
-import { Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import dynamic from 'next/dynamic';
 import TopBar from '@/app/components/TopBar';
 import styles from './explore.module.css';
+
+const Lottie = dynamic(() => import('lottie-react'), { ssr: false });
 
 export default function ExplorePage() {
     const router = useRouter();
@@ -19,29 +21,38 @@ export default function ExplorePage() {
     const [selectedCollection, setSelectedCollection] = useState<string | null>(null);
     const [nextCursor, setNextCursor] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
-    const [collectionImages, setCollectionImages] = useState<Record<string, string>>({});
+    const [topCollections, setTopCollections] = useState<TopCollectionModel[]>([]);
+    const [collectionsLoading, setCollectionsLoading] = useState(true);
+    const [robotAnimation, setRobotAnimation] = useState<any>(null);
 
-    // Fetch real collection images from OpenSea
+    // Load robot animation
     useEffect(() => {
-        const fetchImages = async () => {
-            for (const col of TOP_COLLECTIONS) {
-                try {
-                    const info = await openSeaService.fetchCollectionInfo(col.slug);
-                    if (info.image_url) {
-                        setCollectionImages(prev => ({ ...prev, [col.slug]: info.image_url }));
-                    }
-                } catch (e) {
-                    // Silently fail, fallback image will be used
-                }
-            }
-        };
-        fetchImages();
+        fetch('/animations/robot.json')
+            .then(res => res.json())
+            .then(data => setRobotAnimation(data))
+            .catch(() => { });
     }, []);
 
-    // Initial load
+    // Fetch top collections from OpenSea
     useEffect(() => {
-        loadNFTs(true);
-    }, [selectedCollection]);
+        const fetchCollections = async () => {
+            setCollectionsLoading(true);
+            const [collections] = await Promise.all([
+                openSeaService.fetchTopCollections(10),
+                new Promise(r => setTimeout(r, 1500)), // minimum animation time
+            ]);
+            setTopCollections(collections);
+            setCollectionsLoading(false);
+        };
+        fetchCollections();
+    }, []);
+
+    // Initial load of NFTs
+    useEffect(() => {
+        if (!collectionsLoading) {
+            loadNFTs(true);
+        }
+    }, [selectedCollection, collectionsLoading]);
 
     // Load NFTs function
     const loadNFTs = async (reset = false) => {
@@ -55,14 +66,17 @@ export default function ExplorePage() {
 
         try {
             // Get the contract address for the selected collection
-            const collection = TOP_COLLECTIONS.find(c => c.slug === (selectedCollection || 'boredapeyachtclub'));
-            const contractAddress = collection?.contract || TOP_COLLECTIONS[0].contract;
+            const collection = topCollections.find(c => c.slug === selectedCollection) || topCollections[0];
+            const contractAddress = collection?.contract || '';
 
-            const result = await openSeaService.fetchNFTs(
-                undefined, // wallet
-                contractAddress,
-                reset ? undefined : (nextCursor || undefined)
-            );
+            const [result] = await Promise.all([
+                openSeaService.fetchNFTs(
+                    undefined, // wallet
+                    contractAddress || undefined,
+                    reset ? undefined : (nextCursor || undefined)
+                ),
+                new Promise(r => setTimeout(r, 1500)), // minimum animation time
+            ]);
 
             if (reset) {
                 setNfts(result.nfts);
@@ -100,26 +114,34 @@ export default function ExplorePage() {
                 <section className={styles.collectionsSection}>
                     <h2 className={styles.sectionTitle}>Top Collections</h2>
                     <div className={styles.collectionList}>
-                        {TOP_COLLECTIONS.map((collection) => (
-                            <motion.div
-                                key={collection.slug}
-                                className={`${styles.collectionCard} ${selectedCollection === collection.slug ? styles.collectionActive : ''}`}
-                                onClick={() => handleCollectionSelect(collection.slug)}
-                                whileHover={{ scale: 1.05 }}
-                                whileTap={{ scale: 0.95 }}
-                            >
-                                <img
-                                    src={collectionImages[collection.slug] || collection.image}
-                                    alt={collection.name}
-                                    className={styles.collectionImage}
-                                    onError={(e) => {
-                                        // Fallback if image fails
-                                        (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${collection.name}&background=random`;
-                                    }}
-                                />
-                                <span className={styles.collectionName}>{collection.name}</span>
-                            </motion.div>
-                        ))}
+                        {collectionsLoading ? (
+                            Array.from({ length: 8 }).map((_, i) => (
+                                <div key={i} className={styles.collectionCard} style={{ opacity: 0.3 }}>
+                                    <div className={styles.collectionImage} style={{ background: '#1a1a2e', borderRadius: '50%' }} />
+                                    <span className={styles.collectionName}>Loading...</span>
+                                </div>
+                            ))
+                        ) : (
+                            topCollections.map((collection) => (
+                                <motion.div
+                                    key={collection.slug}
+                                    className={`${styles.collectionCard} ${selectedCollection === collection.slug ? styles.collectionActive : ''}`}
+                                    onClick={() => handleCollectionSelect(collection.slug)}
+                                    whileHover={{ scale: 1.05 }}
+                                    whileTap={{ scale: 0.95 }}
+                                >
+                                    <img
+                                        src={collection.image}
+                                        alt={collection.name}
+                                        className={styles.collectionImage}
+                                        onError={(e) => {
+                                            (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(collection.name)}&background=random`;
+                                        }}
+                                    />
+                                    <span className={styles.collectionName}>{collection.name}</span>
+                                </motion.div>
+                            ))
+                        )}
                     </div>
                 </section>
 
@@ -127,14 +149,14 @@ export default function ExplorePage() {
                 <section>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                         <h2 className={styles.sectionTitle}>
-                            {selectedCollection ? TOP_COLLECTIONS.find(c => c.slug === selectedCollection)?.name : 'Trending NFTs'}
+                            {selectedCollection ? topCollections.find(c => c.slug === selectedCollection)?.name : 'Trending NFTs'}
                         </h2>
                         {/* Search could go here */}
                     </div>
 
                     {loading ? (
                         <div className={styles.loadingContainer}>
-                            <Loader2 size={40} className={styles.loadingSpinner} />
+                            {robotAnimation && <Lottie animationData={robotAnimation} loop style={{ width: 300, height: 300 }} />}
                         </div>
                     ) : (
                         <>

@@ -39,19 +39,20 @@ export default function TopBar() {
     const isGenerateActive = pathname === '/nft-generator';
     const isMyNftsActive = pathname === '/my-nfts';
     const isDashboardActive = pathname === '/dashboard';
+    const isEventsActive = pathname === '/events';
 
     return (
         <header className={styles.topBar}>
             <div className={styles.topBarInner}>
                 <div className={styles.topBarLeft}>
-                    <Link href="/" className={styles.logoLink}>
+                    <div className={styles.logoLink} style={{ cursor: 'default' }}>
                         <div className={styles.logoIcon}>
                             <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>link</span>
                         </div>
                         <span className={styles.logoText}>
                             Prompt<span className={styles.logoAccent}>Chain</span>
                         </span>
-                    </Link>
+                    </div>
 
                     <nav className="hidden lg:flex items-center gap-0">
                         <Link
@@ -102,7 +103,10 @@ export default function TopBar() {
                         </Link>
                         <div className={styles.navDivider} />
 
-                        <Link href="#" className={styles.navLink}>
+                        <Link
+                            href="/events"
+                            className={`${styles.navLink} ${isEventsActive ? styles.navLinkActive : ''}`}
+                        >
                             <Calendar size={16} /> Events
                         </Link>
                         <div className={styles.navDivider} />
