@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { OpenSeaNftModel, OpenSeaFetchResult, TopCollectionModel, TOP_COLLECTIONS } from '@/types/opensea';
+import { OpenSeaNftModel, OpenSeaFetchResult, TopCollectionModel, CollectionDetailModel, TOP_COLLECTIONS } from '@/types/opensea';
 
 class OpenSeaService {
     private readonly endpoint = 'https://api.opensea.io/api/v2/chain/ethereum';
@@ -133,10 +133,10 @@ class OpenSeaService {
             const nfts: OpenSeaNftModel[] = (data.nfts || []).map((nft: any) => ({
                 name: nft.name || `${nft.collection || 'NFT'} #${nft.identifier}`,
                 description: nft.description || '',
-                imageUrl: nft.display_image_url || nft.image_url || '',
+                imageUrl: nft.display_image_url || '',
                 collectionName: nft.collection || '',
                 permalink: nft.opensea_url || '',
-            })).filter((nft: OpenSeaNftModel) => nft.imageUrl); // Filter out NFTs without images
+            })).filter((nft: OpenSeaNftModel) => nft.imageUrl && nft.imageUrl.startsWith('http'));
 
             return {
                 nfts,
@@ -174,6 +174,67 @@ class OpenSeaService {
         } catch (error) {
             console.warn(`Failed to fetch collection info for ${slug}:`, error);
             return { name: slug, image_url: '' };
+        }
+    }
+
+    async fetchCollectionDetails(slug: string): Promise<CollectionDetailModel> {
+        try {
+            // Fetch collection details AND stats in parallel
+            const [detailRes, statsRes] = await Promise.all([
+                axios.get(
+                    `https://api.opensea.io/api/v2/collections/${slug}`,
+                    {
+                        headers: {
+                            'X-API-KEY': this.apiKey,
+                            'accept': 'application/json',
+                        },
+                    }
+                ),
+                // Stats endpoint returns floor_price, volume, num_owners, etc.
+                axios.get(
+                    `https://api.opensea.io/api/v2/collections/${slug}/stats`,
+                    {
+                        headers: {
+                            'X-API-KEY': this.apiKey,
+                            'accept': 'application/json',
+                        },
+                    }
+                ).catch(() => null),
+            ]);
+
+            const col = detailRes.data;
+            const stats = statsRes?.data?.total || {};
+
+            return {
+                name: col.name || slug,
+                slug: col.collection || slug,
+                image: col.image_url || '',
+                banner: col.banner_image_url || '',
+                description: col.description || '',
+                contract: col.contracts?.[0]?.address || '',
+                owner: col.owner ? `${col.owner.slice(0, 6)}...${col.owner.slice(-4)}` : '',
+                totalSupply: col.total_supply || 0,
+                createdDate: col.created_date || '',
+                category: col.category || 'PFPs',
+                floorPrice: stats.floor_price,
+                totalVolume: stats.volume,
+                owners: stats.num_owners,
+            };
+        } catch (error: any) {
+            console.warn(`Failed to fetch collection details for ${slug}:`, error?.message);
+            const fallback = TOP_COLLECTIONS.find(c => c.slug === slug);
+            return {
+                name: fallback?.name || slug,
+                slug,
+                image: fallback?.image || '',
+                banner: '',
+                description: '',
+                contract: fallback?.contract || '',
+                owner: '',
+                totalSupply: 0,
+                createdDate: '',
+                category: 'PFPs',
+            };
         }
     }
 
