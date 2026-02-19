@@ -6,69 +6,65 @@
 import axios, { AxiosInstance } from 'axios';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
 import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
+import { NFTGenerationRequest, NFTGenerationResponse, GeneratedNFT } from '@/types/nft';
 
 class ApiService {
   private api: AxiosInstance;
-  private readonly BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+  private readonly BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
+  private onUnauthorized: (() => void) | null = null;
 
   constructor() {
     this.api = axios.create({
       baseURL: this.BASE_URL,
       timeout: 10000,
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
     });
 
-    // Interceptor pour ajouter le token JWT aux requêtes
     this.api.interceptors.request.use(
       (config) => {
         const token = this.getAccessToken();
-        if (token) {
-          config.headers.Authorization = `Bearer ${token}`;
-        }
+        if (token) config.headers.Authorization = `Bearer ${token}`;
         return config;
       },
       (error) => Promise.reject(error)
     );
 
-    // Interceptor pour gérer les réponses et les erreurs
     this.api.interceptors.response.use(
       (response) => response,
       async (error) => {
         const originalRequest = error.config;
-
-        // Don't retry for logout requests
-        // Don't retry for logout or login requests
         const isLogoutRequest = originalRequest.url?.includes('/auth/logout');
         const isLoginRequest = originalRequest.url?.includes('/auth/login');
 
         if (error.response?.status === 401 && !originalRequest._retry && !isLogoutRequest && !isLoginRequest) {
           originalRequest._retry = true;
-
           try {
             const refreshToken = this.getRefreshToken();
-            if (!refreshToken) {
-              throw new Error('No refresh token available');
-            }
-
-            const response = await axios.post(`${this.BASE_URL}/auth/refresh`, {
-              refresh_token: refreshToken,
-            });
-
+            if (!refreshToken) throw new Error('No refresh token available');
+            const response = await axios.post(`${this.BASE_URL}/auth/refresh`, { refresh_token: refreshToken });
             this.setTokens(response.data.access_token, response.data.refresh_token);
             originalRequest.headers.Authorization = `Bearer ${response.data.access_token}`;
             return this.api(originalRequest);
           } catch (refreshError) {
             this.clearTokens();
-            // Redirection vers login géré par le contexte
+            // Trigger redirection via callback
+            if (this.onUnauthorized) {
+              this.onUnauthorized();
+            }
             throw refreshError;
           }
         }
-
         return Promise.reject(error);
       }
     );
+  }
+
+  /**
+   * Register a callback to be called when the user is unauthorized (401)
+   * and token refresh fails.
+   */
+  setUnauthorizedCallback(callback: () => void): void {
+    this.onUnauthorized = callback;
   }
 
   // ====== AUTHENTIFICATION ======
@@ -81,154 +77,72 @@ class ApiService {
     return response.data;
   }
 
-  /**
-   * Connexion utilisateur
-   */
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     const response = await this.api.post<AuthResponse>('/auth/login', credentials);
     return response.data;
   }
 
-  // ====== WEB3 AUTHENTIFICATION ======
-
-  /**
-   * Obtenir un nonce pour l'authentification Web3
-   */
-  async getWeb3Nonce(walletAddress: string): Promise<Web3NonceResponse> {
-    const response = await this.api.get<Web3NonceResponse>(
-      `/auth/web3/nonce?walletAddress=${walletAddress}`
-    );
-    return response.data;
-  }
-
-  /**
-   * Vérifier la signature Web3 et obtenir les tokens JWT
-   */
-  async verifyWeb3Signature(verifyRequest: Web3VerifyRequest): Promise<Web3LoginResponse> {
-    const response = await this.api.post<Web3LoginResponse>('/auth/web3/verify', verifyRequest);
-    return response.data;
-  }
-
-  /**
-   * Authentification complète avec Web3 (nonce + verify)
-   */
-  async loginWithWeb3(walletAddress: string, signMessage: (message: string) => Promise<string>): Promise<Web3LoginResponse> {
-    try {
-      // 1. Obtenir le nonce du backend
-      const nonceResponse = await this.getWeb3Nonce(walletAddress);
-
-      // 2. Créer le message SIWE
-      const message = this.createSiweMessage({
-        address: walletAddress,
-        nonce: nonceResponse.nonce,
-      });
-
-      // 3. Demander la signature au wallet
-      const signature = await signMessage(message);
-
-      // 4. Vérifier la signature sur le backend
-      const authResponse = await this.verifyWeb3Signature({
-        message,
-        signature,
-      });
-
-      return authResponse;
-    } catch (error) {
-      console.error('Web3 login error:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Crée un message SIWE au format standard EIP-4361
-   */
-  private createSiweMessage(params: {
-    address: string;
-    nonce: string;
-    domain?: string;
-    chainId?: number;
-    statement?: string;
-    uri?: string;
-  }): string {
-    const {
-      address,
-      nonce,
-      domain = typeof window !== 'undefined' ? window.location.host : 'promptchain.app',
-      chainId = 1,
-      statement = 'Sign in to PromptChain',
-      uri = typeof window !== 'undefined' ? window.location.origin : 'https://promptchain.app',
-    } = params;
-
-    const now = new Date();
-    const iso8601 = now.toISOString();
-
-    return (
-      `promptchain.app wants you to sign in with your Ethereum account:\n` +
-      `${address}\n` +
-      `\n` +
-      `${statement}\n` +
-      `\n` +
-      `URI: ${uri}\n` +
-      `Version: 1\n` +
-      `Chain ID: ${chainId}\n` +
-      `Nonce: ${nonce}\n` +
-      `Issued At: ${iso8601}`
-    );
-  }
-
-  /**
-   * Déconnexion utilisateur
-   */
   async logout(): Promise<void> {
     try {
-      const token = this.getAccessToken();
-      if (token) {
-        await this.api.post('/auth/logout');
-      }
-    } catch (error) {
-      // Ignore errors during logout - we still want to clear tokens
+      if (this.getAccessToken()) await this.api.post('/auth/logout');
+    } catch {
       console.warn('Logout API call failed, clearing tokens anyway');
     } finally {
       this.clearTokens();
     }
   }
 
-  /**
-   * Rafraîchir le token d'accès
-   */
   async refreshToken(): Promise<{ access_token: string; refresh_token: string }> {
     const refreshToken = this.getRefreshToken();
-    if (!refreshToken) {
-      throw new Error('No refresh token available');
-    }
-
-    const response = await this.api.post('/auth/refresh', {
-      refresh_token: refreshToken,
-    });
+    if (!refreshToken) throw new Error('No refresh token available');
+    const response = await this.api.post('/auth/refresh', { refresh_token: refreshToken });
     return response.data;
   }
 
   // ====== UTILISATEUR ======
 
   /**
-   * Obtenir le profil de l'utilisateur connecté
+   * Obtient le profil de l'utilisateur connecté
    */
-  async getCurrentUser(): Promise<User> {
-    const response = await this.api.get<User>('/users/me');
+  async getCurrentUser(): Promise<User | null> {
+    if (!this.isAuthenticated()) {
+      return null;
+    }
+    try {
+      const response = await this.api.get<User>('/users/me');
+      return response.data;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async getContractStats(): Promise<{ total: number; successful: number; deployed: number; byNetwork: Record<string, number> }> {
+    const response = await this.api.get('/contracts/stats');
     return response.data;
   }
 
-  /**
-   * Mettre à jour le profil utilisateur
-   */
+  async getContracts(limit: number, offset: number): Promise<{ contracts: any[]; total: number }> {
+    const response = await this.api.get(`/contracts?limit=${limit}&offset=${offset}`);
+    return response.data;
+  }
+
+  async searchContracts(query: string, status?: string): Promise<any[]> {
+    const params = new URLSearchParams();
+    params.append('q', query);
+    if (status) params.append('status', status);
+    const response = await this.api.get(`/contracts/search?${params.toString()}`);
+    return response.data;
+  }
+
+  async deleteContract(contractId: string): Promise<void> {
+    await this.api.delete(`/contracts/${contractId}`);
+  }
+
   async updateProfile(data: UpdateProfileData): Promise<User> {
     const response = await this.api.put<User>('/users/profile', data);
     return response.data;
   }
 
-  /**
-   * Obtenir tous les utilisateurs
-   */
   async getAllUsers(): Promise<User[]> {
     const response = await this.api.get<User[]>('/users');
     return response.data;
@@ -301,6 +215,40 @@ class ApiService {
     return response.data;
   }
 
+  // ====== NFT GENERATION ======
+
+  /**
+   * Générer des NFTs
+   */
+  async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
+    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
+    return response.data;
+  }
+
+  /**
+   * Récupérer les NFTs de l'utilisateur
+   */
+  async getUserNFTs(): Promise<GeneratedNFT[]> {
+    try {
+      console.log('[getUserNFTs] isAuthenticated:', this.isAuthenticated());
+      console.log('[getUserNFTs] token:', this.getAccessToken()?.substring(0, 20) + '...');
+      const response = await this.api.get<GeneratedNFT[]>('/nft/user');
+      console.log('[getUserNFTs] response data:', response.data);
+      return response.data;
+    } catch (error: any) {
+      console.log('Error fetching user NFTs:', error);
+      return [];
+    }
+  }
+
+  /**
+   * Récupérer un NFT par son ID
+   */
+  async getNFTById(id: string): Promise<GeneratedNFT> {
+    const response = await this.api.get<GeneratedNFT>(`/nft/${id}`);
+    return response.data;
+  }
+
   // ====== TOKEN MANAGEMENT ======
 
   /**
@@ -308,36 +256,20 @@ class ApiService {
    */
   setTokens(accessToken: string, refreshToken: string): void {
     if (typeof window !== 'undefined') {
-      console.log('Saving tokens to localStorage');
       localStorage.setItem('access_token', accessToken);
       localStorage.setItem('refresh_token', refreshToken);
-      console.log('Token saved:', accessToken ? 'Yes' : 'No');
     }
   }
 
-  /**
-   * Récupérer le token d'accès
-   */
   getAccessToken(): string | null {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('access_token');
-    }
-    return null;
+    return typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
   }
 
-  /**
-   * Récupérer le token de rafraîchissement
-   */
   private getRefreshToken(): string | null {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('refresh_token');
-    }
-    return null;
+    return typeof window !== 'undefined' ? localStorage.getItem('refresh_token') : null;
   }
 
-  /**
-   * Supprimer les tokens
-   */
+  // FIX: public (was private) — auth.ts can call directly without bracket notation
   clearTokens(): void {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('access_token');
@@ -345,9 +277,6 @@ class ApiService {
     }
   }
 
-  /**
-   * Vérifier si l'utilisateur est authentifié
-   */
   isAuthenticated(): boolean {
     return this.getAccessToken() !== null;
   }

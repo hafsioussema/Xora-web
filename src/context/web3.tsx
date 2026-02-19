@@ -8,8 +8,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAccount, useWalletClient } from 'wagmi';
 import { useWeb3Modal } from '@web3modal/wagmi/react';
 
-// Configuration Wagmi
-const wagmiConfig = createConfig({
+// Configuration Wagmi (exported for adapter use)
+export const wagmiConfig = createConfig({
   chains: [mainnet],
   transports: {
     [mainnet.id]: http(
@@ -22,7 +22,8 @@ const wagmiConfig = createConfig({
 // Initialiser Web3Modal
 const projectId = process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID || '';
 
-createWeb3Modal({
+// Store modal instance for programmatic access
+export const web3Modal = createWeb3Modal({
   wagmiConfig,
   projectId,
   metadata: {

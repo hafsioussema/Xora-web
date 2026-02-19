@@ -8,7 +8,7 @@
     overflow: hidden;
 }
 
-/* ─── Tab Bar ─── */
+/* ─── Tab Bar / Header ─── */
 .tabBar {
     display: flex;
     align-items: center;
@@ -23,38 +23,34 @@
     gap: 0;
 }
 
-.tab {
+.fileTab {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     padding: 12px 16px;
-    background: none;
-    border: none;
-    border-bottom: 2px solid transparent;
-    color: var(--text-tertiary);
+    color: var(--neon-cyan);
     font-size: 0.78rem;
     font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
+    border-bottom: 2px solid var(--neon-cyan);
 }
 
-.tab:hover {
-    color: var(--text-secondary);
-}
-
-.tabActive {
-    color: var(--neon-cyan);
-    border-bottom-color: var(--neon-cyan);
+.modifiedDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 6px #f59e0b;
 }
 
 .actions {
     display: flex;
     gap: 4px;
     padding-right: 8px;
+    align-items: center;
 }
 
 .actionBtn {
-    padding: 6px;
+    padding: 6px 8px;
     border-radius: 8px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.06);
@@ -63,11 +59,49 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.actionBtn span {
+    font-family: inherit;
 }
 
 .actionBtn:hover {
     color: var(--text-secondary);
     background: rgba(255, 255, 255, 0.06);
+}
+
+.editBtn {
+    color: #3b82f6;
+    border-color: rgba(59, 130, 246, 0.3);
+}
+
+.editBtn:hover {
+    background: rgba(59, 130, 246, 0.1);
+    color: #60a5fa;
+}
+
+.saveBtn {
+    color: #10b981;
+    border-color: rgba(16, 185, 129, 0.3);
+}
+
+.saveBtn:hover {
+    background: rgba(16, 185, 129, 0.1);
+    color: #34d399;
+}
+
+.cancelBtn {
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.3);
+}
+
+.cancelBtn:hover {
+    background: rgba(239, 68, 68, 0.1);
+    color: #f87171;
 }
 
 /* ─── Code Area ─── */
@@ -76,6 +110,7 @@
     display: flex;
     overflow: auto;
     padding: 16px 0;
+    min-height: 200px;
 }
 
 .lineNumbers {
@@ -121,7 +156,31 @@
     background: rgba(255, 255, 255, 0.02);
 }
 
-/* Syntax */
+/* ─── Edit Mode Textarea ─── */
+.editTextarea {
+    flex: 1;
+    width: 100%;
+    margin: 0;
+    padding: 0 16px;
+    background: transparent;
+    border: none;
+    outline: none;
+    resize: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    line-height: 1.8;
+    color: var(--text-primary);
+    white-space: pre;
+    overflow: auto;
+    tab-size: 4;
+    caret-color: var(--neon-cyan);
+}
+
+.editTextarea::selection {
+    background: rgba(59, 130, 246, 0.3);
+}
+
+/* ─── Syntax Highlighting ─── */
 .keyword {
     color: #c678dd;
 }
@@ -137,6 +196,14 @@
 .comment {
     color: #5c6370;
     font-style: italic;
+}
+
+.number {
+    color: #d19a66;
+}
+
+.decorator {
+    color: #61afef;
 }
 
 /* ─── Status Bar ─── */
@@ -164,6 +231,25 @@
     border-radius: 50%;
     background: var(--neon-green);
     box-shadow: 0 0 6px var(--neon-green);
+}
+
+.statusDotEditing {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 6px #f59e0b;
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+}
+
+.statusModified {
+    color: #f59e0b;
+    font-weight: 600;
 }
 
 .statusRight {

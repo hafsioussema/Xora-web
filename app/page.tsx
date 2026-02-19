@@ -35,7 +35,7 @@ const solutionCategories = [
     items: [
       { icon: <PenTool size={20} />, label: 'Smart-Contracts Generator', href: '/smart-contract' },
       { icon: <TrendingUp size={20} />, label: 'AI Trading Assistant' },
-      { icon: <Palette size={20} />, label: 'AI NFT Generator' },
+      { icon: <Palette size={20} />, label: 'AI NFT Generator', href: '/nft-generator' },
       { icon: <Newspaper size={20} />, label: 'AI Generated News' },
       { icon: <MessageSquare size={20} />, label: 'Web3 AI Chatbot' },
       { icon: <ShieldCheck size={20} />, label: 'Smart-Contracts Auditor' },
@@ -86,7 +86,7 @@ const features = [
   { icon: <Workflow size={24} />, title: 'Intelligent Pipeline Orchestration', description: 'Automated step-by-step process via n8n and event-driven architecture — from analysis to deployment.', color: '#00f0ff', accent: 'rgba(0, 240, 255, 0.1)', span: 'wide' },
   { icon: <BrainCircuit size={24} />, title: 'Multi-Agent AI (A2A)', description: 'Specialized AI agents collaborate asynchronously under a coordinator using the A2A protocol.', color: '#8b5cf6', accent: 'rgba(139, 92, 246, 0.1)', span: 'normal' },
   { icon: <MessageSquareText size={24} />, title: 'Intent Validation', description: 'AI analyzes your request for coherence and feasibility with smart reformulation and confidence scoring.', color: '#00ff87', accent: 'rgba(0, 255, 135, 0.1)', span: 'normal' },
-  { icon: <Database size={24} />, title: 'RAG Template Selection', description: 'Intelligent selection from audited, versioned templates (ERC20, DAO, Escrow...) using Retrieval Augmented Generation.', color: '#ff9500', accent: 'rgba(255, 149, 0, 0.1)', span: 'normal' },
+  { icon: <Database size={24} />, title: 'RAG Template Selection', description: 'Intelligent selection from audited, versioned templates (ERC20, DAO, Escrow...) using Retrieval Augmented Generation on Hedera.', color: '#ff9500', accent: 'rgba(255, 149, 0, 0.1)', span: 'normal' },
   { icon: <Settings2 size={24} />, title: 'Flexible AI Configuration', description: 'Choose your AI model — cloud or self-hosted — with encrypted personal API keys or platform credits.', color: '#3b82f6', accent: 'rgba(59, 130, 246, 0.1)', span: 'normal' },
   { icon: <PenTool size={24} />, title: 'Visual AI-Assisted Editor', description: 'Modify contracts visually with real-time validation via WebAssembly and automatic AI code updates.', color: '#ff006e', accent: 'rgba(255, 0, 110, 0.1)', span: 'wide' },
   { icon: <ShieldCheck size={24} />, title: 'Role & Permission Management', description: 'Auto-defined roles (owner, admin, multisig, DAO) with DevSecOps and Solidity vulnerability detection.', color: '#00ff87', accent: 'rgba(0, 255, 135, 0.1)', span: 'normal' },
@@ -403,11 +403,13 @@ export default function Home() {
               >
                 <TrendingUp size={16} /> Trading Bot
               </motion.div>
-              <motion.div className={styles.solutionBadge} style={{ bottom: '5%', left: '10px' }}
-                animate={{ y: [0, 8, 0] }} transition={{ duration: 3.2, repeat: Infinity, delay: 1.5 }}
-              >
-                <Palette size={16} /> NFT Generator
-              </motion.div>
+              <Link href="/nft-generator">
+                <motion.div className={styles.solutionBadge} style={{ bottom: '5%', left: '10px' }}
+                  animate={{ y: [0, 8, 0] }} transition={{ duration: 3.2, repeat: Infinity, delay: 1.5 }}
+                >
+                  <Palette size={16} /> NFT Generator
+                </motion.div>
+              </Link>
             </motion.div>
           </div>
 
@@ -461,7 +463,7 @@ export default function Home() {
                     {cat.items.map((item) => (
                       <motion.a
                         key={item.label}
-                        href="#"
+                        href={item.href || "#"}
                         className={styles.solItem}
                         whileHover={{ x: 6, transition: { duration: 0.2 } }}
                       >

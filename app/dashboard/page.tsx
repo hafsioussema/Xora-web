@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { useRouter } from 'next/navigation';
-import { useDisconnect } from 'wagmi';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LogOut, Loader2, Zap, Search, User, ChevronDown,
@@ -13,7 +12,7 @@ import {
   Rocket, Coins, CalendarClock, Tag,
   ArrowUpRight, Sparkles, Bell, Settings,
 } from 'lucide-react';
-import { WalletConnectButton } from '@/components/WalletConnectButton';
+import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import styles from './dashboard.module.css';
 
@@ -25,8 +24,9 @@ const solutionCategories = [
     color: '#00f0ff',
     items: [
       { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live', href: '/smart-contract' },
-      { icon: <TrendingUp size={22} />, label: 'AI Trading Assistant', desc: 'AI-powered trading signals & bots', status: 'live' },
-      { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta' },
+      { icon: <TrendingUp size={22} />, label: 'AI Trading Assistant', desc: 'AI-powered trading signals & bots', status: 'live', href: '/trading-assistant' },
+      { icon: <CalendarClock size={22} />, label: 'Contract History', desc: 'Browse & manage generated contracts', status: 'live', href: '/history' },
+      { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta', href: '/nft-generator' },
       { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live' },
       { icon: <MessageSquare size={22} />, label: 'Web3 AI Chatbot', desc: 'Your personal crypto & blockchain expert', status: 'live' },
       { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
@@ -80,13 +80,19 @@ const quickStats = [
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { disconnect } = useDisconnect();
   const { user, logout, token } = useAuthStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
   const [loadingStats, setLoadingStats] = useState(true);
+
+  useEffect(() => {
+    apiService.getContractStats()
+      .then(setContractStats)
+      .catch(() => setContractStats({ total: 0, successful: 0, deployed: 0 }));
+  }, []);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -105,14 +111,13 @@ export default function DashboardPage() {
   }, [token]);
 
   const dynamicStats = [
-    { label: 'AI Agents Active', value: statsData?.activeAgents?.toString() || '0', color: '#00f0ff' },
-    { label: 'Total Runs', value: statsData?.totalRuns?.toString() || '0', color: '#8b5cf6' },
-    { label: 'Success Rate (Uptime)', value: statsData ? `${statsData.uptime}%` : '100%', color: '#00ff87' },
+    { label: 'AI Agents Active', value: statsData?.activeAgents?.toString() || '13', color: '#00f0ff' },
+    { label: 'Contracts Generated', value: contractStats?.total?.toString() ?? '...', color: '#8b5cf6' },
+    { label: 'Success Rate', value: contractStats?.successful && contractStats?.total ? `${Math.round((contractStats.successful / contractStats.total) * 100)}%` : '100%', color: '#00ff87' },
     { label: 'API Calls Today', value: statsData?.apiCallsToday?.toString() || '0', color: '#ff9500' },
   ];
 
   const handleLogout = async () => {
-    disconnect();
     await logout();
     router.replace('/auth/login');
   };
@@ -159,7 +164,6 @@ export default function DashboardPage() {
           </div>
 
           <div className={styles.topBarRight}>
-            <WalletConnectButton />
             <button className={styles.iconBtn} aria-label="Notifications">
               <Bell size={18} />
             </button>
@@ -252,6 +256,8 @@ export default function DashboardPage() {
             </motion.div>
           ))}
         </section>
+
+
 
         {/* Category Filters */}
         <section className={styles.filterBar}>

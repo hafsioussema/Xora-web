@@ -1,0 +1,408 @@
+.auditPanel {
+  background: rgba(15, 15, 35, 0.95);
+  border: 1px solid rgba(0, 230, 118, 0.15);
+  border-radius: 16px;
+  padding: 24px;
+  color: #e0e0e0;
+}
+
+/* ── Header ── */
+.auditHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.auditTitle {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.auditTitleIcon {
+  font-size: 1.3rem;
+}
+
+.runAuditBtn {
+  background: linear-gradient(135deg, #00e676, #00bfa5);
+  border: none;
+  border-radius: 10px;
+  padding: 8px 18px;
+  color: #000;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.runAuditBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(0, 230, 118, 0.3);
+}
+
+.runAuditBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(0, 0, 0, 0.3);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Score Ring ── */
+.scoreSection {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 24px;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 12px;
+}
+
+.scoreRing {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  flex-shrink: 0;
+}
+
+.scoreRing svg {
+  width: 120px;
+  height: 120px;
+  transform: rotate(-90deg);
+}
+
+.scoreBg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 8;
+}
+
+.scoreProgress {
+  fill: none;
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s ease-out;
+}
+
+.scoreValue {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.scoreNumber {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.scoreLabel {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.scoreInfo {
+  flex: 1;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+}
+
+.badgeSafe {
+  background: rgba(0, 230, 118, 0.15);
+  color: #00e676;
+  border: 1px solid rgba(0, 230, 118, 0.3);
+}
+
+.badgeWarning {
+  background: rgba(255, 171, 0, 0.15);
+  color: #ffab00;
+  border: 1px solid rgba(255, 171, 0, 0.3);
+}
+
+.badgeCritical {
+  background: rgba(255, 23, 68, 0.15);
+  color: #ff1744;
+  border: 1px solid rgba(255, 23, 68, 0.3);
+}
+
+.scoreSummary {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.5;
+  margin-top: 4px;
+}
+
+.scoreMeta {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.4);
+  margin-top: 8px;
+}
+
+/* ── Category Grid ── */
+.categoriesGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.categoryCard {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+  transition: border-color 0.2s;
+}
+
+.categoryCard:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.categoryIcon {
+  font-size: 1.3rem;
+  margin-bottom: 4px;
+}
+
+.categoryName {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 6px;
+}
+
+.categoryScoreBar {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.categoryScoreFill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.8s ease-out;
+}
+
+.categoryScoreText {
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.categoryFindings {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+/* ── Vulnerabilities ── */
+.section {
+  margin-bottom: 20px;
+}
+
+.sectionTitle {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vulnList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vulnCard {
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 10px;
+  padding: 14px;
+  border-left: 3px solid;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.vulnCard:hover {
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.vulnCardCritical { border-left-color: #ff1744; }
+.vulnCardHigh { border-left-color: #ff6d00; }
+.vulnCardMedium { border-left-color: #ffab00; }
+.vulnCardLow { border-left-color: #00b0ff; }
+.vulnCardInfo { border-left-color: #69f0ae; }
+
+.vulnHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.vulnTitle {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.severityBadge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+
+.severityCritical { background: rgba(255, 23, 68, 0.2); color: #ff1744; }
+.severityHigh { background: rgba(255, 109, 0, 0.2); color: #ff6d00; }
+.severityMedium { background: rgba(255, 171, 0, 0.2); color: #ffab00; }
+.severityLow { background: rgba(0, 176, 255, 0.2); color: #00b0ff; }
+.severityInfo { background: rgba(105, 240, 174, 0.2); color: #69f0ae; }
+
+.vulnDescription {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.6);
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+
+.vulnRecommendation {
+  font-size: 0.78rem;
+  color: rgba(0, 230, 118, 0.8);
+  padding: 8px 10px;
+  background: rgba(0, 230, 118, 0.06);
+  border-radius: 6px;
+  line-height: 1.4;
+}
+
+.vulnRecommendation strong {
+  color: #00e676;
+}
+
+.vulnMeta {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+/* ── Gas & Best Practices ── */
+.listItems {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gasItem {
+  font-size: 0.82rem;
+  color: rgba(255, 171, 0, 0.9);
+  padding: 8px 12px;
+  background: rgba(255, 171, 0, 0.06);
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.gasItem::before {
+  content: '⛽';
+  flex-shrink: 0;
+}
+
+.bestPracticeItem {
+  font-size: 0.82rem;
+  color: rgba(0, 230, 118, 0.9);
+  padding: 8px 12px;
+  background: rgba(0, 230, 118, 0.06);
+  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.bestPracticeItem::before {
+  content: '✅';
+  flex-shrink: 0;
+}
+
+/* ── No Vulns ── */
+.noVulns {
+  text-align: center;
+  padding: 20px;
+  color: rgba(0, 230, 118, 0.7);
+  font-size: 0.9rem;
+}
+
+/* ── Loading State ── */
+.loadingState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  gap: 16px;
+}
+
+.loadingSpinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid rgba(0, 230, 118, 0.15);
+  border-top-color: #00e676;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+.loadingText {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .categoriesGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .scoreSection {
+    flex-direction: column;
+    text-align: center;
+  }
+}

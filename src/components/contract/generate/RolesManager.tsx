@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Users, Shield, UserPlus, Info } from 'lucide-react';
 import styles from './RolesManager.module.css';
+import { CodeGenerationResponse } from '@/lib/api/integration';
 
 interface Role {
     id: string;
@@ -14,17 +15,46 @@ interface Role {
     isCustom?: boolean;
 }
 
-export default function RolesManager() {
-    const [roles, setRoles] = useState<Role[]>([
-        { id: 'owner', name: 'Owner', description: 'Full administrative access', enabled: true, address: '0x123...abc' },
-        { id: 'pauser', name: 'Pauser', description: 'Can pause token transfers', enabled: false },
-        { id: 'minter', name: 'Minter', description: 'Can mint new tokens', enabled: true },
-        { id: 'upgrader', name: 'Upgrader', description: 'Can upgrade contract logic', enabled: false },
-    ]);
+interface Props {
+    codeGeneration?: CodeGenerationResponse | null;
+}
+
+export default function RolesManager({ codeGeneration }: Props) {
+    const [roles, setRoles] = useState<Role[]>([]);
+
+    useEffect(() => {
+        if (!codeGeneration?.codeGeneration?.blueprint) return;
+
+        const { inheritance, functions } = codeGeneration.codeGeneration.blueprint;
+        const newRoles: Role[] = [];
+
+        // Detect Owner
+        if (inheritance.includes('Ownable')) {
+            newRoles.push({ id: 'owner', name: 'Owner', description: 'Full administrative access', enabled: true, address: '0x(You)' });
+        }
+
+        // Detect specific roles
+        // We can check if typical role constants exist in state variables or valid functions
+        // For simplicity, let's assume we parse simple roles if inheritance includes AccessControl
+        if (inheritance.includes('AccessControl')) {
+            // Check for Minter
+            if (JSON.stringify(functions).toLowerCase().includes('mint')) {
+                newRoles.push({ id: 'minter', name: 'Minter_Role', description: 'Can mint new tokens', enabled: true });
+            }
+            if (JSON.stringify(functions).toLowerCase().includes('pause')) {
+                newRoles.push({ id: 'pauser', name: 'Pauser_Role', description: 'Can pause transfers', enabled: false });
+            }
+        }
+
+        setRoles(newRoles);
+
+    }, [codeGeneration]);
 
     const toggleRole = (id: string) => {
         setRoles(roles.map(r => r.id === id ? { ...r, enabled: !r.enabled } : r));
     };
+
+    if (roles.length === 0) return null;
 
     return (
         <div className={styles.container}>
@@ -80,7 +110,7 @@ export default function RolesManager() {
 
             <div className={styles.infoBox}>
                 <Info size={12} />
-                <span>Roles are secured by OpenZeppelin AccessControl</span>
+                <span>Roles detected from contract standards</span>
             </div>
         </div>
     );

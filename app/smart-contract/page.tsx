@@ -1,54 +1,699 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useAuthStore } from '@/context/auth';
-import { useRouter } from 'next/navigation';
-import { Loader2 } from 'lucide-react';
-import styles from '@/app/dashboard/dashboard.module.css';
+import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
+import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code, Globe } from 'lucide-react';
+import { toast } from 'sonner';
+import PipelineStepper from '@/components/contract/generate/PipelineStepper';
+import PromptInput from '@/components/contract/generate/PromptInput';
+import AgentOrchestrator from '@/components/contract/generate/AgentOrchestrator';
+import VisualEditor from '@/components/contract/generate/VisualEditor';
+import SecurityGates from '@/components/contract/generate/SecurityGates';
+import ReliabilityScore from '@/components/contract/generate/ReliabilityScore';
+import EventTimeline from '@/components/contract/generate/EventTimeline';
+import TemplateSelector from '@/components/contract/generate/TemplateSelector';
+import AIModelConfig from '@/components/contract/generate/AIModelConfig';
+import GenerationModeSelector from '@/components/contract/generate/GenerationModeSelector';
+import ContractExplainer from '@/components/contract/generate/ContractExplainer';
+import RolesManager from '@/components/contract/generate/RolesManager';
+import SimulationPanel from '@/components/contract/generate/SimulationPanel';
+import OptimizerPanel from '@/components/contract/generate/OptimizerPanel';
+import SecurityAuditPanel from '@/components/contract/generate/SecurityAuditPanel';
+import TemplatePreview from '@/components/contract/template/TemplatePreview';
+import DynamicForm from '@/components/contract/template/DynamicForm';
+import AdvancedCustomizer from '@/components/contract/template/AdvancedCustomizer';
+import AnalysisResult from './components/AnalysisResult';
+import { generateSmartContract } from '@/lib/api/integration';
+import { SecurityAuditResult } from '@/lib/api/integration';
+import { analyzeIntent } from '@/lib/api/analysis';
+import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, getTemplates } from '@/lib/api/templates';
+import { AnalysisResponse } from '@/types/analysis';
+import { SmartContractTemplate, TemplateSelectionResult, AdvancedFillOptions } from '@/lib/api/templates';
+import { CodeGenerationResponse } from '@/lib/api/integration';
+import styles from './smart-contract.module.css';
 
-import ParticleNetwork from '@/components/contract/ParticleNetwork';
-import NavBar from '@/components/contract/NavBar';
-import HeroSection from '@/components/contract/HeroSection';
-import FeaturesGrid from '@/components/contract/FeaturesGrid';
-import PipelineSection from '@/components/contract/PipelineSection';
-import HowItWorks from '@/components/contract/HowItWorks';
-import SecuritySection from '@/components/contract/SecuritySection';
-import CTASection from '@/components/contract/CTASection';
-import Footer from '@/components/contract/Footer';
-import ScrollProgress from '@/components/contract/ScrollProgress';
+export default function SmartContractPage() {
+  const [currentStep, setCurrentStep] = useState(0);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [selectedModel, setSelectedModel] = useState('gpt-4o');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [analysisData, setAnalysisData] = useState<AnalysisResponse | null>(null);
+  const [originalPrompt, setOriginalPrompt] = useState('');
+  const [useAIGeneration, setUseAIGeneration] = useState(true);
+  const [securityAudit, setSecurityAudit] = useState<SecurityAuditResult | null>(null); // Phase 3: AI-based
 
-export default function Home() {
+  // Dual Mode State
+  const [isExpertMode, setIsExpertMode] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('isExpertMode') === 'true';
+    }
+    return false; // Default to simple for better UX
+  });
+
+  const toggleMode = (expert: boolean) => {
+    setIsExpertMode(expert);
+    localStorage.setItem('isExpertMode', String(expert));
+    if (!expert) {
+      // Reset steps when switching to simple
+      setCurrentStep(0);
+    }
+  };
+
+  // Phase 2: Template Selection (alternative approach)
+  const [selectedTemplateData, setSelectedTemplateData] = useState<SmartContractTemplate | null>(null);
+  const [templateSelectionResult, setTemplateSelectionResult] = useState<TemplateSelectionResult | null>(null);
+  const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+
+  const [templates, setTemplates] = useState<SmartContractTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [templatesError, setTemplatesError] = useState<string | null>(null);
+
+  // Advanced customization
+  const [enabledFeatures, setEnabledFeatures] = useState<string[]>([]);
+  const [advancedOptions, setAdvancedOptions] = useState<AdvancedFillOptions>({
+    license: 'MIT',
+    solcVersion: '^0.8.20',
+    optimizerRuns: 200,
+    natspec: true,
+  });
+
+  // Phase 3: AI Generation
+  const [codeGeneration, setCodeGeneration] = useState<CodeGenerationResponse | null>(null);
+
+  const generationMode = useAIGeneration ? 'ai' : 'template';
+
+  // Processing stages for AI progress overlay
+  const processingStages = [
+    '🧠 Analyzing your requirements...',
+    '🔍 AI is thinking...',
+    '⚡ Generating Solidity code...',
+    '🔄 Compiling & validating...',
+    '✨ Almost there...'
+  ];
+  const [processingStage, setProcessingStage] = useState(0);
+
+  useEffect(() => {
+    if (!isProcessing) {
+      setProcessingStage(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setProcessingStage(prev => (prev + 1) % processingStages.length);
+    }, 2500);
+    return () => clearInterval(interval);
+  }, [isProcessing, processingStages.length]);
+
+  const handleGenerationModeChange = (mode: 'ai' | 'template') => {
+    setUseAIGeneration(mode === 'ai');
+    setCurrentStep(0);
+    setAnalysisData(null);
+    setGeneratedCode(null);
+    setCodeGeneration(null);
+    setSelectedTemplateData(null);
+    setTemplateSelectionResult(null);
+    setTemplatesError(null);
+    setEnabledFeatures([]);
+    setSecurityAudit(null);
+  };
+
+  useEffect(() => {
+    if (useAIGeneration) {
+      return;
+    }
+
+    let cancelled = false;
+    setTemplatesLoading(true);
+    setTemplatesError(null);
+
+    getTemplates()
+      .then((data) => {
+        if (cancelled) {
+          return;
+        }
+        setTemplates(data);
+        if (!selectedTemplate && data.length > 0) {
+          setSelectedTemplate(data[0].id);
+        }
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+        setTemplatesError(error instanceof Error ? error.message : 'Failed to load templates');
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setTemplatesLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [useAIGeneration, selectedTemplate]);
+
+  const handleAnalyze = async (prompt: string) => {
+    setIsProcessing(true);
+    setCurrentStep(1); // Analysis Step
+    setAnalysisData(null);
+    setOriginalPrompt(prompt);
+
+    try {
+      if (useAIGeneration) {
+        setSelectedTemplateData(null);
+        setTemplateSelectionResult(null);
+        setGeneratedCode(null);
+        setCodeGeneration(null);
+
+        // Phase 3: AI mode — analysis only (code generation happens on "Confirm & Generate")
+        toast.info('🔍 Analyzing your intent...');
+        const result = await analyzeIntent(prompt);
+        setAnalysisData(result);
+        setCurrentStep(1); // Stay on analysis step — wait for user confirmation
+      } else {
+        setCodeGeneration(null);
+        // Phase 2: Template-based (fallback)
+        const result = await analyzeIntent(prompt);
+        setAnalysisData(result);
+
+        try {
+          const templateSelection = await selectTemplate(result);
+          setTemplateSelectionResult(templateSelection);
+
+          const template = await getTemplateById(templateSelection.templateId);
+          setSelectedTemplateData(template);
+          setSelectedTemplate(template.id);
+
+          toast.success('Analysis complete! Template selected automatically.');
+        } catch (templateError) {
+          console.warn('Template selection failed', templateError);
+          toast.info('Analysis complete! Please select a template.');
+        }
+
+        setCurrentStep(2); // Phase 2 - Template Selection
+      }
+    } catch (error) {
+      console.error('Analysis failed:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      toast.error(`Failed: ${errorMessage}`);
+      setCurrentStep(0);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleReanalyze = async (prompt: string, modifiedSummary: string) => {
+    setIsProcessing(true);
+
+    try {
+      // Preserve structure consistency by passing previous analysis
+      const previousStructure = analysisData ? `
+PREVIOUS ANALYSIS STRUCTURE TO MAINTAIN:
+- Detected Type: ${analysisData.detectedType}
+- Features: ${JSON.stringify(analysisData.features)}
+- Parameters Keys: ${Object.keys(analysisData.parameters).join(', ')}
+- Risks: ${JSON.stringify(analysisData.risks)}
+
+IMPORTANT: Keep the EXACT same structure, only update values based on the new description.
+Use the SAME parameter key names: ${Object.keys(analysisData.parameters).map(k => `"${k}"`).join(', ')}` : '';
+
+      const reanalysisPrompt = `You are refining a smart contract analysis based on user modifications.
+
+USER'S REFINED DESCRIPTION: "${modifiedSummary}"
+
+${previousStructure}
+
+INSTRUCTIONS:
+1. Parse the refined description for updated values
+2. Maintain EXACT same parameter key names from previous analysis
+3. Keep features and risks in the same format
+4. Only update VALUES that changed, preserve structure
+5. Return valid JSON with the same structure
+
+Output ONLY valid JSON, NO additional text.`;
+
+      const result = await analyzeIntent(reanalysisPrompt);
+      setAnalysisData(result);
+      toast.success('Analysis updated with your changes!');
+    } catch (error) {
+      console.error('Reanalysis failed:', error);
+      toast.error('Failed to reanalyze with your changes.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handlePromptSubmit = async (prompt: string, modifiedSummary?: string) => {
+    if (!prompt.trim()) {
+      toast.error('Please provide a valid prompt');
+      return;
+    }
+
+    if (useAIGeneration) {
+      // "Confirm & Generate" in AI mode — use the AI summary (edited or not) as the prompt
+      // This ensures the user's edits to the summary are reflected in code generation
+      const generationPrompt = modifiedSummary && modifiedSummary !== prompt
+        ? `${modifiedSummary}\n\nOriginal request: ${prompt}`
+        : prompt;
+
+      setIsProcessing(true);
+      toast.info('🤖 Generating smart contract with AI...');
+
+      try {
+        const result = await generateSmartContract(generationPrompt, 3);
+        setCodeGeneration(result);
+        setAnalysisData(result.analysis);
+        setGeneratedCode(result.codeGeneration.code);
+
+        // Extract security audit from integrated pipeline
+        if (result.securityAudit) {
+          setSecurityAudit(result.securityAudit);
+        }
+
+        if (result.success) {
+          const blueprint = result.codeGeneration.blueprint;
+          const analysis = result.analysis;
+          const syntheticTemplate: SmartContractTemplate = {
+            id: `ai-generated-${Date.now()}`,
+            name: blueprint?.contractName || analysis.detectedType || 'AI Generated Contract',
+            category: (analysis.detectedType?.toLowerCase().includes('nft') ? 'nft' :
+              analysis.detectedType?.toLowerCase().includes('dao') ? 'dao' :
+                analysis.detectedType?.toLowerCase().includes('defi') ? 'defi' : 'token') as SmartContractTemplate['category'],
+            version: blueprint?.solidityVersion || '^0.8.20',
+            description: analysis.summary || `AI-generated ${analysis.detectedType} contract`,
+            tags: analysis.features || [],
+            baseCode: result.codeGeneration.code,
+            imports: blueprint?.imports || [],
+            parameters: Object.entries(analysis.parameters || {}).map(([key, value]) => ({
+              key,
+              label: key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1'),
+              description: `${key}: ${value}`,
+              type: typeof value === 'number' ? 'number' as const : 'string' as const,
+              required: true,
+              defaultValue: String(value),
+            })),
+            complexity: (analysis.confidenceScore >= 80 ? 'beginner' : analysis.confidenceScore >= 50 ? 'intermediate' : 'advanced') as SmartContractTemplate['complexity'],
+            estimatedGasUsage: `~${Math.round(result.codeGeneration.code.length * 0.8)}`,
+            auditStatus: 'none',
+            lastUpdated: new Date().toISOString(),
+            matchKeywords: analysis.features || [],
+            relatedFeatures: analysis.features || [],
+          };
+          setSelectedTemplateData(syntheticTemplate);
+
+          toast.success(
+            `✅ Contract generated successfully in ${result.codeGeneration.totalIterations} iteration(s)!`,
+          );
+          setCurrentStep(3);
+        } else {
+          toast.error('❌ Generation failed after multiple attempts');
+          setCurrentStep(2);
+        }
+      } catch (error) {
+        console.error('Generation failed:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        toast.error(`Failed: ${errorMessage}`);
+      } finally {
+        setIsProcessing(false);
+      }
+    } else {
+      // Template mode — same as before
+      toast.info('Generating contract...');
+      handleAnalyze(prompt);
+    }
+  };
+
+  const handleDynamicFormSubmit = async (parameters: Record<string, any>) => {
+    if (!selectedTemplateData) {
+      toast.error('No template selected');
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      // Use advanced fill when features are enabled or options changed
+      if (enabledFeatures.length > 0 || advancedOptions.license !== 'MIT' || advancedOptions.natspec) {
+        const result = await fillTemplateAdvanced(
+          selectedTemplateData.id,
+          parameters,
+          enabledFeatures,
+          [],
+          advancedOptions,
+        );
+        setGeneratedCode(result.code);
+
+        if (result.warnings.length > 0) {
+          result.warnings.forEach((w) => toast.warning(w));
+        }
+
+        toast.success(
+          `Contract generated with ${enabledFeatures.length} feature(s)!`,
+        );
+      } else {
+        const result = await fillTemplate(selectedTemplateData.id, parameters);
+        setGeneratedCode(result.filledCode);
+        toast.success('Contract generated successfully!');
+      }
+
+      setCurrentStep(2);
+    } catch (error) {
+      console.error('Contract generation failed:', error);
+      toast.error('Failed to generate contract');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleTemplateChange = async (templateId: string) => {
+    try {
+      const template = await getTemplateById(templateId);
+      setSelectedTemplateData(template);
+      setSelectedTemplate(template.id);
+      setEnabledFeatures([]);
+      toast.success(`Template switched to ${template.name}`);
+    } catch (error) {
+      console.error('Failed to load template:', error);
+      toast.error('Failed to load template');
+    }
+  };
+
   return (
-    <>
-      <ScrollProgress />
-      <ParticleNetwork />
-      <NavBar />
+    <div className={styles.dashboard}>
+      {/* Top Bar - Home & Pipeline Stepper */}
+      <div className={styles.topBar}>
+        <Link href="/dashboard" className={styles.homeBtn}>
+          <Home size={20} />
+          <span className={styles.homeText}>Dashboard</span>
+        </Link>
 
-      <main style={{ position: 'relative', zIndex: 1 }}>
-        <HeroSection />
+        {(isExpertMode || currentStep > 0) ? (
+          <div className={styles.stepperWrapper}>
+            <PipelineStepper currentStep={currentStep} onStepClick={setCurrentStep} />
+          </div>
+        ) : (
+          <div className={styles.stepperWrapper} />
+        )}
 
-        <div className="section-divider" />
+        {/* Mode Toggle */}
+        <div className={styles.modeToggle}>
+          <button
+            className={`${styles.modeBtn} ${!isExpertMode ? styles.modeBtnActive : ''}`}
+            onClick={() => toggleMode(false)}
+          >
+            <Sparkles size={14} />
+            Simple
+          </button>
+          <button
+            className={`${styles.modeBtn} ${isExpertMode ? styles.modeBtnActive : ''}`}
+            onClick={() => toggleMode(true)}
+          >
+            <Zap size={14} />
+            Expert
+          </button>
+        </div>
+      </div>
 
-        <FeaturesGrid />
+      <div className={`${styles.layout} ${!isExpertMode ? styles.layoutSimple : ''}`}>
+        {/* Left Panel - Configuration & Context */}
+        <div className={styles.leftPanel}>
+          <div className={styles.panelSection}>
+            <div className={styles.panelTitle}>AI Configuration</div>
+            <GenerationModeSelector mode={generationMode} onChange={handleGenerationModeChange} />
+            {useAIGeneration && (
+              <AIModelConfig selectedModel={selectedModel} onSelect={setSelectedModel} />
+            )}
+          </div>
+          <div className={styles.panelSection}>
+            <div className={styles.panelTitle}>AI Configuration</div>
+            <GenerationModeSelector mode={generationMode} onChange={handleGenerationModeChange} />
+            {useAIGeneration && (
+              <AIModelConfig selectedModel={selectedModel} onSelect={setSelectedModel} />
+            )}
+          </div>
+          {!useAIGeneration && (
+            <div className={styles.panelSection}>
+              <TemplateSelector
+                templates={templates}
+                selectedId={selectedTemplateData?.id || selectedTemplate || null}
+                onSelect={handleTemplateChange}
+                isLoading={templatesLoading}
+                matchScores={templateSelectionResult
+                  ? { [templateSelectionResult.templateId]: templateSelectionResult.matchScore }
+                  : undefined}
+              />
+              {templatesError && (
+                <p className={styles.templateError}>Templates unavailable: {templatesError}</p>
+              )}
+            </div>
+          )}
+          <div className={styles.panelSection}>
+            {/* Show Orchestrator when processing or when data exists - Expert Only */}
+            {isExpertMode && (
+              <AgentOrchestrator
+                currentStep={currentStep}
+                analysisData={analysisData}
+                codeGeneration={codeGeneration}
+                securityAudit={securityAudit}
+              />
+            )}
+          </div>
+        </div>
 
-        <div className="section-divider" />
+        {/* Main Panel - Interaction & Code */}
+        <div className={styles.mainPanel}>
+          <div className={styles.panelSection}>
+            <PromptInput
+              onAnalyze={handleAnalyze}
+              onReanalyze={handleReanalyze}
+              onSubmit={handlePromptSubmit}
+              isAnalyzing={isProcessing}
+              analysisResult={analysisData}
+              isExpertMode={isExpertMode}
+            />
+          </div>
 
-        <PipelineSection />
+          {/* Phase 2: Template Selection & Dynamic Form */}
+          {currentStep >= 2 && selectedTemplateData && !generatedCode && (
+            <>
+              <div className={styles.panelSection}>
+                <TemplatePreview
+                  template={selectedTemplateData}
+                />
+              </div>
 
-        <div className="section-divider" />
+              {/* Advanced Customization — Expert Only */}
+              {isExpertMode && selectedTemplateData.features && selectedTemplateData.features.length > 0 && (
+                <div className={styles.panelSection}>
+                  <div className={styles.panelTitle}>
+                    <span className={styles.panelTitleIcon}>⚙️</span>
+                    Advanced Customization
+                  </div>
+                  <AdvancedCustomizer
+                    features={selectedTemplateData.features}
+                    enabledFeatures={enabledFeatures}
+                    onFeaturesChange={setEnabledFeatures}
+                    options={advancedOptions}
+                    onOptionsChange={setAdvancedOptions}
+                  />
+                </div>
+              )}
 
-        <HowItWorks />
+              {isExpertMode && (
+                <div className={styles.panelSection}>
+                  <DynamicForm
+                    parameters={selectedTemplateData.parameters}
+                    onSubmit={handleDynamicFormSubmit}
+                    isLoading={isProcessing}
+                    foundParameters={templateSelectionResult?.foundParameters}
+                  />
+                </div>
+              )}
+            </>
+          )}
 
-        <div className="section-divider" />
+          {/* Phase 3+: Code Display */}
+          {currentStep >= 2 && generatedCode && (
+            <>
+              <div className={styles.panelSection}>
+                <TemplatePreview
+                  template={selectedTemplateData!}
+                  code={generatedCode}
+                />
+              </div>
+              <div className={styles.panelSection}>
+                <VisualEditor
+                  code={generatedCode}
+                  onCodeChange={(c: string) => setGeneratedCode(c)}
+                  contractName={selectedTemplateData?.name}
+                />
+              </div>
+              <div className={styles.panelSection}>
+                <SecurityAuditPanel
+                  code={generatedCode}
+                  contractName={selectedTemplateData?.name}
+                  auditResult={securityAudit}
+                  onAuditComplete={(result) => setSecurityAudit(result)}
+                  isExpertMode={isExpertMode}
+                />
+              </div>
+            </>
+          )}
 
-        <SecuritySection />
+          {/* AI Progress Overlay — Simple Mode */}
+          {isProcessing && !isExpertMode && currentStep > 0 && (
+            <div className={styles.panelSection}>
+              <div className={styles.aiProgressOverlay}>
+                <div className={styles.aiRingContainer}>
+                  <div className={styles.aiRingOuter} />
+                  <div className={styles.aiSpinner} />
+                  <Sparkles size={24} className={styles.aiIcon} />
+                </div>
+                <span className={styles.aiStatusText} key={processingStage}>
+                  {processingStages[processingStage]}
+                </span>
+                <span className={styles.aiSubText}>This usually takes 15-30 seconds</span>
+              </div>
+            </div>
+          )}
 
-        <div className="section-divider" />
+          {/* Success Celebration Card */}
+          {!isProcessing && generatedCode && codeGeneration?.success && (
+            <div className={styles.panelSection}>
+              <div className={styles.successCard}>
+                <div className={styles.successHeader}>
+                  <div className={styles.successIcon}>
+                    <Check size={20} />
+                  </div>
+                  <div>
+                    <div className={styles.successTitle}>Contract Ready! 🎉</div>
+                    <div className={styles.successSubtitle}>Your smart contract has been generated and compiled</div>
+                  </div>
+                </div>
+                <div className={styles.statsRow}>
+                  <div className={`${styles.statChip} ${styles.cyan}`}>
+                    <RefreshCw size={16} />
+                    <span className={styles.statValue}>{codeGeneration.codeGeneration?.totalIterations ?? '-'}</span>
+                    <span className={styles.statLabel}>Iterations</span>
+                  </div>
+                  <div className={`${styles.statChip} ${styles.purple}`}>
+                    <Timer size={16} />
+                    <span className={styles.statValue}>{codeGeneration.totalTime ? `${(codeGeneration.totalTime / 1000).toFixed(1)}s` : '-'}</span>
+                    <span className={styles.statLabel}>Time</span>
+                  </div>
+                  <div className={`${styles.statChip} ${styles.green}`}>
+                    <Code size={16} />
+                    <span className={styles.statValue}>{generatedCode.split('\n').length}</span>
+                    <span className={styles.statLabel}>Lines</span>
+                  </div>
+                </div>
+                <div className={styles.quickActions}>
+                  <button
+                    className={styles.quickActionBtn}
+                    onClick={() => { navigator.clipboard.writeText(generatedCode); toast.success('Code copied!'); }}
+                  >
+                    <Copy size={16} />
+                    <span className={styles.quickActionLabel}>Copy Code</span>
+                  </button>
+                  <button
+                    className={styles.quickActionBtn}
+                    onClick={() => setCurrentStep(4)}
+                  >
+                    <ShieldCheck size={16} />
+                    <span className={styles.quickActionLabel}>Audit</span>
+                  </button>
+                  <button
+                    className={styles.quickActionBtn}
+                    onClick={() => setCurrentStep(5)}
+                  >
+                    <Globe size={16} />
+                    <span className={styles.quickActionLabel}>Testnet</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
-        <CTASection />
-      </main>
+          {/* Premium Deploy Button - Mainnet */}
+          {currentStep >= 8 && generatedCode && (
+            <div className={styles.panelSection}>
+              <button className={styles.premiumDeployBtn}>
+                <Rocket size={20} />
+                Deploy to Mainnet
+              </button>
+            </div>
+          )}
 
-      <Footer />
-    </>
+          {/* Phase 4: Testnet Deployment */}
+          {currentStep === 5 && generatedCode && (
+            <div className={styles.panelSection}>
+              <div className={styles.deployPlaceholder}>
+                <p>Testnet deployment requires wallet connection (currently disabled).</p>
+                <p>Copy your contract code and deploy manually.</p>
+              </div>
+            </div>
+          )}
+
+          <div className={styles.panelSection}>
+            {/* Show Orchestrator when processing or when data exists - Expert Only */}
+            {isExpertMode && (
+              <AgentOrchestrator
+                currentStep={currentStep}
+                analysisData={analysisData}
+                codeGeneration={codeGeneration}
+                securityAudit={securityAudit}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Right Panel - Validation & Metrics */}
+        <div className={styles.rightPanel}>
+          <div className={styles.panelSection}>
+            <ReliabilityScore
+              currentStep={currentStep}
+              analysisData={analysisData}
+              codeGeneration={codeGeneration}
+              securityAudit={securityAudit}
+            />
+          </div>
+          <div className={styles.panelSection}>
+            <SimulationPanel
+              code={generatedCode}
+              contractName={selectedTemplateData?.name}
+            />
+          </div>
+          <div className={styles.panelSection}>
+            <SecurityGates
+              currentStep={currentStep}
+              analysisData={analysisData}
+              codeGeneration={codeGeneration}
+              securityAudit={securityAudit}
+            />
+          </div>
+          <div className={styles.panelSection}>
+            <ContractExplainer
+              currentStep={currentStep}
+              analysisData={analysisData}
+              codeGeneration={codeGeneration}
+            />
+          </div>
+          <div className={styles.panelSection}>
+            <OptimizerPanel securityAudit={securityAudit} />
+          </div>
+          <div className={styles.panelSection}>
+            <RolesManager codeGeneration={codeGeneration} />
+          </div>
+          <div className={styles.panelSection}>
+            <EventTimeline
+              currentStep={currentStep}
+              analysisData={analysisData}
+              codeGeneration={codeGeneration}
+              securityAudit={securityAudit}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

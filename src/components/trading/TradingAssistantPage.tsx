@@ -1,0 +1,185 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot } from 'lucide-react';
+import { useTradingData } from '@/hooks/trading/useTradingData';
+import { useCCXTData } from '@/hooks/trading/useCCXTData';
+import TradingHeader from './TradingHeader';
+import PriceChartImproved from './PriceChartImproved';
+import PredictionCard from './PredictionCard';
+import RiskPanel from './RiskPanel';
+import FeatureImportance from './FeatureImportance';
+import AlertsPanel from './AlertsPanel';
+import BacktestView from './BacktestView';
+import ChatInterface from '../chat/ChatInterface';
+import HealthMonitor from './HealthMonitor';
+import styles from './trading.module.css';
+
+type Tab = 'chat' | 'overview' | 'backtest';
+
+export default function TradingAssistantPage() {
+    const [symbol, setSymbol] = useState('HBAR/USDT');
+    const [timeframe, setTimeframe] = useState('1h');
+    const [activeTab, setActiveTab] = useState<Tab>('overview');
+
+    // Real-time market data from Binance via CCXT
+    const { candles, currentPrice, loading: chartLoading, wsConnected } = useCCXTData({
+        symbol,
+        timeframe,
+        limit: 100,
+        exchange: 'binance',
+    });
+
+    // Traditional API data (predictions, risk, etc)
+    const tradingData = useTradingData(symbol, timeframe);
+
+    // Log real-time status
+    useEffect(() => {
+        console.log(`[TradingAssistantPage] ${symbol} ${timeframe}: Candles=${candles.length}, Price=${currentPrice.toFixed(8)}, WS=${wsConnected}, Chart=${chartLoading ? 'Loading' : 'Ready'}`);
+    }, [candles, currentPrice, wsConnected, chartLoading, symbol, timeframe]);
+
+    const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+        { id: 'chat', label: 'AI Assistant', icon: <Bot size={14} /> },
+        { id: 'overview', label: 'Market Overview', icon: <BarChart3 size={14} /> },
+        { id: 'backtest', label: 'Backtest', icon: <FlaskConical size={14} /> },
+    ];
+
+    return (
+        <div className={styles.tradingPage}>
+            {/* Ambient background */}
+            <div className={styles.bgOrb1} />
+            <div className={styles.bgOrb2} />
+
+            {/* Top Bar */}
+            <header className={styles.topBar}>
+                <div className={styles.topBarInner}>
+                    <a href="/dashboard" className={styles.backLink}>
+                        <ArrowLeft size={16} />
+                        Dashboard
+                    </a>
+                    <div className={styles.pageTitle}>
+                        <TrendingUp size={18} className={styles.pageTitleIcon} />
+                        AI Trading Assistant
+                    </div>
+                </div>
+            </header>
+
+            <main className={styles.main}>
+                {/* Header: Symbol selector + status */}
+                <TradingHeader
+                    symbol={symbol}
+                    timeframe={timeframe}
+                    onSymbolChange={setSymbol}
+                    onTimeframeChange={setTimeframe}
+                    onRefresh={tradingData.refresh}
+                    backendOnline={tradingData.backendOnline}
+                    lastUpdated={tradingData.lastUpdated}
+                    loading={tradingData.loading}
+                />
+
+                {/* System Health Status */}
+                <HealthMonitor
+                    backendOnline={tradingData.backendOnline}
+                    wsConnected={wsConnected}
+                    chartLoading={chartLoading}
+                    prediction={tradingData.prediction}
+                    riskLevel={tradingData.riskLevel}
+                    lastUpdated={tradingData.lastUpdated}
+                />
+
+                {/* Tab Bar */}
+                <div className={styles.tabBar}>
+                    {tabs.map(tab => (
+                        <button
+                            key={tab.id}
+                            className={`${styles.tabBtn} ${activeTab === tab.id ? styles.tabBtnActive : ''}`}
+                            onClick={() => setActiveTab(tab.id)}
+                        >
+                            <span style={{ marginRight: 6, verticalAlign: 'middle', display: 'inline-flex' }}>
+                                {tab.icon}
+                            </span>
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                {/* Chat Tab */}
+                {activeTab === 'chat' && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.3 }}
+                        className="h-full"
+                    >
+                        <ChatInterface />
+                    </motion.div>
+                )}
+
+                {/* Overview Tab */}
+                {activeTab === 'overview' && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.3 }}
+                    >
+                        <div className={styles.gridMain}>
+                            {/* Left column: Chart + Feature Importance */}
+                            <div className={styles.gridLeft}>
+                                <PriceChartImproved
+                                    candles={candles as any}
+                                    loading={chartLoading}
+                                    symbol={symbol}
+                                    showVolume={true}
+                                    showMA={true}
+                                    showRSI={true}
+                                />
+                                <FeatureImportance
+                                    features={tradingData.featureImportances}
+                                    narrative={tradingData.narrative}
+                                    loading={tradingData.loading}
+                                />
+                            </div>
+
+                            {/* Right column: Prediction + Risk + Alerts */}
+                            <div className={styles.gridRight}>
+                                <PredictionCard
+                                    prediction={tradingData.prediction}
+                                    confidence={tradingData.confidence}
+                                    modelType={tradingData.modelType}
+                                    loading={tradingData.loading}
+                                    indicators={tradingData.indicators}
+                                    reasons={tradingData.reasons}
+                                />
+                                <RiskPanel
+                                    riskScore={tradingData.riskScore}
+                                    riskLevel={tradingData.riskLevel}
+                                    positionSizing={tradingData.positionSizing}
+                                    stopLoss={tradingData.stopLoss}
+                                    drawdown={tradingData.drawdown}
+                                    loading={tradingData.loading}
+                                />
+                                <AlertsPanel
+                                    alerts={tradingData.alerts}
+                                    onAcknowledge={tradingData.acknowledgeAlert}
+                                    loading={tradingData.loading}
+                                />
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+
+                {/* Backtest Tab */}
+                {activeTab === 'backtest' && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.3 }}
+                    >
+                        <BacktestView />
+                    </motion.div>
+                )}
+            </main>
+        </div>
+    );
+}

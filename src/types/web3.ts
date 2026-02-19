@@ -10,6 +10,7 @@ export interface Web3NonceResponse {
 export interface Web3VerifyRequest {
   message: string;
   signature: string;
+  publicKey?: string; // Clé publique secp256k1 pour HashPack via WalletConnect (optionnelle)
 }
 
 export interface Web3LoginResponse {

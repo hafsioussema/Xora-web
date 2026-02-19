@@ -1,0 +1,45 @@
+/**
+ * Types pour la génération de NFT
+ */
+
+export interface NFTModel {
+    id: string;
+    name: string;
+    category: 'generation2' | 'third-party-model';
+    description: string;
+}
+
+export interface NFTStyle {
+    id: string;
+    name: string;
+    previewUrl?: string;
+}
+
+export interface NFTGenerationRequest {
+    prompt: string;
+    modelId: string;
+    supply: number;
+    styles: string[];
+    steps?: number; // 2 steps option from UI
+    singleImage?: boolean; // Single Image vs Multi-NFT Collection
+}
+
+export interface GeneratedNFT {
+    id: string;
+    imageUrl: string;
+    modelId: string;
+    prompt: string;
+    createdAt: string;
+    transactionHash?: string;
+    metadata?: {
+        supply: number;
+        styles: string[];
+    };
+}
+
+export interface NFTGenerationResponse {
+    success: boolean;
+    nfts: GeneratedNFT[];
+    creditsUsed: number;
+    remainingCredits: number;
+}

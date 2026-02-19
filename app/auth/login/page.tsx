@@ -3,26 +3,18 @@
 import { useState, FormEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useDisconnect } from 'wagmi';
 import { useAuthStore } from '@/context/auth';
-import { Mail, Lock, AlertCircle, Loader2, ArrowRight, Wallet, Zap } from 'lucide-react';
+import { Mail, Lock, AlertCircle, Loader2, ArrowRight, Zap } from 'lucide-react';
 import { toast } from 'sonner';
-import Web3LoginButton from '@/app/components/Web3LoginButton';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { disconnect } = useDisconnect();
   const { login, isLoading, isAuthenticated, _hasHydrated } = useAuthStore();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
   const [fieldError, setFieldError] = useState<string | null>(null);
-
-  // Disconnect wallet on page load
-  useEffect(() => {
-    disconnect();
-  }, [disconnect]);
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -67,7 +59,7 @@ export default function LoginPage() {
     return (
       <div style={{
         minHeight: '100vh',
-        background: 'var(--bg-primary)',
+        /* background: 'var(--bg-primary)', Removed for global animated background */
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -156,6 +148,7 @@ export default function LoginPage() {
                   id="email"
                   name="email"
                   type="email"
+                  autoComplete="username"
                   value={formData.email}
                   onChange={handleChange}
                   placeholder="user@promptchain.com"
@@ -182,6 +175,7 @@ export default function LoginPage() {
                   id="password"
                   name="password"
                   type="password"
+                  autoComplete="current-password"
                   value={formData.password}
                   onChange={handleChange}
                   placeholder="••••••••••••"
@@ -210,22 +204,6 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Divider */}
-          <div style={{ padding: '24px 0', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ flex: 1, height: 1, background: 'rgba(255, 255, 255, 0.06)' }} />
-            <span style={{
-              fontSize: '0.7rem',
-              fontWeight: 700,
-              color: 'var(--text-tertiary)',
-              fontFamily: "'JetBrains Mono', monospace",
-              letterSpacing: '0.1em',
-            }}>OR</span>
-            <div style={{ flex: 1, height: 1, background: 'rgba(255, 255, 255, 0.06)' }} />
-          </div>
-
-          {/* Connect Wallet */}
-          <Web3LoginButton />
-
           {/* Footer Links */}
           <div style={{ marginTop: '32px', textAlign: 'center' }}>
             <button style={{
@@ -239,7 +217,7 @@ export default function LoginPage() {
             }}>
               Forgot Password?
             </button>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '8px' }}>
               Don&apos;t have an account?{' '}
               <Link href="/auth/register" style={{
                 color: 'var(--neon-cyan)',

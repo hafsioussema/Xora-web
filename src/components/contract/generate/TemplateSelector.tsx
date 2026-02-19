@@ -3,28 +3,47 @@
 import { motion } from 'framer-motion';
 import { Database, Check, Star } from 'lucide-react';
 import styles from './TemplateSelector.module.css';
-
-interface Template {
-    name: string;
-    type: string;
-    match: number;
-    tags: string[];
-    audited: boolean;
-}
-
-const templates: Template[] = [
-    { name: 'ERC20 + Burnable + Ownable', type: 'Token', match: 97, tags: ['Mint', 'Burn', 'Access'], audited: true },
-    { name: 'ERC20 Standard', type: 'Token', match: 82, tags: ['Basic', 'Transfer'], audited: true },
-    { name: 'ERC721 NFT Collection', type: 'NFT', match: 35, tags: ['Mint', 'Metadata'], audited: true },
-    { name: 'DAO Governance', type: 'DAO', match: 18, tags: ['Vote', 'Proposal'], audited: true },
-];
+import { SmartContractTemplate } from '@/lib/api/templates';
 
 interface Props {
-    selected: string;
-    onSelect: (name: string) => void;
+    templates: SmartContractTemplate[];
+    selectedId: string | null;
+    onSelect: (id: string) => void;
+    isLoading?: boolean;
+    matchScores?: Record<string, number>;
 }
 
-export default function TemplateSelector({ selected, onSelect }: Props) {
+export default function TemplateSelector({ templates, selectedId, onSelect, isLoading, matchScores }: Props) {
+    if (isLoading) {
+        return (
+            <div className={styles.container}>
+                <div className={styles.header}>
+                    <Database size={14} className={styles.headerIcon} />
+                    <span>RAG Template Selection</span>
+                </div>
+                <div className={styles.emptyState}>Loading templates...</div>
+            </div>
+        );
+    }
+
+    if (!templates.length) {
+        return (
+            <div className={styles.container}>
+                <div className={styles.header}>
+                    <Database size={14} className={styles.headerIcon} />
+                    <span>RAG Template Selection</span>
+                </div>
+                <div className={styles.emptyState}>No templates available.</div>
+            </div>
+        );
+    }
+
+    const bestMatchId = matchScores
+        ? Object.keys(matchScores).reduce((best, id) =>
+            matchScores[id] > (matchScores[best] || 0) ? id : best,
+          Object.keys(matchScores)[0] || '')
+        : '';
+
     return (
         <div className={styles.container}>
             <div className={styles.header}>
@@ -35,17 +54,19 @@ export default function TemplateSelector({ selected, onSelect }: Props) {
             <div className={styles.templates}>
                 {templates.map((tpl, i) => (
                     <motion.button
-                        key={tpl.name}
-                        className={`${styles.template} ${selected === tpl.name ? styles.selected : ''}`}
-                        onClick={() => onSelect(tpl.name)}
+                        key={tpl.id}
+                        className={`${styles.template} ${selectedId === tpl.id ? styles.selected : ''}`}
+                        onClick={() => onSelect(tpl.id)}
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.05 }}
                         whileHover={{ y: -2 }}
                     >
                         <div className={styles.tplHeader}>
-                            <span className={styles.tplType}>{tpl.type}</span>
-                            <span className={styles.tplMatch}>{tpl.match}% match</span>
+                            <span className={styles.tplType}>{tpl.category}</span>
+                            {typeof matchScores?.[tpl.id] === 'number' && (
+                                <span className={styles.tplMatch}>{matchScores[tpl.id]}% match</span>
+                            )}
                         </div>
                         <span className={styles.tplName}>{tpl.name}</span>
                         <div className={styles.tplTags}>
@@ -54,13 +75,13 @@ export default function TemplateSelector({ selected, onSelect }: Props) {
                             ))}
                         </div>
                         <div className={styles.tplFooter}>
-                            {tpl.audited && (
+                            {tpl.auditStatus === 'reviewed' && (
                                 <span className={styles.tplAudited}>
                                     <Star size={10} />
                                     Audited
                                 </span>
                             )}
-                            {selected === tpl.name && (
+                            {selectedId === tpl.id && (
                                 <motion.span
                                     className={styles.tplCheck}
                                     initial={{ scale: 0 }}
@@ -70,7 +91,9 @@ export default function TemplateSelector({ selected, onSelect }: Props) {
                                 </motion.span>
                             )}
                         </div>
-                        {i === 0 && <div className={styles.bestMatch}>Best Match</div>}
+                        {bestMatchId && bestMatchId === tpl.id && (
+                            <div className={styles.bestMatch}>Best Match</div>
+                        )}
                     </motion.button>
                 ))}
             </div>
