@@ -23,6 +23,7 @@ import TemplatePreview from '@/components/contract/template/TemplatePreview';
 import DynamicForm from '@/components/contract/template/DynamicForm';
 import AdvancedCustomizer from '@/components/contract/template/AdvancedCustomizer';
 import AnalysisResult from './components/AnalysisResult';
+import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import { generateSmartContract } from '@/lib/api/integration';
 import { SecurityAuditResult } from '@/lib/api/integration';
 import { analyzeIntent } from '@/lib/api/analysis';
@@ -625,12 +626,14 @@ Output ONLY valid JSON, NO additional text.`;
           )}
 
           {/* Phase 4: Testnet Deployment */}
-          {currentStep === 5 && generatedCode && (
+          {currentStep === 5 && generatedCode && codeGeneration && (
             <div className={styles.panelSection}>
-              <div className={styles.deployPlaceholder}>
-                <p>Testnet deployment requires wallet connection (currently disabled).</p>
-                <p>Copy your contract code and deploy manually.</p>
-              </div>
+              <DeploymentPanel
+                code={generatedCode}
+                abi={codeGeneration.codeGeneration?.compilation?.abi || '[]'}
+                bytecode={codeGeneration.codeGeneration?.compilation?.bytecode || '0x'}
+                contractName={codeGeneration.codeGeneration?.blueprint?.contractName || 'GeneratedContract'}
+              />
             </div>
           )}
 
