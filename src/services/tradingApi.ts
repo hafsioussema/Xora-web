@@ -6,8 +6,13 @@
 
 import axios, { AxiosInstance } from 'axios';
 
+const runtimeHost =
+    typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : '127.0.0.1';
+
 const TRADING_API_BASE =
-    process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8001';
+    process.env.NEXT_PUBLIC_TRADING_API_URL || `http://${runtimeHost}:8001`;
 
 class TradingApiService {
     private api: AxiosInstance;
@@ -315,13 +320,99 @@ class TradingApiService {
     // ── Chat & Sandbox ────────────────────────────────────────
 
     /** POST /api/v1/chat/message */
-    async sendMessage(message: string, history: Array<{ role: string; content: string }> = [], userId: string = 'default') {
-        const { data } = await this.api.post('/api/v1/chat/message', {
+    async sendMessage(
+        message: string,
+        history: Array<{ role: string; content: string }> | null = [],
+        userId: string = 'default',
+        sessionId?: string
+    ) {
+        const payload: any = {
             message,
-            history,
             user_id: userId,
-        });
+        };
+        if (history !== null) {
+            payload.history = history;
+        }
+        if (sessionId) {
+            payload.session_id = sessionId;
+        }
+        const { data } = await this.api.post(
+            '/api/v1/chat/message',
+            payload,
+            {
+                // Chat can take longer (LLM/tool calls). Avoid false "network error" on 30s timeout.
+                timeout: 120000,
+            }
+        );
         return data; // { response, tool, tool_output, thought }
+    }
+
+    /** GET /api/v1/chat/history */
+    async getChatHistory(userId: string = 'default', limit: number = 50) {
+        const { data } = await this.api.get('/api/v1/chat/history', {
+            params: { user_id: userId, limit },
+        });
+        return data; // { user_id, count, items }
+    }
+
+    async listChatSessions(userId: string = 'default') {
+        const { data } = await this.api.get('/api/v1/chat/sessions', {
+            params: { user_id: userId },
+        });
+        return data;
+    }
+
+    async createChatSession(userId: string = 'default', title?: string) {
+        const { data } = await this.api.post('/api/v1/chat/sessions', {
+            user_id: userId,
+            title,
+        });
+        return data;
+    }
+
+    async getChatSession(sessionId: string, userId: string = 'default') {
+        const { data } = await this.api.get(`/api/v1/chat/sessions/${sessionId}`, {
+            params: { user_id: userId },
+        });
+        return data;
+    }
+
+    async renameChatSession(sessionId: string, title: string, userId: string = 'default') {
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}`, {
+            user_id: userId,
+            title,
+        });
+        return data;
+    }
+
+    async setChatSessionPinned(sessionId: string, pinned: boolean, userId: string = 'default') {
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}/pin`, {
+            user_id: userId,
+            pinned,
+        });
+        return data;
+    }
+
+    async deleteChatSession(sessionId: string, userId: string = 'default') {
+        const { data } = await this.api.delete(`/api/v1/chat/sessions/${sessionId}`, {
+            params: { user_id: userId },
+        });
+        return data;
+    }
+
+    async deleteChatMessage(sessionId: string, messageId: string, userId: string = 'default') {
+        const { data } = await this.api.delete(`/api/v1/chat/sessions/${sessionId}/messages/${messageId}`, {
+            params: { user_id: userId },
+        });
+        return data;
+    }
+
+    async updateChatMessage(sessionId: string, messageId: string, content: string, userId: string = 'default') {
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}/messages/${messageId}`, {
+            user_id: userId,
+            content,
+        });
+        return data;
     }
 
     /** POST /api/v1/sandbox/reset */
