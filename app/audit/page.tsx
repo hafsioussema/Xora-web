@@ -400,7 +400,7 @@ export default function AuditPage() {
           Dashboard
         </Link>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <ShieldAlert size={20} style={{ color: '#ef4444' }} />
+          <ShieldAlert size={20} style={{ color: '#00f0ff' }} />
           <span className={styles.title}>Smart Contract Audit Hub</span>
         </div>
         <span className={styles.badge}>AUDITOR</span>
