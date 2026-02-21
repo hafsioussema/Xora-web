@@ -87,7 +87,7 @@ export default function TopBar() {
                                     <Link href="#" className={styles.dropdownItem}>
                                         <Trophy size={15} className={styles.dropdownIcon} /> Leaderboard
                                     </Link>
-                                    <Link href="#" className={styles.dropdownItem}>
+                                    <Link href="/marketplace" className={`${styles.dropdownItem} ${pathname === '/marketplace' || pathname.startsWith('/marketplace/') ? styles.dropdownItemActive : ''}`}>
                                         <ShoppingCart size={15} className={styles.dropdownIcon} /> Marketplace
                                     </Link>
                                 </div>

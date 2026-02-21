@@ -6,7 +6,7 @@ import { useAuthStore } from '@/context/auth';
 import { useAccount } from 'wagmi';
 import {
     ChevronDown, ChevronUp, Type, Wand2, Plus,
-    Loader2, Download, ExternalLink, Settings
+    Loader2, Download, ExternalLink, Settings, Hexagon, CheckCircle2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiService } from '@/services/api';
@@ -22,9 +22,10 @@ export default function NftGenerator() {
     const [supply, setSupply] = useState(8);
     const [prompt, setPrompt] = useState('');
     const [isGenerating, setIsGenerating] = useState(false);
-    const [selectedModel, setSelectedModel] = useState({ name: 'VeloGen', category: 'generation2' });
+    const [selectedModel, setSelectedModel] = useState({ name: 'FLUX', category: 'fast', modelId: 'flux' });
     const [generatedNFTs, setGeneratedNFTs] = useState<GeneratedNFT[]>([]);
     const [userCredits, setUserCredits] = useState(0);
+    const [mintingId, setMintingId] = useState<string | null>(null);
 
     // Load user NFTs and credits on mount
     React.useEffect(() => {
@@ -33,7 +34,6 @@ export default function NftGenerator() {
 
     const loadUserData = async () => {
         try {
-            // Load data for both authenticated and unauthenticated users
             const [nfts, user] = await Promise.all([
                 apiService.getUserNFTs(),
                 apiService.getCurrentUser()
@@ -71,6 +71,55 @@ export default function NftGenerator() {
         }
     };
 
+    const handleMint = async (nft: GeneratedNFT) => {
+        if (nft.isDeployed) {
+            toast.info('This NFT is already minted on Hedera');
+            return;
+        }
+        setMintingId(nft.id);
+        try {
+            const result = await apiService.mintNFT(nft.id);
+            if (result.success) {
+                toast.success(
+                    <div>
+                        <p className="font-semibold">NFT Minted on Hedera! 🎉</p>
+                        <p className="text-xs mt-1 opacity-80">Serial #{result.serialNumber}</p>
+                        <a
+                            href={result.hashscanUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-cyan-400 underline mt-1 block"
+                        >
+                            View on HashScan →
+                        </a>
+                    </div>,
+                    { duration: 8000 }
+                );
+                // Update the NFT in local state
+                setGeneratedNFTs(prev =>
+                    prev.map(n =>
+                        n.id === nft.id
+                            ? {
+                                ...n,
+                                isDeployed: true,
+                                transactionHash: result.transactionHash,
+                                hederaTokenId: result.hederaTokenId,
+                                hederaSerialNumber: result.serialNumber,
+                                hashscanUrl: result.hashscanUrl,
+                            }
+                            : n
+                    )
+                );
+            }
+        } catch (error: any) {
+            console.error('Mint error:', error);
+            const msg = error.response?.data?.message || 'Failed to mint NFT';
+            toast.error(msg);
+        } finally {
+            setMintingId(null);
+        }
+    };
+
     const handleGenerate = async () => {
         if (!prompt.trim()) {
             toast.error('Please enter a prompt');
@@ -79,10 +128,9 @@ export default function NftGenerator() {
 
         setIsGenerating(true);
         try {
-            // Call API
             const response = await apiService.generateNFT({
                 prompt,
-                modelId: selectedModel.name,
+                modelId: selectedModel.modelId,
                 supply,
                 styles: [],
                 steps: 2,
@@ -100,7 +148,6 @@ export default function NftGenerator() {
         } catch (error: any) {
             console.error('Generation error:', error);
 
-            // Handle different error types
             if (error.response?.status === 400) {
                 if (error.response.data.message.includes('credits')) {
                     toast.error('Insufficient credits. Please upgrade your plan.');
@@ -175,7 +222,7 @@ export default function NftGenerator() {
                         with AI.
                     </h1>
                     <p className={styles.subtitle}>
-                        Create and deploy NFT artwork in seconds
+                        Create and mint NFT artwork on Hedera in seconds
                     </p>
 
                     <div className={styles.controlsContainer}>
@@ -271,22 +318,22 @@ export default function NftGenerator() {
                                     <div className="absolute bottom-full left-0 mb-1 w-64 bg-[#1a1a2e]/90 backdrop-blur-xl border border-white/[0.08] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 origin-bottom scale-95 group-hover:scale-100">
                                         <div className="py-1.5 flex flex-col">
                                             {[
-                                                { name: 'VeloGen', category: 'generation2' },
-                                                { name: 'NebulaForge XL', category: 'generation2' },
-                                                { name: 'Visionary Forge', category: 'third-party-model' },
-                                                { name: 'Dall-E', category: 'third-party-model' },
-                                                { name: 'GPT-4o', category: 'third-party-model', hasHelp: true }
+                                                { name: 'FLUX', category: 'fast', modelId: 'flux' },
+                                                { name: 'FLUX Realism', category: 'realistic', modelId: 'flux-realism' },
+                                                { name: 'FLUX Anime', category: 'stylized', modelId: 'flux-anime' },
+                                                { name: 'FLUX 3D', category: 'stylized', modelId: 'flux-3d' },
+                                                { name: 'Turbo', category: 'fast', modelId: 'turbo' },
                                             ].map((model) => (
                                                 <div
                                                     key={model.name}
                                                     className="cursor-pointer flex items-center justify-between px-4 py-2.5 hover:bg-white/[0.06] transition-colors text-left rounded-lg mx-1.5"
-                                                    onClick={() => setSelectedModel({ name: model.name, category: model.category })}
+                                                    onClick={() => setSelectedModel({ name: model.name, category: model.category, modelId: model.modelId })}
                                                 >
                                                     <div className="flex flex-col">
                                                         <span className={`text-[13px] font-semibold ${selectedModel.name === model.name ? 'text-[#00f2ff]' : 'text-white'}`}>{model.name}</span>
                                                         <span className="text-[11px] text-slate-500 mt-0.5">{model.category}</span>
                                                     </div>
-                                                    {model.hasHelp && (
+                                                    {model.category === 'stylized' && (
                                                         <div className="w-5 h-5 rounded-full border border-slate-600 flex items-center justify-center">
                                                             <span className="text-slate-500 text-[10px]">?</span>
                                                         </div>
@@ -332,6 +379,13 @@ export default function NftGenerator() {
                                             alt={nft.prompt}
                                             className="w-full h-full object-cover"
                                         />
+                                        {/* Minted badge */}
+                                        {nft.isDeployed && (
+                                            <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/20 border border-emerald-500/40 rounded-full backdrop-blur-md">
+                                                <CheckCircle2 size={12} className="text-emerald-400" />
+                                                <span className="text-[10px] font-bold text-emerald-400 tracking-wider">MINTED</span>
+                                            </div>
+                                        )}
                                         <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                                             <button
                                                 className="p-2 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"
@@ -340,17 +394,57 @@ export default function NftGenerator() {
                                             >
                                                 <Download size={18} />
                                             </button>
-                                            <button className="p-2 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors" title="View Details">
-                                                <ExternalLink size={18} />
-                                            </button>
+                                            {nft.hashscanUrl && (
+                                                <a
+                                                    href={nft.hashscanUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="p-2 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"
+                                                    title="View on HashScan"
+                                                >
+                                                    <ExternalLink size={18} />
+                                                </a>
+                                            )}
                                         </div>
                                     </div>
                                     <div className="p-4">
                                         <p className="text-sm text-slate-300 line-clamp-2 mb-2" title={nft.prompt}>{nft.prompt}</p>
-                                        <div className="flex items-center justify-between text-xs">
+                                        <div className="flex items-center justify-between text-xs mb-3">
                                             <span className="text-slate-500">{new Date(nft.createdAt).toLocaleDateString()}</span>
                                             <span className="text-[#00f2ff]">{nft.modelId}</span>
                                         </div>
+
+                                        {/* Mint Button or Minted Status */}
+                                        {nft.isDeployed ? (
+                                            <a
+                                                href={nft.hashscanUrl || '#'}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="flex items-center justify-center gap-2 w-full py-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-400 text-xs font-semibold transition-all hover:bg-emerald-500/20"
+                                            >
+                                                <CheckCircle2 size={14} />
+                                                <span>MINTED #{nft.hederaSerialNumber}</span>
+                                                <ExternalLink size={12} />
+                                            </a>
+                                        ) : (
+                                            <button
+                                                onClick={() => handleMint(nft)}
+                                                disabled={mintingId === nft.id}
+                                                className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#00f2ff]/10 border border-[#00f2ff]/30 rounded-lg text-[#00f2ff] text-xs font-semibold transition-all hover:bg-[#00f2ff]/20 hover:border-[#00f2ff]/50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                {mintingId === nft.id ? (
+                                                    <>
+                                                        <Loader2 size={14} className="animate-spin" />
+                                                        <span>Minting on Hedera...</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Hexagon size={14} />
+                                                        <span>MINT ON HEDERA</span>
+                                                    </>
+                                                )}
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             ))}

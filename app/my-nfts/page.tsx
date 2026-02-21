@@ -7,8 +7,9 @@ import { useAuthStore } from '@/context/auth';
 import { useAccount } from 'wagmi';
 import { motion } from 'framer-motion';
 import {
-    Search, Loader2, Download, Plus, Box, Calendar
+    Search, Loader2, Download, Plus, Box, Calendar, Tag
 } from 'lucide-react';
+import ListModal from './ListModal';
 import { toast } from 'sonner';
 import { apiService } from '@/services/api';
 import { GeneratedNFT } from '@/types/nft';
@@ -24,6 +25,7 @@ export default function MyNFTsPage() {
     const [userCredits, setUserCredits] = useState(0);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
+    const [listingNft, setListingNft] = useState<GeneratedNFT | null>(null);
 
     useEffect(() => {
         loadData();
@@ -196,9 +198,18 @@ export default function MyNFTsPage() {
                                                     MINT NOW
                                                 </Link>
                                             ) : (
-                                                <button className={styles.viewChainBtn}>
-                                                    VIEW ON CHAIN
-                                                </button>
+                                                <>
+                                                    <button className={styles.viewChainBtn}>
+                                                        VIEW ON CHAIN
+                                                    </button>
+                                                    <button
+                                                        className={styles.mintBtn}
+                                                        style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'linear-gradient(135deg,#8b5cf6,#00f0ff)', border: 'none', cursor: 'pointer' }}
+                                                        onClick={() => setListingNft(nft)}
+                                                    >
+                                                        <Tag size={14} /> LIST
+                                                    </button>
+                                                </>
                                             )}
                                         </div>
                                     </div>
@@ -265,6 +276,15 @@ export default function MyNFTsPage() {
                     </div>
                 </aside>
             </div>
+
+            {/* List for Sale Modal */}
+            {listingNft && (
+                <ListModal
+                    nft={listingNft}
+                    onClose={() => setListingNft(null)}
+                    onSuccess={() => setListingNft(null)}
+                />
+            )}
         </div>
     );
 }

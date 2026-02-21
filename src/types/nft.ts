@@ -31,6 +31,12 @@ export interface GeneratedNFT {
     prompt: string;
     createdAt: string;
     transactionHash?: string;
+    ipfsImageUrl?: string;
+    tokenURI?: string;
+    hederaTokenId?: string;
+    hederaSerialNumber?: number;
+    isDeployed?: boolean;
+    hashscanUrl?: string;
     metadata?: {
         supply: number;
         styles: string[];

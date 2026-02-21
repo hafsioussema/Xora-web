@@ -158,6 +158,16 @@
     color: white;
 }
 
+.dropdownItemActive {
+    background: rgba(0, 240, 255, 0.08);
+    color: #00f0ff;
+    font-weight: 600;
+}
+
+.dropdownItemActive:hover {
+    background: rgba(0, 240, 255, 0.12);
+}
+
 .dropdownIcon {
     color: #00f0ff;
     flex-shrink: 0;
