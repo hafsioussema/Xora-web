@@ -22,6 +22,7 @@ export interface Workflow {
     n8nWorkflowJson?: any;
     createdAt: string;
     metadata?: Record<string, any>;
+    webhookConfigStatus?: string;
 }
 
 export interface TemplateVariable {
