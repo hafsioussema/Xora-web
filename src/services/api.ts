@@ -343,6 +343,21 @@ class ApiService {
     return response.data;
   }
 
+  // --- Real OpenSea Offers ---
+  async buildOpenSeaOffer(contractAddress: string, tokenId: string, offerer: string, priceEth: number): Promise<any> {
+    const response = await this.api.post('/marketplace/opensea/build-offer', {
+      contractAddress, tokenId, offerer, priceEth
+    });
+    return response.data;
+  }
+
+  async postOpenSeaOffer(parameters: any, signature: string): Promise<any> {
+    const response = await this.api.post('/marketplace/opensea/post-offer', {
+      parameters, signature
+    });
+    return response.data;
+  }
+
   async getLiveDetail(source: string, contract?: string, tokenId?: string, chain?: string): Promise<any> {
     const params: Record<string, string> = { source };
     if (contract) params.contract = contract;

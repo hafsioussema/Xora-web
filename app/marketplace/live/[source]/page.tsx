@@ -9,7 +9,7 @@ import {
     Check, Loader2, AlertCircle, Zap, Globe
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAccount, useEnsName } from 'wagmi';
+import { useAccount, useEnsName, useSignTypedData } from 'wagmi';
 import TopBar from '@/app/components/TopBar';
 import { apiService } from '@/services/api';
 import styles from './live-detail.module.css';
@@ -162,6 +162,8 @@ export default function LiveNFTDetailPage() {
         }
     };
 
+    const { signTypedDataAsync } = useSignTypedData();
+
     const handleOffer = async () => {
         const amount = parseFloat(offerAmount);
         if (!amount || amount <= 0) { toast.error('Enter a valid amount'); return; }
@@ -169,22 +171,61 @@ export default function LiveNFTDetailPage() {
 
         setBuying(true);
         try {
-            // Create a platform listing that represents this external NFT + your offer
-            await apiService.createListing({
-                imageUrl: nft.imageUrl || qImage,
-                name: `[Offer] ${nft.name}`,
-                description: `Offer of ${amount} ${nft.currency} from ${address.slice(0, 6)}... for ${nft.name} on ${source}.\nOriginal: ${nft.marketplaceUrl}`,
-                price: amount,
-                currency: nft.currency as any,
-                blockchain: (nft.blockchain || qChain) as any,
-                contractAddress: nft.contractAddress || qContract,
-                tokenId: nft.tokenId || qTokenId,
-            });
-            toast.success(`Offer of ${amount} ${nft.currency} recorded!`);
-            setShowOfferForm(false);
-            setOfferAmount('');
+            if (source === 'opensea') {
+                // --- REAL OPENSEA FLOW ---
+                toast.loading('Building OpenSea offer data...', { id: 'offer' });
+                const buildRes = await apiService.buildOpenSeaOffer(
+                    nft.contractAddress || qContract,
+                    nft.tokenId || qTokenId,
+                    address,
+                    amount
+                );
+
+                const { partialParameters, message } = buildRes;
+
+                toast.loading('Please sign the offer in your wallet...', { id: 'offer' });
+
+                // Construct the EIP-712 typing based on OpenSea's response
+                const signature = await signTypedDataAsync({
+                    domain: message.domain,
+                    types: message.types,
+                    primaryType: 'OrderComponents',
+                    message: message.value
+                });
+
+                toast.loading('Submitting offer to OpenSea...', { id: 'offer' });
+
+                // Note: The build endpoint normally sets the zone (protocol_address) in partialParameters, 
+                // but if not we should make sure we preserve it so the post endpoint has exactly what we signed
+                const postParams = {
+                    ...partialParameters,
+                    ...message.value, // merged in to maintain the active Seaport data exactly as signed
+                };
+
+                await apiService.postOpenSeaOffer(postParams, signature);
+
+                toast.success(`Active offer placed on OpenSea for ${amount} WETH!`, { id: 'offer' });
+                setShowOfferForm(false);
+                setOfferAmount('');
+            } else {
+                // --- SIMULATED PLATFORM FLOW (Magic Eden, etc) ---
+                await apiService.createListing({
+                    imageUrl: nft.imageUrl || qImage,
+                    name: `[Offer] ${nft.name}`,
+                    description: `Offer of ${amount} ${nft.currency} from ${address.slice(0, 6)}... for ${nft.name} on ${source}.\nOriginal: ${nft.marketplaceUrl}`,
+                    price: amount,
+                    currency: nft.currency as any,
+                    blockchain: (nft.blockchain || qChain) as any,
+                    contractAddress: nft.contractAddress || qContract,
+                    tokenId: nft.tokenId || qTokenId,
+                });
+                toast.success(`Offer of ${amount} ${nft.currency} recorded locally!`);
+                setShowOfferForm(false);
+                setOfferAmount('');
+            }
         } catch (e: any) {
-            toast.error(e?.response?.data?.message || 'Offer failed');
+            console.error('Offer flow error:', e);
+            toast.error(e?.response?.data?.message || e.message || 'Offer failed', { id: 'offer' });
         } finally {
             setBuying(false);
         }
