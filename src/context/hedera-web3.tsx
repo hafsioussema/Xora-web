@@ -286,7 +286,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             abi,
             bytecode,
             constructorArgs,
-            network: wallet.network === 'testnet' ? 'hedera-testnet' : 'hedera-mainnet',
+            network: wallet.network === 'mainnet' ? 'hedera' : `hedera-${wallet.network}`,
             accountId: wallet.accountId,
             // Service account deployment - no user private key needed
           }),
