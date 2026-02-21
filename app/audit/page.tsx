@@ -1,0 +1,914 @@
+'use client';
+
+import { useState, useRef, useCallback, useMemo } from 'react';
+import Link from 'next/link';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Home, ShieldAlert, FileCode2, Upload, ClipboardPaste, History,
+  Play, Loader2, AlertTriangle, CheckCircle2, XCircle, ChevronDown,
+  ChevronRight, Zap, Lock, Eye, Flame, Download, Copy, Check,
+  Search, Bug, Gauge, FileCheck, FileWarning, Sparkles, Wrench,
+  Shield, Info, Clock, Code2, Hash,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { auditContract, SecurityAuditResult, Vulnerability } from '@/lib/api/integration';
+import styles from './audit.module.css';
+
+/* ═══════════════════════════════════════════════════
+   Smart Contract Audit Hub — Main Page
+   ═══════════════════════════════════════════════════ */
+
+type ImportMode = 'paste' | 'history' | 'upload';
+
+interface PipelineStage {
+  key: string;
+  label: string;
+  icon: React.ReactNode;
+  status: 'waiting' | 'running' | 'done' | 'error';
+}
+
+interface HistoryContract {
+  _id: string;
+  contractName: string;
+  solidityCode: string;
+  createdAt: string;
+}
+
+/* ─── Helpers ─── */
+const getScoreColor = (score: number) => {
+  if (score >= 80) return '#22c55e';
+  if (score >= 50) return '#eab308';
+  return '#ef4444';
+};
+
+const sevClass = (sev: string) => {
+  switch (sev) {
+    case 'critical': return styles.tagCritical;
+    case 'high': return styles.tagHigh;
+    case 'medium': return styles.tagMedium;
+    case 'low': return styles.tagLow;
+    default: return styles.tagInfo;
+  }
+};
+const dotClass = (sev: string) => {
+  switch (sev) {
+    case 'critical': return styles.dotCritical;
+    case 'high': return styles.dotHigh;
+    case 'medium': return styles.dotMedium;
+    case 'low': return styles.dotLow;
+    default: return styles.dotInfo;
+  }
+};
+const gutterClass = (sev: string) => {
+  switch (sev) {
+    case 'critical': return styles.gutterCritical;
+    case 'high': return styles.gutterHigh;
+    case 'medium': return styles.gutterMedium;
+    case 'low': return styles.gutterLow;
+    default: return styles.gutterInfo;
+  }
+};
+const lineClass = (sev: string) => {
+  switch (sev) {
+    case 'critical': return styles.codeLineCritical;
+    case 'high': return styles.codeLineHigh;
+    case 'medium': return styles.codeLineMedium;
+    case 'low': return styles.codeLineLow;
+    default: return '';
+  }
+};
+
+const highlightLine = (line: string, s: typeof styles) => {
+  if (line.trim().startsWith('//') || line.trim().startsWith('*') || line.trim().startsWith('/**')) {
+    return <span className={s.comment}>{line}</span>;
+  }
+  let h = line;
+  h = h.replace(/("(?:[^"\\]|\\.)*")/g, '<str>$1</str>');
+  h = h.replace(/\b(\d+(?:_\d+)*)\b/g, '<num>$1</num>');
+  h = h.replace(
+    /\b(pragma|solidity|import|contract|is|function|external|public|internal|private|view|pure|payable|override|virtual|returns?|require|revert|assert|uint256|uint128|uint8|int256|address|bool|string|bytes|bytes32|mapping|event|emit|modifier|constructor|if|else|for|while|struct|enum|error|memory|storage|calldata|constant|immutable|indexed)\b/g,
+    '<kw>$1</kw>',
+  );
+  h = h.replace(/\b(msg\.sender|msg\.value|block\.timestamp|true|false|this|super)\b/g, '<tp>$1</tp>');
+  return (
+    <span dangerouslySetInnerHTML={{
+      __html: h
+        .replace(/<kw>/g, `<span class="${s.keyword}">`)
+        .replace(/<\/kw>/g, '</span>')
+        .replace(/<str>/g, `<span class="${s.string}">`)
+        .replace(/<\/str>/g, '</span>')
+        .replace(/<tp>/g, `<span class="${s.type}">`)
+        .replace(/<\/tp>/g, '</span>')
+        .replace(/<num>/g, `<span class="${s.number}">`)
+        .replace(/<\/num>/g, '</span>'),
+    }} />
+  );
+};
+
+/* ─── Estimated gas per function (heuristic from code) ─── */
+const estimateGas = (code: string) => {
+  const fns: { name: string; gas: number; complexity: string }[] = [];
+  const fnRegex = /function\s+(\w+)\s*\([^)]*\)[^{]*\{/g;
+  let match: RegExpExecArray | null;
+  const lines = code.split('\n');
+
+  while ((match = fnRegex.exec(code)) !== null) {
+    const name = match[1];
+    const startIdx = code.substring(0, match.index).split('\n').length;
+    let depth = 1;
+    let endIdx = startIdx;
+    for (let i = startIdx; i < lines.length && depth > 0; i++) {
+      depth += (lines[i].match(/{/g) || []).length;
+      depth -= (lines[i].match(/}/g) || []).length;
+      if (depth <= 0) { endIdx = i; break; }
+    }
+    const bodyLines = endIdx - startIdx;
+    const hasSSTORE = lines.slice(startIdx, endIdx + 1).some(l =>
+      /\b\w+\s*[\[.]\s*\w+\s*[=+\-]/.test(l) || /\w+\s*=\s*/.test(l),
+    );
+    const hasLoop = lines.slice(startIdx, endIdx + 1).some(l => /\b(for|while)\b/.test(l));
+    const hasExternalCall = lines.slice(startIdx, endIdx + 1).some(l => /\.call|\.transfer|\.send/.test(l));
+
+    let gas = 21000 + bodyLines * 200;
+    if (hasSSTORE) gas += 20000;
+    if (hasLoop) gas += 30000;
+    if (hasExternalCall) gas += 9000;
+    const complexity = hasLoop ? 'high' : hasSSTORE ? 'medium' : 'low';
+    fns.push({ name, gas, complexity });
+  }
+  return fns.sort((a, b) => b.gas - a.gas);
+};
+
+/* ─── Compliance checks ─── */
+const checkCompliance = (code: string) => {
+  const checks: { label: string; status: 'pass' | 'fail' | 'warn'; detail?: string }[] = [];
+
+  checks.push({
+    label: 'SPDX License Identifier',
+    status: code.includes('SPDX-License-Identifier') ? 'pass' : 'fail',
+  });
+  checks.push({
+    label: 'Pragma version specified',
+    status: /pragma solidity/.test(code) ? 'pass' : 'fail',
+  });
+  checks.push({
+    label: 'Solidity ^0.8.x (overflow protection)',
+    status: /pragma solidity \^?0\.8/.test(code) ? 'pass' : 'warn',
+    detail: 'Solidity 0.8+ has built-in overflow checks',
+  });
+  checks.push({
+    label: 'Access control pattern',
+    status: /onlyOwner|Ownable|AccessControl|hasRole/.test(code) ? 'pass' : 'warn',
+  });
+  checks.push({
+    label: 'Event emissions on state changes',
+    status: /emit\s+\w+/.test(code) ? 'pass' : 'fail',
+  });
+  checks.push({
+    label: 'Reentrancy guard pattern',
+    status: /ReentrancyGuard|nonReentrant|_lock|_status/.test(code) ? 'pass' : 'warn',
+    detail: 'Consider using OpenZeppelin ReentrancyGuard',
+  });
+  checks.push({
+    label: 'Input validation (require/revert)',
+    status: /require\(|revert\s/.test(code) ? 'pass' : 'fail',
+  });
+  checks.push({
+    label: 'NatSpec documentation',
+    status: /\/\/\/|@dev|@param|@return|@notice/.test(code) ? 'pass' : 'warn',
+    detail: 'Add /// NatSpec comments for better documentation',
+  });
+
+  return checks;
+};
+
+export default function AuditPage() {
+  // ── Import state ──
+  const [importMode, setImportMode] = useState<ImportMode>('paste');
+  const [pastedCode, setPastedCode] = useState('');
+  const [historyContracts, setHistoryContracts] = useState<HistoryContract[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // ── Audit state ──
+  const [codeToAudit, setCodeToAudit] = useState<string | null>(null);
+  const [contractName, setContractName] = useState<string | null>(null);
+  const [isAuditing, setIsAuditing] = useState(false);
+  const [auditResult, setAuditResult] = useState<SecurityAuditResult | null>(null);
+  const [auditError, setAuditError] = useState<string | null>(null);
+
+  // ── UI state ──
+  const [expandedVuln, setExpandedVuln] = useState<string | null>(null);
+  const [hoveredLine, setHoveredLine] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [auditStage, setAuditStage] = useState(0);
+
+  const stages: PipelineStage[] = [
+    { key: 'parse', label: 'Parsing', icon: <Code2 size={16} />, status: 'waiting' },
+    { key: 'static', label: 'Static Analysis', icon: <Search size={16} />, status: 'waiting' },
+    { key: 'ai', label: 'AI Deep Scan', icon: <Sparkles size={16} />, status: 'waiting' },
+    { key: 'gas', label: 'Gas Analysis', icon: <Flame size={16} />, status: 'waiting' },
+    { key: 'report', label: 'Report', icon: <FileCheck size={16} />, status: 'waiting' },
+  ];
+
+  // ── Computed ──
+  const gasEstimates = useMemo(() => codeToAudit ? estimateGas(codeToAudit) : [], [codeToAudit]);
+  const maxGas = useMemo(() => Math.max(...gasEstimates.map(g => g.gas), 1), [gasEstimates]);
+  const compliance = useMemo(() => codeToAudit ? checkCompliance(codeToAudit) : [], [codeToAudit]);
+
+  const lineVulnMap = useMemo(() => {
+    if (!auditResult) return new Map<number, Vulnerability>();
+    const map = new Map<number, Vulnerability>();
+    auditResult.vulnerabilities.forEach(v => {
+      (v.lineNumbers || []).forEach(ln => {
+        const existing = map.get(ln);
+        if (!existing || severityRank(v.severity) > severityRank(existing.severity)) {
+          map.set(ln, v);
+        }
+      });
+    });
+    return map;
+  }, [auditResult]);
+
+  function severityRank(sev: string): number {
+    switch (sev) {
+      case 'critical': return 5;
+      case 'high': return 4;
+      case 'medium': return 3;
+      case 'low': return 2;
+      default: return 1;
+    }
+  }
+
+  // ── Fetch history contracts ──
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const token = localStorage.getItem('access_token');
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/contracts?limit=20`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setHistoryContracts(data.contracts || []);
+      }
+    } catch { /* silent */ } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  const selectHistoryContract = (c: HistoryContract) => {
+    setPastedCode(c.solidityCode);
+    setImportMode('paste');
+    toast.success(`Loaded: ${c.contractName}`);
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.name.endsWith('.sol')) {
+      toast.error('Please upload a .sol file');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = reader.result as string;
+      setPastedCode(text);
+      setImportMode('paste');
+      toast.success(`Loaded: ${file.name}`);
+    };
+    reader.readAsText(file);
+  };
+
+  // ── Run audit ──
+  const startAudit = async () => {
+    const code = pastedCode.trim();
+    if (!code) {
+      toast.error('Please enter Solidity code');
+      return;
+    }
+    if (!code.includes('pragma') && !code.includes('contract')) {
+      toast.error('This doesn\'t look like Solidity code');
+      return;
+    }
+
+    // Extract name
+    const nameMatch = code.match(/(?:contract|interface|library)\s+(\w+)/);
+    const name = nameMatch?.[1] || 'Unknown';
+    setContractName(name);
+    setCodeToAudit(code);
+    setIsAuditing(true);
+    setAuditResult(null);
+    setAuditError(null);
+    setAuditStage(0);
+
+    // Simulate pipeline stages
+    const stageDelays = [600, 1200, 0, 800, 400]; // AI stage is the real API call
+    try {
+      // Stage 0: Parse
+      setAuditStage(0);
+      await new Promise(r => setTimeout(r, stageDelays[0]));
+
+      // Stage 1: Static
+      setAuditStage(1);
+      await new Promise(r => setTimeout(r, stageDelays[1]));
+
+      // Stage 2: AI — actual API call
+      setAuditStage(2);
+      const result = await auditContract(code, name);
+
+      // Stage 3: Gas
+      setAuditStage(3);
+      await new Promise(r => setTimeout(r, stageDelays[3]));
+
+      // Stage 4: Report
+      setAuditStage(4);
+      await new Promise(r => setTimeout(r, stageDelays[4]));
+
+      setAuditResult(result);
+      toast.success(`Audit terminé — Score: ${result.overallScore}/100`);
+    } catch (err: any) {
+      setAuditError(err.message || 'Audit failed');
+      toast.error('Audit failed');
+    } finally {
+      setIsAuditing(false);
+    }
+  };
+
+  const resetAudit = () => {
+    setAuditResult(null);
+    setCodeToAudit(null);
+    setContractName(null);
+    setAuditError(null);
+    setAuditStage(0);
+  };
+
+  const handleCopyReport = () => {
+    if (!auditResult || !contractName) return;
+    const text = [
+      `=== AUDIT REPORT: ${contractName} ===`,
+      `Score: ${auditResult.overallScore}/100 (${auditResult.badge})`,
+      `Lines: ${auditResult.linesOfCode}`,
+      `Date: ${auditResult.auditedAt}`,
+      '',
+      '--- VULNERABILITIES ---',
+      ...auditResult.vulnerabilities.map(v =>
+        `[${v.severity.toUpperCase()}] ${v.title}: ${v.description} → ${v.recommendation}`,
+      ),
+      '',
+      '--- GAS OPTIMIZATIONS ---',
+      ...auditResult.gasOptimizations,
+      '',
+      '--- BEST PRACTICES ---',
+      ...auditResult.bestPractices,
+      '',
+      `Summary: ${auditResult.summary}`,
+    ].join('\n');
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+    toast.success('Report copied to clipboard');
+  };
+
+  // ── Pipeline display ──
+  const getStageStatus = (idx: number): 'waiting' | 'running' | 'done' | 'error' => {
+    if (auditError && idx === auditStage) return 'error';
+    if (auditResult) return 'done';
+    if (idx < auditStage) return 'done';
+    if (idx === auditStage && isAuditing) return 'running';
+    return 'waiting';
+  };
+
+  const stageMessages = [
+    '🔍 Parsing contract structure...',
+    '⚡ Running static analysis patterns...',
+    '🤖 AI deep scanning for vulnerabilities...',
+    '⛽ Analyzing gas consumption per function...',
+    '📝 Generating audit report...',
+  ];
+
+  /* ═══════════════════════════════════════════════
+     RENDER
+     ═══════════════════════════════════════════════ */
+  return (
+    <div className={styles.auditPage}>
+      {/* ── Top Bar ── */}
+      <div className={styles.topBar}>
+        <Link href="/dashboard" className={styles.homeBtn}>
+          <Home size={18} />
+          Dashboard
+        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <ShieldAlert size={20} style={{ color: '#ef4444' }} />
+          <span className={styles.title}>Smart Contract Audit Hub</span>
+        </div>
+        <span className={styles.badge}>AUDITOR</span>
+      </div>
+
+      {/* ── Pipeline ── */}
+      {(isAuditing || auditResult) && (
+        <div className={styles.pipeline}>
+          {stages.map((stage, i) => {
+            const status = getStageStatus(i);
+            return (
+              <div key={stage.key} className={styles.pipelineStep}>
+                <div className={`${styles.pipelineIcon} ${
+                  status === 'running' ? styles.pipelineIconActive :
+                  status === 'done' ? styles.pipelineIconDone :
+                  status === 'error' ? styles.pipelineIconError : ''
+                }`}>
+                  {status === 'done' ? <CheckCircle2 size={18} /> :
+                   status === 'running' ? <Loader2 size={18} className={styles.spinner} /> :
+                   status === 'error' ? <XCircle size={18} /> :
+                   stage.icon}
+                </div>
+                <span className={`${styles.pipelineLabel} ${
+                  status === 'running' ? styles.pipelineLabelActive :
+                  status === 'done' ? styles.pipelineLabelDone : ''
+                }`}>
+                  {stage.label}
+                </span>
+                {i < stages.length - 1 && status === 'done' && <div className={styles.pipelineBar} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className={styles.layout}>
+        {/* ════════════════ MAIN CONTENT ════════════════ */}
+        <div className={styles.main}>
+
+          {/* Loading state */}
+          {isAuditing && (
+            <motion.div className={styles.loadingOverlay} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <div className={styles.loadingRing} />
+              <div className={styles.loadingText}>{stageMessages[auditStage]}</div>
+              <div className={styles.loadingHint}>This usually takes 15-30 seconds</div>
+            </motion.div>
+          )}
+
+          {/* No audit yet — show importer */}
+          {!isAuditing && !auditResult && (
+            <div className={styles.fadeIn}>
+              <div className={styles.section}>
+                <div className={styles.sectionTitle}>
+                  <ShieldAlert size={16} />
+                  Import Your Smart Contract
+                </div>
+                <div className={styles.importerCard}>
+                  <div className={styles.importTabs}>
+                    <button
+                      className={`${styles.importTab} ${importMode === 'paste' ? styles.importTabActive : ''}`}
+                      onClick={() => setImportMode('paste')}
+                    >
+                      <ClipboardPaste size={14} /> Paste Code
+                    </button>
+                    <button
+                      className={`${styles.importTab} ${importMode === 'history' ? styles.importTabActive : ''}`}
+                      onClick={() => { setImportMode('history'); loadHistory(); }}
+                    >
+                      <History size={14} /> From History
+                    </button>
+                    <button
+                      className={`${styles.importTab} ${importMode === 'upload' ? styles.importTabActive : ''}`}
+                      onClick={() => setImportMode('upload')}
+                    >
+                      <Upload size={14} /> Upload .sol
+                    </button>
+                  </div>
+
+                  {importMode === 'paste' && (
+                    <textarea
+                      className={styles.codeInput}
+                      value={pastedCode}
+                      onChange={(e) => setPastedCode(e.target.value)}
+                      placeholder={'// Paste your Solidity code here...\npragma solidity ^0.8.20;\n\ncontract MyContract {\n    ...\n}'}
+                      spellCheck={false}
+                    />
+                  )}
+
+                  {importMode === 'history' && (
+                    <div className={styles.historyList}>
+                      {historyLoading ? (
+                        <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-tertiary)' }}>
+                          <Loader2 size={20} className={styles.spinner} />
+                        </div>
+                      ) : historyContracts.length === 0 ? (
+                        <div style={{ textAlign: 'center', padding: 20, color: 'var(--text-tertiary)', fontSize: '0.78rem' }}>
+                          No contracts found. Generate one first!
+                        </div>
+                      ) : (
+                        historyContracts.map(c => (
+                          <div key={c._id} className={styles.historyItem} onClick={() => selectHistoryContract(c)}>
+                            <div className={styles.historyItemIcon}><FileCode2 size={16} /></div>
+                            <div className={styles.historyItemInfo}>
+                              <div className={styles.historyItemName}>{c.contractName}</div>
+                              <div className={styles.historyItemDate}>
+                                {new Date(c.createdAt).toLocaleDateString('fr-FR')}
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  {importMode === 'upload' && (
+                    <div className={styles.uploadZone} onClick={() => fileInputRef.current?.click()}>
+                      <Upload size={32} className={styles.uploadIcon} />
+                      <div className={styles.uploadText}>Drop or click to upload a .sol file</div>
+                      <div className={styles.uploadHint}>Supports Solidity source files</div>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".sol"
+                        onChange={handleFileUpload}
+                        style={{ display: 'none' }}
+                      />
+                    </div>
+                  )}
+
+                  <button
+                    className={styles.startBtn}
+                    onClick={startAudit}
+                    disabled={!pastedCode.trim() || isAuditing}
+                  >
+                    {isAuditing ? (
+                      <><Loader2 size={18} className={styles.spinner} /> Auditing...</>
+                    ) : (
+                      <><Play size={18} /> Launch Audit</>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── AUDIT RESULTS ── */}
+          {auditResult && codeToAudit && (
+            <div className={styles.fadeIn}>
+              {/* Vulnerability Map */}
+              <div className={styles.section}>
+                <div className={styles.sectionTitle}>
+                  <Bug size={16} />
+                  Vulnerability Map
+                  <span style={{ marginLeft: 'auto', fontSize: '0.68rem', color: 'var(--text-tertiary)' }}>
+                    {auditResult.vulnerabilities.length} issue(s) found
+                  </span>
+                </div>
+                <div className={styles.vulnMapCard}>
+                  <div className={styles.vulnMapHeader}>
+                    <span className={styles.vulnMapTitle}>
+                      <FileCode2 size={14} /> {contractName}.sol
+                    </span>
+                    <span style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)' }}>
+                      {codeToAudit.split('\n').length} lines
+                    </span>
+                  </div>
+                  <div className={styles.vulnMapBody}>
+                    <div className={styles.vulnMapGutter}>
+                      {codeToAudit.split('\n').map((_, i) => {
+                        const vuln = lineVulnMap.get(i + 1);
+                        return (
+                          <div key={i} className={styles.gutterLine}>
+                            {vuln && <span className={`${styles.gutterMarker} ${gutterClass(vuln.severity)}`} />}
+                            {i + 1}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <pre className={styles.vulnMapCode}>
+                      {codeToAudit.split('\n').map((line, i) => {
+                        const vuln = lineVulnMap.get(i + 1);
+                        return (
+                          <div
+                            key={i}
+                            className={`${styles.codeLine} ${vuln ? lineClass(vuln.severity) : ''}`}
+                            onMouseEnter={() => vuln && setHoveredLine(i + 1)}
+                            onMouseLeave={() => setHoveredLine(null)}
+                            style={{ position: 'relative' }}
+                          >
+                            {highlightLine(line, styles)}
+                            {vuln && hoveredLine === i + 1 && (
+                              <div className={styles.vulnTooltip}>
+                                <div className={styles.vulnTooltipTitle} style={{ color: getScoreColor(0) }}>
+                                  [{vuln.severity.toUpperCase()}] {vuln.title}
+                                </div>
+                                <div className={styles.vulnTooltipDesc}>{vuln.description}</div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+
+              {/* Vulnerabilities List */}
+              <div className={styles.section}>
+                <div className={styles.sectionTitle}>
+                  <AlertTriangle size={16} />
+                  Vulnerabilities
+                </div>
+                <div className={styles.vulnList}>
+                  {auditResult.vulnerabilities
+                    .sort((a, b) => severityRank(b.severity) - severityRank(a.severity))
+                    .map((v) => (
+                    <motion.div
+                      key={v.id}
+                      className={styles.vulnCard}
+                      onClick={() => setExpandedVuln(expandedVuln === v.id ? null : v.id)}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                    >
+                      <div className={styles.vulnCardHeader}>
+                        <span className={`${styles.severityDot} ${dotClass(v.severity)}`} />
+                        <span className={styles.vulnTitle}>{v.title}</span>
+                        <span className={`${styles.severityTag} ${sevClass(v.severity)}`}>
+                          {v.severity}
+                        </span>
+                        {expandedVuln === v.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                      </div>
+                      <div className={styles.vulnDesc}>{v.description}</div>
+                      {v.lineNumbers && v.lineNumbers.length > 0 && (
+                        <div className={styles.vulnLines}>
+                          Lines: {v.lineNumbers.join(', ')}
+                        </div>
+                      )}
+                      <AnimatePresence>
+                        {expandedVuln === v.id && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                          >
+                            <div className={styles.vulnReco}>
+                              💡 {v.recommendation}
+                            </div>
+                            {v.cweId && (
+                              <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', marginTop: 6 }}>
+                                {v.cweId}
+                              </div>
+                            )}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </motion.div>
+                  ))}
+                  {auditResult.vulnerabilities.length === 0 && (
+                    <div style={{ textAlign: 'center', padding: 24, color: '#22c55e', fontSize: '0.82rem' }}>
+                      <CheckCircle2 size={24} style={{ marginBottom: 8 }} />
+                      <div>No vulnerabilities detected!</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Gas Heatmap */}
+              {gasEstimates.length > 0 && (
+                <div className={styles.section}>
+                  <div className={styles.sectionTitle}>
+                    <Flame size={16} />
+                    Gas Heatmap
+                  </div>
+                  <div className={styles.gasCard}>
+                    <div className={styles.gasHeader}>
+                      <Gauge size={16} />
+                      Estimated Gas Per Function
+                    </div>
+                    {gasEstimates.map(fn => {
+                      const pct = (fn.gas / maxGas) * 100;
+                      const color = fn.complexity === 'high' ? '#ef4444' : fn.complexity === 'medium' ? '#eab308' : '#22c55e';
+                      return (
+                        <div key={fn.name} className={styles.gasRow}>
+                          <span className={styles.gasFunc}>{fn.name}()</span>
+                          <div className={styles.gasBarWrap}>
+                            <motion.div
+                              className={styles.gasBarFill}
+                              style={{ background: color }}
+                              initial={{ width: 0 }}
+                              animate={{ width: `${pct}%` }}
+                              transition={{ duration: 0.8, delay: 0.1 }}
+                            />
+                          </div>
+                          <span className={styles.gasValue} style={{ color }}>
+                            ~{(fn.gas / 1000).toFixed(0)}k
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* New Audit button */}
+              <div style={{ textAlign: 'center', padding: '20px 0' }}>
+                <button
+                  className={styles.startBtn}
+                  style={{ maxWidth: 300 }}
+                  onClick={resetAudit}
+                >
+                  <ShieldAlert size={18} /> New Audit
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Error state */}
+          {auditError && !isAuditing && (
+            <div className={styles.fadeIn} style={{ textAlign: 'center', padding: 40 }}>
+              <XCircle size={40} style={{ color: '#ef4444', margin: '0 auto 16px' }} />
+              <div style={{ color: '#ef4444', fontSize: '0.88rem', fontWeight: 600, marginBottom: 8 }}>
+                Audit Failed
+              </div>
+              <div style={{ color: 'var(--text-tertiary)', fontSize: '0.78rem', marginBottom: 20 }}>
+                {auditError}
+              </div>
+              <button className={styles.startBtn} style={{ maxWidth: 250, margin: '0 auto' }} onClick={resetAudit}>
+                Try Again
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* ════════════════ SIDEBAR ════════════════ */}
+        <div className={styles.sidebar}>
+          {auditResult ? (
+            <div className={styles.fadeIn}>
+              {/* Score */}
+              <div className={styles.scoreSection}>
+                <div className={styles.scoreRing}>
+                  <svg className={styles.scoreRingSvg} viewBox="0 0 180 180">
+                    <circle className={styles.scoreRingBg} cx="90" cy="90" r="80" />
+                    <circle
+                      className={styles.scoreRingFg}
+                      cx="90" cy="90" r="80"
+                      stroke={getScoreColor(auditResult.overallScore)}
+                      strokeDasharray={2 * Math.PI * 80}
+                      strokeDashoffset={2 * Math.PI * 80 * (1 - auditResult.overallScore / 100)}
+                    />
+                  </svg>
+                  <div className={styles.scoreValue}>
+                    <span className={styles.scoreNumber} style={{ color: getScoreColor(auditResult.overallScore) }}>
+                      {auditResult.overallScore}
+                    </span>
+                    <span className={styles.scoreMax}>/ 100</span>
+                  </div>
+                </div>
+                <span className={`${styles.scoreBadge} ${
+                  auditResult.badge === 'Safe' ? styles.badgeSafe :
+                  auditResult.badge === 'Warning' ? styles.badgeWarning : styles.badgeCritical
+                }`}>
+                  {auditResult.badge === 'Safe' ? '✅' : auditResult.badge === 'Warning' ? '⚠️' : '🚨'} {auditResult.badge}
+                </span>
+              </div>
+
+              {/* Categories */}
+              <div className={styles.section}>
+                <div className={styles.sectionTitle}>
+                  <Shield size={14} />
+                  Security Categories
+                </div>
+                <div className={styles.categoryGrid}>
+                  {auditResult.categories.map(cat => {
+                    const pct = (cat.score / cat.maxScore) * 100;
+                    return (
+                      <div key={cat.category} className={styles.categoryCard}>
+                        <div className={styles.catHeader}>
+                          <span className={styles.catIcon}>{cat.icon}</span>
+                          <span className={styles.catName}>{cat.category}</span>
+                          <span className={styles.catScore} style={{ color: getScoreColor(pct) }}>
+                            {cat.score}/{cat.maxScore}
+                          </span>
+                        </div>
+                        <div className={styles.catBar}>
+                          <motion.div
+                            className={styles.catBarFill}
+                            style={{ background: getScoreColor(pct) }}
+                            initial={{ width: 0 }}
+                            animate={{ width: `${pct}%` }}
+                            transition={{ duration: 1, delay: 0.2 }}
+                          />
+                        </div>
+                        {cat.findings > 0 && (
+                          <div className={styles.catFindings}>{cat.findings} finding(s)</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Compliance */}
+              <div className={styles.section}>
+                <div className={styles.sectionTitle}>
+                  <FileCheck size={14} />
+                  Compliance Checks
+                </div>
+                <div className={styles.complianceGrid}>
+                  {compliance.map((check, i) => (
+                    <div key={i} className={styles.complianceRow}>
+                      <div className={`${styles.complianceIcon} ${
+                        check.status === 'pass' ? styles.complianceIconPass :
+                        check.status === 'fail' ? styles.complianceIconFail : styles.complianceIconWarn
+                      }`}>
+                        {check.status === 'pass' ? <CheckCircle2 size={14} /> :
+                         check.status === 'fail' ? <XCircle size={14} /> :
+                         <AlertTriangle size={14} />}
+                      </div>
+                      <span className={styles.complianceLabel}>{check.label}</span>
+                      <span className={`${styles.complianceStatus} ${
+                        check.status === 'pass' ? styles.statusPass :
+                        check.status === 'fail' ? styles.statusFail : styles.statusWarn
+                      }`}>
+                        {check.status === 'pass' ? 'PASS' : check.status === 'fail' ? 'FAIL' : 'WARN'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Best Practices */}
+              {auditResult.bestPractices.length > 0 && (
+                <div className={styles.section}>
+                  <div className={styles.sectionTitle}>
+                    <CheckCircle2 size={14} />
+                    Best Practices
+                  </div>
+                  <div className={styles.bestPracticesList}>
+                    {auditResult.bestPractices.map((bp, i) => (
+                      <div key={i} className={styles.bestPracticeItem}>
+                        <CheckCircle2 size={14} className={styles.bestPracticeIcon} />
+                        {bp}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Gas Optimizations */}
+              {auditResult.gasOptimizations.length > 0 && (
+                <div className={styles.section}>
+                  <div className={styles.sectionTitle}>
+                    <Zap size={14} />
+                    Gas Optimizations
+                  </div>
+                  <div className={styles.gasOptList}>
+                    {auditResult.gasOptimizations.map((opt, i) => (
+                      <div key={i} className={styles.gasOptItem}>
+                        <Flame size={14} className={styles.gasOptIcon} />
+                        {opt}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Summary */}
+              <div className={styles.section}>
+                <div className={styles.sectionTitle}>
+                  <Info size={14} />
+                  Summary
+                </div>
+                <div className={styles.summaryCard}>
+                  <div className={styles.summaryText}>{auditResult.summary}</div>
+                  <div className={styles.summaryMeta}>
+                    <span className={styles.metaItem}>
+                      <Clock size={12} /> {new Date(auditResult.auditedAt).toLocaleString('fr-FR')}
+                    </span>
+                    <span className={styles.metaItem}>
+                      <Hash size={12} /> {auditResult.linesOfCode} lines
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Export */}
+              <div className={styles.section}>
+                <div className={styles.reportCard}>
+                  <div className={styles.reportTitle}>📋 Audit Report</div>
+                  <div className={styles.reportDesc}>Copy the full audit report to your clipboard</div>
+                  <button className={styles.exportBtn} onClick={handleCopyReport}>
+                    {copied ? <><Check size={16} /> Copied!</> : <><Copy size={16} /> Copy Report</>}
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className={styles.emptyState}>
+              <ShieldAlert size={48} className={styles.emptyIcon} />
+              <div className={styles.emptyTitle}>No Audit Yet</div>
+              <div className={styles.emptyDesc}>
+                Import a smart contract and launch an audit to see security analysis, gas heatmap,
+                compliance checks, and vulnerability mapping.
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
