@@ -255,9 +255,16 @@ export default function DeploymentPanel({
                 <div className={styles.resultItems}>
                   <div className={styles.resultItem}>
                     <span className={styles.label}>Contract Address:</span>
-                    <code className={styles.contractAddress}>
-                      {deploymentResult.contractAddress}
-                    </code>
+                    <a
+                      href={`https://hashscan.io/${wallet.network}/contract/${deploymentResult.contractAddress}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={styles.explorerLink}
+                    >
+                      <code className={styles.contractAddress}>
+                        {deploymentResult.contractAddress}
+                      </code>
+                    </a>
                     <button
                       className={styles.copyAddressBtn}
                       onClick={() => {
@@ -271,7 +278,7 @@ export default function DeploymentPanel({
                   <div className={styles.resultItem}>
                     <span className={styles.label}>Transaction Hash:</span>
                     <a
-                      href={`https://testnet.HashScan.io/transaction/${deploymentResult.transactionHash}`}
+                      href={`https://hashscan.io/${wallet.network}/transaction/${deploymentResult.transactionHash}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={styles.explorerLink}
