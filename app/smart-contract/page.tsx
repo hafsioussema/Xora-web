@@ -26,6 +26,7 @@ import AnalysisResult from './components/AnalysisResult';
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import { generateSmartContract } from '@/lib/api/integration';
 import { SecurityAuditResult } from '@/lib/api/integration';
+import { updateContractCode } from '@/lib/api/editor';
 import { analyzeIntent } from '@/lib/api/analysis';
 import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, getTemplates } from '@/lib/api/templates';
 import { AnalysisResponse } from '@/types/analysis';
@@ -64,6 +65,7 @@ export default function SmartContractPage() {
   const [selectedTemplateData, setSelectedTemplateData] = useState<SmartContractTemplate | null>(null);
   const [templateSelectionResult, setTemplateSelectionResult] = useState<TemplateSelectionResult | null>(null);
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+  const [savedContractId, setSavedContractId] = useState<string | null>(null);
 
   const [templates, setTemplates] = useState<SmartContractTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
@@ -109,6 +111,7 @@ export default function SmartContractPage() {
     setCurrentStep(0);
     setAnalysisData(null);
     setGeneratedCode(null);
+    setSavedContractId(null);
     setCodeGeneration(null);
     setSelectedTemplateData(null);
     setTemplateSelectionResult(null);
@@ -164,6 +167,7 @@ export default function SmartContractPage() {
         setSelectedTemplateData(null);
         setTemplateSelectionResult(null);
         setGeneratedCode(null);
+        setSavedContractId(null);
         setCodeGeneration(null);
 
         // Phase 3: AI mode — analysis only (code generation happens on "Confirm & Generate")
@@ -265,6 +269,7 @@ Output ONLY valid JSON, NO additional text.`;
         setCodeGeneration(result);
         setAnalysisData(result.analysis);
         setGeneratedCode(result.codeGeneration.code);
+        setSavedContractId(result.savedContractId || null);
 
         // Extract security audit from integrated pipeline
         if (result.securityAudit) {
@@ -525,7 +530,22 @@ Output ONLY valid JSON, NO additional text.`;
               <div className={styles.panelSection}>
                 <VisualEditor
                   code={generatedCode}
-                  onCodeChange={(c: string) => setGeneratedCode(c)}
+                  onCodeChange={async (c: string) => {
+                    setGeneratedCode(c);
+                    // Extract contract name from updated Solidity code
+                    const nameMatch = c.match(/^\s*(?:abstract\s+)?(?:contract|interface|library)\s+(\w+)/m);
+                    const parsedName = nameMatch ? nameMatch[1] : null;
+                    if (parsedName && selectedTemplateData && parsedName !== selectedTemplateData.name) {
+                      setSelectedTemplateData(prev => prev ? { ...prev, name: parsedName } : prev);
+                    }
+                    if (savedContractId) {
+                      try {
+                        await updateContractCode(savedContractId, c, parsedName ?? undefined);
+                      } catch (err) {
+                        console.error('Failed to persist contract code:', err);
+                      }
+                    }
+                  }}
                   contractName={selectedTemplateData?.name}
                 />
               </div>

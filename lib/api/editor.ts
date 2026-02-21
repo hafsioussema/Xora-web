@@ -129,3 +129,19 @@ export async function compileCheck(code: string): Promise<CompileCheckResult> {
   );
   return res.data;
 }
+
+/**
+ * Persist the edited Solidity code back to the database.
+ * Called after the user saves changes in the VisualEditor.
+ */
+export async function updateContractCode(
+  contractId: string,
+  solidityCode: string,
+  contractName?: string,
+): Promise<void> {
+  await axios.post(
+    `${API_URL}/contracts/${contractId}/code`,
+    { solidityCode, contractName },
+    { headers: getAuthHeaders() },
+  );
+}
