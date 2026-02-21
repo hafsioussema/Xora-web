@@ -1435,12 +1435,14 @@
   flex-shrink: 0;
 }
 .editorTextarea {
+  position: relative;
+  z-index: 1;
   flex: 1;
   width: 100%;
   min-width: 0;
   background: transparent;
   border: none;
-  color: #d4d4d4;
+  color: #e2e8f0;
   caret-color: #00f0ff;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.78rem;
@@ -1449,7 +1451,7 @@
   outline: none;
   resize: none;
   white-space: pre;
-  overflow: visible;
+  overflow: auto;
   overflow-wrap: normal;
   tab-size: 4;
   min-height: 300px;
@@ -1603,13 +1605,14 @@
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: 0.72rem;
   line-height: 1.65;
-  padding: 12px;
+  padding: 10px 0;
   border-radius: 8px;
   overflow-x: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-  max-height: 200px;
+  white-space: pre;
+  max-height: 280px;
   overflow-y: auto;
+  background: rgba(10, 10, 20, 0.6);
+  border: 1px solid rgba(0, 240, 255, 0.1);
 }
 .suggestionCode::-webkit-scrollbar {
   width: 4px; height: 4px;
@@ -1784,95 +1787,35 @@
 }
 
 /* ═══════════════════════════════════════════
-   OVERLAY EDITOR — Syntax highlight behind textarea
+   EDITOR CONTENT WRAP — Vulnerability line strips
    ═══════════════════════════════════════════ */
-.editorOverlayWrap {
+.editorContentWrap {
   position: relative;
-  border-radius: 10px;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
-  border: 1px solid rgba(0, 240, 255, 0.12);
-  background: rgba(10, 10, 20, 0.7);
 }
-.editorHighlightLayer {
+.vulnStrips {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
   pointer-events: none;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 0.75rem;
-  line-height: 1.7;
-  padding: 12px 0;
-  overflow: hidden;
-  z-index: 1;
+  z-index: 0;
 }
-.editorHighlightLine {
-  display: flex;
-  padding: 0 12px 0 8px;
-  min-height: 1.7em;
-}
-.editorHighlightLine code {
-  white-space: pre;
-  color: transparent;
-}
-
-/* Vulnerability severity backgrounds on highlight lines */
-.editorHighlightLine[data-severity="critical"] {
-  background: rgba(239, 68, 68, 0.12);
-  border-left: 3px solid #ef4444;
-}
-.editorHighlightLine[data-severity="high"] {
-  background: rgba(249, 115, 22, 0.1);
-  border-left: 3px solid #f97316;
-}
-.editorHighlightLine[data-severity="medium"] {
-  background: rgba(234, 179, 8, 0.08);
-  border-left: 3px solid #eab308;
-}
-.editorHighlightLine[data-severity="low"] {
-  background: rgba(0, 240, 255, 0.06);
-  border-left: 3px solid rgba(0, 240, 255, 0.4);
-}
-.editorHighlightLine[data-severity="info"] {
-  background: rgba(139, 92, 246, 0.06);
-  border-left: 3px solid rgba(139, 92, 246, 0.3);
+.vulnStrip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  border-radius: 0;
+  transition: opacity 0.3s ease;
 }
 
 /* Gutter line number with vuln indicator */
 .gutterLineVuln {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  width: 40px;
-  flex-shrink: 0;
-  padding-right: 10px;
-  font-size: 0.65rem;
-  user-select: none;
-}
-.gutterLineVuln[data-severity="critical"] { color: #ef4444; }
-.gutterLineVuln[data-severity="high"]     { color: #f97316; }
-.gutterLineVuln[data-severity="medium"]   { color: #eab308; }
-.gutterLineVuln[data-severity="low"]      { color: #00f0ff; }
-.gutterLineVuln[data-severity="info"]     { color: #8B5CF6; }
-.gutterLineVuln:not([data-severity])      { color: var(--text-tertiary, #475569); }
-
-/* The textarea sits on top of highlight layer */
-.editorOverlayWrap .editorTextarea {
-  position: relative;
-  z-index: 2;
-  background: transparent !important;
-  color: #e2e8f0;
-  caret-color: #00f0ff;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace;
-  font-size: 0.75rem;
-  line-height: 1.7;
-  padding: 12px 12px 12px 52px;
-  width: 100%;
-  min-height: 300px;
-  resize: vertical;
-  border: none;
-  outline: none;
+  font-weight: 700;
 }
 
 /* ═══════════════════════════════════════════

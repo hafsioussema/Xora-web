@@ -1096,10 +1096,10 @@ export default function AuditPage() {
                       {pendingSuggestion.explanation}
                     </div>
                     <div className={styles.suggestionDiff}>
+                      <label>Changes Preview:</label>
                       {(() => {
                         const oldL = pendingSuggestion.originalCode.split('\n');
                         const newL = pendingSuggestion.suggestedCode.split('\n');
-                        const maxLen = Math.max(oldL.length, newL.length);
                         const changes: { type: 'same' | 'removed' | 'added'; text: string }[] = [];
                         // Simple line-by-line comparison for suggestion preview
                         const m2 = oldL.length, n2 = newL.length;
@@ -1216,34 +1216,64 @@ export default function AuditPage() {
                       </pre>
                     </div>
                   ) : isEditMode ? (
-                    /* ── Edit Mode: Overlay editor with vuln highlighting ── */
+                    /* ── Edit Mode: editor with vulnerability line highlights ── */
                     <div className={styles.editorBody}>
                       <div className={styles.editorGutter}>
                         {(editableCode || '').split('\n').map((_, i) => {
                           const vuln = liveVulnMap.get(i + 1);
                           return (
-                            <div key={i} className={`${styles.gutterLine} ${vuln ? styles.gutterLineVuln : ''}`}>
+                            <div
+                              key={i}
+                              className={`${styles.gutterLine} ${vuln ? styles.gutterLineVuln : ''}`}
+                              style={vuln ? {
+                                color: vuln.severity === 'critical' ? '#ef4444' :
+                                       vuln.severity === 'high' ? '#f97316' :
+                                       vuln.severity === 'medium' ? '#eab308' :
+                                       vuln.severity === 'low' ? '#00f0ff' : '#8B5CF6'
+                              } : undefined}
+                            >
                               {vuln && <span className={`${styles.gutterMarker} ${gutterClass(vuln.severity)}`} />}
                               {i + 1}
                             </div>
                           );
                         })}
                       </div>
-                      <div className={styles.editorOverlayWrap}>
-                        {/* Highlight layer behind textarea */}
-                        <pre className={styles.editorHighlightLayer} aria-hidden="true">
-                          {(editableCode || '').split('\n').map((line, i) => {
+
+                      {/* Vulnerability line background strips (positioned behind textarea) */}
+                      <div className={styles.editorContentWrap}>
+                        <div className={styles.vulnStrips} aria-hidden="true">
+                          {(editableCode || '').split('\n').map((_, i) => {
                             const vuln = liveVulnMap.get(i + 1);
+                            if (!vuln) return null;
+                            const lineH = 1.65; // matches line-height in em
+                            const topPx = 12 + i * lineH; // 12px top padding
+                            const bgColor =
+                              vuln.severity === 'critical' ? 'rgba(239,68,68,0.12)' :
+                              vuln.severity === 'high' ? 'rgba(249,115,22,0.10)' :
+                              vuln.severity === 'medium' ? 'rgba(234,179,8,0.08)' :
+                              vuln.severity === 'low' ? 'rgba(0,240,255,0.07)' :
+                              'rgba(139,92,246,0.06)';
+                            const borderColor =
+                              vuln.severity === 'critical' ? '#ef4444' :
+                              vuln.severity === 'high' ? '#f97316' :
+                              vuln.severity === 'medium' ? '#eab308' :
+                              vuln.severity === 'low' ? 'rgba(0,240,255,0.5)' :
+                              'rgba(139,92,246,0.4)';
                             return (
                               <div
                                 key={i}
-                                className={`${styles.editorHighlightLine} ${vuln ? lineClass(vuln.severity) : ''}`}
-                              >
-                                {highlightLine(line || ' ', styles)}
-                              </div>
+                                className={styles.vulnStrip}
+                                style={{
+                                  top: `${topPx}em`,
+                                  height: `${lineH}em`,
+                                  background: bgColor,
+                                  borderLeft: `3px solid ${borderColor}`,
+                                }}
+                                title={`[${vuln.severity.toUpperCase()}] ${vuln.title}`}
+                              />
                             );
                           })}
-                        </pre>
+                        </div>
                         <textarea
                           ref={editTextareaRef}
                           className={styles.editorTextarea}
