@@ -8,10 +8,12 @@ import {
   Play, Loader2, AlertTriangle, CheckCircle2, XCircle, ChevronDown,
   ChevronRight, Zap, Lock, Eye, Flame, Download, Copy, Check,
   Search, Bug, Gauge, FileCheck, FileWarning, Sparkles, Wrench,
-  Shield, Info, Clock, Code2, Hash,
+  Shield, Info, Clock, Code2, Hash, Pencil, Undo2, RotateCcw,
+  Send, WandSparkles, RefreshCw, Save, Terminal, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability } from '@/lib/api/integration';
+import { aiEdit, compileCheck, CompileCheckResult, EditResult } from '@/lib/api/editor';
 import styles from './audit.module.css';
 
 /* ═══════════════════════════════════════════════════
@@ -203,6 +205,20 @@ export default function AuditPage() {
   const [copied, setCopied] = useState(false);
   const [auditStage, setAuditStage] = useState(0);
 
+  // ── Edit / Fix state ──
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editableCode, setEditableCode] = useState('');
+  const [preEditCode, setPreEditCode] = useState<string | null>(null);
+  const [fixHistory, setFixHistory] = useState<string[]>([]);
+  const [aiFixLoading, setAiFixLoading] = useState<string | null>(null); // vulnId or 'custom'
+  const [fixInstruction, setFixInstruction] = useState('');
+  const [showAiBar, setShowAiBar] = useState(false);
+  const [compileResult, setCompileResult] = useState<CompileCheckResult | null>(null);
+  const [compileLoading, setCompileLoading] = useState(false);
+  const [lastFixExplanation, setLastFixExplanation] = useState<string | null>(null);
+  const [fixedCount, setFixedCount] = useState(0);
+  const editTextareaRef = useRef<HTMLTextAreaElement>(null);
+
   const stages: PipelineStage[] = [
     { key: 'parse', label: 'Parsing', icon: <Code2 size={16} />, status: 'waiting' },
     { key: 'static', label: 'Static Analysis', icon: <Search size={16} />, status: 'waiting' },
@@ -369,6 +385,216 @@ export default function AuditPage() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     toast.success('Report copied to clipboard');
+  };
+
+  // ── Edit / Fix handlers ──
+  const handleEnterEditMode = () => {
+    if (!codeToAudit) return;
+    setEditableCode(codeToAudit);
+    setPreEditCode(codeToAudit);
+    setFixHistory([codeToAudit]);
+    setIsEditMode(true);
+    setCompileResult(null);
+    setLastFixExplanation(null);
+    setFixedCount(0);
+    toast.success('Edit mode enabled — you can now modify the code');
+  };
+
+  const handleExitEditMode = () => {
+    setIsEditMode(false);
+    setShowAiBar(false);
+    setCompileResult(null);
+    setLastFixExplanation(null);
+    setFixInstruction('');
+    setAiFixLoading(null);
+  };
+
+  const handleApplyEdits = () => {
+    if (!editableCode.trim()) return;
+    setCodeToAudit(editableCode);
+    toast.success('Code updated — re-audit to refresh results');
+  };
+
+  const handleUndoFix = () => {
+    if (fixHistory.length <= 1) return;
+    const prev = fixHistory[fixHistory.length - 2];
+    setEditableCode(prev);
+    setFixHistory(h => h.slice(0, -1));
+    setLastFixExplanation(null);
+    toast('Undo applied');
+  };
+
+  const handleResetEdits = () => {
+    if (!preEditCode) return;
+    setEditableCode(preEditCode);
+    setFixHistory([preEditCode]);
+    setCompileResult(null);
+    setLastFixExplanation(null);
+    setFixedCount(0);
+    toast('All edits reverted');
+  };
+
+  const handleFixVuln = async (vuln: Vulnerability) => {
+    if (aiFixLoading) return;
+    const code = editableCode || codeToAudit;
+    if (!code) return;
+
+    // Enter edit mode automatically if not already
+    if (!isEditMode) {
+      setEditableCode(code);
+      setPreEditCode(code);
+      setFixHistory([code]);
+      setIsEditMode(true);
+    }
+
+    setAiFixLoading(vuln.id);
+    setLastFixExplanation(null);
+    try {
+      const instruction = `Fix the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}`;
+      const selection = vuln.lineNumbers?.length
+        ? { startLine: Math.min(...vuln.lineNumbers), endLine: Math.max(...vuln.lineNumbers) }
+        : undefined;
+
+      const result: EditResult = await aiEdit(code, instruction, selection);
+      setEditableCode(result.editedCode);
+      setFixHistory(h => [...h, result.editedCode]);
+      setLastFixExplanation(result.explanation);
+      setFixedCount(c => c + 1);
+      setCompileResult(null);
+      toast.success(`Fixed: ${vuln.title}`);
+    } catch (err: any) {
+      toast.error(`Fix failed: ${err.message || 'Unknown error'}`);
+    } finally {
+      setAiFixLoading(null);
+    }
+  };
+
+  const handleCustomFix = async () => {
+    if (!fixInstruction.trim() || aiFixLoading) return;
+    const code = editableCode || codeToAudit;
+    if (!code) return;
+
+    if (!isEditMode) {
+      setEditableCode(code);
+      setPreEditCode(code);
+      setFixHistory([code]);
+      setIsEditMode(true);
+    }
+
+    setAiFixLoading('custom');
+    setLastFixExplanation(null);
+    try {
+      const result: EditResult = await aiEdit(code, fixInstruction.trim());
+      setEditableCode(result.editedCode);
+      setFixHistory(h => [...h, result.editedCode]);
+      setLastFixExplanation(result.explanation);
+      setFixedCount(c => c + 1);
+      setFixInstruction('');
+      setCompileResult(null);
+      toast.success('AI fix applied');
+    } catch (err: any) {
+      toast.error(`Fix failed: ${err.message || 'Unknown error'}`);
+    } finally {
+      setAiFixLoading(null);
+    }
+  };
+
+  const handleCompileCheck = async () => {
+    const code = isEditMode ? editableCode : codeToAudit;
+    if (!code) return;
+    setCompileLoading(true);
+    try {
+      const result = await compileCheck(code);
+      setCompileResult(result);
+      if (result.success) {
+        toast.success('Compilation successful ✓');
+      } else {
+        toast.error(`${result.errors.length} compilation error(s)`);
+      }
+    } catch (err: any) {
+      toast.error(`Compile check failed: ${err.message}`);
+    } finally {
+      setCompileLoading(false);
+    }
+  };
+
+  const handleReAudit = async () => {
+    const code = isEditMode ? editableCode : codeToAudit;
+    if (!code) return;
+
+    // Apply edits to main code first
+    setCodeToAudit(code);
+    setIsAuditing(true);
+    setAuditResult(null);
+    setAuditError(null);
+    setAuditStage(0);
+
+    try {
+      setAuditStage(0);
+      await new Promise(r => setTimeout(r, 400));
+      setAuditStage(1);
+      await new Promise(r => setTimeout(r, 800));
+      setAuditStage(2);
+      const result = await auditContract(code, contractName || 'Unknown');
+      setAuditStage(3);
+      await new Promise(r => setTimeout(r, 600));
+      setAuditStage(4);
+      await new Promise(r => setTimeout(r, 300));
+
+      setAuditResult(result);
+      setPreEditCode(code);
+      setFixHistory([code]);
+      setFixedCount(0);
+      setCompileResult(null);
+      setLastFixExplanation(null);
+      toast.success(`Re-audit complete — Score: ${result.overallScore}/100`);
+    } catch (err: any) {
+      setAuditError(err.message || 'Re-audit failed');
+      toast.error('Re-audit failed');
+    } finally {
+      setIsAuditing(false);
+    }
+  };
+
+  const handleFixAllVulns = async () => {
+    if (!auditResult || aiFixLoading) return;
+    const vulns = auditResult.vulnerabilities
+      .sort((a, b) => severityRank(b.severity) - severityRank(a.severity));
+    if (vulns.length === 0) return;
+
+    let code = editableCode || codeToAudit;
+    if (!code) return;
+
+    if (!isEditMode) {
+      setEditableCode(code);
+      setPreEditCode(code);
+      setFixHistory([code]);
+      setIsEditMode(true);
+    }
+
+    setAiFixLoading('all');
+    let fixed = 0;
+    for (const vuln of vulns) {
+      try {
+        const instruction = `Fix the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}`;
+        const selection = vuln.lineNumbers?.length
+          ? { startLine: Math.min(...vuln.lineNumbers), endLine: Math.max(...vuln.lineNumbers) }
+          : undefined;
+
+        const result = await aiEdit(code, instruction, selection);
+        code = result.editedCode;
+        fixed++;
+      } catch {
+        // Continue with next vuln
+      }
+    }
+    setEditableCode(code);
+    setFixHistory(h => [...h, code!]);
+    setFixedCount(c => c + fixed);
+    setLastFixExplanation(`Auto-fixed ${fixed}/${vulns.length} vulnerabilities`);
+    setCompileResult(null);
+    setAiFixLoading(null);
+    toast.success(`Auto-fixed ${fixed}/${vulns.length} vulnerabilities`);
   };
 
   // ── Pipeline display ──
@@ -549,61 +775,247 @@ export default function AuditPage() {
           {/* ── AUDIT RESULTS ── */}
           {auditResult && codeToAudit && (
             <div className={styles.fadeIn}>
-              {/* Vulnerability Map */}
+              {/* ═══ Edit Toolbar ═══ */}
+              <div className={styles.editToolbar}>
+                <div className={styles.editToolbarLeft}>
+                  {!isEditMode ? (
+                    <button className={styles.editToggleBtn} onClick={handleEnterEditMode}>
+                      <Pencil size={14} /> Edit &amp; Fix
+                    </button>
+                  ) : (
+                    <>
+                      <button className={styles.editToggleBtnActive} onClick={handleExitEditMode}>
+                        <Eye size={14} /> View Mode
+                      </button>
+                      <button className={styles.toolbarBtn} onClick={handleUndoFix} disabled={fixHistory.length <= 1}>
+                        <Undo2 size={14} /> Undo
+                      </button>
+                      <button className={styles.toolbarBtn} onClick={handleResetEdits}>
+                        <RotateCcw size={14} /> Reset
+                      </button>
+                      <button className={styles.toolbarBtn} onClick={() => setShowAiBar(!showAiBar)}>
+                        <WandSparkles size={14} /> AI Fix
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className={styles.editToolbarRight}>
+                  {isEditMode && (
+                    <>
+                      <button
+                        className={styles.compileBtn}
+                        onClick={handleCompileCheck}
+                        disabled={compileLoading}
+                      >
+                        {compileLoading ? <Loader2 size={14} className={styles.spinner} /> : <Terminal size={14} />}
+                        Compile
+                      </button>
+                      <button
+                        className={styles.reAuditBtn}
+                        onClick={handleReAudit}
+                        disabled={isAuditing}
+                      >
+                        <RefreshCw size={14} /> Re-Audit
+                      </button>
+                    </>
+                  )}
+                  {isEditMode && auditResult.vulnerabilities.length > 0 && (
+                    <button
+                      className={styles.fixAllBtn}
+                      onClick={handleFixAllVulns}
+                      disabled={!!aiFixLoading}
+                    >
+                      {aiFixLoading === 'all'
+                        ? <><Loader2 size={14} className={styles.spinner} /> Fixing...</>
+                        : <><WandSparkles size={14} /> Fix All</>
+                      }
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* ═══ AI Fix Bar ═══ */}
+              <AnimatePresence>
+                {showAiBar && isEditMode && (
+                  <motion.div
+                    className={styles.aiFixBar}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <WandSparkles size={16} className={styles.aiFixBarIcon} />
+                    <input
+                      className={styles.aiFixInput}
+                      type="text"
+                      placeholder="Describe what to fix or improve... e.g. 'Add reentrancy guard to withdraw()'"
+                      value={fixInstruction}
+                      onChange={e => setFixInstruction(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && handleCustomFix()}
+                      disabled={!!aiFixLoading}
+                    />
+                    <button
+                      className={styles.aiFixSendBtn}
+                      onClick={handleCustomFix}
+                      disabled={!fixInstruction.trim() || !!aiFixLoading}
+                    >
+                      {aiFixLoading === 'custom'
+                        ? <Loader2 size={16} className={styles.spinner} />
+                        : <Send size={16} />
+                      }
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* ═══ Compile Result ═══ */}
+              <AnimatePresence>
+                {compileResult && (
+                  <motion.div
+                    className={`${styles.compilePanel} ${compileResult.success ? styles.compilePanelSuccess : styles.compilePanelError}`}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                  >
+                    <div className={styles.compilePanelHeader}>
+                      {compileResult.success
+                        ? <><CheckCircle2 size={14} /> Compilation Successful</>
+                        : <><XCircle size={14} /> Compilation Errors ({compileResult.errors.length})</>
+                      }
+                      <button className={styles.compilePanelClose} onClick={() => setCompileResult(null)}>
+                        <X size={12} />
+                      </button>
+                    </div>
+                    {!compileResult.success && (
+                      <div className={styles.compileErrors}>
+                        {compileResult.errors.map((err, i) => (
+                          <div key={i} className={styles.compileErrorItem}>
+                            {err.line && <span className={styles.compileErrorLine}>L{err.line}</span>}
+                            {err.message}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {compileResult.warnings.length > 0 && (
+                      <div className={styles.compileWarnings}>
+                        {compileResult.warnings.map((w, i) => (
+                          <div key={i} className={styles.compileWarnItem}>⚠️ {w}</div>
+                        ))}
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* ═══ Last Fix Explanation ═══ */}
+              <AnimatePresence>
+                {lastFixExplanation && isEditMode && (
+                  <motion.div
+                    className={styles.fixExplanation}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                  >
+                    <Sparkles size={14} />
+                    <span>{lastFixExplanation}</span>
+                    <button className={styles.fixExplanationClose} onClick={() => setLastFixExplanation(null)}>
+                      <X size={12} />
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* ═══ Edit Stats Bar ═══ */}
+              {isEditMode && fixedCount > 0 && (
+                <div className={styles.editStatsBar}>
+                  <span><Wrench size={12} /> {fixedCount} fix(es) applied</span>
+                  <span>{fixHistory.length - 1} version(s) in history</span>
+                  {editableCode !== codeToAudit && (
+                    <span className={styles.editStatsDirty}>● unsaved changes</span>
+                  )}
+                </div>
+              )}
+
+              {/* ═══ Vulnerability Map / Editor ═══ */}
               <div className={styles.section}>
                 <div className={styles.sectionTitle}>
                   <Bug size={16} />
-                  Vulnerability Map
+                  {isEditMode ? 'Code Editor' : 'Vulnerability Map'}
                   <span style={{ marginLeft: 'auto', fontSize: '0.68rem', color: 'var(--text-tertiary)' }}>
-                    {auditResult.vulnerabilities.length} issue(s) found
+                    {isEditMode
+                      ? `${(editableCode || '').split('\n').length} lines`
+                      : `${auditResult.vulnerabilities.length} issue(s) found`
+                    }
                   </span>
                 </div>
-                <div className={styles.vulnMapCard}>
+                <div className={`${styles.vulnMapCard} ${isEditMode ? styles.vulnMapCardEdit : ''}`}>
                   <div className={styles.vulnMapHeader}>
                     <span className={styles.vulnMapTitle}>
                       <FileCode2 size={14} /> {contractName}.sol
+                      {isEditMode && <span className={styles.editBadge}>EDITING</span>}
                     </span>
                     <span style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)' }}>
-                      {codeToAudit.split('\n').length} lines
+                      {(isEditMode ? editableCode : codeToAudit).split('\n').length} lines
                     </span>
                   </div>
-                  <div className={styles.vulnMapBody}>
-                    <div className={styles.vulnMapGutter}>
-                      {codeToAudit.split('\n').map((_, i) => {
-                        const vuln = lineVulnMap.get(i + 1);
-                        return (
-                          <div key={i} className={styles.gutterLine}>
-                            {vuln && <span className={`${styles.gutterMarker} ${gutterClass(vuln.severity)}`} />}
-                            {i + 1}
-                          </div>
-                        );
-                      })}
+
+                  {isEditMode ? (
+                    /* ── Edit Mode: Textarea ── */
+                    <div className={styles.editorBody}>
+                      <div className={styles.editorGutter}>
+                        {(editableCode || '').split('\n').map((_, i) => (
+                          <div key={i} className={styles.gutterLine}>{i + 1}</div>
+                        ))}
+                      </div>
+                      <textarea
+                        ref={editTextareaRef}
+                        className={styles.editorTextarea}
+                        value={editableCode}
+                        onChange={e => setEditableCode(e.target.value)}
+                        spellCheck={false}
+                        wrap="off"
+                      />
                     </div>
-                    <pre className={styles.vulnMapCode}>
-                      {codeToAudit.split('\n').map((line, i) => {
-                        const vuln = lineVulnMap.get(i + 1);
-                        return (
-                          <div
-                            key={i}
-                            className={`${styles.codeLine} ${vuln ? lineClass(vuln.severity) : ''}`}
-                            onMouseEnter={() => vuln && setHoveredLine(i + 1)}
-                            onMouseLeave={() => setHoveredLine(null)}
-                            style={{ position: 'relative' }}
-                          >
-                            {highlightLine(line, styles)}
-                            {vuln && hoveredLine === i + 1 && (
-                              <div className={styles.vulnTooltip}>
-                                <div className={styles.vulnTooltipTitle} style={{ color: getScoreColor(0) }}>
-                                  [{vuln.severity.toUpperCase()}] {vuln.title}
+                  ) : (
+                    /* ── View Mode: Syntax highlighted with vuln markers ── */
+                    <div className={styles.vulnMapBody}>
+                      <div className={styles.vulnMapGutter}>
+                        {codeToAudit.split('\n').map((_, i) => {
+                          const vuln = lineVulnMap.get(i + 1);
+                          return (
+                            <div key={i} className={styles.gutterLine}>
+                              {vuln && <span className={`${styles.gutterMarker} ${gutterClass(vuln.severity)}`} />}
+                              {i + 1}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <pre className={styles.vulnMapCode}>
+                        {codeToAudit.split('\n').map((line, i) => {
+                          const vuln = lineVulnMap.get(i + 1);
+                          return (
+                            <div
+                              key={i}
+                              className={`${styles.codeLine} ${vuln ? lineClass(vuln.severity) : ''}`}
+                              onMouseEnter={() => vuln && setHoveredLine(i + 1)}
+                              onMouseLeave={() => setHoveredLine(null)}
+                              style={{ position: 'relative' }}
+                            >
+                              {highlightLine(line, styles)}
+                              {vuln && hoveredLine === i + 1 && (
+                                <div className={styles.vulnTooltip}>
+                                  <div className={styles.vulnTooltipTitle} style={{ color: getScoreColor(0) }}>
+                                    [{vuln.severity.toUpperCase()}] {vuln.title}
+                                  </div>
+                                  <div className={styles.vulnTooltipDesc}>{vuln.description}</div>
                                 </div>
-                                <div className={styles.vulnTooltipDesc}>{vuln.description}</div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </pre>
-                  </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </pre>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -612,6 +1024,9 @@ export default function AuditPage() {
                 <div className={styles.sectionTitle}>
                   <AlertTriangle size={16} />
                   Vulnerabilities
+                  {isEditMode && auditResult.vulnerabilities.length > 0 && (
+                    <span className={styles.vulnFixHint}>Click ⚡ to auto-fix</span>
+                  )}
                 </div>
                 <div className={styles.vulnList}>
                   {auditResult.vulnerabilities
@@ -630,6 +1045,18 @@ export default function AuditPage() {
                         <span className={`${styles.severityTag} ${sevClass(v.severity)}`}>
                           {v.severity}
                         </span>
+                        {/* ── Fix Button ── */}
+                        <button
+                          className={styles.vulnFixBtn}
+                          title={`Auto-fix: ${v.title}`}
+                          onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
+                          disabled={!!aiFixLoading}
+                        >
+                          {aiFixLoading === v.id
+                            ? <Loader2 size={13} className={styles.spinner} />
+                            : <Zap size={13} />
+                          }
+                        </button>
                         {expandedVuln === v.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       </div>
                       <div className={styles.vulnDesc}>{v.description}</div>
@@ -653,6 +1080,17 @@ export default function AuditPage() {
                                 {v.cweId}
                               </div>
                             )}
+                            {/* Expanded Fix Button */}
+                            <button
+                              className={styles.vulnFixBtnExpanded}
+                              onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
+                              disabled={!!aiFixLoading}
+                            >
+                              {aiFixLoading === v.id
+                                ? <><Loader2 size={14} className={styles.spinner} /> Fixing...</>
+                                : <><WandSparkles size={14} /> Auto-Fix This Issue</>
+                              }
+                            </button>
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -704,8 +1142,25 @@ export default function AuditPage() {
                 </div>
               )}
 
-              {/* New Audit button */}
-              <div style={{ textAlign: 'center', padding: '20px 0' }}>
+              {/* Action buttons */}
+              <div className={styles.bottomActions}>
+                {isEditMode && editableCode !== codeToAudit && (
+                  <button
+                    className={styles.applyBtn}
+                    onClick={handleApplyEdits}
+                  >
+                    <Save size={18} /> Apply Changes
+                  </button>
+                )}
+                {isEditMode && (
+                  <button
+                    className={styles.reAuditBtnLarge}
+                    onClick={handleReAudit}
+                    disabled={isAuditing}
+                  >
+                    <RefreshCw size={18} /> Re-Audit Modified Code
+                  </button>
+                )}
                 <button
                   className={styles.startBtn}
                   style={{ maxWidth: 300 }}
