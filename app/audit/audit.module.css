@@ -1822,25 +1822,13 @@
    FIXED VULNERABILITY CARDS
    ═══════════════════════════════════════════ */
 .vulnCardFixed {
-  border-color: rgba(34, 197, 94, 0.2) !important;
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.05), transparent) !important;
+  border-color: rgba(34, 197, 94, 0.25) !important;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.06), rgba(34, 197, 94, 0.02)) !important;
+  opacity: 0.55;
+  transition: opacity 0.3s ease;
 }
-.vulnCardFixed::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: repeating-linear-gradient(
-    -45deg,
-    transparent,
-    transparent 8px,
-    rgba(34, 197, 94, 0.03) 8px,
-    rgba(34, 197, 94, 0.03) 16px
-  );
-  pointer-events: none;
-  border-radius: inherit;
+.vulnCardFixed:hover {
+  opacity: 0.8;
 }
 .vulnFixedIcon {
   color: #22c55e;

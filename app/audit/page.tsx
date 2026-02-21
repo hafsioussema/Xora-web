@@ -707,6 +707,7 @@ export default function AuditPage() {
 
     setAiFixLoading('all');
     let fixed = 0;
+    const newFixedIds = new Set(fixedVulnIds);
     for (const vuln of vulns) {
       try {
         const instruction = `Fix the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}`;
@@ -716,6 +717,7 @@ export default function AuditPage() {
 
         const result = await aiEdit(code, instruction, selection);
         code = result.editedCode;
+        newFixedIds.add(vuln.id);
         fixed++;
       } catch {
         // Continue with next vuln
@@ -724,6 +726,8 @@ export default function AuditPage() {
     setEditableCode(code);
     setFixHistory(h => [...h, code!]);
     setFixedCount(c => c + fixed);
+    setFixedVulnIds(newFixedIds);
+    setPendingSuggestion(null);
     setLastFixExplanation(`Auto-fixed ${fixed}/${vulns.length} vulnerabilities`);
     setCompileResult(null);
     setAiFixLoading(null);
