@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback, useMemo } from 'react';
+import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -10,6 +10,7 @@ import {
   Search, Bug, Gauge, FileCheck, FileWarning, Sparkles, Wrench,
   Shield, Info, Clock, Code2, Hash, Pencil, Undo2, RotateCcw,
   Send, WandSparkles, RefreshCw, Save, Terminal, X,
+  GitCompare, ThumbsUp, ThumbsDown, ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability } from '@/lib/api/integration';
@@ -219,6 +220,17 @@ export default function AuditPage() {
   const [fixedCount, setFixedCount] = useState(0);
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // ── Diff / Suggestion state ──
+  const [showDiff, setShowDiff] = useState(false);
+  const [pendingSuggestion, setPendingSuggestion] = useState<{
+    vulnId: string;
+    vulnTitle: string;
+    originalCode: string;
+    suggestedCode: string;
+    explanation: string;
+  } | null>(null);
+  const [fixedVulnIds, setFixedVulnIds] = useState<Set<string>>(new Set());
+
   const stages: PipelineStage[] = [
     { key: 'parse', label: 'Parsing', icon: <Code2 size={16} />, status: 'waiting' },
     { key: 'static', label: 'Static Analysis', icon: <Search size={16} />, status: 'waiting' },
@@ -245,6 +257,91 @@ export default function AuditPage() {
     });
     return map;
   }, [auditResult]);
+
+  /* ── Live vuln map for edit mode: checks if vuln lines were changed ── */
+  const liveVulnMap = useMemo(() => {
+    if (!auditResult || !isEditMode) return new Map<number, Vulnerability>();
+    const originalLines = (preEditCode || codeToAudit || '').split('\n');
+    const currentLines = editableCode.split('\n');
+    const map = new Map<number, Vulnerability>();
+
+    auditResult.vulnerabilities.forEach(v => {
+      if (fixedVulnIds.has(v.id)) return; // already confirmed-fixed
+      const lines = v.lineNumbers || [];
+      // Check if the vulnerable lines are still unchanged
+      const stillPresent = lines.some(ln => {
+        const origLine = originalLines[ln - 1]?.trim();
+        const currLine = currentLines[ln - 1]?.trim();
+        return origLine && currLine && origLine === currLine;
+      });
+      if (stillPresent || lines.length === 0) {
+        lines.forEach(ln => {
+          if (ln <= currentLines.length) {
+            const existing = map.get(ln);
+            if (!existing || severityRank(v.severity) > severityRank(existing.severity)) {
+              map.set(ln, v);
+            }
+          }
+        });
+      }
+    });
+    return map;
+  }, [auditResult, isEditMode, editableCode, preEditCode, codeToAudit, fixedVulnIds]);
+
+  /* ── Active vulnerabilities (filtered by what's still present) ── */
+  const activeVulnerabilities = useMemo(() => {
+    if (!auditResult) return [];
+    if (!isEditMode) return auditResult.vulnerabilities;
+    const originalLines = (preEditCode || codeToAudit || '').split('\n');
+    const currentLines = editableCode.split('\n');
+    return auditResult.vulnerabilities.filter(v => {
+      if (fixedVulnIds.has(v.id)) return false;
+      const lines = v.lineNumbers || [];
+      if (lines.length === 0) return true;
+      return lines.some(ln => {
+        const origLine = originalLines[ln - 1]?.trim();
+        const currLine = currentLines[ln - 1]?.trim();
+        return origLine && currLine && origLine === currLine;
+      });
+    });
+  }, [auditResult, isEditMode, editableCode, preEditCode, codeToAudit, fixedVulnIds]);
+
+  /* ── Diff computation ── */
+  const diffLines = useMemo(() => {
+    if (!showDiff || !preEditCode) return [];
+    const oldLines = preEditCode.split('\n');
+    const newLines = (isEditMode ? editableCode : codeToAudit || '').split('\n');
+    const result: { type: 'same' | 'added' | 'removed'; text: string; lineNum?: number }[] = [];
+
+    // Simple LCS-based diff
+    const m = oldLines.length, n = newLines.length;
+    const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+    for (let i = 1; i <= m; i++)
+      for (let j = 1; j <= n; j++)
+        dp[i][j] = oldLines[i - 1] === newLines[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+
+    let i = m, j = n;
+    const ops: { type: 'same' | 'added' | 'removed'; text: string }[] = [];
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
+        ops.unshift({ type: 'same', text: oldLines[i - 1] });
+        i--; j--;
+      } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+        ops.unshift({ type: 'added', text: newLines[j - 1] });
+        j--;
+      } else {
+        ops.unshift({ type: 'removed', text: oldLines[i - 1] });
+        i--;
+      }
+    }
+
+    let newLn = 0;
+    ops.forEach(op => {
+      if (op.type !== 'removed') newLn++;
+      result.push({ ...op, lineNum: op.type === 'removed' ? undefined : newLn });
+    });
+    return result;
+  }, [showDiff, preEditCode, editableCode, codeToAudit, isEditMode]);
 
   function severityRank(sev: string): number {
     switch (sev) {
@@ -397,6 +494,9 @@ export default function AuditPage() {
     setCompileResult(null);
     setLastFixExplanation(null);
     setFixedCount(0);
+    setFixedVulnIds(new Set());
+    setShowDiff(false);
+    setPendingSuggestion(null);
     toast.success('Edit mode enabled — you can now modify the code');
   };
 
@@ -407,11 +507,14 @@ export default function AuditPage() {
     setLastFixExplanation(null);
     setFixInstruction('');
     setAiFixLoading(null);
+    setShowDiff(false);
+    setPendingSuggestion(null);
   };
 
   const handleApplyEdits = () => {
     if (!editableCode.trim()) return;
     setCodeToAudit(editableCode);
+    setPreEditCode(editableCode);
     toast.success('Code updated — re-audit to refresh results');
   };
 
@@ -421,7 +524,10 @@ export default function AuditPage() {
     setEditableCode(prev);
     setFixHistory(h => h.slice(0, -1));
     setLastFixExplanation(null);
-    toast('Undo applied');
+    // Remove last fixed vuln IDs (best-effort: clear all, let live detection re-evaluate)
+    setFixedVulnIds(new Set());
+    setPendingSuggestion(null);
+    toast('Undo applied — vulnerability markers restored');
   };
 
   const handleResetEdits = () => {
@@ -431,9 +537,12 @@ export default function AuditPage() {
     setCompileResult(null);
     setLastFixExplanation(null);
     setFixedCount(0);
-    toast('All edits reverted');
+    setFixedVulnIds(new Set());
+    setPendingSuggestion(null);
+    toast('All edits reverted — all vulnerability markers restored');
   };
 
+  /* Fix vuln: first shows suggestion, then user can accept/reject */
   const handleFixVuln = async (vuln: Vulnerability) => {
     if (aiFixLoading) return;
     const code = editableCode || codeToAudit;
@@ -445,10 +554,12 @@ export default function AuditPage() {
       setPreEditCode(code);
       setFixHistory([code]);
       setIsEditMode(true);
+      setFixedVulnIds(new Set());
     }
 
     setAiFixLoading(vuln.id);
     setLastFixExplanation(null);
+    setPendingSuggestion(null);
     try {
       const instruction = `Fix the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}`;
       const selection = vuln.lineNumbers?.length
@@ -456,17 +567,37 @@ export default function AuditPage() {
         : undefined;
 
       const result: EditResult = await aiEdit(code, instruction, selection);
-      setEditableCode(result.editedCode);
-      setFixHistory(h => [...h, result.editedCode]);
-      setLastFixExplanation(result.explanation);
-      setFixedCount(c => c + 1);
-      setCompileResult(null);
-      toast.success(`Fixed: ${vuln.title}`);
+      // Show suggestion instead of applying directly
+      setPendingSuggestion({
+        vulnId: vuln.id,
+        vulnTitle: vuln.title,
+        originalCode: code,
+        suggestedCode: result.editedCode,
+        explanation: result.explanation,
+      });
+      toast.success(`AI suggestion ready for: ${vuln.title}`);
     } catch (err: any) {
       toast.error(`Fix failed: ${err.message || 'Unknown error'}`);
     } finally {
       setAiFixLoading(null);
     }
+  };
+
+  const handleAcceptSuggestion = () => {
+    if (!pendingSuggestion) return;
+    setEditableCode(pendingSuggestion.suggestedCode);
+    setFixHistory(h => [...h, pendingSuggestion.suggestedCode]);
+    setLastFixExplanation(pendingSuggestion.explanation);
+    setFixedCount(c => c + 1);
+    setFixedVulnIds(prev => new Set([...prev, pendingSuggestion.vulnId]));
+    setCompileResult(null);
+    toast.success(`Applied fix: ${pendingSuggestion.vulnTitle}`);
+    setPendingSuggestion(null);
+  };
+
+  const handleRejectSuggestion = () => {
+    toast('Suggestion rejected');
+    setPendingSuggestion(null);
   };
 
   const handleCustomFix = async () => {
@@ -547,6 +678,8 @@ export default function AuditPage() {
       setFixedCount(0);
       setCompileResult(null);
       setLastFixExplanation(null);
+      setFixedVulnIds(new Set());
+      setPendingSuggestion(null);
       toast.success(`Re-audit complete — Score: ${result.overallScore}/100`);
     } catch (err: any) {
       setAuditError(err.message || 'Re-audit failed');
@@ -926,26 +1059,128 @@ export default function AuditPage() {
               </AnimatePresence>
 
               {/* ═══ Edit Stats Bar ═══ */}
-              {isEditMode && fixedCount > 0 && (
+              {isEditMode && (fixedCount > 0 || activeVulnerabilities.length !== auditResult.vulnerabilities.length) && (
                 <div className={styles.editStatsBar}>
                   <span><Wrench size={12} /> {fixedCount} fix(es) applied</span>
                   <span>{fixHistory.length - 1} version(s) in history</span>
+                  {activeVulnerabilities.length < auditResult.vulnerabilities.length && (
+                    <span className={styles.editStatsFixed}>
+                      <CheckCircle2 size={12} /> {auditResult.vulnerabilities.length - activeVulnerabilities.length} resolved
+                    </span>
+                  )}
+                  {activeVulnerabilities.length > 0 && (
+                    <span className={styles.editStatsRemaining}>
+                      <AlertTriangle size={12} /> {activeVulnerabilities.length} remaining
+                    </span>
+                  )}
                   {editableCode !== codeToAudit && (
                     <span className={styles.editStatsDirty}>● unsaved changes</span>
                   )}
                 </div>
               )}
 
+              {/* ═══ Pending AI Suggestion ═══ */}
+              <AnimatePresence>
+                {pendingSuggestion && (
+                  <motion.div
+                    className={styles.suggestionPanel}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                  >
+                    <div className={styles.suggestionHeader}>
+                      <WandSparkles size={14} />
+                      <span>AI Suggestion for: <strong>{pendingSuggestion.vulnTitle}</strong></span>
+                    </div>
+                    <div className={styles.suggestionExplanation}>
+                      {pendingSuggestion.explanation}
+                    </div>
+                    <div className={styles.suggestionDiff}>
+                      {(() => {
+                        const oldL = pendingSuggestion.originalCode.split('\n');
+                        const newL = pendingSuggestion.suggestedCode.split('\n');
+                        const maxLen = Math.max(oldL.length, newL.length);
+                        const changes: { type: 'same' | 'removed' | 'added'; text: string }[] = [];
+                        // Simple line-by-line comparison for suggestion preview
+                        const m2 = oldL.length, n2 = newL.length;
+                        const dp2: number[][] = Array.from({ length: m2 + 1 }, () => Array(n2 + 1).fill(0));
+                        for (let ii = 1; ii <= m2; ii++)
+                          for (let jj = 1; jj <= n2; jj++)
+                            dp2[ii][jj] = oldL[ii-1] === newL[jj-1] ? dp2[ii-1][jj-1] + 1 : Math.max(dp2[ii-1][jj], dp2[ii][jj-1]);
+                        let ii = m2, jj = n2;
+                        while (ii > 0 || jj > 0) {
+                          if (ii > 0 && jj > 0 && oldL[ii-1] === newL[jj-1]) {
+                            changes.unshift({ type: 'same', text: oldL[ii-1] });
+                            ii--; jj--;
+                          } else if (jj > 0 && (ii === 0 || dp2[ii][jj-1] >= dp2[ii-1][jj])) {
+                            changes.unshift({ type: 'added', text: newL[jj-1] });
+                            jj--;
+                          } else {
+                            changes.unshift({ type: 'removed', text: oldL[ii-1] });
+                            ii--;
+                          }
+                        }
+                        // Only show changed lines + context
+                        const changedIdxs = changes.map((c, idx) => c.type !== 'same' ? idx : -1).filter(x => x >= 0);
+                        if (changedIdxs.length === 0) return <div className={styles.suggestionNoChange}>No visible changes</div>;
+                        const min = Math.max(0, changedIdxs[0] - 2);
+                        const max = Math.min(changes.length - 1, changedIdxs[changedIdxs.length - 1] + 2);
+                        const slice = changes.slice(min, max + 1);
+                        return (
+                          <pre className={styles.suggestionCode}>
+                            {min > 0 && <div className={styles.diffEllipsis}>···</div>}
+                            {slice.map((c, idx) => (
+                              <div key={idx} className={
+                                c.type === 'added' ? styles.diffLineAdded :
+                                c.type === 'removed' ? styles.diffLineRemoved :
+                                styles.diffLineSame
+                              }>
+                                <span className={styles.diffPrefix}>
+                                  {c.type === 'added' ? '+' : c.type === 'removed' ? '-' : ' '}
+                                </span>
+                                {c.text || ' '}
+                              </div>
+                            ))}
+                            {max < changes.length - 1 && <div className={styles.diffEllipsis}>···</div>}
+                          </pre>
+                        );
+                      })()}
+                    </div>
+                    <div className={styles.suggestionActions}>
+                      <button className={styles.suggestionAccept} onClick={handleAcceptSuggestion}>
+                        <ThumbsUp size={14} /> Accept Fix
+                      </button>
+                      <button className={styles.suggestionReject} onClick={handleRejectSuggestion}>
+                        <ThumbsDown size={14} /> Reject
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               {/* ═══ Vulnerability Map / Editor ═══ */}
               <div className={styles.section}>
                 <div className={styles.sectionTitle}>
                   <Bug size={16} />
-                  {isEditMode ? 'Code Editor' : 'Vulnerability Map'}
-                  <span style={{ marginLeft: 'auto', fontSize: '0.68rem', color: 'var(--text-tertiary)' }}>
-                    {isEditMode
-                      ? `${(editableCode || '').split('\n').length} lines`
-                      : `${auditResult.vulnerabilities.length} issue(s) found`
-                    }
+                  {isEditMode
+                    ? (showDiff ? 'Before / After Diff' : 'Code Editor')
+                    : 'Vulnerability Map'
+                  }
+                  <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {isEditMode && preEditCode && editableCode !== preEditCode && (
+                      <button
+                        className={styles.diffToggleBtn}
+                        onClick={() => setShowDiff(!showDiff)}
+                      >
+                        <GitCompare size={12} /> {showDiff ? 'Editor' : 'Diff'}
+                      </button>
+                    )}
+                    <span style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)' }}>
+                      {isEditMode
+                        ? `${(editableCode || '').split('\n').length} lines`
+                        : `${auditResult.vulnerabilities.length} issue(s) found`
+                      }
+                    </span>
                   </span>
                 </div>
                 <div className={`${styles.vulnMapCard} ${isEditMode ? styles.vulnMapCardEdit : ''}`}>
@@ -959,22 +1194,65 @@ export default function AuditPage() {
                     </span>
                   </div>
 
-                  {isEditMode ? (
-                    /* ── Edit Mode: Textarea ── */
+                  {isEditMode && showDiff ? (
+                    /* ── Diff View ── */
+                    <div className={styles.diffBody}>
+                      <pre className={styles.diffCode}>
+                        {diffLines.map((dl, idx) => (
+                          <div key={idx} className={
+                            dl.type === 'added' ? styles.diffLineAdded :
+                            dl.type === 'removed' ? styles.diffLineRemoved :
+                            styles.diffLineSame
+                          }>
+                            <span className={styles.diffGutterNum}>
+                              {dl.type === 'removed' ? '' : dl.lineNum}
+                            </span>
+                            <span className={styles.diffPrefix}>
+                              {dl.type === 'added' ? '+' : dl.type === 'removed' ? '-' : ' '}
+                            </span>
+                            <span>{highlightLine(dl.text, styles)}</span>
+                          </div>
+                        ))}
+                      </pre>
+                    </div>
+                  ) : isEditMode ? (
+                    /* ── Edit Mode: Overlay editor with vuln highlighting ── */
                     <div className={styles.editorBody}>
                       <div className={styles.editorGutter}>
-                        {(editableCode || '').split('\n').map((_, i) => (
-                          <div key={i} className={styles.gutterLine}>{i + 1}</div>
-                        ))}
+                        {(editableCode || '').split('\n').map((_, i) => {
+                          const vuln = liveVulnMap.get(i + 1);
+                          return (
+                            <div key={i} className={`${styles.gutterLine} ${vuln ? styles.gutterLineVuln : ''}`}>
+                              {vuln && <span className={`${styles.gutterMarker} ${gutterClass(vuln.severity)}`} />}
+                              {i + 1}
+                            </div>
+                          );
+                        })}
                       </div>
-                      <textarea
-                        ref={editTextareaRef}
-                        className={styles.editorTextarea}
-                        value={editableCode}
-                        onChange={e => setEditableCode(e.target.value)}
-                        spellCheck={false}
-                        wrap="off"
-                      />
+                      <div className={styles.editorOverlayWrap}>
+                        {/* Highlight layer behind textarea */}
+                        <pre className={styles.editorHighlightLayer} aria-hidden="true">
+                          {(editableCode || '').split('\n').map((line, i) => {
+                            const vuln = liveVulnMap.get(i + 1);
+                            return (
+                              <div
+                                key={i}
+                                className={`${styles.editorHighlightLine} ${vuln ? lineClass(vuln.severity) : ''}`}
+                              >
+                                {highlightLine(line || ' ', styles)}
+                              </div>
+                            );
+                          })}
+                        </pre>
+                        <textarea
+                          ref={editTextareaRef}
+                          className={styles.editorTextarea}
+                          value={editableCode}
+                          onChange={e => setEditableCode(e.target.value)}
+                          spellCheck={false}
+                          wrap="off"
+                        />
+                      </div>
                     </div>
                   ) : (
                     /* ── View Mode: Syntax highlighted with vuln markers ── */
@@ -1024,39 +1302,57 @@ export default function AuditPage() {
                 <div className={styles.sectionTitle}>
                   <AlertTriangle size={16} />
                   Vulnerabilities
-                  {isEditMode && auditResult.vulnerabilities.length > 0 && (
-                    <span className={styles.vulnFixHint}>Click ⚡ to auto-fix</span>
+                  {isEditMode && (
+                    <span className={styles.vulnFixHint}>
+                      {activeVulnerabilities.length === 0
+                        ? '✅ All issues resolved!'
+                        : `${activeVulnerabilities.length} active — Click ⚡ to auto-fix`
+                      }
+                    </span>
                   )}
                 </div>
                 <div className={styles.vulnList}>
                   {auditResult.vulnerabilities
                     .sort((a, b) => severityRank(b.severity) - severityRank(a.severity))
-                    .map((v) => (
+                    .map((v) => {
+                    const isFixed = isEditMode && !activeVulnerabilities.find(av => av.id === v.id);
+                    return (
                     <motion.div
                       key={v.id}
-                      className={styles.vulnCard}
+                      className={`${styles.vulnCard} ${isFixed ? styles.vulnCardFixed : ''}`}
                       onClick={() => setExpandedVuln(expandedVuln === v.id ? null : v.id)}
                       initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
+                      animate={{ opacity: isFixed ? 0.5 : 1, y: 0 }}
+                      layout
                     >
                       <div className={styles.vulnCardHeader}>
-                        <span className={`${styles.severityDot} ${dotClass(v.severity)}`} />
-                        <span className={styles.vulnTitle}>{v.title}</span>
-                        <span className={`${styles.severityTag} ${sevClass(v.severity)}`}>
-                          {v.severity}
-                        </span>
+                        {isFixed ? (
+                          <CheckCircle2 size={14} className={styles.vulnFixedIcon} />
+                        ) : (
+                          <span className={`${styles.severityDot} ${dotClass(v.severity)}`} />
+                        )}
+                        <span className={`${styles.vulnTitle} ${isFixed ? styles.vulnTitleFixed : ''}`}>{v.title}</span>
+                        {isFixed ? (
+                          <span className={styles.fixedTag}>FIXED</span>
+                        ) : (
+                          <span className={`${styles.severityTag} ${sevClass(v.severity)}`}>
+                            {v.severity}
+                          </span>
+                        )}
                         {/* ── Fix Button ── */}
-                        <button
-                          className={styles.vulnFixBtn}
-                          title={`Auto-fix: ${v.title}`}
-                          onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
-                          disabled={!!aiFixLoading}
-                        >
-                          {aiFixLoading === v.id
-                            ? <Loader2 size={13} className={styles.spinner} />
-                            : <Zap size={13} />
-                          }
-                        </button>
+                        {!isFixed && (
+                          <button
+                            className={styles.vulnFixBtn}
+                            title={`Auto-fix: ${v.title}`}
+                            onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
+                            disabled={!!aiFixLoading}
+                          >
+                            {aiFixLoading === v.id
+                              ? <Loader2 size={13} className={styles.spinner} />
+                              : <Zap size={13} />
+                            }
+                          </button>
+                        )}
                         {expandedVuln === v.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       </div>
                       <div className={styles.vulnDesc}>{v.description}</div>
@@ -1081,21 +1377,24 @@ export default function AuditPage() {
                               </div>
                             )}
                             {/* Expanded Fix Button */}
-                            <button
-                              className={styles.vulnFixBtnExpanded}
-                              onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
-                              disabled={!!aiFixLoading}
-                            >
-                              {aiFixLoading === v.id
-                                ? <><Loader2 size={14} className={styles.spinner} /> Fixing...</>
-                                : <><WandSparkles size={14} /> Auto-Fix This Issue</>
-                              }
-                            </button>
+                            {!isFixed && (
+                              <button
+                                className={styles.vulnFixBtnExpanded}
+                                onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
+                                disabled={!!aiFixLoading}
+                              >
+                                {aiFixLoading === v.id
+                                  ? <><Loader2 size={14} className={styles.spinner} /> Generating suggestion...</>
+                                  : <><WandSparkles size={14} /> Auto-Fix This Issue</>
+                                }
+                              </button>
+                            )}
                           </motion.div>
                         )}
                       </AnimatePresence>
                     </motion.div>
-                  ))}
+                    );
+                  })}
                   {auditResult.vulnerabilities.length === 0 && (
                     <div style={{ textAlign: 'center', padding: 24, color: '#22c55e', fontSize: '0.82rem' }}>
                       <CheckCircle2 size={24} style={{ marginBottom: 8 }} />
