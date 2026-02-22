@@ -57,18 +57,16 @@ export default function BacktestForm({
 
             <div className={styles.backtestForm}>
                 {/* Top row: Strategy */}
-                <div style={{ marginBottom: 12 }}>
-                    <div className={styles.formGroup}>
-                        <label className={styles.formLabel}>Strategy</label>
-                        <select
-                            className={styles.formInput}
-                            value={strategy}
-                            onChange={(e) => setStrategy(e.target.value)}
-                        >
-                            <option value="ml_prediction">Machine Learning (Random Forest)</option>
-                            <option value="indicators_backtest">Technical Indicators Ensemble</option>
-                        </select>
-                    </div>
+                <div className={styles.formGroup}>
+                    <label className={styles.formLabel}>Strategy</label>
+                    <select
+                        className={styles.formInput}
+                        value={strategy}
+                        onChange={(e) => setStrategy(e.target.value)}
+                    >
+                        <option value="ml_prediction">Machine Learning (Random Forest)</option>
+                        <option value="indicators_backtest">Technical Indicators Ensemble</option>
+                    </select>
                 </div>
 
                 {/* Second row: Symbol & Timeframe compact */}
@@ -98,9 +96,9 @@ export default function BacktestForm({
                 </div>
 
                 {/* Capital & Parameters row */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
                     <div className={styles.formGroup}>
-                        <label className={styles.formLabel}>Capital (USDT)</label>
+                        <label className={styles.formLabel}>Capital</label>
                         <input
                             type="number"
                             className={styles.formInput}
@@ -111,7 +109,7 @@ export default function BacktestForm({
                     </div>
 
                     <div className={styles.formGroup}>
-                        <label className={styles.formLabel}>Stop Loss (%)</label>
+                        <label className={styles.formLabel}>SL (%)</label>
                         <input
                             type="number"
                             className={styles.formInput}
@@ -123,7 +121,7 @@ export default function BacktestForm({
                     </div>
 
                     <div className={styles.formGroup}>
-                        <label className={styles.formLabel}>Take Profit (%)</label>
+                        <label className={styles.formLabel}>TP (%)</label>
                         <input
                             type="number"
                             className={styles.formInput}
@@ -136,14 +134,16 @@ export default function BacktestForm({
                 </div>
 
                 {/* Validation checkbox */}
-                <label className={styles.formCheckbox}>
-                    <input
-                        type="checkbox"
-                        checked={walkForward}
-                        onChange={(e) => setWalkForward(e.target.checked)}
-                    />
-                    <span>Walk-forward validation</span>
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', marginTop: -4 }}>
+                    <label className={styles.formCheckbox}>
+                        <input
+                            type="checkbox"
+                            checked={walkForward}
+                            onChange={(e) => setWalkForward(e.target.checked)}
+                        />
+                        <span>Walk-forward validation</span>
+                    </label>
+                </div>
 
                 {/* Action buttons row */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>

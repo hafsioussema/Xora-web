@@ -87,18 +87,6 @@ export default function TradingHeader({
 
             {/* Right Box: Status & Controls */}
             <div className={styles.headerRight}>
-                <div className={styles.engineStatusWrapper}>
-                    <div className={`${styles.statusDot} ${backendOnline ? styles.statusDotOnline : styles.statusDotOffline}`} />
-                    <span className={styles.statusText}>
-                        {backendOnline ? 'ENGINE ONLINE' : 'ENGINE OFFLINE'}
-                    </span>
-                </div>
-
-                {lastUpdated && (
-                    <span className={styles.statusText} style={{ opacity: 0.6 }}>
-                        {lastUpdated.toLocaleTimeString()}
-                    </span>
-                )}
 
                 <button onClick={onRefresh} className={styles.refreshBtn} disabled={loading} title="Force Refresh">
                     <RefreshCw size={14} className={loading ? 'spinning' : ''} />

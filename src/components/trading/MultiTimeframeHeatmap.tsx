@@ -41,7 +41,7 @@ export default function MultiTimeframeHeatmap({ symbol }: MultiTimeframeHeatmapP
 
         const results = await Promise.allSettled(
             TIMEFRAMES.map(tf =>
-                tradingApi.getPredictions(symbol, tf).catch(() => null)
+                tradingApi.getLatestPrediction(symbol, tf).catch(() => null)
             )
         );
 
