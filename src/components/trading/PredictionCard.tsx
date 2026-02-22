@@ -108,6 +108,20 @@ export default function PredictionCard({
                         </span>
                     )}
 
+                    {/* Educational Tooltip */}
+                    <details className={styles.educationalTip} style={{ marginTop: '12px', marginBottom: '8px' }}>
+                        <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', color: '#8b5cf6', fontSize: '0.85rem', fontWeight: '600' }}>
+                            <AlertCircle size={14} />
+                            How to read this prediction?
+                        </summary>
+                        <div style={{ marginTop: '8px', fontSize: '0.8rem', lineHeight: '1.5', opacity: 0.8, color: '#e5e7eb' }}>
+                            <p><strong>🧠 AI Model:</strong> The AI combines multiple signals to predict the next short-term trend.</p>
+                            <p><strong>📊 MACD:</strong> Measures trend momentum. Divergences indicate potential reversals.</p>
+                            <p><strong>📈 BB %B:</strong> Bollinger Bands. Measures where price is relative to its recent range (0 = at bottom band, 1 = at top band).</p>
+                            <p><strong>🔊 Vol Ratio:</strong> Current volume vs average volume. High ratio means strong market participation.</p>
+                        </div>
+                    </details>
+
                     {/* ── Indicator Details ── */}
                     {indicators && (
                         <div style={{

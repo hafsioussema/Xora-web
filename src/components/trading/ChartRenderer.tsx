@@ -6,7 +6,7 @@
 
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface Candle {
   timestamp: string;
@@ -46,6 +46,17 @@ export default function ChartRenderer({
   const ma50SeriesRef = useRef<any>(null);
   const lastDataKeyRef = useRef<string>('');
 
+  const [chartReady, setChartReady] = useState(false);
+
+  // Use refs for callbacks to avoid re-initializing the chart
+  const onHoverPriceRef = useRef(onHoverPrice);
+  const onHoverTimeRef = useRef(onHoverTime);
+
+  useEffect(() => {
+    onHoverPriceRef.current = onHoverPrice;
+    onHoverTimeRef.current = onHoverTime;
+  }, [onHoverPrice, onHoverTime]);
+
   useEffect(() => {
     // Guard: client-side only
     if (typeof window === 'undefined') {
@@ -67,10 +78,14 @@ export default function ChartRenderer({
         // Handle different import structures (ESM vs CJS interop)
         const createChart = module.createChart || module.default?.createChart;
         const ColorType = module.ColorType || module.default?.ColorType;
+        const CandlestickSeries = module.CandlestickSeries || module.default?.CandlestickSeries;
+        const HistogramSeries = module.HistogramSeries || module.default?.HistogramSeries;
+        const LineSeries = module.LineSeries || module.default?.LineSeries;
 
         console.log('[ChartRenderer] Module loaded:', {
           hasCreateChart: !!createChart,
           hasColorType: !!ColorType,
+          hasCandlestickSeries: !!CandlestickSeries,
           moduleKeys: Object.keys(module)
         });
 
@@ -133,7 +148,9 @@ export default function ChartRenderer({
         console.log('[ChartRenderer] Chart object created, checking methods...');
 
         // Check for required methods
-        const methods = ['addCandlestickSeries', 'addHistogramSeries', 'addLineSeries', 'timeScale', 'subscribeCrosshairMove', 'remove'];
+        const methods = ['timeScale', 'subscribeCrosshairMove', 'remove'];
+        let useV5 = typeof chart.addSeries === 'function';
+
         const missingMethods = methods.filter(m => typeof chart[m] !== 'function');
 
         if (missingMethods.length > 0) {
@@ -142,49 +159,54 @@ export default function ChartRenderer({
           return;
         }
 
-        console.log('[ChartRenderer] ✅ All required methods present');
+        console.log('[ChartRenderer] ✅ All required methods present', useV5 ? '(v5 API)' : '(v4 API)');
 
         // Add candlestick series
         console.log('[ChartRenderer] Adding candlestick series...');
-        const candleSeries = chart.addCandlestickSeries({
+        const candleOpts = {
           upColor: '#00ff87',
           downColor: '#ff006e',
           borderUpColor: '#00ff87',
           borderDownColor: '#ff006e',
           wickUpColor: '#00ff87',
           wickDownColor: '#ff006e',
-        });
+        };
+        const candleSeries = useV5 ? chart.addSeries(CandlestickSeries, candleOpts) : chart.addCandlestickSeries(candleOpts);
         candleSeriesRef.current = candleSeries;
 
         // Add volume histogram
         if (showVolume) {
           console.log('[ChartRenderer] Adding volume histogram...');
-          const volumeSeries = chart.addHistogramSeries({
+          const volOpts = {
             color: 'rgba(0, 255, 135, 0.2)',
             priceFormat: { type: 'volume' },
             priceScaleId: '',
-          });
+          };
+          const volumeSeries = useV5 ? chart.addSeries(HistogramSeries, volOpts) : chart.addHistogramSeries(volOpts);
           volumeSeriesRef.current = volumeSeries;
         }
 
         // Add moving averages
         if (showMA && movingAverages) {
           console.log('[ChartRenderer] Adding moving averages...');
-          const ma20Series = chart.addLineSeries({
+          const ma20Opts = {
             color: '#00d9ff',
             lineWidth: 1,
             crosshairMarkerVisible: true,
             lastValueVisible: true,
             priceLineVisible: false,
-          });
+          };
+          const ma20Series = useV5 ? chart.addSeries(LineSeries, ma20Opts) : chart.addLineSeries(ma20Opts);
 
-          const ma50Series = chart.addLineSeries({
+          const ma50Opts = {
             color: '#ff00ff',
             lineWidth: 1,
             crosshairMarkerVisible: true,
             lastValueVisible: true,
             priceLineVisible: false,
-          });
+          };
+          const ma50Series = useV5 ? chart.addSeries(LineSeries, ma50Opts) : chart.addLineSeries(ma50Opts);
+
           ma20SeriesRef.current = ma20Series;
           ma50SeriesRef.current = ma50Series;
         }
@@ -212,16 +234,17 @@ export default function ChartRenderer({
           if (param?.time && param?.seriesData?.size > 0) {
             const data = param.seriesData.get(candleSeriesRef.current);
             if (data && typeof data.close === 'number') {
-              onHoverPrice?.(data.close);
-              onHoverTime?.(new Date((param.time as number) * 1000).toLocaleString());
+              onHoverPriceRef.current?.(data.close);
+              onHoverTimeRef.current?.(new Date((param.time as number) * 1000).toLocaleString());
             }
           } else {
-            onHoverPrice?.(null);
-            onHoverTime?.(null);
+            onHoverPriceRef.current?.(null);
+            onHoverTimeRef.current?.(null);
           }
         });
 
         console.log(`[ChartRenderer] ✅ Fully initialized: ${symbol} with ${candles.length} candles`);
+        setChartReady(true);
       } catch (error) {
         console.error('[ChartRenderer] ❌ Initialization failed:', error);
         if (error instanceof Error) {
@@ -250,10 +273,10 @@ export default function ChartRenderer({
       ma50SeriesRef.current = null;
       lastDataKeyRef.current = '';
     };
-  }, [symbol, showVolume, showMA, onHoverPrice, onHoverTime]);
+  }, [symbol, showVolume, showMA]); // Intentionally omitting onHoverPrice/Time and movingAverages so it doesn't rebuild the chart on every tick!
 
   useEffect(() => {
-    if (!chartRef.current || !candleSeriesRef.current || candles.length === 0) {
+    if (!chartReady || !chartRef.current || !candleSeriesRef.current || candles.length === 0) {
       return;
     }
 
@@ -265,62 +288,81 @@ export default function ChartRenderer({
       return;
     }
 
-    const chartData = candles
-      .map((c) => ({
-        time: Math.floor(new Date(c.timestamp).getTime() / 1000) as any,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      }))
-      .sort((a, b) => a.time - b.time);
+    try {
+      const uniqueTimes = new Set<number>();
 
-    candleSeriesRef.current.setData(chartData);
-
-    if (showVolume && volumeSeriesRef.current) {
-      const volumeData = candles
+      // Map all data into a single unified array before sorting and deduplicating
+      const unifiedData = candles
         .map((c, i) => ({
-          time: Math.floor(new Date(c.timestamp).getTime() / 1000) as any,
-          value: c.volume,
-          color:
-            i === 0 || c.close >= candles[i - 1].close
-              ? 'rgba(0, 255, 135, 0.3)'
-              : 'rgba(255, 0, 110, 0.3)',
+          time: Math.floor(new Date(c.timestamp).getTime() / 1000) as number,
+          open: c.open,
+          high: c.high,
+          low: c.low,
+          close: c.close,
+          volume: c.volume,
+          ma20: movingAverages?.ma20?.[i],
+          ma50: movingAverages?.ma50?.[i],
         }))
-        .sort((a, b) => a.time - b.time);
-      volumeSeriesRef.current.setData(volumeData);
-    } else if (volumeSeriesRef.current) {
-      volumeSeriesRef.current.setData([]);
-    }
+        .sort((a, b) => a.time - b.time)
+        .filter((d) => {
+          if (uniqueTimes.has(d.time)) return false;
+          uniqueTimes.add(d.time);
+          return true;
+        });
 
-    if (showMA && movingAverages && ma20SeriesRef.current && ma50SeriesRef.current) {
-      const ma20Data = candles
-        .map((c, i) => ({
-          time: Math.floor(new Date(c.timestamp).getTime() / 1000) as any,
-          value: movingAverages.ma20[i] ?? undefined,
+      // Update Candlesticks
+      candleSeriesRef.current.setData(
+        unifiedData.map((d) => ({
+          time: d.time as any,
+          open: d.open,
+          high: d.high,
+          low: d.low,
+          close: d.close,
         }))
-        .filter((d) => d.value !== undefined);
+      );
 
-      const ma50Data = candles
-        .map((c, i) => ({
-          time: Math.floor(new Date(c.timestamp).getTime() / 1000) as any,
-          value: movingAverages.ma50[i] ?? undefined,
-        }))
-        .filter((d) => d.value !== undefined);
+      // Update Volume
+      if (showVolume && volumeSeriesRef.current) {
+        volumeSeriesRef.current.setData(
+          unifiedData.map((d, i) => {
+            const prevClose = i > 0 ? unifiedData[i - 1].close : d.close;
+            return {
+              time: d.time as any,
+              value: d.volume,
+              color: d.close >= prevClose ? 'rgba(0, 255, 135, 0.3)' : 'rgba(255, 0, 110, 0.3)',
+            };
+          })
+        );
+      } else if (volumeSeriesRef.current) {
+        volumeSeriesRef.current.setData([]);
+      }
 
-      ma20SeriesRef.current.setData(ma20Data);
-      ma50SeriesRef.current.setData(ma50Data);
-    } else if (ma20SeriesRef.current && ma50SeriesRef.current) {
-      ma20SeriesRef.current.setData([]);
-      ma50SeriesRef.current.setData([]);
+      // Update Moving Averages
+      if (showMA && ma20SeriesRef.current && ma50SeriesRef.current) {
+        ma20SeriesRef.current.setData(
+          unifiedData
+            .filter((d) => d.ma20 !== undefined && d.ma20 !== null)
+            .map((d) => ({ time: d.time as any, value: d.ma20 }))
+        );
+        ma50SeriesRef.current.setData(
+          unifiedData
+            .filter((d) => d.ma50 !== undefined && d.ma50 !== null)
+            .map((d) => ({ time: d.time as any, value: d.ma50 }))
+        );
+      } else if (ma20SeriesRef.current && ma50SeriesRef.current) {
+        ma20SeriesRef.current.setData([]);
+        ma50SeriesRef.current.setData([]);
+      }
+
+      if (!lastDataKeyRef.current) {
+        chartRef.current.timeScale().fitContent();
+      }
+
+      lastDataKeyRef.current = dataKey;
+    } catch (err) {
+      console.error('[ChartRenderer] ❌ Error updating chart data. Possibly duplicate timestamps or invalid data:', err);
     }
-
-    if (!lastDataKeyRef.current) {
-      chartRef.current.timeScale().fitContent();
-    }
-
-    lastDataKeyRef.current = dataKey;
-  }, [candles, movingAverages, showVolume, showMA]);
+  }, [candles, movingAverages, showVolume, showMA, chartReady]);
 
   return <div ref={containerRef} style={{ width: '100%', height: '100%' }} />;
 }

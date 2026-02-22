@@ -35,6 +35,20 @@ export default function FeatureImportance({
                 </div>
             </div>
 
+            {/* Educational Tooltip */}
+            <details className={styles.educationalTip} style={{ padding: '0 16px', marginBottom: '12px' }}>
+                <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', color: '#ff9500', fontSize: '0.85rem', fontWeight: '600' }}>
+                    <Sparkles size={14} />
+                    Understand Feature Importance
+                </summary>
+                <div style={{ marginTop: '8px', fontSize: '0.8rem', lineHeight: '1.5', opacity: 0.8, color: '#e5e7eb' }}>
+                    <p><strong>🔍 SHAP Values:</strong> Explains inside the AI's "black box". Shows exactly which market indicators influenced the current prediction the most.</p>
+                    <p><strong>▲ Green Bars:</strong> These features pushed the prediction higher (Bullish).</p>
+                    <p><strong>▼ Red Bars:</strong> These features pushed the prediction lower (Bearish).</p>
+                    <p>The wider the bar, the stronger the impact of that specific metric on the AI's decision.</p>
+                </div>
+            </details>
+
             {loading ? (
                 <div className={styles.loadingPulse}>Computing importances…</div>
             ) : features.length === 0 ? (

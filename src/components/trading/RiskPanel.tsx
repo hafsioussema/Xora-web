@@ -92,6 +92,20 @@ export default function RiskPanel({
                         </div>
                     </div>
 
+                    {/* Educational Tooltip */}
+                    <details className={styles.educationalTip} style={{ marginTop: '12px', marginBottom: '12px' }}>
+                        <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', color: '#00ff87', fontSize: '0.85rem', fontWeight: '600' }}>
+                            <ShieldCheck size={14} />
+                            How is risk measured?
+                        </summary>
+                        <div style={{ marginTop: '8px', fontSize: '0.8rem', lineHeight: '1.5', opacity: 0.8, color: '#e5e7eb' }}>
+                            <p><strong>🛡️ Composite Risk:</strong> A score combining market volatility, trend strength, and your portfolio exposure.</p>
+                            <p><strong>💼 Position Size:</strong> The recommended amount to invest based on current risk to protect your capital.</p>
+                            <p><strong>🛑 Stop Loss:</strong> A suggested exit price to cut losses if the trade goes against the prediction.</p>
+                            <p><strong>📉 Drawdown:</strong> How much your portfolio has dropped from its peak. High drawdown triggers stricter risk controls.</p>
+                        </div>
+                    </details>
+
                     {/* Position Sizing */}
                     {positionSizing && Number(positionSizing.position_size || 0) > 0 && (
                         <div className={styles.riskRow}>
