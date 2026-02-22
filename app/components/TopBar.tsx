@@ -69,8 +69,6 @@ export default function TopBar() {
                         >
                             <Sparkles size={16} /> Generate
                         </Link>
-                        <div className={styles.navDivider} />
-
                         <div className={`relative ${styles.exploreGroup}`}>
                             <Link
                                 href="/explore"
