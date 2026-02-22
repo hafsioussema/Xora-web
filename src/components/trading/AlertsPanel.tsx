@@ -1,6 +1,6 @@
 'use client';
 
-import { Bell, Check } from 'lucide-react';
+import { Bell, Check, AlertTriangle, Info, AlertCircle } from 'lucide-react';
 import styles from './trading.module.css';
 
 interface Alert {
@@ -19,60 +19,115 @@ interface AlertsPanelProps {
     loading: boolean;
 }
 
+interface AlertGroup {
+    key: string;
+    message: string;
+    symbol: string;
+    severity: string;
+    count: number;
+    latest_time: string;
+    alert_ids: string[];
+}
+
 export default function AlertsPanel({ alerts, onAcknowledge, loading }: AlertsPanelProps) {
     const unacknowledged = alerts.filter((a) => !a.acknowledged);
     const count = unacknowledged.length;
 
-    const dotClass = (severity: string) => {
-        if (severity === 'critical' || severity === 'high') return styles.alertDotCritical;
-        if (severity === 'warning' || severity === 'medium') return styles.alertDotWarning;
-        return styles.alertDotInfo;
+    // Group identical alerts (same message and symbol)
+    const groupedAlerts = unacknowledged.reduce((acc: Record<string, AlertGroup>, alert) => {
+        const key = `${alert.symbol}-${alert.message}`;
+        if (!acc[key]) {
+            acc[key] = {
+                key,
+                message: alert.message,
+                symbol: alert.symbol,
+                severity: alert.severity,
+                count: 0,
+                latest_time: alert.created_at,
+                alert_ids: [],
+            };
+        }
+        acc[key].count += 1;
+        acc[key].alert_ids.push(alert.alert_id);
+
+        // Keep the most recent timestamp
+        if (new Date(alert.created_at) > new Date(acc[key].latest_time)) {
+            acc[key].latest_time = alert.created_at;
+        }
+        return acc;
+    }, {});
+
+    const displayGroups = Object.values(groupedAlerts).sort(
+        (a, b) => new Date(b.latest_time).getTime() - new Date(a.latest_time).getTime()
+    );
+
+    const getRailStyle = (severity: string) => {
+        if (severity === 'critical' || severity === 'high') return styles.alertsRailGroupCritical;
+        if (severity === 'warning' || severity === 'medium') return styles.alertsRailGroupWarning;
+        return styles.alertsRailGroupInfo;
     };
 
+    const getIcon = (severity: string) => {
+        if (severity === 'critical' || severity === 'high') return <AlertCircle size={14} color="#ff006e" />;
+        if (severity === 'warning' || severity === 'medium') return <AlertTriangle size={14} color="#f59e0b" />;
+        return <Info size={14} color="#3b82f6" />;
+    };
+
+    if (loading) return null;
+
     return (
-        <div className={styles.card}>
-            <div className={styles.cardHeader}>
-                <span className={styles.cardTitle}>
-                    Alerts {count > 0 && `(${count})`}
-                </span>
-                <div className={styles.cardIcon} style={{ background: 'rgba(255, 149, 0, 0.08)', color: '#ff9500' }}>
-                    <Bell size={16} />
+        <div className={styles.alertsRail}>
+            <div className={styles.alertsRailTitle}>
+                <div className={styles.alertsRailTitleLeft}>
+                    <Bell size={14} style={{ color: count > 0 ? '#ff9500' : 'inherit' }} />
+                    Active Alerts
                 </div>
+                {count > 0 && (
+                    <span className={styles.alertsRailCount} style={{ marginLeft: 0 }}>
+                        {count} Total
+                    </span>
+                )}
             </div>
 
-            {loading ? (
-                <div className={styles.loadingPulse}>Loading alerts…</div>
-            ) : alerts.length === 0 ? (
-                <div className={styles.emptyState}>
-                    <Check size={24} className={styles.emptyIcon} />
-                    <span>No active alerts</span>
-                </div>
-            ) : (
-                <div className={styles.alertsList}>
-                    {alerts.slice(0, 10).map((alert) => (
-                        <div
-                            key={alert.alert_id}
-                            className={`${styles.alertItem} ${alert.acknowledged ? styles.alertAcknowledged : ''}`}
-                        >
-                            <div className={`${styles.alertDot} ${dotClass(alert.severity)}`} />
-                            <div className={styles.alertContent}>
-                                <p className={styles.alertMessage}>{alert.message}</p>
-                                <span className={styles.alertMeta}>
-                                    {alert.symbol} · {new Date(alert.created_at).toLocaleTimeString()}
-                                </span>
+            <div className={styles.alertsRailContainer}>
+                {displayGroups.length === 0 ? (
+                    <div className={styles.alertsRailEmpty}>
+                        <Check size={14} /> All systems operational.
+                    </div>
+                ) : (
+                    displayGroups.map((group) => (
+                        <div key={group.key} className={`${styles.alertsRailGroup} ${getRailStyle(group.severity)}`}>
+                            <div className={styles.alertsRailHeader}>
+                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
+                                    <div style={{ marginTop: '2px' }}>{getIcon(group.severity)}</div>
+                                    <span className={styles.alertsRailMessage}>
+                                        {group.message}
+                                    </span>
+                                </div>
+                                {group.count > 1 && (
+                                    <span className={styles.alertsRailCount}>x{group.count}</span>
+                                )}
                             </div>
-                            {!alert.acknowledged && (
+
+                            <div className={styles.alertsRailFooter}>
+                                <span className={styles.alertsRailMeta}>
+                                    {group.symbol} • {new Date(group.latest_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </span>
                                 <button
-                                    className={styles.alertAckBtn}
-                                    onClick={() => onAcknowledge(alert.alert_id)}
+                                    className={styles.alertsRailAckBtn}
+                                    onClick={() => {
+                                        // Acknowledge all alerts in this group
+                                        group.alert_ids.forEach(id => onAcknowledge(id));
+                                    }}
+                                    title={`Acknowledge ${group.count > 1 ? `all ${group.count}` : ''}`}
                                 >
-                                    Dismiss
+                                    <Check size={14} />
                                 </button>
-                            )}
+                            </div>
                         </div>
-                    ))}
-                </div>
-            )}
+                    ))
+                )}
+            </div>
         </div>
     );
 }

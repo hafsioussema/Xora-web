@@ -24,7 +24,7 @@ class TradingApiService {
         this.api = axios.create({
             baseURL: TRADING_API_BASE,
             timeout: 30000,
-            headers: { 
+            headers: {
                 'Content-Type': 'application/json',
                 'X-API-URL': TRADING_API_BASE,
             },
@@ -39,7 +39,7 @@ class TradingApiService {
             }
             return config;
         });
-        
+
     }
 
     private getAccessToken(): string | null {
@@ -292,7 +292,7 @@ class TradingApiService {
     async deleteBacktest(backtestId: string) {
         try {
             const url = `/api/v1/backtest/results/${backtestId}`;
-            
+
             const { data } = await this.api.delete(url);
             return data;
         } catch (error: any) {
@@ -311,7 +311,7 @@ class TradingApiService {
     async deleteBacktestHistory() {
         try {
             const url = '/api/v1/backtest/results';
-            
+
             const { data } = await this.api.delete(url);
             return data;
         } catch (error: any) {
@@ -385,7 +385,7 @@ class TradingApiService {
             signal?: AbortSignal;
         } = {},
         hasRetried: boolean = false
-    ) {
+    ): Promise<void> {
         const payload: any = {
             message,
         };

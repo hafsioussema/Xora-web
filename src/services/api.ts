@@ -172,6 +172,25 @@ class ApiService {
   }
 
   /**
+   * Helper to format SIWE message
+   */
+  private createSiweMessage(params: { address: string; nonce: string; statement: string }): string {
+    const domain = typeof window !== 'undefined' ? window.location.host : 'localhost';
+    const uri = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+
+    return `${domain} wants you to sign in with your Ethereum account:
+${params.address}
+
+${params.statement}
+
+URI: ${uri}
+Version: 1
+Chain ID: 1
+Nonce: ${params.nonce}
+Issued At: ${new Date().toISOString()}`;
+  }
+
+  /**
    * Connecter un wallet au compte existant (flux complet nonce + verify)
    */
   async connectWallet(

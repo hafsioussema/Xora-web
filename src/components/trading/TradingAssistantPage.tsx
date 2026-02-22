@@ -14,6 +14,10 @@ import AlertsPanel from './AlertsPanel';
 import BacktestView from './BacktestView';
 import ChatInterface from '../chat/ChatInterface';
 import HealthMonitor from './HealthMonitor';
+import WatchlistSidebar from './WatchlistSidebar';
+import MultiTimeframeHeatmap from './MultiTimeframeHeatmap';
+import CorrelationPanel from './CorrelationPanel';
+import PortfolioDashboard from './PortfolioDashboard';
 import styles from './trading.module.css';
 
 type Tab = 'chat' | 'overview' | 'backtest';
@@ -34,9 +38,19 @@ export default function TradingAssistantPage() {
     // Traditional API data (predictions, risk, etc)
     const tradingData = useTradingData(symbol, timeframe);
 
-    // Log real-time status
+    // Keyboard shortcuts: Ctrl+1 = Chat, Ctrl+2 = Overview, Ctrl+3 = Backtest
     useEffect(() => {
-    }, [candles, currentPrice, wsConnected, chartLoading, symbol, timeframe]);
+        const handleKey = (e: KeyboardEvent) => {
+            if (!e.ctrlKey && !e.metaKey) return;
+            switch (e.key) {
+                case '1': e.preventDefault(); setActiveTab('chat'); break;
+                case '2': e.preventDefault(); setActiveTab('overview'); break;
+                case '3': e.preventDefault(); setActiveTab('backtest'); break;
+            }
+        };
+        window.addEventListener('keydown', handleKey);
+        return () => window.removeEventListener('keydown', handleKey);
+    }, []);
 
     const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
         { id: 'chat', label: 'AI Assistant', icon: <Bot size={14} /> },
@@ -69,6 +83,9 @@ export default function TradingAssistantPage() {
                 <TradingHeader
                     symbol={symbol}
                     timeframe={timeframe}
+                    currentPrice={currentPrice}
+                    change24h={candles.length > 0 ? ((currentPrice - candles[0].open) / candles[0].open) * 100 : 0}
+                    volume24h={candles.reduce((acc, c) => acc + (c.volume || 0), 0)}
                     onSymbolChange={setSymbol}
                     onTimeframeChange={setTimeframe}
                     onRefresh={tradingData.refresh}
@@ -103,81 +120,97 @@ export default function TradingAssistantPage() {
                     ))}
                 </div>
 
-                {/* Chat Tab */}
-                {activeTab === 'chat' && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.3 }}
-                        className="h-full"
-                    >
-                        <ChatInterface />
-                    </motion.div>
-                )}
+                <div
+                    className={styles.layoutMain}
+                    style={activeTab !== 'overview' ? { gridTemplateColumns: '1fr' } : undefined}
+                >
+                    {/* Left Sidebar: Watchlist */}
+                    {activeTab === 'overview' && (
+                        <WatchlistSidebar currentSymbol={symbol} onSelectSymbol={setSymbol} />
+                    )}
 
-                {/* Overview Tab */}
-                {activeTab === 'overview' && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.3 }}
-                    >
-                        <div className={styles.gridMain}>
-                            {/* Left column: Chart + Feature Importance */}
-                            <div className={styles.gridLeft}>
-                                <PriceChartImproved
-                                    candles={candles as any}
-                                    loading={chartLoading}
-                                    symbol={symbol}
-                                    showVolume={true}
-                                    showMA={true}
-                                    showRSI={true}
-                                />
-                                <FeatureImportance
-                                    features={tradingData.featureImportances}
-                                    narrative={tradingData.narrative}
-                                    loading={tradingData.loading}
-                                />
-                            </div>
+                    <div className={styles.layoutContent}>
+                        {/* Chat Tab */}
+                        {activeTab === 'chat' && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                                className="h-full"
+                            >
+                                <ChatInterface />
+                            </motion.div>
+                        )}
 
-                            {/* Right column: Prediction + Risk + Alerts */}
-                            <div className={styles.gridRight}>
-                                <PredictionCard
-                                    prediction={tradingData.prediction}
-                                    confidence={tradingData.confidence}
-                                    modelType={tradingData.modelType}
-                                    loading={tradingData.loading}
-                                    indicators={tradingData.indicators}
-                                    reasons={tradingData.reasons}
-                                />
-                                <RiskPanel
-                                    riskScore={tradingData.riskScore}
-                                    riskLevel={tradingData.riskLevel}
-                                    positionSizing={tradingData.positionSizing}
-                                    stopLoss={tradingData.stopLoss}
-                                    drawdown={tradingData.drawdown}
-                                    loading={tradingData.loading}
-                                />
-                                <AlertsPanel
-                                    alerts={tradingData.alerts}
-                                    onAcknowledge={tradingData.acknowledgeAlert}
-                                    loading={tradingData.loading}
-                                />
-                            </div>
-                        </div>
-                    </motion.div>
-                )}
+                        {/* Overview Tab */}
+                        {activeTab === 'overview' && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <div className={styles.gridMain}>
+                                    {/* Left column: Chart + Feature Importance */}
+                                    <div className={styles.gridLeft}>
+                                        <PriceChartImproved
+                                            candles={candles as any}
+                                            loading={chartLoading}
+                                            symbol={symbol}
+                                            showVolume={true}
+                                            showMA={true}
+                                            showRSI={true}
+                                        />
+                                        <FeatureImportance
+                                            features={tradingData.featureImportances}
+                                            narrative={tradingData.narrative}
+                                            loading={tradingData.loading}
+                                        />
+                                    </div>
 
-                {/* Backtest Tab */}
-                {activeTab === 'backtest' && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.3 }}
-                    >
-                        <BacktestView />
-                    </motion.div>
-                )}
+                                    {/* Right column: Prediction + Risk + Alerts */}
+                                    <div className={styles.gridRight}>
+                                        <PredictionCard
+                                            prediction={tradingData.prediction}
+                                            confidence={tradingData.confidence}
+                                            modelType={tradingData.modelType}
+                                            loading={tradingData.loading}
+                                            indicators={tradingData.indicators}
+                                            reasons={tradingData.reasons}
+                                            narrative={tradingData.narrative}
+                                        />
+                                        <RiskPanel
+                                            riskScore={tradingData.riskScore}
+                                            riskLevel={tradingData.riskLevel}
+                                            positionSizing={tradingData.positionSizing}
+                                            stopLoss={tradingData.stopLoss}
+                                            drawdown={tradingData.drawdown}
+                                            loading={tradingData.loading}
+                                        />
+                                        <MultiTimeframeHeatmap symbol={symbol} />
+                                        <CorrelationPanel symbol={symbol} />
+                                        <PortfolioDashboard symbol={symbol} />
+                                        <AlertsPanel
+                                            alerts={tradingData.alerts}
+                                            onAcknowledge={tradingData.acknowledgeAlert}
+                                            loading={tradingData.loading}
+                                        />
+                                    </div>
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {/* Backtest Tab */}
+                        {activeTab === 'backtest' && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <BacktestView />
+                            </motion.div>
+                        )}
+                    </div>
+                </div>
             </main>
         </div>
     );

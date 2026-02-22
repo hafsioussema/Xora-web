@@ -17,6 +17,43 @@ interface FeatureImportanceProps {
     loading: boolean;
 }
 
+// Map raw ML feature names to human-readable trader terminology
+const FEATURE_LABELS: Record<string, string> = {
+    rsi_14: 'RSI (14 Period)',
+    macd_line: 'MACD Line',
+    macd_signal: 'MACD Signal',
+    macd_histogram: 'MACD Momentum',
+    bb_upper: 'Bollinger Band (Upper)',
+    bb_middle: 'Bollinger Band (Middle)',
+    bb_lower: 'Bollinger Band (Lower)',
+    bb_width: 'Bollinger Band Width',
+    bb_percent_b: 'Price vs Bollinger Bands',
+    volatility_20: 'Market Volatility (20H)',
+    volume_ratio: 'Relative Volume',
+    volume_sma: 'Volume Trend (SMA)',
+    volume_zscore: 'Volume Spike Score',
+    return_1: '1-Hour Price Trend',
+    return_3: '3-Hour Price Trend',
+    return_7: '7-Hour Price Trend',
+    close_lag_1: 'Previous Hour Price Action',
+    close_lag_3: 'Previous 3-Hour Price Action',
+    hour_sin: 'Time of Day Cyclicity',
+    hour_cos: 'Time of Day Cyclicity',
+    dow_sin: 'Day of Week Seasonality',
+    dow_cos: 'Day of Week Seasonality',
+    is_weekend: 'Weekend Trading Physics',
+    sentiment_score: 'News Sentiment Score',
+    sentiment_volume: 'News Coverage Volume',
+    onchain_supply: 'On-Chain Token Supply',
+    onchain_activity: 'On-Chain Network Activity'
+};
+
+const getFeatureLabel = (rawName: string) => {
+    if (FEATURE_LABELS[rawName]) return FEATURE_LABELS[rawName];
+    // Fallback: title case snake_case strings
+    return rawName.replace(/_/g, ' ').replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
+};
+
 export default function FeatureImportance({
     features,
     narrative,
@@ -29,70 +66,89 @@ export default function FeatureImportance({
     return (
         <div className={styles.card}>
             <div className={styles.cardHeader}>
-                <span className={styles.cardTitle}>Feature Importance (SHAP)</span>
+                <span className={styles.cardTitle}>Key Market Drivers</span>
                 <div className={styles.cardIcon} style={{ background: 'rgba(255, 149, 0, 0.08)', color: '#ff9500' }}>
                     <Sparkles size={16} />
                 </div>
             </div>
 
-
-
             {loading ? (
-                <div className={styles.loadingPulse}>Computing importances…</div>
+                <div className={styles.loadingPulse}>Analyzing market drivers…</div>
             ) : features.length === 0 ? (
                 <div className={styles.emptyState}>
                     <Sparkles size={24} className={styles.emptyIcon} />
-                    <span>No feature analysis available yet</span>
+                    <span>No market analysis available yet</span>
                 </div>
             ) : (
-                <>
-                    <div className={styles.featureList}>
-                        {features.slice(0, 8).map((f, i) => {
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+                    {narrative && (
+                        <div style={{
+                            padding: '12px 16px',
+                            background: 'rgba(255, 149, 0, 0.04)',
+                            borderRadius: '8px',
+                            borderLeft: '3px solid rgba(255, 149, 0, 0.6)',
+                            fontSize: '0.82rem',
+                            color: '#d1d5db',
+                            lineHeight: 1.5
+                        }}>
+                            <div style={{ fontWeight: 700, color: '#ff9500', marginBottom: '6px', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                AI Summary
+                            </div>
+                            {narrative}
+                        </div>
+                    )}
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                        {features.slice(0, 6).map((f, i) => {
                             const barPct = (f.importance / maxImportance) * 100;
-                            const color = f.direction === 'positive' ? '#00ff87' : '#ff006e';
+                            const isBullish = f.direction === 'positive';
+                            const color = isBullish ? '#00ff87' : '#ff006e';
+                            const impactLabel = isBullish ? 'Bullish Factor' : 'Bearish Factor';
+                            const displayLabel = getFeatureLabel(f.feature_name);
 
                             return (
                                 <motion.div
                                     key={f.feature_name}
-                                    className={styles.featureRow}
                                     initial={{ opacity: 0, x: -10 }}
                                     animate={{ opacity: 1, x: 0 }}
                                     transition={{ duration: 0.3, delay: i * 0.05 }}
+                                    style={{
+                                        background: 'rgba(255,255,255,0.01)',
+                                        borderRadius: '6px',
+                                        padding: '10px 12px',
+                                        border: '1px solid rgba(255,255,255,0.03)'
+                                    }}
                                 >
-                                    <div className={styles.featureTop}>
-                                        <span className={styles.featureName}>{f.feature_name}</span>
-                                        <span
-                                            className={`${styles.featureValue} ${f.direction === 'positive' ? styles.featurePositive : styles.featureNegative
-                                                }`}
-                                        >
-                                            {f.direction === 'positive' ? '▲' : '▼'} {(f.importance * 100).toFixed(1)}%
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                                        <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#f3f4f6' }}>
+                                            {displayLabel}
+                                        </span>
+                                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                            {isBullish ? '▲' : '▼'} {impactLabel}
                                         </span>
                                     </div>
-                                    <div className={styles.featureBar}>
-                                        <div
-                                            className={styles.featureBarFill}
-                                            style={{
-                                                width: `${barPct}%`,
-                                                background: `linear-gradient(90deg, ${color}, ${color}88)`,
-                                            }}
-                                        />
+
+                                    <div style={{ height: '4px', background: 'rgba(255,255,255,0.05)', borderRadius: '2px', overflow: 'hidden', marginBottom: '8px' }}>
+                                        <div style={{
+                                            width: `${Math.max(barPct, 2)}%`,
+                                            height: '100%',
+                                            background: `linear-gradient(90deg, ${color}33, ${color})`,
+                                            borderRadius: '2px',
+                                            transition: 'width 0.5s ease-out'
+                                        }} />
                                     </div>
+
                                     {f.interpretation && (
-                                        <span className={styles.featureInterpretation}>
+                                        <div style={{ fontSize: '0.75rem', color: '#9ca3af', lineHeight: 1.4 }}>
                                             {f.interpretation}
-                                        </span>
+                                        </div>
                                     )}
                                 </motion.div>
                             );
                         })}
                     </div>
-
-                    {narrative && (
-                        <div className={styles.narrative}>
-                            {narrative}
-                        </div>
-                    )}
-                </>
+                </div>
             )}
         </div>
     );

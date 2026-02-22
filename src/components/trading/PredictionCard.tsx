@@ -21,7 +21,8 @@ interface PredictionCardProps {
     modelType: string;
     loading: boolean;
     indicators?: IndicatorData | null;
-    reasons?: string[];
+    reasons?: string[] | null;
+    narrative?: string | null;
 }
 
 export default function PredictionCard({
@@ -31,6 +32,7 @@ export default function PredictionCard({
     loading,
     indicators,
     reasons,
+    narrative,
 }: PredictionCardProps) {
     const hasData = prediction && confidence > 0;
 
@@ -64,23 +66,17 @@ export default function PredictionCard({
             ) : !hasData ? (
                 /* ── No data state — beginner-friendly ── */
                 <motion.div
-                    className={styles.predictionContent}
+                    className={styles.predictionCardEmpty}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    style={{ textAlign: 'center', padding: '20px 0' }}
                 >
-                    <div style={{
-                        width: 48, height: 48, borderRadius: 12,
-                        background: 'rgba(139, 92, 246, 0.08)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        margin: '0 auto 12px',
-                    }}>
-                        <AlertCircle size={22} style={{ color: '#8b5cf6' }} />
+                    <div className={styles.predictionCardEmptyIcon}>
+                        <AlertCircle size={22} />
                     </div>
-                    <div style={{ color: '#9ca3af', fontSize: 13, lineHeight: 1.5 }}>
+                    <div className={styles.predictionCardEmptyText}>
                         Waiting for enough data to generate a prediction.
                     </div>
-                    <div style={{ color: '#6b7280', fontSize: 11, marginTop: 6 }}>
+                    <div className={styles.predictionCardEmptySubtext}>
                         The model needs recent market data to be collected first.
                     </div>
                 </motion.div>
@@ -98,6 +94,10 @@ export default function PredictionCard({
 
                     <ConfidenceGauge value={confidence} direction={prediction || 'neutral'} />
 
+                    <div className={styles.regimeBadge}>
+                        <strong>Market Regime:</strong> {narrative ? 'TRENDING' : 'ANALYZING'}
+                    </div>
+
                     {modelType && (
                         <span className={styles.modelLabel}>
                             {modelType === 'indicators' ? (
@@ -112,86 +112,50 @@ export default function PredictionCard({
 
                     {/* ── Indicator Details ── */}
                     {indicators && (
-                        <div style={{
-                            marginTop: 12,
-                            padding: '10px 12px',
-                            borderRadius: 8,
-                            background: 'rgba(139, 92, 246, 0.04)',
-                            border: '1px solid rgba(139, 92, 246, 0.08)',
-                            fontSize: 12,
-                        }}>
-                            <div style={{
-                                display: 'grid',
-                                gridTemplateColumns: '1fr 1fr',
-                                gap: '6px 16px',
-                            }}>
+                        <div className={styles.predictionCardIndicators}>
+                            <div className={styles.predictionCardIndicatorsGrid}>
                                 {indicators.rsi != null && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                        <span style={{ color: '#9ca3af' }}>RSI</span>
-                                        <span style={{
-                                            color: rsiColor(indicators.rsi),
-                                            fontWeight: 600,
-                                            fontVariantNumeric: 'tabular-nums',
-                                        }}>
+                                    <div className={styles.predictionCardIndicatorItem}>
+                                        <span className={styles.predictionCardIndicatorLabel}>RSI</span>
+                                        <span className={styles.predictionCardIndicatorValue} style={{ color: rsiColor(indicators.rsi) }}>
                                             {indicators.rsi.toFixed(1)}
                                         </span>
                                     </div>
                                 )}
                                 {indicators.macd_histogram != null && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                        <span style={{ color: '#9ca3af' }}>MACD</span>
-                                        <span style={{
-                                            color: indicators.macd_histogram > 0 ? '#10b981' : '#ef4444',
-                                            fontWeight: 600,
-                                            fontVariantNumeric: 'tabular-nums',
-                                        }}>
-                                            {indicators.macd_histogram > 0 ? '▲' : '▼'}
-                                        </span>
-                                    </div>
-                                )}
-                                {indicators.macd_line != null && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                        <span style={{ color: '#9ca3af' }}>MACD Line</span>
-                                        <span style={{
-                                            color: '#e5e7eb',
-                                            fontWeight: 600,
-                                            fontVariantNumeric: 'tabular-nums',
-                                        }}>
-                                            {indicators.macd_line.toFixed(6)}
-                                        </span>
-                                    </div>
-                                )}
-                                {indicators.macd_signal != null && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                        <span style={{ color: '#9ca3af' }}>MACD Signal</span>
-                                        <span style={{
-                                            color: '#e5e7eb',
-                                            fontWeight: 600,
-                                            fontVariantNumeric: 'tabular-nums',
-                                        }}>
-                                            {indicators.macd_signal.toFixed(6)}
-                                        </span>
+                                    <div className={styles.predictionCardMacdHistContainer}>
+                                        <div className={styles.predictionCardMacdHistHeader}>
+                                            <span>MACD Histogram</span>
+                                            <span style={{ color: indicators.macd_histogram > 0 ? 'var(--semantic-success)' : 'var(--semantic-error)' }}>
+                                                {indicators.macd_histogram > 0 ? 'BULLISH CROSS' : 'BEARISH CROSS'}
+                                            </span>
+                                        </div>
+                                        <div className={styles.predictionCardMacdHistTrack}>
+                                            <div className={styles.predictionCardMacdHistBar} style={{
+                                                width: `${Math.min(Math.abs(indicators.macd_histogram) * 50, 50)}%`,
+                                                background: indicators.macd_histogram > 0 ? 'var(--semantic-success)' : 'var(--semantic-error)',
+                                                transform: indicators.macd_histogram > 0 ? 'translateX(0)' : 'translateX(-100%)',
+                                                transformOrigin: indicators.macd_histogram > 0 ? 'left' : 'right'
+                                            }} />
+                                            <div className={styles.predictionCardMacdHistCenter} />
+                                        </div>
                                     </div>
                                 )}
                                 {indicators.bb_percent_b != null && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                        <span style={{ color: '#9ca3af' }}>BB %B</span>
-                                        <span style={{
-                                            color: indicators.bb_percent_b < 0.2 ? '#10b981' : indicators.bb_percent_b > 0.8 ? '#ef4444' : '#9ca3af',
-                                            fontWeight: 600,
-                                            fontVariantNumeric: 'tabular-nums',
+                                    <div className={styles.predictionCardIndicatorItem}>
+                                        <span className={styles.predictionCardIndicatorLabel}>BB %B</span>
+                                        <span className={styles.predictionCardIndicatorValue} style={{
+                                            color: indicators.bb_percent_b < 0.2 ? 'var(--semantic-success)' : indicators.bb_percent_b > 0.8 ? 'var(--semantic-error)' : 'var(--semantic-neutral)',
                                         }}>
                                             {indicators.bb_percent_b.toFixed(2)}
                                         </span>
                                     </div>
                                 )}
                                 {indicators.volume_ratio != null && (
-                                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                        <span style={{ color: '#9ca3af' }}>Vol</span>
-                                        <span style={{
-                                            color: indicators.volume_ratio > 1.5 ? '#f59e0b' : '#9ca3af',
-                                            fontWeight: 600,
-                                            fontVariantNumeric: 'tabular-nums',
+                                    <div className={styles.predictionCardIndicatorItem}>
+                                        <span className={styles.predictionCardIndicatorLabel}>Vol</span>
+                                        <span className={styles.predictionCardIndicatorValue} style={{
+                                            color: indicators.volume_ratio > 1.5 ? 'var(--semantic-warning)' : 'var(--semantic-neutral)',
                                         }}>
                                             {indicators.volume_ratio.toFixed(2)}×
                                         </span>
@@ -203,24 +167,18 @@ export default function PredictionCard({
 
                     {/* ── Reasons ── */}
                     {reasons && reasons.length > 0 && (
-                        <div style={{
-                            marginTop: 8,
-                            fontSize: 11,
-                            color: '#6b7280',
-                            lineHeight: 1.6,
-                        }}>
+                        <div className={styles.predictionCardReasons}>
                             {reasons.slice(0, 3).map((r, i) => (
-                                <div key={i} style={{ display: 'flex', gap: 4, alignItems: 'baseline' }}>
-                                    <span style={{ color: '#8b5cf6', flexShrink: 0 }}>•</span>
+                                <div key={i} className={styles.predictionCardReasonItem}>
+                                    <span className={styles.predictionCardReasonBullet}>•</span>
                                     <span>{r}</span>
                                 </div>
                             ))}
                         </div>
                     )}
                 </motion.div>
-            )
-            }
-        </div >
+            )}
+        </div>
     );
 }
 
