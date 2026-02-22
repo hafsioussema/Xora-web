@@ -13,7 +13,6 @@ import FeatureImportance from './FeatureImportance';
 import AlertsPanel from './AlertsPanel';
 import BacktestView from './BacktestView';
 import ChatInterface from '../chat/ChatInterface';
-import HealthMonitor from './HealthMonitor';
 import WatchlistSidebar from './WatchlistSidebar';
 import MultiTimeframeHeatmap from './MultiTimeframeHeatmap';
 import CorrelationPanel from './CorrelationPanel';
@@ -94,15 +93,6 @@ export default function TradingAssistantPage() {
                     loading={tradingData.loading}
                 />
 
-                {/* System Health Status */}
-                <HealthMonitor
-                    backendOnline={tradingData.backendOnline}
-                    wsConnected={wsConnected}
-                    chartLoading={chartLoading}
-                    prediction={tradingData.prediction}
-                    riskLevel={tradingData.riskLevel}
-                    lastUpdated={tradingData.lastUpdated}
-                />
 
                 {/* Tab Bar */}
                 <div className={styles.tabBar}>
