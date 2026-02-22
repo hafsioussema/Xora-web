@@ -29,7 +29,23 @@ export default function TradingHeader({
 }: TradingHeaderProps) {
     return (
         <div className={styles.tradingHeader}>
-            {/* Symbol & Timeframe dropdowns removed - now only in BacktestView form */}
+            <div className={styles.symbolSelect}>
+                <select
+                    value={symbol}
+                    onChange={(e) => onSymbolChange(e.target.value)}
+                    className={styles.formInput}
+                    style={{ fontWeight: 800, fontSize: '1.2rem', width: 'auto', border: 'none', background: 'transparent' }}
+                >
+                    {SYMBOLS.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <select
+                    value={timeframe}
+                    onChange={(e) => onTimeframeChange(e.target.value)}
+                    className={styles.timeframeSelect}
+                >
+                    {TIMEFRAMES.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+            </div>
 
             <div className={styles.headerRight}>
                 <div

@@ -37,6 +37,7 @@ export default function HealthMonitor({
         latencyMs: null,
         lastChecked: null,
     });
+    const [expanded, setExpanded] = useState(false);
 
     const checkHealth = useCallback(async () => {
         const start = Date.now();
@@ -84,78 +85,110 @@ export default function HealthMonitor({
     return (
         <div style={{
             display: 'flex',
-            alignItems: 'center',
-            gap: 16,
+            flexDirection: 'column',
+            gap: 8,
             padding: '8px 16px',
             borderRadius: 10,
             background: 'rgba(255, 255, 255, 0.02)',
             border: '1px solid rgba(255, 255, 255, 0.05)',
             fontSize: 12,
             color: '#9ca3af',
-            flexWrap: 'wrap',
         }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {/* Collapsed Header view */}
+            <div
+                style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}
+                onClick={() => setExpanded(!expanded)}
+            >
                 {health.backend ? <Wifi size={13} color="#10b981" /> : <WifiOff size={13} color="#ef4444" />}
                 <StatusDot active={health.backend} />
-                <span>API</span>
-            </div>
+                <span style={{ fontWeight: 600, color: health.backend ? '#10b981' : '#ef4444' }}>
+                    {health.backend ? 'System Online' : 'System Offline'}
+                </span>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Database size={13} color={health.mongodb ? '#10b981' : '#ef4444'} />
-                <StatusDot active={health.mongodb} />
-                <span>DB</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Brain size={13} color={health.ollamaHint ? '#8b5cf6' : '#6b7280'} />
-                <StatusDot active={health.ollamaHint} />
-                <span>AI</span>
-            </div>
-
-            {typeof wsConnected === 'boolean' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <StatusDot active={wsConnected} />
-                    <span>Feed</span>
-                </div>
-            )}
-
-            {typeof chartLoading === 'boolean' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <StatusDot active={!chartLoading} />
-                    <span>{chartLoading ? 'Chart: Loading' : 'Chart: Ready'}</span>
-                </div>
-            )}
-
-            {prediction !== undefined && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <StatusDot active={predictionReady} />
-                    <span>Pred: {predictionReady ? prediction : 'Waiting'}</span>
-                </div>
-            )}
-
-            {riskLevel !== undefined && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <StatusDot active={riskReady} />
-                    <span>Risk: {riskReady ? riskLevel : 'Pending'}</span>
-                </div>
-            )}
-
-            {lastUpdated && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Activity size={12} color="#6b7280" />
-                    <span style={{ fontVariantNumeric: 'tabular-nums' }}>{lastUpdated.toLocaleTimeString()}</span>
-                </div>
-            )}
-
-            {health.latencyMs !== null && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
-                    <Activity size={12} color="#6b7280" />
+                {health.latencyMs !== null && !expanded && (
                     <span style={{
                         color: health.latencyMs < 200 ? '#10b981' : health.latencyMs < 500 ? '#f59e0b' : '#ef4444',
                         fontVariantNumeric: 'tabular-nums',
+                        marginLeft: 8,
+                        opacity: 0.8
                     }}>
-                        {health.latencyMs}ms
+                        ({health.latencyMs}ms)
                     </span>
+                )}
+
+                <span style={{ marginLeft: 'auto', opacity: 0.6, fontSize: 10 }}>
+                    {expanded ? '▲ Hide Details' : '▼ Show Details'}
+                </span>
+            </div>
+
+            {/* Expanded details view */}
+            {expanded && (
+                <div style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 16,
+                    borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+                    paddingTop: 8,
+                    marginTop: 4
+                }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Database size={13} color={health.mongodb ? '#10b981' : '#ef4444'} />
+                        <StatusDot active={health.mongodb} />
+                        <span>DB</span>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <Brain size={13} color={health.ollamaHint ? '#8b5cf6' : '#6b7280'} />
+                        <StatusDot active={health.ollamaHint} />
+                        <span>AI</span>
+                    </div>
+
+                    {typeof wsConnected === 'boolean' && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <StatusDot active={wsConnected} />
+                            <span>Feed</span>
+                        </div>
+                    )}
+
+                    {typeof chartLoading === 'boolean' && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <StatusDot active={!chartLoading} />
+                            <span>{chartLoading ? 'Chart: Loading' : 'Chart: Ready'}</span>
+                        </div>
+                    )}
+
+                    {prediction !== undefined && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <StatusDot active={predictionReady} />
+                            <span>Pred: {predictionReady ? prediction : 'Waiting'}</span>
+                        </div>
+                    )}
+
+                    {riskLevel !== undefined && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <StatusDot active={riskReady} />
+                            <span>Risk: {riskReady ? riskLevel : 'Pending'}</span>
+                        </div>
+                    )}
+
+                    {lastUpdated && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <Activity size={12} color="#6b7280" />
+                            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{lastUpdated.toLocaleTimeString()}</span>
+                        </div>
+                    )}
+
+                    {health.latencyMs !== null && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
+                            <Activity size={12} color="#6b7280" />
+                            <span style={{
+                                color: health.latencyMs < 200 ? '#10b981' : health.latencyMs < 500 ? '#f59e0b' : '#ef4444',
+                                fontVariantNumeric: 'tabular-nums',
+                            }}>
+                                {health.latencyMs}ms
+                            </span>
+                        </div>
+                    )}
                 </div>
             )}
         </div>

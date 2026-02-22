@@ -69,7 +69,6 @@ export default function ChartRenderer({
 
     const initializeChart = async () => {
       try {
-        console.log('[ChartRenderer] Starting initialization...');
 
         // Dynamically import lightweight-charts
         const lgHeaders = await import('lightweight-charts');
@@ -82,15 +81,8 @@ export default function ChartRenderer({
         const HistogramSeries = module.HistogramSeries || module.default?.HistogramSeries;
         const LineSeries = module.LineSeries || module.default?.LineSeries;
 
-        console.log('[ChartRenderer] Module loaded:', {
-          hasCreateChart: !!createChart,
-          hasColorType: !!ColorType,
-          hasCandlestickSeries: !!CandlestickSeries,
-          moduleKeys: Object.keys(module)
-        });
 
         // Verify imports
-        console.log('[ChartRenderer] Imports loaded, verifying...');
         if (typeof createChart !== 'function') {
           console.error('[ChartRenderer] ❌ createChart import failed - not a function');
           return;
@@ -101,7 +93,6 @@ export default function ChartRenderer({
           return;
         }
 
-        console.log('[ChartRenderer] ✅ All imports verified');
 
         // Clean up existing chart
         if (chartRef.current) {
@@ -112,7 +103,6 @@ export default function ChartRenderer({
         }
 
         // Create chart
-        console.log('[ChartRenderer] Creating chart instance...');
         const chartHeight = container.clientHeight || 500;
         const chart: any = createChart(container, {
           width: container.clientWidth,
@@ -145,7 +135,6 @@ export default function ChartRenderer({
           return;
         }
 
-        console.log('[ChartRenderer] Chart object created, checking methods...');
 
         // Check for required methods
         const methods = ['timeScale', 'subscribeCrosshairMove', 'remove'];
@@ -159,10 +148,8 @@ export default function ChartRenderer({
           return;
         }
 
-        console.log('[ChartRenderer] ✅ All required methods present', useV5 ? '(v5 API)' : '(v4 API)');
 
         // Add candlestick series
-        console.log('[ChartRenderer] Adding candlestick series...');
         const candleOpts = {
           upColor: '#00ff87',
           downColor: '#ff006e',
@@ -176,7 +163,6 @@ export default function ChartRenderer({
 
         // Add volume histogram
         if (showVolume) {
-          console.log('[ChartRenderer] Adding volume histogram...');
           const volOpts = {
             color: 'rgba(0, 255, 135, 0.2)',
             priceFormat: { type: 'volume' },
@@ -188,7 +174,6 @@ export default function ChartRenderer({
 
         // Add moving averages
         if (showMA && movingAverages) {
-          console.log('[ChartRenderer] Adding moving averages...');
           const ma20Opts = {
             color: '#00d9ff',
             lineWidth: 1,
@@ -243,7 +228,6 @@ export default function ChartRenderer({
           }
         });
 
-        console.log(`[ChartRenderer] ✅ Fully initialized: ${symbol} with ${candles.length} candles`);
         setChartReady(true);
       } catch (error) {
         console.error('[ChartRenderer] ❌ Initialization failed:', error);

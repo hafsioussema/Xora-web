@@ -52,7 +52,7 @@ export const useCCXTData = ({
         enableRateLimit: true,
         timeout: 30000,
       });
-      console.log(`✅ CCXT initialized with ${exchange}`);
+
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Failed to initialize CCXT';
       setError(errorMsg);
@@ -63,7 +63,7 @@ export const useCCXTData = ({
   // Fetch candles from exchange with retry logic
   const fetchCandles = useCallback(async () => {
     if (!exchangeRef.current) {
-      console.log('⏳ Exchange not ready yet');
+
       return;
     }
 
@@ -77,7 +77,7 @@ export const useCCXTData = ({
     while (retries > 0) {
       try {
 
-        // console.log(`📊 Fetching ${symbol} ${timeframe} candles from ${exchange}...`);
+
 
         // Fetch OHLCV data (Open, High, Low, Close, Volume)
         const ohlcv = await exchangeRef.current.fetch_ohlcv(symbol, timeframe, undefined, limit);
@@ -97,7 +97,7 @@ export const useCCXTData = ({
         setCurrentPrice(transformedCandles[transformedCandles.length - 1]?.close || 0);
         setLoading(false);
 
-        // console.log(`✅ Loaded ${transformedCandles.length} candles`);
+
         return; // Success - exit loop
 
       } catch (err) {

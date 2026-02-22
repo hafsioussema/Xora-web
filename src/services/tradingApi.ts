@@ -40,7 +40,6 @@ class TradingApiService {
             return config;
         });
         
-        console.log('[TradingApiService] Initialized with baseURL:', TRADING_API_BASE);
     }
 
     private getAccessToken(): string | null {
@@ -105,12 +104,6 @@ class TradingApiService {
             const { data } = response;
 
             // Log raw response for debugging
-            console.log(`[tradingApi.getCandles] Raw response for ${symbol}:`, {
-                status: response.status,
-                dataType: typeof data,
-                isArray: Array.isArray(data),
-                length: Array.isArray(data) ? data.length : 'N/A',
-            });
 
             // Ensure we return an array
             if (!Array.isArray(data)) {
@@ -165,12 +158,6 @@ class TradingApiService {
             });
             const { data } = response;
 
-            console.log(`[tradingApi.getLatestPrediction] Response for ${symbol}:`, {
-                status: response.status,
-                dataType: typeof data,
-                prediction: data?.prediction,
-                confidence: data?.confidence,
-            });
 
             return data;
         } catch (error) {
@@ -304,13 +291,9 @@ class TradingApiService {
     /** DELETE /api/v1/backtest/results/{id} */
     async deleteBacktest(backtestId: string) {
         try {
-            console.log('[tradingApi.deleteBacktest] Deleting:', backtestId);
-            console.log('[tradingApi.deleteBacktest] Base URL:', TRADING_API_BASE);
             const url = `/api/v1/backtest/results/${backtestId}`;
-            console.log('[tradingApi.deleteBacktest] Full URL:', TRADING_API_BASE + url);
             
             const { data } = await this.api.delete(url);
-            console.log('[tradingApi.deleteBacktest] Success:', data);
             return data;
         } catch (error: any) {
             console.error('[tradingApi.deleteBacktest] Error details:', {
@@ -327,13 +310,9 @@ class TradingApiService {
     /** DELETE /api/v1/backtest/results */
     async deleteBacktestHistory() {
         try {
-            console.log('[tradingApi.deleteBacktestHistory] Clearing all backtests');
-            console.log('[tradingApi.deleteBacktestHistory] Base URL:', TRADING_API_BASE);
             const url = '/api/v1/backtest/results';
-            console.log('[tradingApi.deleteBacktestHistory] Full URL:', TRADING_API_BASE + url);
             
             const { data } = await this.api.delete(url);
-            console.log('[tradingApi.deleteBacktestHistory] Success:', data);
             return data;
         } catch (error: any) {
             console.error('[tradingApi.deleteBacktestHistory] Error details:', {

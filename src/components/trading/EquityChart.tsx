@@ -1,0 +1,180 @@
+// src/components/trading/EquityChart.tsx
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+interface EquityPoint {
+    timestamp: string;
+    equity: number;
+    drawdown_pct?: number; // Optional, might be available
+}
+
+interface EquityChartProps {
+    data: EquityPoint[];
+    height?: number;
+}
+
+export default function EquityChart({ data, height = 300 }: EquityChartProps) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const chartRef = useRef<any>(null);
+    const areaSeriesRef = useRef<any>(null);
+    const resizeObserverRef = useRef<ResizeObserver | null>(null);
+
+    const [chartReady, setChartReady] = useState(false);
+
+    // Initialize Chart
+    useEffect(() => {
+        if (!containerRef.current) return;
+
+        let disposed = false;
+
+        const initChart = async () => {
+            try {
+                // Dynamically import lightweight-charts
+                const { createChart, ColorType, CrosshairMode, AreaSeries } = await import('lightweight-charts');
+
+                if (disposed || !containerRef.current) return;
+
+                const chart = createChart(containerRef.current, {
+                    layout: {
+                        background: { type: ColorType.Solid, color: 'transparent' },
+                        textColor: '#9ca3af',
+                    },
+                    grid: {
+                        vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
+                        horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+                    },
+                    crosshair: {
+                        mode: CrosshairMode.Normal,
+                    },
+                    rightPriceScale: {
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        autoScale: true,
+                    },
+                    timeScale: {
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        timeVisible: true,
+                        secondsVisible: false,
+                    },
+                    handleScroll: {
+                        mouseWheel: true,
+                        pressedMouseMove: true,
+                        horzTouchDrag: true,
+                        vertTouchDrag: true,
+                    },
+                    handleScale: {
+                        axisPressedMouseMove: true,
+                        mouseWheel: true,
+                        pinch: true,
+                    },
+                });
+
+                chartRef.current = chart;
+
+                // Add Area Series for equity
+                const areaSeries = typeof chart.addSeries === 'function' ? chart.addSeries(AreaSeries, {
+                    lineColor: '#00ff87',
+                    topColor: 'rgba(0, 255, 135, 0.4)',
+                    bottomColor: 'rgba(0, 255, 135, 0.0)',
+                    lineWidth: 2,
+                    priceFormat: {
+                        type: 'price',
+                        precision: 2,
+                        minMove: 0.01,
+                    },
+                }) : (chart as any).addAreaSeries({
+                    lineColor: '#00ff87',
+                    topColor: 'rgba(0, 255, 135, 0.4)',
+                    bottomColor: 'rgba(0, 255, 135, 0.0)',
+                    lineWidth: 2,
+                    priceFormat: {
+                        type: 'price',
+                        precision: 2,
+                        minMove: 0.01,
+                    },
+                });
+
+                areaSeriesRef.current = areaSeries;
+
+                // Handle resize
+                const resizeObserver = new ResizeObserver((entries) => {
+                    if (entries.length === 0 || !chartRef.current || !containerRef.current) return;
+                    const newRect = entries[0].contentRect;
+                    chartRef.current.applyOptions({
+                        width: newRect.width,
+                        height: containerRef.current.clientHeight,
+                    });
+                });
+                resizeObserver.observe(containerRef.current);
+                resizeObserverRef.current = resizeObserver;
+
+                setChartReady(true);
+            } catch (err) {
+                console.error("[EquityChart] Failed to initialize:", err);
+            }
+        };
+
+        if (typeof window !== 'undefined') {
+            initChart();
+        }
+
+        return () => {
+            disposed = true;
+            if (resizeObserverRef.current) {
+                resizeObserverRef.current.disconnect();
+            }
+            if (chartRef.current) {
+                chartRef.current.remove();
+                chartRef.current = null;
+            }
+        };
+    }, []);
+
+    // Update Data
+    useEffect(() => {
+        if (!chartReady || !areaSeriesRef.current || !data || data.length === 0) return;
+
+        try {
+            // Deduplicate and format data
+            const formattedData = data.map(point => {
+                // Ensure timestamp is either a valid string (YY-MM-DD or unix timestamp)
+                // lightweight-charts expects unix timestamp in seconds, or a string 'YYYY-MM-DD'
+                let timeValue = Math.floor(new Date(point.timestamp).getTime() / 1000);
+
+                return {
+                    time: timeValue,
+                    value: point.equity
+                };
+            });
+
+            // Remove duplicates by time
+            const uniqueData = Array.from(
+                new Map(formattedData.map(item => [item.time, item])).values() // map over array of [key, value]
+            );
+
+            // strictly sort by time
+            uniqueData.sort((a, b) => (a.time as number) - (b.time as number));
+
+            if (uniqueData.length > 0) {
+                areaSeriesRef.current.setData(uniqueData);
+                chartRef.current?.timeScale().fitContent();
+            }
+        } catch (err) {
+            console.error("[EquityChart] Failed to update data:", err);
+        }
+    }, [data, chartReady]);
+
+    return (
+        <div style={{ width: '100%', height, position: 'relative' }}>
+            {(!data || data.length === 0) && (
+                <div style={{
+                    position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    color: '#9ca3af', zIndex: 10, fontSize: '0.9rem'
+                }}>
+                    Not enough data points to display curve
+                </div>
+            )}
+            <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+        </div>
+    );
+}

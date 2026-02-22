@@ -36,7 +36,6 @@ export default function TradingAssistantPage() {
 
     // Log real-time status
     useEffect(() => {
-        console.log(`[TradingAssistantPage] ${symbol} ${timeframe}: Candles=${candles.length}, Price=${currentPrice.toFixed(8)}, WS=${wsConnected}, Chart=${chartLoading ? 'Loading' : 'Ready'}`);
     }, [candles, currentPrice, wsConnected, chartLoading, symbol, timeframe]);
 
     const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [

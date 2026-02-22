@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Loader2, FlaskConical, Trash2, Info, X } from 'lucide-react';
+import { Play, Loader2, FlaskConical, Trash2, Info, X, ChevronRight } from 'lucide-react';
 import { tradingApi } from '@/services/tradingApi';
 import styles from './trading.module.css';
+import EquityChart from './EquityChart';
 
 interface BacktestResult {
     id?: string;
@@ -21,9 +22,19 @@ interface BacktestResult {
         total_return_pct?: number;
         max_drawdown_pct?: number;
         expectancy?: number;
-        equity_curve?: Array<{ timestamp: string; equity: number }>;
         final_equity?: number;
     };
+    equity_curve?: Array<{ timestamp: string; equity: number }>;
+    trades?: Array<{
+        entry_time?: string;
+        exit_time?: string;
+        direction?: 'long' | 'short';
+        entry_price?: number;
+        exit_price?: number;
+        pnl_pct?: number;
+        exit_reason?: string;
+        bars_held?: number;
+    }>;
     created_at?: string;
 }
 
@@ -53,7 +64,10 @@ export interface DeleteConfirmModal {
 export default function BacktestView() {
     const [symbol, setSymbol] = useState('HBAR/USDT');
     const [timeframe, setTimeframe] = useState('1h');
+    const [strategy, setStrategy] = useState('ml_prediction');
     const [initialCapital, setInitialCapital] = useState('10000');
+    const [stopLoss, setStopLoss] = useState('2.0');
+    const [takeProfit, setTakeProfit] = useState('5.0');
     const [coinAmount, setCoinAmount] = useState<string>('');
     const [walkForward, setWalkForward] = useState(true);
     const [running, setRunning] = useState(false);
@@ -63,12 +77,17 @@ export default function BacktestView() {
     const [error, setError] = useState('');
     const [activeTooltip, setActiveTooltip] = useState<{ label: string; x: number; y: number } | null>(null);
     const [deleteModal, setDeleteModal] = useState<DeleteConfirmModal>({ isOpen: false, backtestId: null });
+    const [showTrades, setShowTrades] = useState(false);
+
+    // Comparison state
+    const [selectedToCompare, setSelectedToCompare] = useState<string[]>([]);
+    const [showCompare, setShowCompare] = useState(false);
 
     const loadHistory = async () => {
         try {
             const list = await tradingApi.getBacktestResults(20);
             // Filter by current timeframe
-            const filtered = Array.isArray(list) 
+            const filtered = Array.isArray(list)
                 ? list.filter(bt => bt.timeframe === timeframe)
                 : [];
             setHistory(filtered);
@@ -91,12 +110,14 @@ export default function BacktestView() {
         setError('');
         try {
             const res = await tradingApi.runBacktest({
-                strategy_name: 'ml_prediction',
+                strategy_name: strategy,
                 symbol,
                 timeframe,
                 walk_forward: walkForward,
                 parameters: {
                     initial_capital: Number(initialCapital) || 10000,
+                    stop_loss_pct: parseFloat(stopLoss) || 2.0,
+                    take_profit_pct: parseFloat(takeProfit) || 5.0,
                 },
             });
             setResult(res);
@@ -118,9 +139,7 @@ export default function BacktestView() {
         if (!id || id === 'all') return;
         setDeleteModal({ isOpen: false, backtestId: null });
         try {
-            console.log('Deleting backtest:', id);
             await tradingApi.deleteBacktest(id);
-            console.log('Delete successful');
             // Remove from history - check both backtest_id and id fields
             setHistory(prev => prev.filter(h => {
                 const hId = h.backtest_id || h.id;
@@ -144,9 +163,7 @@ export default function BacktestView() {
         setRefreshing(true);
         setError('');
         try {
-            console.log('Refreshing market data for', symbol, timeframe);
             const result = await tradingApi.refreshMarketData(symbol, timeframe);
-            console.log('Refresh result:', result);
             // Show success message briefly
             setError('✅ Data refreshed! Ready to run backtest.');
             setTimeout(() => setError(''), 3000);
@@ -175,9 +192,7 @@ export default function BacktestView() {
     const confirmDeleteAll = async () => {
         setDeleteModal({ isOpen: false, backtestId: null });
         try {
-            console.log('Clearing all backtest history...');
             await tradingApi.deleteBacktestHistory();
-            console.log('Clear all successful');
             setHistory([]);
             setResult(null);
             await loadHistory();
@@ -189,7 +204,7 @@ export default function BacktestView() {
 
     const r = result?.results;
     const initialCapitalNum = Number(initialCapital) || 10000;
-    
+
     // P&L calculation: Show result based on initial capital and strategy return
     let pnlDisplay = '';
     if (r && r.total_return_pct !== undefined) {
@@ -242,8 +257,23 @@ export default function BacktestView() {
                 </div>
 
                 <div className={styles.backtestForm}>
-                    {/* Top row: Symbol & Timeframe compact */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+                    {/* Top row: Strategy */}
+                    <div style={{ marginBottom: 12 }}>
+                        <div className={styles.formGroup}>
+                            <label className={styles.formLabel}>Strategy</label>
+                            <select
+                                className={styles.formInput}
+                                value={strategy}
+                                onChange={(e) => setStrategy(e.target.value)}
+                            >
+                                <option value="ml_prediction">Machine Learning (Random Forest)</option>
+                                <option value="indicators_backtest">Technical Indicators Ensemble</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* Second row: Symbol & Timeframe compact */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                         <div className={styles.formGroup}>
                             <label className={styles.formLabel}>Trading Pair</label>
                             <input
@@ -268,8 +298,8 @@ export default function BacktestView() {
                         </div>
                     </div>
 
-                    {/* Capital & Options row */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                    {/* Capital & Parameters row */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
                         <div className={styles.formGroup}>
                             <label className={styles.formLabel}>Capital (USDT)</label>
                             <input
@@ -282,14 +312,26 @@ export default function BacktestView() {
                         </div>
 
                         <div className={styles.formGroup}>
-                            <label className={styles.formLabel}>Coin Amount (Optional)</label>
+                            <label className={styles.formLabel}>Stop Loss (%)</label>
                             <input
                                 type="number"
                                 className={styles.formInput}
-                                value={coinAmount}
-                                onChange={(e) => setCoinAmount(e.target.value)}
-                                placeholder="e.g., 10"
-                                step="0.00000001"
+                                value={stopLoss}
+                                onChange={(e) => setStopLoss(e.target.value)}
+                                placeholder="2.0"
+                                step="0.1"
+                            />
+                        </div>
+
+                        <div className={styles.formGroup}>
+                            <label className={styles.formLabel}>Take Profit (%)</label>
+                            <input
+                                type="number"
+                                className={styles.formInput}
+                                value={takeProfit}
+                                onChange={(e) => setTakeProfit(e.target.value)}
+                                placeholder="5.0"
+                                step="0.1"
                             />
                         </div>
                     </div>
@@ -337,12 +379,12 @@ export default function BacktestView() {
 
                     {/* P&L Result Display */}
                     {pnlDisplay && (
-                        <div style={{ 
-                            fontSize: '0.8rem', 
-                            color: r && (r.total_return_pct || 0) > 0 ? '#00ff87' : '#ff6b6b', 
-                            marginTop: 8, 
-                            padding: 10, 
-                            background: r && (r.total_return_pct || 0) > 0 ? 'rgba(0, 255, 135, 0.08)' : 'rgba(255, 107, 107, 0.08)', 
+                        <div style={{
+                            fontSize: '0.8rem',
+                            color: r && (r.total_return_pct || 0) > 0 ? '#00ff87' : '#ff6b6b',
+                            marginTop: 8,
+                            padding: 10,
+                            background: r && (r.total_return_pct || 0) > 0 ? 'rgba(0, 255, 135, 0.08)' : 'rgba(255, 107, 107, 0.08)',
                             borderRadius: 6,
                             lineHeight: 1.4,
                             borderLeft: `3px solid ${r && (r.total_return_pct || 0) > 0 ? '#22c55e' : '#ef4444'}`
@@ -378,7 +420,7 @@ export default function BacktestView() {
                     </motion.div>
                 )}
 
-                {!r && (
+                {!r && !running && (
                     <div className={styles.card}>
                         <div className={styles.cardHeader}>
                             <span className={styles.cardTitle}>Results</span>
@@ -393,7 +435,36 @@ export default function BacktestView() {
                         </div>
                     </div>
                 )}
-                {r && (
+
+                {running && (
+                    <motion.div
+                        className={styles.card}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                    >
+                        <div className={styles.cardHeader}>
+                            <span className={styles.cardTitle}>Running Simulation...</span>
+                        </div>
+                        <div className={styles.metricsGrid}>
+                            {[...Array(8)].map((_, i) => (
+                                <div key={i} className={styles.metricCard} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 12px' }}>
+                                    <motion.div
+                                        animate={{ opacity: [0.3, 0.7, 0.3] }}
+                                        transition={{ repeat: Infinity, duration: 1.5, delay: i * 0.1 }}
+                                        style={{ height: 20, width: '60%', background: 'rgba(255,255,255,0.1)', borderRadius: 4 }}
+                                    />
+                                    <motion.div
+                                        animate={{ opacity: [0.3, 0.7, 0.3] }}
+                                        transition={{ repeat: Infinity, duration: 1.5, delay: i * 0.1 }}
+                                        style={{ height: 12, width: '40%', background: 'rgba(255,255,255,0.05)', borderRadius: 4 }}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </motion.div>
+                )}
+
+                {r && !running && (
                     <motion.div
                         className={styles.card}
                         initial={{ opacity: 0, y: 10 }}
@@ -511,6 +582,94 @@ export default function BacktestView() {
                                 </motion.div>
                             )}
                         </AnimatePresence>
+
+                        {/* Equity Curve Chart */}
+                        {result?.equity_curve && result.equity_curve.length > 0 && (
+                            <div style={{ marginTop: 24 }}>
+                                <div style={{
+                                    fontSize: '0.75rem',
+                                    color: '#9ca3af',
+                                    marginBottom: 12,
+                                    textTransform: 'uppercase',
+                                    letterSpacing: '0.08em',
+                                    fontWeight: 700,
+                                }}>
+                                    Equity Curve
+                                </div>
+                                <div style={{ height: 260, border: '1px solid rgba(255,255,255,0.05)', borderRadius: 8, padding: '12px 0', background: 'rgba(0,0,0,0.1)' }}>
+                                    <EquityChart data={result.equity_curve} height={236} />
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Detailed Trades List */}
+                        {result?.trades && result.trades.length > 0 && (
+                            <div style={{ marginTop: 24 }}>
+                                <div
+                                    style={{
+                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                        cursor: 'pointer', background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: 8,
+                                        border: '1px solid rgba(255,255,255,0.05)', userSelect: 'none'
+                                    }}
+                                    onClick={() => setShowTrades(!showTrades)}
+                                >
+                                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#e5e7eb', display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        Detailed Trades List <span style={{ opacity: 0.5, fontSize: '0.75rem', fontWeight: 400 }}>({result.trades.length} trades)</span>
+                                    </div>
+                                    <div style={{ transform: showTrades ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.2s', display: 'flex' }}>
+                                        <ChevronRight size={16} color="#9ca3af" />
+                                    </div>
+                                </div>
+
+                                {showTrades && (
+                                    <div style={{ border: '1px solid rgba(255,255,255,0.05)', borderRadius: 8, marginTop: 8, overflow: 'hidden' }}>
+                                        <div style={{ maxHeight: 400, overflowY: 'auto' }}>
+                                            <table className={styles.backtestTable}>
+                                                <thead style={{ position: 'sticky', top: 0, background: '#111827', zIndex: 1 }}>
+                                                    <tr>
+                                                        <th>Entry Date</th>
+                                                        <th>Exit Date</th>
+                                                        <th>Direction</th>
+                                                        <th style={{ textAlign: 'right' }}>Entry Price</th>
+                                                        <th style={{ textAlign: 'right' }}>Exit Price</th>
+                                                        <th style={{ textAlign: 'right' }}>P&L (%)</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {result.trades.map((trade, idx) => (
+                                                        <tr key={idx}>
+                                                            <td style={{ fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                                                                {trade.entry_time ? new Date(trade.entry_time).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
+                                                            </td>
+                                                            <td style={{ fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+                                                                {trade.exit_time ? new Date(trade.exit_time).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}
+                                                            </td>
+                                                            <td>
+                                                                <span style={{
+                                                                    fontSize: '0.7rem', padding: '2px 6px', borderRadius: 4, textTransform: 'uppercase', fontWeight: 600,
+                                                                    background: trade.direction === 'long' ? 'rgba(0, 255, 135, 0.1)' : 'rgba(255, 107, 107, 0.1)',
+                                                                    color: trade.direction === 'long' ? '#00ff87' : '#ff6b6b'
+                                                                }}>
+                                                                    {trade.direction}
+                                                                </span>
+                                                            </td>
+                                                            <td style={{ textAlign: 'right', fontFamily: 'monospace', fontSize: '0.8rem' }}>${trade.entry_price?.toFixed(4)}</td>
+                                                            <td style={{ textAlign: 'right', fontFamily: 'monospace', fontSize: '0.8rem' }}>${trade.exit_price?.toFixed(4)}</td>
+                                                            <td style={{
+                                                                textAlign: 'right', fontFamily: 'monospace', fontSize: '0.8rem', fontWeight: 600,
+                                                                color: (trade.pnl_pct || 0) > 0 ? '#00ff87' : '#ff6b6b'
+                                                            }}>
+                                                                {((trade.pnl_pct || 0) > 0 ? '+' : '') + (trade.pnl_pct || 0).toFixed(2)}%
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </motion.div>
                 )}
 
@@ -519,22 +678,37 @@ export default function BacktestView() {
                     <div className={styles.card}>
                         <div className={styles.cardHeader}>
                             <span className={styles.cardTitle}>History</span>
-                            <button
-                                onClick={handleClearHistory}
-                                title="Clear All History"
-                                style={{
-                                    background: 'rgba(248, 113, 113, 0.1)', color: '#f87171',
-                                    border: 'none', borderRadius: 6, padding: 6, cursor: 'pointer',
-                                    display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600
-                                }}
-                            >
-                                <Trash2 size={12} /> Clear All
-                            </button>
+                            <div style={{ display: 'flex', gap: 12 }}>
+                                {selectedToCompare.length >= 2 && (
+                                    <button
+                                        onClick={() => setShowCompare(true)}
+                                        style={{
+                                            background: '#3b82f6', color: '#fff',
+                                            border: 'none', borderRadius: 6, padding: '6px 12px', cursor: 'pointer',
+                                            display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600
+                                        }}
+                                    >
+                                        Compare ({selectedToCompare.length})
+                                    </button>
+                                )}
+                                <button
+                                    onClick={handleClearHistory}
+                                    title="Clear All History"
+                                    style={{
+                                        background: 'rgba(248, 113, 113, 0.1)', color: '#f87171',
+                                        border: 'none', borderRadius: 6, padding: 6, cursor: 'pointer',
+                                        display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600
+                                    }}
+                                >
+                                    <Trash2 size={12} /> Clear All
+                                </button>
+                            </div>
                         </div>
                         <div style={{ maxHeight: 300, overflowY: 'auto' }}>
                             <table className={styles.backtestTable}>
                                 <thead>
                                     <tr>
+                                        <th style={{ width: 30 }}></th>
                                         <th>Strategy</th>
                                         <th>Trades</th>
                                         <th>Win %</th>
@@ -548,6 +722,21 @@ export default function BacktestView() {
                                         const id = bt.backtest_id || bt.id || '';
                                         return (
                                             <tr key={id}>
+                                                <td>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedToCompare.includes(id)}
+                                                        onChange={(e) => {
+                                                            if (e.target.checked) {
+                                                                if (selectedToCompare.length < 3) setSelectedToCompare([...selectedToCompare, id]);
+                                                                else alert('You can only compare up to 3 backtests');
+                                                            } else {
+                                                                setSelectedToCompare(selectedToCompare.filter(x => x !== id));
+                                                            }
+                                                        }}
+                                                        style={{ accentColor: '#00ff87', cursor: 'pointer' }}
+                                                    />
+                                                </td>
                                                 <td>{bt.strategy_name || '—'}</td>
                                                 <td>{bt.results?.total_trades || 0}</td>
                                                 <td>{((bt.results?.win_rate || 0) * 100).toFixed(1)}%</td>
@@ -580,6 +769,94 @@ export default function BacktestView() {
                     </div>
                 )}
             </div>
+
+            {/* Comparison Modal */}
+            <AnimatePresence>
+                {showCompare && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        style={{
+                            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                            background: 'rgba(0, 0, 0, 0.7)', backdropFilter: 'blur(4px)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000
+                        }}
+                    >
+                        <motion.div
+                            initial={{ scale: 0.95, opacity: 0, y: 20 }}
+                            animate={{ scale: 1, opacity: 1, y: 0 }}
+                            exit={{ scale: 0.95, opacity: 0, y: 20 }}
+                            style={{
+                                background: '#1f2937', padding: 24, borderRadius: 12, border: '1px solid rgba(255,255,255,0.1)',
+                                width: '90%', maxWidth: 900, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)'
+                            }}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                                <h3 style={{ margin: 0, fontSize: '1.2rem', color: '#fff' }}>Compare Strategies</h3>
+                                <button onClick={() => setShowCompare(false)} style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer' }}>
+                                    <X size={20} />
+                                </button>
+                            </div>
+
+                            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${selectedToCompare.length}, minmax(0, 1fr))`, gap: 16 }}>
+                                {selectedToCompare.map(id => {
+                                    const bt = history.find(h => (h.backtest_id || h.id) === id);
+                                    if (!bt) return null;
+                                    const winRate = (bt.results?.win_rate || 0) * 100;
+                                    const ret = bt.results?.total_return_pct || 0;
+                                    return (
+                                        <div key={id} style={{ background: 'rgba(0,0,0,0.2)', padding: 16, borderRadius: 8, border: '1px solid rgba(255,255,255,0.05)' }}>
+                                            <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: 4 }}>
+                                                {bt.created_at ? new Date(bt.created_at).toLocaleString() : '—'}
+                                            </div>
+                                            <div style={{ fontWeight: 600, fontSize: '1.1rem', marginBottom: 16, color: '#e5e7eb' }}>
+                                                {bt.strategy_name}
+                                                <div style={{ fontSize: '0.8rem', fontWeight: 400, color: '#9ca3af', marginTop: 4 }}>
+                                                    {bt.timeframe} • {bt.results?.total_trades} trades
+                                                </div>
+                                            </div>
+
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                                                <div>
+                                                    <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: 2 }}>Win Rate</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 600, color: winRate >= 50 ? '#00ff87' : '#ff6b6b' }}>
+                                                        {winRate.toFixed(1)}%
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: 2 }}>Total Return</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 600, color: ret > 0 ? '#00ff87' : '#ff6b6b' }}>
+                                                        {ret > 0 ? '+' : ''}{ret.toFixed(2)}%
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: 2 }}>Profit Factor</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 600, color: '#e5e7eb' }}>
+                                                        {bt.results?.profit_factor?.toFixed(2) || '0.00'}
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: 2 }}>Sharpe Ratio</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 600, color: '#e5e7eb' }}>
+                                                        {bt.results?.sharpe_ratio?.toFixed(2) || '0.00'}
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: 2 }}>Max Drawdown</div>
+                                                    <div style={{ fontSize: '1.1rem', fontWeight: 600, color: '#ff6b6b' }}>
+                                                        {bt.results?.max_drawdown_pct?.toFixed(2) || '0.00'}%
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {/* Delete Confirmation Modal */}
             <AnimatePresence>

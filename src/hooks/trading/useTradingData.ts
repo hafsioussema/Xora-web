@@ -146,7 +146,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 volume: typeof c.volume === 'number' ? c.volume : 0,
             }));
 
-            console.log(`[tradingData] Fetched ${chartCandles.length} candles, pred=${pred?.prediction}, conf=${pred?.confidence}`);
+
 
             if (pred?.prediction) {
                 const key = `${pred.prediction}:${pred.confidence}:${pred.model_type || ''}`;
