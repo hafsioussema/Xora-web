@@ -838,7 +838,7 @@
 /* ─── Platform Selector ─── */
 .platformGrid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 12px;
 }
 
@@ -891,6 +891,11 @@
 .platformIconWhatsApp {
     background: rgba(37, 211, 102, 0.15);
     color: #25d366;
+}
+
+.platformIconDiscord {
+    background: rgba(88, 101, 242, 0.15);
+    color: #5865F2;
 }
 
 .platformName {
