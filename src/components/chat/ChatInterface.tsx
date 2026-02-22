@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Send, Bot, User, Terminal, RefreshCw, Sparkles,
-    Wallet, TrendingUp, TrendingDown, Clock, ShieldAlert,
-    Zap, MessageCircle, BarChart3, DollarSign, ArrowUpRight,
-    Copy, Pencil, Trash2, Plus, FolderOpen, Star
+    Wallet, TrendingUp, TrendingDown, ShieldAlert,
+    Zap, MessageCircle, BarChart3, DollarSign,
+    Copy, Pencil, Trash2, Plus, FolderOpen, Star,
+    Search, ChevronDown, AlertTriangle, Check
 } from 'lucide-react';
 import { tradingApi } from '@/services/tradingApi';
+import styles from './ChatInterface.module.css';
 
 /* ─── Types ──────────────────────────────────────────── */
 
@@ -40,19 +42,6 @@ interface PortfolioState {
     positions_value?: number;
     positions: Record<string, any>;
     trades: any[];
-}
-
-interface ChatHistoryItem {
-    id?: string;
-    timestamp: string;
-    user_message: string;
-    assistant_response: string;
-    engine?: 'ollama' | 'fallback' | 'unknown';
-    confidence?: number;
-    sources?: string[];
-    tool?: string;
-    tool_output?: any;
-    thought?: string;
 }
 
 type ChatModalState =
@@ -94,6 +83,115 @@ const TOOL_LABELS: Record<string, string> = {
     explain: '📊 Market Analysis',
 };
 
+/* ─── Lightweight Markdown Renderer ──────────────────── */
+
+function renderMarkdown(text: string): React.ReactNode {
+    if (!text) return text;
+
+    const lines = text.split('\n');
+    const elements: React.ReactNode[] = [];
+    let inCodeBlock = false;
+    let codeLines: string[] = [];
+
+    const processInline = (line: string): React.ReactNode => {
+        const parts: React.ReactNode[] = [];
+        // Match **bold**, *italic*, `code`
+        const regex = /(\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`)/g;
+        let lastIndex = 0;
+        let match;
+
+        while ((match = regex.exec(line)) !== null) {
+            if (match.index > lastIndex) {
+                parts.push(line.slice(lastIndex, match.index));
+            }
+            if (match[2]) {
+                parts.push(<strong key={match.index}>{match[2]}</strong>);
+            } else if (match[3]) {
+                parts.push(<em key={match.index}>{match[3]}</em>);
+            } else if (match[4]) {
+                parts.push(<code key={match.index}>{match[4]}</code>);
+            }
+            lastIndex = match.index + match[0].length;
+        }
+
+        if (lastIndex < line.length) {
+            parts.push(line.slice(lastIndex));
+        }
+
+        return parts.length > 0 ? parts : line;
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+
+        if (line.startsWith('```')) {
+            if (inCodeBlock) {
+                elements.push(<pre key={`code-${i}`}>{codeLines.join('\n')}</pre>);
+                codeLines = [];
+                inCodeBlock = false;
+            } else {
+                inCodeBlock = true;
+            }
+            continue;
+        }
+
+        if (inCodeBlock) {
+            codeLines.push(line);
+            continue;
+        }
+
+        if (line.startsWith('- ') || line.startsWith('• ')) {
+            elements.push(<li key={i}>{processInline(line.slice(2))}</li>);
+        } else if (/^\d+\.\s/.test(line)) {
+            elements.push(<li key={i}>{processInline(line.replace(/^\d+\.\s/, ''))}</li>);
+        } else {
+            elements.push(
+                <React.Fragment key={i}>
+                    {processInline(line)}
+                    {i < lines.length - 1 && <br />}
+                </React.Fragment>
+            );
+        }
+    }
+
+    if (inCodeBlock && codeLines.length > 0) {
+        elements.push(<pre key="code-end">{codeLines.join('\n')}</pre>);
+    }
+
+    return elements;
+}
+
+/* ─── Date Grouping Helpers ──────────────────────────── */
+
+function getDateGroup(dateStr?: string): string {
+    if (!dateStr) return 'Older';
+    const d = new Date(dateStr);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+
+    if (d >= today) return 'Today';
+    if (d >= yesterday) return 'Yesterday';
+    if (d >= weekAgo) return 'This Week';
+    return 'Older';
+}
+
+function groupSessions(sessions: ChatSession[]): { label: string; items: ChatSession[] }[] {
+    const groups: Record<string, ChatSession[]> = {};
+    const order = ['Today', 'Yesterday', 'This Week', 'Older'];
+
+    for (const s of sessions) {
+        const g = getDateGroup(s.updated_at);
+        if (!groups[g]) groups[g] = [];
+        groups[g].push(s);
+    }
+
+    return order.filter(l => groups[l]?.length).map(label => ({ label, items: groups[label] }));
+}
+
 /* ─── Component ──────────────────────────────────────── */
 
 export default function ChatInterface() {
@@ -107,8 +205,15 @@ export default function ChatInterface() {
     const [sessionId, setSessionId] = useState<string | undefined>(undefined);
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [chatModal, setChatModal] = useState<ChatModalState>(null);
+    const [sidebarSearch, setSidebarSearch] = useState('');
+    const [showScrollFab, setShowScrollFab] = useState(false);
+    const [unreadCount, setUnreadCount] = useState(0);
+    const [copiedToast, setCopiedToast] = useState(false);
+
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const inputRef = useRef<HTMLInputElement>(null);
+    const messageListRef = useRef<HTMLDivElement>(null);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const isNearBottomRef = useRef(true);
 
     const sanitizeAssistantText = (text: string) => {
         if (!text) return text;
@@ -118,8 +223,6 @@ export default function ChatInterface() {
         if (first.startsWith('TOOL:')) {
             return lines.slice(1).join('\n').trim();
         }
-
-        // Remove leading JSON tool block, including pretty-printed multi-line JSON.
         if (trimmed.startsWith('{')) {
             let depth = 0;
             let end = -1;
@@ -128,10 +231,7 @@ export default function ChatInterface() {
                 if (ch === '{') depth += 1;
                 if (ch === '}') {
                     depth -= 1;
-                    if (depth === 0) {
-                        end = i;
-                        break;
-                    }
+                    if (depth === 0) { end = i; break; }
                 }
             }
             if (end > 0) {
@@ -141,22 +241,54 @@ export default function ChatInterface() {
                     if (parsed && typeof parsed === 'object' && parsed.tool && parsed.args) {
                         return trimmed.slice(end + 1).trim();
                     }
-                } catch {
-                    // Not JSON; keep original text
-                }
+                } catch { /* not JSON */ }
             }
         }
         return trimmed;
     };
+
+    /* ─ Scroll Logic ─ */
+    const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+        messagesEndRef.current?.scrollIntoView({ behavior });
+        setShowScrollFab(false);
+        setUnreadCount(0);
+    }, []);
+
+    const handleScroll = useCallback(() => {
+        const el = messageListRef.current;
+        if (!el) return;
+        const threshold = 120;
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
+        isNearBottomRef.current = nearBottom;
+        setShowScrollFab(!nearBottom && messages.length > 3);
+        if (nearBottom) setUnreadCount(0);
+    }, [messages.length]);
+
+    /* Auto-scroll on new messages if near bottom */
+    useEffect(() => {
+        if (isNearBottomRef.current) {
+            scrollToBottom('smooth');
+        } else {
+            setUnreadCount(prev => prev + 1);
+        }
+    }, [messages.length, scrollToBottom]);
+
+    /* ─ Textarea Auto-Grow ─ */
+    const autoGrow = useCallback(() => {
+        const el = textareaRef.current;
+        if (!el) return;
+        el.style.height = 'auto';
+        el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+    }, []);
+
+    useEffect(() => { autoGrow(); }, [input, autoGrow]);
 
     /* ─ Data Fetching ─ */
     const refreshPortfolio = useCallback(async () => {
         try {
             const data = await tradingApi.getSandboxPortfolio();
             setPortfolio(data);
-        } catch {
-            // Silently fail — sidebar will show placeholder
-        }
+        } catch { /* silently fail */ }
     }, []);
 
     const hydrateFromSession = useCallback((session: any) => {
@@ -176,7 +308,9 @@ export default function ChatInterface() {
                 timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
             }));
         setMessages(hydrated);
-    }, []);
+        // Scroll to bottom after hydration
+        setTimeout(() => scrollToBottom('auto'), 50);
+    }, [scrollToBottom]);
 
     const loadSessions = useCallback(async () => {
         try {
@@ -233,13 +367,11 @@ export default function ChatInterface() {
         setIsLoading(true);
 
         try {
-            // Keep only recent turns to reduce payload size and backend latency.
             const history = messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
             const res = await tradingApi.sendMessage(trimmed, history, USER_ID, sessionId);
             if (res?.session_id && !sessionId) {
                 setSessionId(res.session_id);
             }
-            const activeSessionId = res?.session_id || sessionId;
 
             setMessages(prev => [...prev, {
                 id: `a-${Date.now()}`,
@@ -258,9 +390,6 @@ export default function ChatInterface() {
                 refreshPortfolio();
             }
             loadSessions();
-            if (activeSessionId) {
-                openSession(activeSessionId);
-            }
         } catch (err) {
             console.error('[ChatInterface] sendMessage error:', err);
             const e = err as any;
@@ -287,30 +416,26 @@ export default function ChatInterface() {
             }]);
         } finally {
             setIsLoading(false);
-            inputRef.current?.focus();
+            textareaRef.current?.focus();
         }
     };
 
-    const handleReset = async () => {
-        setChatModal({ type: 'reset_sandbox' });
-    };
+    const handleReset = () => setChatModal({ type: 'reset_sandbox' });
 
     const copyMessage = async (content: string) => {
         try {
             await navigator.clipboard.writeText(content);
-        } catch {
-            // ignore
-        }
+            setCopiedToast(true);
+            setTimeout(() => setCopiedToast(false), 1500);
+        } catch { /* ignore */ }
     };
 
-    const deleteMessage = async (messageId: string) => {
-        setChatModal({ type: 'delete_message', messageId });
-    };
+    const deleteMessage = (messageId: string) => setChatModal({ type: 'delete_message', messageId });
 
-    const editAndResend = async (msg: Message) => {
+    const editAndResend = (msg: Message) => {
         setInput(msg.content);
         setEditingMessageId(msg.id);
-        inputRef.current?.focus();
+        textareaRef.current?.focus();
     };
 
     const applyEditAndResend = async () => {
@@ -329,13 +454,13 @@ export default function ChatInterface() {
         await sendMessage(edited);
     };
 
-    const renameCurrentChat = async () => {
+    const renameCurrentChat = () => {
         if (!sessionId) return;
         const current = sessions.find(s => s.session_id === sessionId);
         setChatModal({ type: 'rename_chat', value: current?.title || '' });
     };
 
-    const deleteCurrentChat = async () => {
+    const deleteCurrentChat = () => {
         if (!sessionId) return;
         setChatModal({ type: 'delete_chat' });
     };
@@ -387,11 +512,8 @@ export default function ChatInterface() {
                     content: '✅ Sandbox portfolio has been reset to **$10,000 USDT**. Ready for a fresh start!',
                     timestamp: new Date(),
                 }]);
-            } catch {
-                // ignore
-            } finally {
-                setChatModal(null);
-            }
+            } catch { /* ignore */ }
+            finally { setChatModal(null); }
             return;
         }
 
@@ -437,19 +559,11 @@ export default function ChatInterface() {
             const ctrl = e.ctrlKey || e.metaKey;
             if (ctrl && e.key.toLowerCase() === 'k') {
                 e.preventDefault();
-                inputRef.current?.focus();
+                textareaRef.current?.focus();
             }
             if (ctrl && e.key.toLowerCase() === 'n') {
                 e.preventDefault();
                 createNewChat();
-            }
-            if (ctrl && e.key === 'Enter') {
-                e.preventDefault();
-                if (editingMessageId) {
-                    applyEditAndResend();
-                } else {
-                    sendMessage(input);
-                }
             }
             if (e.key === 'Escape' && editingMessageId) {
                 setEditingMessageId(null);
@@ -462,436 +576,330 @@ export default function ChatInterface() {
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [applyEditAndResend, chatModal, createNewChat, editingMessageId, input, sendMessage]);
+    }, [chatModal, createNewChat, editingMessageId]);
 
+    /* ─ Textarea key handler ─ */
+    const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            if (editingMessageId) {
+                applyEditAndResend();
+            } else {
+                sendMessage(input);
+            }
+        }
+    };
+
+    /* ─ Derived State ─ */
     const pnl = portfolio ? portfolio.total_value - 10000 : 0;
     const pnlPct = portfolio ? ((portfolio.total_value / 10000 - 1) * 100) : 0;
     const positionCount = portfolio ? Object.keys(portfolio.positions).filter(k => portfolio.positions[k]?.amount > 0).length : 0;
     const hasRecentFallback = messages.slice(-4).some(m => m.role === 'assistant' && m.engine === 'fallback');
 
+    /* ─ Filtered & grouped sessions ─ */
+    const filteredSessions = useMemo(() => {
+        if (!sidebarSearch.trim()) return sessions;
+        const q = sidebarSearch.toLowerCase();
+        return sessions.filter(s =>
+            (s.title || '').toLowerCase().includes(q) ||
+            (s.preview || '').toLowerCase().includes(q)
+        );
+    }, [sessions, sidebarSearch]);
+
+    const sessionGroups = useMemo(() => groupSessions(filteredSessions), [filteredSessions]);
+
+    /* ─ Should show grouped timestamp ─ */
+    const shouldShowTimestamp = (msg: Message, idx: number): boolean => {
+        if (idx === messages.length - 1) return true;
+        const next = messages[idx + 1];
+        if (!next) return true;
+        if (next.role !== msg.role) return true;
+        const diff = next.timestamp.getTime() - msg.timestamp.getTime();
+        return diff > 2 * 60 * 1000; // 2 min gap
+    };
+
     /* ─── Render ─────────────────────────────────────────── */
     return (
-        <div style={{
-            display: 'flex',
-            height: '82vh',
-            width: '100%',
-            position: 'relative',
-            background: '#0a0b0e',
-            borderRadius: 16,
-            overflow: 'hidden',
-            border: '1px solid rgba(255,255,255,0.06)',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
-        }}>
-            <div style={{
-                width: 250,
-                borderRight: '1px solid rgba(255,255,255,0.06)',
-                background: '#0c0d10',
-                display: 'flex',
-                flexDirection: 'column',
-                flexShrink: 0,
-            }}>
-                <div style={{
-                    height: 56,
-                    borderBottom: '1px solid rgba(255,255,255,0.06)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0 12px',
-                }}>
-                    <span style={{ color: '#fff', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className={styles.root}>
+            {/* ════════ SIDEBAR ════════ */}
+            <div className={styles.sidebar}>
+                <div className={styles.sidebarHeader}>
+                    <span className={styles.sidebarTitle}>
                         <FolderOpen style={{ width: 14, height: 14, color: '#60a5fa' }} />
                         Chats
                     </span>
-                    <button onClick={createNewChat} title='New Chat (Ctrl/Cmd+N)' style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer' }}>
+                    <button onClick={createNewChat} title='New Chat (Ctrl/Cmd+N)' className={styles.iconBtn}>
                         <Plus style={{ width: 16, height: 16 }} />
                     </button>
                 </div>
-                <div style={{ padding: 8, overflowY: 'auto', flex: 1 }}>
-                    {sessions.map((s) => (
-                        <div key={s.session_id} style={{
-                            width: '100%',
-                            marginBottom: 6,
-                            borderRadius: 8,
-                            border: sessionId === s.session_id ? '1px solid rgba(99,102,241,0.35)' : '1px solid rgba(255,255,255,0.06)',
-                            background: sessionId === s.session_id ? 'rgba(99,102,241,0.12)' : 'rgba(255,255,255,0.02)',
-                        }}>
-                            <button
-                                onClick={() => openSession(s.session_id)}
-                                style={{
-                                    width: '100%',
-                                    textAlign: 'left',
-                                    padding: '10px 10px',
-                                    borderRadius: 8,
-                                    border: 'none',
-                                    background: 'transparent',
-                                    color: '#d1d5db',
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                                    <div style={{ fontSize: 12, fontWeight: 600, color: '#e5e7eb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                        {s.title || 'New chat'}
-                                    </div>
-                                    {s.pinned && <Star style={{ width: 12, height: 12, color: '#f59e0b', fill: '#f59e0b' }} />}
-                                </div>
-                                <div style={{ fontSize: 11, color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.preview || 'No messages'}</div>
-                            </button>
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 8px 6px' }}>
-                                <button
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        togglePinSession(s.session_id, !s.pinned);
-                                    }}
-                                    title={s.pinned ? 'Unpin chat' : 'Pin chat'}
-                                    style={{
-                                        border: 'none',
-                                        background: 'transparent',
-                                        color: s.pinned ? '#f59e0b' : '#6b7280',
-                                        cursor: 'pointer',
-                                        padding: 0,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                    }}
+
+                {/* Search */}
+                <div className={styles.sidebarSearch}>
+                    <div className={styles.searchWrap}>
+                        <Search className={styles.searchIcon} style={{ width: 13, height: 13 }} />
+                        <input
+                            className={styles.searchInput}
+                            placeholder="Search chats..."
+                            value={sidebarSearch}
+                            onChange={e => setSidebarSearch(e.target.value)}
+                        />
+                    </div>
+                </div>
+
+                {/* Session List */}
+                <div className={styles.sessionList}>
+                    {sessionGroups.map(group => (
+                        <div key={group.label} className={styles.sessionGroup}>
+                            <div className={styles.sessionGroupLabel}>{group.label}</div>
+                            {group.items.map(s => (
+                                <div
+                                    key={s.session_id}
+                                    className={`${styles.sessionItem} ${sessionId === s.session_id ? styles.sessionItemActive : ''}`}
                                 >
-                                    <Star style={{ width: 12, height: 12, fill: s.pinned ? '#f59e0b' : 'none' }} />
-                                </button>
-                            </div>
+                                    <button
+                                        onClick={() => openSession(s.session_id)}
+                                        className={styles.sessionBtn}
+                                    >
+                                        <div className={styles.sessionMeta}>
+                                            <div className={styles.sessionTitle}>
+                                                {s.title || 'New chat'}
+                                            </div>
+                                            {s.pinned && <Star className={styles.pinIcon} />}
+                                        </div>
+                                        <div className={styles.sessionPreview}>{s.preview || 'No messages'}</div>
+                                    </button>
+                                    <div className={styles.sessionActions}>
+                                        <button
+                                            onClick={(e) => { e.stopPropagation(); togglePinSession(s.session_id, !s.pinned); }}
+                                            title={s.pinned ? 'Unpin chat' : 'Pin chat'}
+                                            className={styles.pinBtn}
+                                        >
+                                            <Star style={{ width: 12, height: 12, color: s.pinned ? '#f59e0b' : '#6b7280', fill: s.pinned ? '#f59e0b' : 'none' }} />
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
                     ))}
+                    {filteredSessions.length === 0 && (
+                        <div className={styles.emptyState} style={{ padding: '24px 12px' }}>
+                            {sidebarSearch ? 'No matching chats' : 'No chats yet'}
+                        </div>
+                    )}
                 </div>
-                <div style={{ padding: 8, borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: 8 }}>
-                    <button onClick={renameCurrentChat} title='Rename chat' style={{ flex: 1, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: '#9ca3af', borderRadius: 8, cursor: 'pointer', padding: '6px 8px' }}>
-                        <Pencil style={{ width: 13, height: 13, display: 'inline' }} />
+
+                {/* Sidebar footer */}
+                <div className={styles.sidebarFooter}>
+                    <button onClick={renameCurrentChat} title='Rename chat' className={styles.sidebarFooterBtn}>
+                        <Pencil style={{ width: 13, height: 13 }} />
                     </button>
-                    <button onClick={deleteCurrentChat} title='Delete chat' style={{ flex: 1, background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171', borderRadius: 8, cursor: 'pointer', padding: '6px 8px' }}>
-                        <Trash2 style={{ width: 13, height: 13, display: 'inline' }} />
+                    <button onClick={deleteCurrentChat} title='Delete chat' className={styles.sidebarFooterBtnDanger}>
+                        <Trash2 style={{ width: 13, height: 13 }} />
                     </button>
                 </div>
             </div>
+
             {/* ════════ CHAT AREA ════════ */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <div className={styles.chatArea}>
                 {/* Header */}
-                <div style={{
-                    height: 56, borderBottom: '1px solid rgba(255,255,255,0.06)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    padding: '0 20px', background: 'rgba(255,255,255,0.02)',
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{
-                            width: 32, height: 32, borderRadius: 10,
-                            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
+                <div className={styles.chatHeader}>
+                    <div className={styles.chatHeaderLeft}>
+                        <div className={styles.avatarBot}>
                             <Bot style={{ width: 18, height: 18, color: '#fff' }} />
                         </div>
-                        <div>
-                            <div style={{ color: '#fff', fontSize: 14, fontWeight: 600 }}>MarketMind AI</div>
-                            <div style={{ color: '#6b7280', fontSize: 11 }}>Powered by Ollama</div>
+                        <div className={styles.chatHeaderInfo}>
+                            <h3>MarketMind AI</h3>
+                            <p><span className={styles.onlineDot} /> Powered by Ollama</p>
                         </div>
                     </div>
                     <button
                         onClick={() => setShowSandbox(!showSandbox)}
-                        style={{
-                            padding: '6px 12px', borderRadius: 8, border: 'none', cursor: 'pointer',
-                            fontSize: 12, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6,
-                            background: showSandbox ? 'rgba(99,102,241,0.15)' : 'rgba(255,255,255,0.05)',
-                            color: showSandbox ? '#818cf8' : '#9ca3af',
-                            transition: 'all 0.2s',
-                        }}
+                        className={`${styles.portfolioToggle} ${showSandbox ? styles.portfolioToggleActive : styles.portfolioToggleInactive}`}
                     >
                         <Wallet style={{ width: 14, height: 14 }} />
                         Portfolio
                     </button>
                 </div>
+
                 {hasRecentFallback && (
-                    <div style={{
-                        padding: '8px 16px',
-                        fontSize: 12,
-                        color: '#f59e0b',
-                        background: 'rgba(245,158,11,0.08)',
-                        borderBottom: '1px solid rgba(245,158,11,0.2)',
-                    }}>
+                    <div className={styles.fallbackBanner}>
+                        <AlertTriangle style={{ width: 14, height: 14 }} />
                         Running in local fallback for some messages. Start/recheck Ollama to get full AI responses.
                     </div>
                 )}
 
                 {/* Messages Area */}
-                <div style={{
-                    flex: 1, overflowY: 'auto', padding: 20,
-                    display: 'flex', flexDirection: 'column', gap: 16,
-                }}>
+                <div
+                    className={styles.messageList}
+                    ref={messageListRef}
+                    onScroll={handleScroll}
+                >
                     {/* Welcome State */}
                     {messages.length === 0 && !isLoading && (
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, gap: 24 }}
-                        >
-                            <div style={{
-                                width: 64, height: 64, borderRadius: 20,
-                                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                boxShadow: '0 0 40px rgba(99,102,241,0.3)',
-                            }}>
-                                <Sparkles style={{ width: 28, height: 28, color: '#fff' }} />
+                        <div className={styles.welcomeWrap}>
+                            <div className={styles.welcomeIcon}>
+                                <Sparkles style={{ width: 30, height: 30, color: '#fff' }} />
                             </div>
-                            <div style={{ textAlign: 'center' }}>
-                                <h2 style={{ color: '#fff', fontSize: 22, fontWeight: 700, margin: '0 0 8px' }}>
-                                    Welcome to MarketMind
-                                </h2>
-                                <p style={{ color: '#6b7280', fontSize: 14, maxWidth: 400, lineHeight: 1.6 }}>
+                            <div>
+                                <h2 className={styles.welcomeTitle}>Welcome to MarketMind</h2>
+                                <p className={styles.welcomeSubtitle}>
                                     Your AI trading companion. Ask about prices, get predictions,
                                     analyze risk, or practice trading with virtual money.
                                 </p>
                             </div>
-
-                            {/* Quick Prompts */}
-                            <div style={{
-                                display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)',
-                                gap: 10, maxWidth: 480, width: '100%',
-                            }}>
+                            <div className={styles.quickGrid}>
                                 {QUICK_PROMPTS.map((qp, i) => (
-                                    <motion.button
+                                    <button
                                         key={i}
-                                        whileHover={{ scale: 1.02, y: -1 }}
-                                        whileTap={{ scale: 0.98 }}
                                         onClick={() => sendMessage(qp.prompt)}
-                                        style={{
-                                            display: 'flex', alignItems: 'center', gap: 10,
-                                            padding: '12px 14px', borderRadius: 12,
-                                            background: 'rgba(255,255,255,0.04)',
-                                            border: '1px solid rgba(255,255,255,0.06)',
-                                            color: '#d1d5db', fontSize: 13, fontWeight: 500,
-                                            cursor: 'pointer', textAlign: 'left',
-                                            transition: 'background 0.2s, border-color 0.2s',
-                                        }}
-                                        onMouseEnter={e => {
-                                            (e.target as HTMLElement).style.background = 'rgba(99,102,241,0.08)';
-                                            (e.target as HTMLElement).style.borderColor = 'rgba(99,102,241,0.2)';
-                                        }}
-                                        onMouseLeave={e => {
-                                            (e.target as HTMLElement).style.background = 'rgba(255,255,255,0.04)';
-                                            (e.target as HTMLElement).style.borderColor = 'rgba(255,255,255,0.06)';
-                                        }}
+                                        className={styles.quickCard}
                                     >
-                                        <span style={{ color: '#818cf8', flexShrink: 0 }}>{qp.icon}</span>
+                                        <span className={styles.quickCardIcon}>{qp.icon}</span>
                                         {qp.label}
-                                    </motion.button>
+                                    </button>
                                 ))}
                             </div>
-                        </motion.div>
+                        </div>
                     )}
 
                     {/* Message Bubbles */}
-                    {messages.map(msg => (
-                        <motion.div
+                    {messages.map((msg, idx) => (
+                        <div
                             key={msg.id}
-                            initial={{ opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            style={{
-                                display: 'flex', gap: 12,
-                                justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                            }}
+                            className={`${styles.messageRow} ${msg.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant}`}
                         >
                             {msg.role === 'assistant' && (
-                                <div style={{
-                                    width: 32, height: 32, borderRadius: 10, flexShrink: 0,
-                                    background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                }}>
-                                    <Bot style={{ width: 16, height: 16, color: '#fff' }} />
+                                <div className={`${styles.avatarSmall} ${styles.avatarAssistant}`}>
+                                    <Bot style={{ width: 15, height: 15, color: '#fff' }} />
                                 </div>
                             )}
 
-                            <div style={{ maxWidth: '75%' }}>
-                                {/* Engine badge */}
-                                {msg.role === 'assistant' && msg.engine && (
-                                    <div style={{
-                                        display: 'inline-flex', alignItems: 'center', gap: 6,
-                                        fontSize: 10, fontWeight: 700,
-                                        color: msg.engine === 'ollama' ? '#60a5fa' : '#f59e0b',
-                                        background: msg.engine === 'ollama' ? 'rgba(96,165,250,0.10)' : 'rgba(245,158,11,0.12)',
-                                        border: msg.engine === 'ollama'
-                                            ? '1px solid rgba(96,165,250,0.25)'
-                                            : '1px solid rgba(245,158,11,0.25)',
-                                        padding: '2px 8px', borderRadius: 6, marginBottom: 6, marginRight: 6,
-                                    }}>
-                                        {msg.engine === 'ollama' ? 'AI' : msg.engine === 'fallback' ? 'LOCAL' : 'UNKNOWN'}
-                                    </div>
-                                )}
-
-                                {/* Tool badge */}
-                                {msg.tool && (
-                                    <div style={{
-                                        display: 'inline-flex', alignItems: 'center', gap: 6,
-                                        fontSize: 11, fontWeight: 600, color: '#34d399',
-                                        background: 'rgba(52,211,153,0.08)',
-                                        border: '1px solid rgba(52,211,153,0.15)',
-                                        padding: '3px 10px', borderRadius: 6, marginBottom: 6,
-                                    }}>
-                                        <Terminal style={{ width: 11, height: 11 }} />
-                                        {TOOL_LABELS[msg.tool] || msg.tool}
-                                    </div>
-                                )}
-                                {msg.role === 'assistant' && (typeof msg.confidence === 'number' || (msg.sources && msg.sources.length > 0)) && (
-                                    <div style={{
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: 8,
-                                        fontSize: 10,
-                                        color: '#9ca3af',
-                                        marginBottom: 6,
-                                    }}>
+                            <div className={styles.messageContent}>
+                                {/* Metadata badges */}
+                                {msg.role === 'assistant' && (msg.engine || msg.tool || typeof msg.confidence === 'number' || (msg.sources && msg.sources.length > 0)) && (
+                                    <div className={styles.badgeRow}>
+                                        {msg.engine && (
+                                            <span className={`${styles.engineBadge} ${msg.engine === 'ollama' ? styles.engineOllama
+                                                    : msg.engine === 'fallback' ? styles.engineFallback
+                                                        : styles.engineUnknown
+                                                }`}>
+                                                {msg.engine === 'ollama' ? 'AI' : msg.engine === 'fallback' ? 'LOCAL' : 'UNKNOWN'}
+                                            </span>
+                                        )}
+                                        {msg.tool && (
+                                            <span className={styles.toolBadge}>
+                                                <Terminal style={{ width: 11, height: 11 }} />
+                                                {TOOL_LABELS[msg.tool] || msg.tool}
+                                            </span>
+                                        )}
                                         {typeof msg.confidence === 'number' && (
-                                            <span>{Math.round(msg.confidence * 100)}% confidence</span>
+                                            <span className={styles.confidenceRow}>
+                                                {Math.round(msg.confidence * 100)}% confidence
+                                            </span>
                                         )}
                                         {msg.sources && msg.sources.length > 0 && (
-                                            <span>
-                                                {msg.sources.slice(0, 2).map((s) => SOURCE_LABELS[s] || s).join(' • ')}
+                                            <span className={styles.confidenceRow}>
+                                                {msg.sources.slice(0, 2).map(s => SOURCE_LABELS[s] || s).join(' • ')}
                                             </span>
                                         )}
                                     </div>
                                 )}
 
                                 {/* Bubble */}
-                                <div style={{
-                                    padding: '12px 16px', borderRadius: 16,
-                                    fontSize: 14, lineHeight: 1.65, whiteSpace: 'pre-wrap',
-                                    ...(msg.role === 'user'
-                                        ? {
-                                            background: 'linear-gradient(135deg, #4f46e5, #6366f1)',
-                                            color: '#fff', borderBottomRightRadius: 4,
-                                        }
-                                        : {
-                                            background: 'rgba(255,255,255,0.04)',
-                                            color: '#e5e7eb',
-                                            border: '1px solid rgba(255,255,255,0.06)',
-                                            borderBottomLeftRadius: 4,
-                                        }),
-                                }}>
-                                    {msg.content}
+                                <div className={`${styles.bubble} ${msg.role === 'user' ? styles.bubbleUser : styles.bubbleAssistant}`}>
+                                    {msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content}
                                 </div>
 
-                                <div style={{
-                                    display: 'flex',
-                                    gap: 6,
-                                    marginTop: 6,
-                                    justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start',
-                                }}>
-                                    <button title="Copy message" onClick={() => copyMessage(msg.content)} style={{ border: 'none', background: 'transparent', color: '#6b7280', cursor: 'pointer' }}>
+                                {/* Hover actions */}
+                                <div className={styles.messageActions} style={{ justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
+                                    <button title="Copy" onClick={() => copyMessage(msg.content)} className={styles.actionBtn}>
                                         <Copy style={{ width: 12, height: 12 }} />
                                     </button>
                                     {msg.role === 'user' && (
-                                        <button title="Edit & resend" onClick={() => editAndResend(msg)} style={{ border: 'none', background: 'transparent', color: '#6b7280', cursor: 'pointer' }}>
+                                        <button title="Edit & resend" onClick={() => editAndResend(msg)} className={styles.actionBtn}>
                                             <Pencil style={{ width: 12, height: 12 }} />
                                         </button>
                                     )}
-                                    <button title="Delete message" onClick={() => deleteMessage(msg.id)} style={{ border: 'none', background: 'transparent', color: '#ef4444', cursor: 'pointer' }}>
+                                    <button title="Delete" onClick={() => deleteMessage(msg.id)} className={styles.actionBtnDanger}>
                                         <Trash2 style={{ width: 12, height: 12 }} />
                                     </button>
                                 </div>
 
-                                {/* Timestamp */}
-                                <div style={{
-                                    fontSize: 10, color: '#4b5563', marginTop: 4,
-                                    textAlign: msg.role === 'user' ? 'right' : 'left',
-                                }}>
-                                    {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </div>
+                                {/* Timestamp (grouped) */}
+                                {shouldShowTimestamp(msg, idx) && (
+                                    <div className={`${styles.timestamp} ${msg.role === 'user' ? styles.timestampRight : styles.timestampLeft}`}>
+                                        {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                    </div>
+                                )}
                             </div>
 
                             {msg.role === 'user' && (
-                                <div style={{
-                                    width: 32, height: 32, borderRadius: 10, flexShrink: 0,
-                                    background: 'rgba(255,255,255,0.08)',
-                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                }}>
-                                    <User style={{ width: 16, height: 16, color: '#9ca3af' }} />
+                                <div className={`${styles.avatarSmall} ${styles.avatarUser}`}>
+                                    <User style={{ width: 15, height: 15, color: '#9ca3af' }} />
                                 </div>
                             )}
-                        </motion.div>
+                        </div>
                     ))}
 
-                    {/* Typing indicator */}
+                    {/* Shimmer Typing Skeleton */}
                     {isLoading && (
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            style={{ display: 'flex', gap: 12 }}
-                        >
-                            <div style={{
-                                width: 32, height: 32, borderRadius: 10,
-                                background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            }}>
-                                <Bot style={{ width: 16, height: 16, color: '#fff' }} />
+                        <div className={styles.typingRow}>
+                            <div className={`${styles.avatarSmall} ${styles.avatarAssistant}`}>
+                                <Bot style={{ width: 15, height: 15, color: '#fff' }} />
                             </div>
-                            <div style={{
-                                display: 'flex', alignItems: 'center', gap: 5,
-                                padding: '12px 16px', borderRadius: 16, borderBottomLeftRadius: 4,
-                                background: 'rgba(255,255,255,0.04)',
-                                border: '1px solid rgba(255,255,255,0.06)',
-                            }}>
-                                {[0, 1, 2].map(i => (
-                                    <div key={i} style={{
-                                        width: 7, height: 7, borderRadius: '50%', background: '#818cf8',
-                                        animation: `bounce 1.4s ease-in-out ${i * 0.16}s infinite`,
-                                    }} />
-                                ))}
+                            <div className={styles.skeletonWrap}>
+                                <div className={`${styles.skeletonLine} ${styles.skeletonLong}`} />
+                                <div className={`${styles.skeletonLine} ${styles.skeletonShort}`} />
                             </div>
-                        </motion.div>
+                        </div>
                     )}
 
                     <div ref={messagesEndRef} />
+
+                    {/* Scroll-to-bottom FAB */}
+                    {showScrollFab && (
+                        <button className={styles.scrollFab} onClick={() => scrollToBottom()}>
+                            <ChevronDown style={{ width: 14, height: 14 }} />
+                            Scroll to bottom
+                            {unreadCount > 0 && <span className={styles.unreadBadge}>{unreadCount}</span>}
+                        </button>
+                    )}
                 </div>
 
                 {/* ─── Input ──────────────────────────────────── */}
-                <div style={{
-                    padding: '12px 16px', borderTop: '1px solid rgba(255,255,255,0.06)',
-                    background: 'rgba(255,255,255,0.02)',
-                }}>
+                <div className={styles.inputBar}>
                     {editingMessageId && (
-                        <div style={{ maxWidth: 800, margin: '0 auto 8px', fontSize: 11, color: '#fbbf24' }}>
-                            Editing message. Press Ctrl/Cmd+Enter to resend, Esc to cancel.
+                        <div className={styles.editBanner}>
+                            <Pencil style={{ width: 12, height: 12 }} />
+                            Editing message — Enter to resend, Esc to cancel
                         </div>
                     )}
                     <form
                         onSubmit={e => { e.preventDefault(); editingMessageId ? applyEditAndResend() : sendMessage(input); }}
-                        style={{ display: 'flex', gap: 10, maxWidth: 800, margin: '0 auto' }}
+                        className={styles.inputForm}
                     >
-                        <input
-                            ref={inputRef}
+                        <textarea
+                            ref={textareaRef}
                             value={input}
                             onChange={e => setInput(e.target.value)}
+                            onKeyDown={handleTextareaKeyDown}
                             placeholder={editingMessageId ? 'Edit your message and resend...' : 'Ask about prices, predictions, or trade in sandbox...'}
-                            style={{
-                                flex: 1, background: 'rgba(0,0,0,0.3)',
-                                border: '1px solid rgba(255,255,255,0.08)',
-                                borderRadius: 12, padding: '12px 16px',
-                                color: '#fff', fontSize: 14, outline: 'none',
-                                transition: 'border-color 0.2s',
-                            }}
-                            onFocus={e => e.target.style.borderColor = 'rgba(99,102,241,0.4)'}
-                            onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,0.08)'}
+                            className={styles.textarea}
+                            rows={1}
                         />
                         <button
                             type="submit"
                             disabled={!input.trim() || isLoading}
-                            style={{
-                                padding: '0 20px', borderRadius: 12, border: 'none',
-                                background: input.trim() ? 'linear-gradient(135deg, #4f46e5, #6366f1)' : 'rgba(255,255,255,0.05)',
-                                color: '#fff', cursor: input.trim() ? 'pointer' : 'not-allowed',
-                                opacity: input.trim() && !isLoading ? 1 : 0.4,
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                transition: 'all 0.2s',
-                                boxShadow: input.trim() ? '0 4px 12px rgba(79,70,229,0.3)' : 'none',
-                            }}
+                            className={`${styles.sendBtn} ${input.trim() && !isLoading ? styles.sendBtnActive : styles.sendBtnDisabled}`}
                         >
                             <Send style={{ width: 18, height: 18 }} />
                         </button>
                     </form>
-                    <div style={{ maxWidth: 800, margin: '8px auto 0', fontSize: 10, color: '#6b7280' }}>
-                        Shortcuts: Ctrl/Cmd+K focus, Ctrl/Cmd+N new chat, Ctrl/Cmd+Enter send, Esc cancel edit.
+                    <div className={styles.inputHints}>
+                        <span>Shift+Enter new line · Ctrl+K focus · Ctrl+N new chat</span>
+                        <span className={`${styles.charCount} ${input.length > 900 ? styles.charCountWarn : ''}`}>
+                            {input.length > 0 && `${input.length} / 1000`}
+                        </span>
                     </div>
                 </div>
             </div>
@@ -904,89 +912,54 @@ export default function ChatInterface() {
                         animate={{ width: 300, opacity: 1 }}
                         exit={{ width: 0, opacity: 0 }}
                         transition={{ duration: 0.25 }}
-                        style={{
-                            borderLeft: '1px solid rgba(255,255,255,0.06)',
-                            background: '#0c0d10', display: 'flex', flexDirection: 'column',
-                            flexShrink: 0, overflow: 'hidden',
-                        }}
+                        className={styles.portfolioSidebar}
                     >
-                        {/* Sidebar Header */}
-                        <div style={{
-                            height: 56, borderBottom: '1px solid rgba(255,255,255,0.06)',
-                            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                            padding: '0 16px', background: 'rgba(255,255,255,0.02)',
-                        }}>
-                            <span style={{ fontWeight: 600, color: '#fff', fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <div className={styles.portfolioHeader}>
+                            <span className={styles.portfolioTitle}>
                                 <Terminal style={{ width: 14, height: 14, color: '#34d399' }} />
                                 Sandbox Portfolio
                             </span>
                             <div style={{ display: 'flex', gap: 4 }}>
-                                <button onClick={refreshPortfolio} title="Refresh"
-                                    style={{ padding: 6, borderRadius: 6, border: 'none', cursor: 'pointer', background: 'transparent', color: '#6b7280' }}>
+                                <button onClick={refreshPortfolio} title="Refresh" className={styles.iconBtn}>
                                     <RefreshCw style={{ width: 14, height: 14 }} />
                                 </button>
-                                <button onClick={handleReset} title="Reset to $10k"
-                                    style={{ padding: 6, borderRadius: 6, border: 'none', cursor: 'pointer', background: 'transparent', color: '#6b7280' }}>
+                                <button onClick={handleReset} title="Reset to $10k" className={styles.iconBtn}>
                                     <ShieldAlert style={{ width: 14, height: 14 }} />
                                 </button>
                             </div>
                         </div>
 
-                        {/* Portfolio Content */}
-                        <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+                        <div className={styles.portfolioContent}>
                             {/* Total Equity Card */}
-                            <div style={{
-                                background: 'linear-gradient(135deg, rgba(99,102,241,0.12), rgba(139,92,246,0.08))',
-                                border: '1px solid rgba(99,102,241,0.15)',
-                                borderRadius: 14, padding: 16, marginBottom: 16,
-                            }}>
-                                <div style={{ color: '#9ca3af', fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 4 }}>
-                                    Total Equity
-                                </div>
-                                <div style={{ color: '#fff', fontSize: 26, fontWeight: 700 }}>
+                            <div className={styles.equityCard}>
+                                <div className={styles.equityLabel}>Total Equity</div>
+                                <div className={styles.equityValue}>
                                     ${portfolio ? portfolio.total_value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '10,000.00'}
                                 </div>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                                    <span style={{
-                                        display: 'inline-flex', alignItems: 'center', gap: 4,
-                                        fontSize: 12, fontWeight: 600, padding: '2px 8px', borderRadius: 6,
-                                        color: pnl >= 0 ? '#34d399' : '#f87171',
-                                        background: pnl >= 0 ? 'rgba(52,211,153,0.1)' : 'rgba(248,113,113,0.1)',
-                                    }}>
+                                <div className={styles.pnlRow}>
+                                    <span className={`${styles.pnlBadge} ${pnl >= 0 ? styles.pnlPositive : styles.pnlNegative}`}>
                                         {pnl >= 0 ? <TrendingUp style={{ width: 12, height: 12 }} /> : <TrendingDown style={{ width: 12, height: 12 }} />}
                                         {pnl >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
                                     </span>
-                                    <span style={{ color: '#6b7280', fontSize: 11 }}>Paper Trading</span>
+                                    <span className={styles.pnlLabel}>Paper Trading</span>
                                 </div>
                             </div>
 
                             {/* Assets */}
                             <div style={{ marginBottom: 20 }}>
-                                <div style={{ color: '#6b7280', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
-                                    Assets
-                                </div>
+                                <div className={styles.sectionLabel}>Assets</div>
 
-                                {/* USDT always shown */}
-                                <div style={{
-                                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                    padding: '10px 12px', borderRadius: 10,
-                                    background: 'rgba(255,255,255,0.03)', marginBottom: 6,
-                                    border: '1px solid rgba(255,255,255,0.04)',
-                                }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                        <div style={{
-                                            width: 30, height: 30, borderRadius: 8,
-                                            background: 'rgba(52,211,153,0.12)', display: 'flex',
-                                            alignItems: 'center', justifyContent: 'center',
-                                            color: '#34d399', fontWeight: 700, fontSize: 12,
-                                        }}>$</div>
+                                {/* USDT */}
+                                <div className={styles.assetRow}>
+                                    <div className={styles.assetInfo}>
+                                        <div className={`${styles.assetIcon} ${styles.assetIconUSD}`}>$</div>
                                         <div>
-                                            <div style={{ color: '#fff', fontSize: 13, fontWeight: 600 }}>USDT</div>
-                                            <div style={{ color: '#6b7280', fontSize: 11 }}>Available</div>
+                                            <div className={styles.assetName}>USDT</div>
+                                            <div className={styles.assetSub}>Available</div>
                                         </div>
                                     </div>
-                                    <div style={{ textAlign: 'right' }}>
-                                        <div style={{ color: '#fff', fontSize: 13, fontWeight: 600 }}>
+                                    <div className={styles.assetValue}>
+                                        <div className={styles.assetValueMain}>
                                             ${portfolio?.usdt_balance?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? '10,000.00'}
                                         </div>
                                     </div>
@@ -996,32 +969,19 @@ export default function ChatInterface() {
                                 {portfolio && Object.entries(portfolio.positions)
                                     .filter(([_, d]) => d.amount > 0)
                                     .map(([sym, data]) => (
-                                        <div key={sym} style={{
-                                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                            padding: '10px 12px', borderRadius: 10,
-                                            background: 'rgba(255,255,255,0.03)', marginBottom: 6,
-                                            border: '1px solid rgba(255,255,255,0.04)',
-                                        }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                                                <div style={{
-                                                    width: 30, height: 30, borderRadius: 8,
-                                                    background: 'rgba(99,102,241,0.12)', display: 'flex',
-                                                    alignItems: 'center', justifyContent: 'center',
-                                                    color: '#818cf8', fontWeight: 700, fontSize: 12,
-                                                }}>{sym[0]}</div>
+                                        <div key={sym} className={styles.assetRow}>
+                                            <div className={styles.assetInfo}>
+                                                <div className={`${styles.assetIcon} ${styles.assetIconCrypto}`}>{sym[0]}</div>
                                                 <div>
-                                                    <div style={{ color: '#fff', fontSize: 13, fontWeight: 600 }}>{sym}</div>
-                                                    <div style={{ color: '#6b7280', fontSize: 11 }}>{data.amount.toLocaleString()} units</div>
+                                                    <div className={styles.assetName}>{sym}</div>
+                                                    <div className={styles.assetSub}>{data.amount.toLocaleString()} units</div>
                                                 </div>
                                             </div>
-                                            <div style={{ textAlign: 'right' }}>
-                                                <div style={{ color: '#fff', fontSize: 13, fontWeight: 600 }}>
+                                            <div className={styles.assetValue}>
+                                                <div className={styles.assetValueMain}>
                                                     ${data.current_value?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? '—'}
                                                 </div>
-                                                <div style={{
-                                                    fontSize: 11, fontWeight: 600,
-                                                    color: (data.pnl ?? 0) >= 0 ? '#34d399' : '#f87171',
-                                                }}>
+                                                <div className={styles.assetPnl} style={{ color: (data.pnl ?? 0) >= 0 ? '#34d399' : '#f87171' }}>
                                                     {(data.pnl ?? 0) >= 0 ? '+' : ''}{(data.pnl_pct ?? 0).toFixed(2)}%
                                                 </div>
                                             </div>
@@ -1029,53 +989,34 @@ export default function ChatInterface() {
                                     ))}
 
                                 {positionCount === 0 && (
-                                    <div style={{
-                                        textAlign: 'center', color: '#4b5563', fontSize: 12,
-                                        padding: '16px 0', fontStyle: 'italic',
-                                    }}>
+                                    <div className={styles.emptyState}>
                                         No crypto positions yet.
                                         <br />
-                                        <span style={{ color: '#6b7280' }}>Try: &quot;Buy 500 HBAR&quot;</span>
+                                        <span className={styles.emptyHint}>Try: &quot;Buy 500 HBAR&quot;</span>
                                     </div>
                                 )}
                             </div>
 
                             {/* Recent Trades */}
                             <div>
-                                <div style={{ color: '#6b7280', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>
-                                    Recent Trades
-                                </div>
+                                <div className={styles.sectionLabel}>Recent Trades</div>
                                 {portfolio?.trades && portfolio.trades.length > 0 ? (
                                     portfolio.trades.slice().reverse().slice(0, 5).map((t, i) => (
-                                        <div key={i} style={{
-                                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                            padding: '8px 0', borderBottom: i < 4 ? '1px solid rgba(255,255,255,0.04)' : 'none',
-                                        }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                                <div style={{
-                                                    width: 6, height: 6, borderRadius: '50%',
-                                                    background: t.action === 'buy' ? '#34d399' : '#f87171',
-                                                }} />
-                                                <span style={{
-                                                    fontSize: 11, fontWeight: 700, textTransform: 'uppercase',
-                                                    color: t.action === 'buy' ? '#34d399' : '#f87171',
-                                                }}>{t.action}</span>
-                                                <span style={{ color: '#9ca3af', fontSize: 11 }}>{t.symbol?.split('/')[0]}</span>
+                                        <div key={i} className={`${styles.tradeRow} ${i < 4 ? styles.tradeRowBorder : ''}`}>
+                                            <div className={styles.tradeInfo}>
+                                                <div className={`${styles.tradeDot} ${t.action === 'buy' ? styles.tradeBuy : styles.tradeSell}`} />
+                                                <span className={styles.tradeAction} style={{ color: t.action === 'buy' ? '#34d399' : '#f87171' }}>
+                                                    {t.action}
+                                                </span>
+                                                <span className={styles.tradeSymbol}>{t.symbol?.split('/')[0]}</span>
                                             </div>
-                                            <div style={{ textAlign: 'right' }}>
-                                                <div style={{ color: '#d1d5db', fontSize: 11 }}>
-                                                    {t.amount} @ ${t.price?.toFixed?.(4) ?? '—'}
-                                                </div>
+                                            <div className={styles.tradeDetail}>
+                                                {t.amount} @ ${t.price?.toFixed?.(4) ?? '—'}
                                             </div>
                                         </div>
                                     ))
                                 ) : (
-                                    <div style={{
-                                        textAlign: 'center', color: '#4b5563', fontSize: 12,
-                                        padding: '16px 0', fontStyle: 'italic',
-                                    }}>
-                                        No trades yet
-                                    </div>
+                                    <div className={styles.emptyState}>No trades yet</div>
                                 )}
                             </div>
                         </div>
@@ -1083,51 +1024,28 @@ export default function ChatInterface() {
                 )}
             </AnimatePresence>
 
-            {/* ─── Keyframe animation ─── */}
-            <style>{`
-                @keyframes bounce {
-                    0%, 80%, 100% { transform: translateY(0); }
-                    40% { transform: translateY(-6px); }
-                }
-            `}</style>
-
+            {/* ─── Modal ─── */}
             <AnimatePresence>
                 {chatModal && (
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        style={{
-                            position: 'absolute',
-                            inset: 0,
-                            background: 'rgba(0,0,0,0.55)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            zIndex: 50,
-                        }}
+                        className={styles.modalOverlay}
                     >
                         <motion.div
                             initial={{ scale: 0.96, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.96, opacity: 0 }}
-                            style={{
-                                width: 360,
-                                maxWidth: '92vw',
-                                background: '#0f1115',
-                                border: '1px solid rgba(255,255,255,0.08)',
-                                borderRadius: 12,
-                                padding: 16,
-                                boxShadow: '0 20px 48px rgba(0,0,0,0.45)',
-                            }}
+                            className={styles.modalCard}
                         >
-                            <div style={{ color: '#fff', fontSize: 15, fontWeight: 700, marginBottom: 8 }}>
+                            <div className={styles.modalTitle}>
                                 {chatModal.type === 'delete_message' && 'Delete message?'}
                                 {chatModal.type === 'delete_chat' && 'Delete chat?'}
                                 {chatModal.type === 'reset_sandbox' && 'Reset sandbox portfolio?'}
                                 {chatModal.type === 'rename_chat' && 'Rename chat'}
                             </div>
-                            <div style={{ color: '#9ca3af', fontSize: 13, marginBottom: 16 }}>
+                            <div className={styles.modalDesc}>
                                 {chatModal.type === 'delete_message' && 'This message will be permanently removed.'}
                                 {chatModal.type === 'delete_chat' && 'This chat and all its messages will be deleted permanently.'}
                                 {chatModal.type === 'reset_sandbox' && 'Portfolio will return to $10,000 USDT and current paper positions will be reset.'}
@@ -1138,47 +1056,18 @@ export default function ChatInterface() {
                                     value={chatModal.value}
                                     onChange={(e) => setChatModal({ type: 'rename_chat', value: e.target.value })}
                                     placeholder='Chat title'
-                                    style={{
-                                        width: '100%',
-                                        marginBottom: 16,
-                                        background: 'rgba(0,0,0,0.35)',
-                                        border: '1px solid rgba(255,255,255,0.12)',
-                                        color: '#fff',
-                                        borderRadius: 8,
-                                        padding: '10px 12px',
-                                        outline: 'none',
-                                    }}
+                                    className={styles.modalInput}
+                                    autoFocus
                                 />
                             )}
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                                <button
-                                    onClick={() => setChatModal(null)}
-                                    style={{
-                                        border: '1px solid rgba(255,255,255,0.12)',
-                                        background: 'transparent',
-                                        color: '#d1d5db',
-                                        borderRadius: 8,
-                                        padding: '8px 12px',
-                                        cursor: 'pointer',
-                                    }}
-                                >
+                            <div className={styles.modalFooter}>
+                                <button onClick={() => setChatModal(null)} className={styles.modalBtnCancel}>
                                     Cancel
                                 </button>
                                 <button
                                     onClick={confirmChatModal}
-                                    style={{
-                                        border: chatModal.type === 'rename_chat'
-                                            ? '1px solid rgba(99,102,241,0.35)'
-                                            : '1px solid rgba(239,68,68,0.35)',
-                                        background: chatModal.type === 'rename_chat'
-                                            ? 'rgba(99,102,241,0.15)'
-                                            : 'rgba(239,68,68,0.12)',
-                                        color: chatModal.type === 'rename_chat' ? '#a5b4fc' : '#f87171',
-                                        borderRadius: 8,
-                                        padding: '8px 12px',
-                                        cursor: 'pointer',
-                                        fontWeight: 600,
-                                    }}
+                                    className={`${styles.modalBtnConfirm} ${chatModal.type === 'rename_chat' ? styles.modalBtnPrimary : styles.modalBtnDanger
+                                        }`}
                                 >
                                     {chatModal.type === 'rename_chat' ? 'Save' : chatModal.type === 'reset_sandbox' ? 'Reset' : 'Delete'}
                                 </button>
@@ -1187,8 +1076,21 @@ export default function ChatInterface() {
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            {/* Copied toast */}
+            <AnimatePresence>
+                {copiedToast && (
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 10 }}
+                        className={styles.copiedToast}
+                    >
+                        <Check style={{ width: 12, height: 12, display: 'inline', marginRight: 4 }} />
+                        Copied to clipboard
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }
-
-
