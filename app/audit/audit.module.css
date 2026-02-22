@@ -460,7 +460,8 @@
 
 .vulnMapBody {
   display: flex;
-  max-height: 420px;
+  min-height: 400px;
+  max-height: calc(100vh - 320px);
   overflow: hidden;
 }
 
@@ -471,6 +472,7 @@
   background: rgba(5, 5, 16, 0.8);
   border-right: 1px solid rgba(255, 255, 255, 0.04);
   overflow-y: auto;
+  height: 100%;
 }
 .vulnMapGutter::-webkit-scrollbar { display: none; }
 
@@ -509,6 +511,7 @@
   line-height: 20px;
   color: #d4d4d4;
   white-space: pre;
+  height: 100%;
 }
 .vulnMapCode::-webkit-scrollbar { width: 5px; height: 5px; }
 .vulnMapCode::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
@@ -1399,7 +1402,8 @@
 .editorBody {
   display: flex;
   position: relative;
-  max-height: 500px;
+  min-height: 400px;
+  max-height: calc(100vh - 320px);
   overflow-y: auto;
   overflow-x: auto;
   width: 100%;
@@ -1451,10 +1455,10 @@
   outline: none;
   resize: none;
   white-space: pre;
-  overflow: auto;
+  overflow: hidden;   /* no internal scroll — editorBody handles it */
   overflow-wrap: normal;
   tab-size: 4;
-  min-height: 300px;
+  height: auto;       /* grows with content via JS auto-resize */
 }
 .editorTextarea::selection {
   background: rgba(0, 240, 255, 0.25);
@@ -1793,7 +1797,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible; /* allow textarea to expand to full content height */
 }
 .vulnStrips {
   position: absolute;

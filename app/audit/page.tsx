@@ -220,6 +220,15 @@ export default function AuditPage() {
   const [fixedCount, setFixedCount] = useState(0);
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Auto-resize textarea to full content height so editorBody handles scrolling
+  // and line numbers (gutter) stay perfectly in sync
+  useEffect(() => {
+    const ta = editTextareaRef.current;
+    if (!ta) return;
+    ta.style.height = 'auto';
+    ta.style.height = ta.scrollHeight + 'px';
+  }, [editableCode]);
+
   // ── Diff / Suggestion state ──
   const [showDiff, setShowDiff] = useState(false);
   const [pendingSuggestion, setPendingSuggestion] = useState<{
@@ -258,53 +267,38 @@ export default function AuditPage() {
     return map;
   }, [auditResult]);
 
-  /* ── Live vuln map for edit mode: checks if vuln lines were changed ── */
+  /* ── Live vuln map for edit mode: shows unfixed vulns on their original lines ── */
   const liveVulnMap = useMemo(() => {
     if (!auditResult || !isEditMode) return new Map<number, Vulnerability>();
-    const originalLines = (preEditCode || codeToAudit || '').split('\n');
     const currentLines = editableCode.split('\n');
     const map = new Map<number, Vulnerability>();
 
     auditResult.vulnerabilities.forEach(v => {
-      if (fixedVulnIds.has(v.id)) return; // already confirmed-fixed
+      // Only hide vulns that were explicitly confirmed-fixed via fixedVulnIds
+      if (fixedVulnIds.has(v.id)) return;
       const lines = v.lineNumbers || [];
-      // Check if the vulnerable lines are still unchanged
-      const stillPresent = lines.some(ln => {
-        const origLine = originalLines[ln - 1]?.trim();
-        const currLine = currentLines[ln - 1]?.trim();
-        return origLine && currLine && origLine === currLine;
-      });
-      if (stillPresent || lines.length === 0) {
-        lines.forEach(ln => {
-          if (ln <= currentLines.length) {
-            const existing = map.get(ln);
-            if (!existing || severityRank(v.severity) > severityRank(existing.severity)) {
-              map.set(ln, v);
-            }
+      lines.forEach(ln => {
+        if (ln <= currentLines.length) {
+          const existing = map.get(ln);
+          if (!existing || severityRank(v.severity) > severityRank(existing.severity)) {
+            map.set(ln, v);
           }
-        });
-      }
+        }
+      });
     });
     return map;
-  }, [auditResult, isEditMode, editableCode, preEditCode, codeToAudit, fixedVulnIds]);
+  }, [auditResult, isEditMode, editableCode, fixedVulnIds]);
 
-  /* ── Active vulnerabilities (filtered by what's still present) ── */
+  /* ── Active vulnerabilities (only hide explicitly fixed ones) ── */
   const activeVulnerabilities = useMemo(() => {
     if (!auditResult) return [];
     if (!isEditMode) return auditResult.vulnerabilities;
-    const originalLines = (preEditCode || codeToAudit || '').split('\n');
-    const currentLines = editableCode.split('\n');
-    return auditResult.vulnerabilities.filter(v => {
-      if (fixedVulnIds.has(v.id)) return false;
-      const lines = v.lineNumbers || [];
-      if (lines.length === 0) return true;
-      return lines.some(ln => {
-        const origLine = originalLines[ln - 1]?.trim();
-        const currLine = currentLines[ln - 1]?.trim();
-        return origLine && currLine && origLine === currLine;
-      });
-    });
-  }, [auditResult, isEditMode, editableCode, preEditCode, codeToAudit, fixedVulnIds]);
+    // Only filter out vulns whose IDs are in the fixedVulnIds set
+    // (i.e. the user explicitly accepted a fix for them).
+    // Do NOT use line-number comparison: when the AI removes/adds lines
+    // all subsequent line numbers shift, causing false "fixed" detection.
+    return auditResult.vulnerabilities.filter(v => !fixedVulnIds.has(v.id));
+  }, [auditResult, isEditMode, fixedVulnIds]);
 
   /* ── Diff computation ── */
   const diffLines = useMemo(() => {
@@ -561,12 +555,21 @@ export default function AuditPage() {
     setLastFixExplanation(null);
     setPendingSuggestion(null);
     try {
-      const instruction = `Fix the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}`;
+      const instruction = `Fix ONLY the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}. IMPORTANT: Do NOT fix any other issues in the code — only fix this specific vulnerability and leave everything else unchanged.`;
       const selection = vuln.lineNumbers?.length
         ? { startLine: Math.min(...vuln.lineNumbers), endLine: Math.max(...vuln.lineNumbers) }
         : undefined;
 
       const result: EditResult = await aiEdit(code, instruction, selection);
+
+      // Safety check: reject truncated code (AI sometimes returns only the fix snippet)
+      const originalLineCount = code.split('\n').length;
+      const fixedLineCount = result.editedCode.split('\n').length;
+      if (fixedLineCount < originalLineCount * 0.5) {
+        toast.error(`AI returned truncated code (${fixedLineCount} lines instead of ~${originalLineCount}). Fix rejected.`);
+        return;
+      }
+
       // Show suggestion instead of applying directly
       setPendingSuggestion({
         vulnId: vuln.id,
@@ -585,14 +588,30 @@ export default function AuditPage() {
 
   const handleAcceptSuggestion = () => {
     if (!pendingSuggestion) return;
-    setEditableCode(pendingSuggestion.suggestedCode);
-    setFixHistory(h => [...h, pendingSuggestion.suggestedCode]);
+    const newCode = pendingSuggestion.suggestedCode;
+
+    // Safety check: reject truncated code
+    const currentCode = editableCode || codeToAudit || '';
+    const originalLineCount = currentCode.split('\n').length;
+    const fixedLineCount = newCode.split('\n').length;
+    if (fixedLineCount < originalLineCount * 0.5) {
+      toast.error(`Fix rejected: AI returned only ${fixedLineCount} lines instead of ~${originalLineCount}. The code would be truncated.`);
+      setPendingSuggestion(null);
+      return;
+    }
+
+    setEditableCode(newCode);
+    setCodeToAudit(newCode);
+    setFixHistory(h => [...h, newCode]);
     setLastFixExplanation(pendingSuggestion.explanation);
     setFixedCount(c => c + 1);
     setFixedVulnIds(prev => new Set([...prev, pendingSuggestion.vulnId]));
     setCompileResult(null);
-    toast.success(`Applied fix: ${pendingSuggestion.vulnTitle}`);
+    toast.success(`Applied fix: ${pendingSuggestion.vulnTitle} — click Re-Audit to refresh results`);
     setPendingSuggestion(null);
+
+    // Do NOT auto re-audit: the loading overlay hides the code editor and confuses users.
+    // The user can click "Re-Audit" manually when ready.
   };
 
   const handleRejectSuggestion = () => {
@@ -666,7 +685,7 @@ export default function AuditPage() {
       setAuditStage(1);
       await new Promise(r => setTimeout(r, 800));
       setAuditStage(2);
-      const result = await auditContract(code, contractName || 'Unknown');
+      const result = await auditContract(code, contractName || 'Unknown', true); // forceRefresh — bypass cache after fixes
       setAuditStage(3);
       await new Promise(r => setTimeout(r, 600));
       setAuditStage(4);
@@ -707,15 +726,23 @@ export default function AuditPage() {
 
     setAiFixLoading('all');
     let fixed = 0;
+    const originalLineCount = code.split('\n').length;
     const newFixedIds = new Set(fixedVulnIds);
     for (const vuln of vulns) {
       try {
-        const instruction = `Fix the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}`;
+        const instruction = `Fix ONLY the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}. IMPORTANT: Do NOT fix any other issues — only this specific one.`;
         const selection = vuln.lineNumbers?.length
           ? { startLine: Math.min(...vuln.lineNumbers), endLine: Math.max(...vuln.lineNumbers) }
           : undefined;
 
         const result = await aiEdit(code, instruction, selection);
+
+        // Safety: reject truncated code
+        const fixedLineCount = result.editedCode.split('\n').length;
+        if (fixedLineCount < originalLineCount * 0.5) {
+          continue; // Skip this fix, code would be truncated
+        }
+
         code = result.editedCode;
         newFixedIds.add(vuln.id);
         fixed++;
@@ -724,6 +751,7 @@ export default function AuditPage() {
       }
     }
     setEditableCode(code);
+    setCodeToAudit(code);
     setFixHistory(h => [...h, code!]);
     setFixedCount(c => c + fixed);
     setFixedVulnIds(newFixedIds);
@@ -776,20 +804,18 @@ export default function AuditPage() {
             const status = getStageStatus(i);
             return (
               <div key={stage.key} className={styles.pipelineStep}>
-                <div className={`${styles.pipelineIcon} ${
-                  status === 'running' ? styles.pipelineIconActive :
-                  status === 'done' ? styles.pipelineIconDone :
-                  status === 'error' ? styles.pipelineIconError : ''
-                }`}>
+                <div className={`${styles.pipelineIcon} ${status === 'running' ? styles.pipelineIconActive :
+                    atus === 'done' ? styles.pipelineIconDone :
+                      stus === 'error' ? styles.pipelineIconError : ''
+                  }`}>
                   {status === 'done' ? <CheckCircle2 size={18} /> :
-                   status === 'running' ? <Loader2 size={18} className={styles.spinner} /> :
-                   status === 'error' ? <XCircle size={18} /> :
-                   stage.icon}
+                    status === 'running' ? <Loader2 size={18} className={styles.spinner} /> :
+                      status === 'error' ? <XCircle size={18} /> :
+                        stage.icon}
                 </div>
-                <span className={`${styles.pipelineLabel} ${
-                  status === 'running' ? styles.pipelineLabelActive :
-                  status === 'done' ? styles.pipelineLabelDone : ''
-                }`}>
+                <span className={`${styles.pipelineLabel} ${status === 'running' ? styles.pipelineLabelActive :
+                    atus === 'done' ? styles.pipelineLabelDone : ''
+                  }`}>
                   {stage.label}
                 </span>
                 {i < stages.length - 1 && status === 'done' && <div className={styles.pipelineBar} />}
@@ -1110,17 +1136,17 @@ export default function AuditPage() {
                         const dp2: number[][] = Array.from({ length: m2 + 1 }, () => Array(n2 + 1).fill(0));
                         for (let ii = 1; ii <= m2; ii++)
                           for (let jj = 1; jj <= n2; jj++)
-                            dp2[ii][jj] = oldL[ii-1] === newL[jj-1] ? dp2[ii-1][jj-1] + 1 : Math.max(dp2[ii-1][jj], dp2[ii][jj-1]);
+                            dp2[ii][jj] = oldL[ii - 1] === newL[jj - 1] ? dp2[ii - 1][jj - 1] + 1 : Math.max(dp2[ii - 1][jj], dp2[ii][jj - 1]);
                         let ii = m2, jj = n2;
                         while (ii > 0 || jj > 0) {
-                          if (ii > 0 && jj > 0 && oldL[ii-1] === newL[jj-1]) {
-                            changes.unshift({ type: 'same', text: oldL[ii-1] });
+                          if (ii > 0 && jj > 0 && oldL[ii - 1] === newL[jj - 1]) {
+                            changes.unshift({ type: 'same', text: oldL[ii - 1] });
                             ii--; jj--;
-                          } else if (jj > 0 && (ii === 0 || dp2[ii][jj-1] >= dp2[ii-1][jj])) {
-                            changes.unshift({ type: 'added', text: newL[jj-1] });
+                          } else if (jj > 0 && (ii === 0 || dp2[ii][jj - 1] >= dp2[ii - 1][jj])) {
+                            changes.unshift({ type: 'added', text: newL[jj - 1] });
                             jj--;
                           } else {
-                            changes.unshift({ type: 'removed', text: oldL[ii-1] });
+                            changes.unshift({ type: 'removed', text: oldL[ii - 1] });
                             ii--;
                           }
                         }
@@ -1136,8 +1162,8 @@ export default function AuditPage() {
                             {slice.map((c, idx) => (
                               <div key={idx} className={
                                 c.type === 'added' ? styles.diffLineAdded :
-                                c.type === 'removed' ? styles.diffLineRemoved :
-                                styles.diffLineSame
+                                  c.type === 'removed' ? styles.diffLineRemoved :
+                                    styles.diffLineSame
                               }>
                                 <span className={styles.diffPrefix}>
                                   {c.type === 'added' ? '+' : c.type === 'removed' ? '-' : ' '}
@@ -1205,8 +1231,8 @@ export default function AuditPage() {
                         {diffLines.map((dl, idx) => (
                           <div key={idx} className={
                             dl.type === 'added' ? styles.diffLineAdded :
-                            dl.type === 'removed' ? styles.diffLineRemoved :
-                            styles.diffLineSame
+                              dl.type === 'removed' ? styles.diffLineRemoved :
+                                styles.diffLineSame
                           }>
                             <span className={styles.diffGutterNum}>
                               {dl.type === 'removed' ? '' : dl.lineNum}
@@ -1231,9 +1257,9 @@ export default function AuditPage() {
                               className={`${styles.gutterLine} ${vuln ? styles.gutterLineVuln : ''}`}
                               style={vuln ? {
                                 color: vuln.severity === 'critical' ? '#ef4444' :
-                                       vuln.severity === 'high' ? '#f97316' :
-                                       vuln.severity === 'medium' ? '#eab308' :
-                                       vuln.severity === 'low' ? '#00f0ff' : '#8B5CF6'
+                                  vuln.severity === 'high' ? '#f97316' :
+                                    vuln.severity === 'medium' ? '#eab308' :
+                                      vuln.severity === 'low' ? '#00f0ff' : '#8B5CF6'
                               } : undefined}
                             >
                               {vuln && <span className={`${styles.gutterMarker} ${gutterClass(vuln.severity)}`} />}
@@ -1250,25 +1276,27 @@ export default function AuditPage() {
                             const vuln = liveVulnMap.get(i + 1);
                             if (!vuln) return null;
                             const lineH = 1.65; // matches line-height in em
-                            const topPx = 12 + i * lineH; // 12px top padding
+                            // 12px = textarea padding-top; i * lineH em = line offset
+                            // Must use calc() to mix px and em correctly
+                            const topValue = `calc(12px + ${i * lineH}em)`;
                             const bgColor =
                               vuln.severity === 'critical' ? 'rgba(239,68,68,0.12)' :
-                              vuln.severity === 'high' ? 'rgba(249,115,22,0.10)' :
-                              vuln.severity === 'medium' ? 'rgba(234,179,8,0.08)' :
-                              vuln.severity === 'low' ? 'rgba(0,240,255,0.07)' :
-                              'rgba(139,92,246,0.06)';
+                                vuln.severity === 'high' ? 'rgba(249,115,22,0.10)' :
+                                  vuln.severity === 'medium' ? 'rgba(234,179,8,0.08)' :
+                                    vuln.severity === 'low' ? 'rgba(0,240,255,0.07)' :
+                                      'rgba(139,92,246,0.06)';
                             const borderColor =
                               vuln.severity === 'critical' ? '#ef4444' :
-                              vuln.severity === 'high' ? '#f97316' :
-                              vuln.severity === 'medium' ? '#eab308' :
-                              vuln.severity === 'low' ? 'rgba(0,240,255,0.5)' :
-                              'rgba(139,92,246,0.4)';
+                                vuln.severity === 'high' ? '#f97316' :
+                                  vuln.severity === 'medium' ? '#eab308' :
+                                    vuln.severity === 'low' ? 'rgba(0,240,255,0.5)' :
+                                      'rgba(139,92,246,0.4)';
                             return (
                               <div
                                 key={i}
                                 className={styles.vulnStrip}
                                 style={{
-                                  top: `${topPx}em`,
+                                  top: topValue,
                                   height: `${lineH}em`,
                                   background: bgColor,
                                   borderLeft: `3px solid ${borderColor}`,
@@ -1336,99 +1364,94 @@ export default function AuditPage() {
                 <div className={styles.sectionTitle}>
                   <AlertTriangle size={16} />
                   Vulnerabilities
-                  {isEditMode && (
-                    <span className={styles.vulnFixHint}>
-                      {activeVulnerabilities.length === 0
-                        ? '✅ All issues resolved!'
-                        : `${activeVulnerabilities.length} active — Click ⚡ to auto-fix`
-                      }
-                    </span>
+                  {isEditMode && activeVulnerabilities.length === 0 && (
+                    <span className={styles.vulnFixHint}>✅ All issues resolved!</span>
                   )}
                 </div>
                 <div className={styles.vulnList}>
                   {auditResult.vulnerabilities
                     .sort((a, b) => severityRank(b.severity) - severityRank(a.severity))
                     .map((v) => {
-                    const isFixed = isEditMode && !activeVulnerabilities.find(av => av.id === v.id);
-                    return (
-                    <motion.div
-                      key={v.id}
-                      className={`${styles.vulnCard} ${isFixed ? styles.vulnCardFixed : ''}`}
-                      onClick={() => setExpandedVuln(expandedVuln === v.id ? null : v.id)}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: isFixed ? 0.5 : 1, y: 0 }}
-                      layout
-                    >
-                      <div className={styles.vulnCardHeader}>
-                        {isFixed ? (
-                          <CheckCircle2 size={14} className={styles.vulnFixedIcon} />
-                        ) : (
-                          <span className={`${styles.severityDot} ${dotClass(v.severity)}`} />
-                        )}
-                        <span className={`${styles.vulnTitle} ${isFixed ? styles.vulnTitleFixed : ''}`}>{v.title}</span>
-                        {isFixed ? (
-                          <span className={styles.fixedTag}>FIXED</span>
-                        ) : (
-                          <span className={`${styles.severityTag} ${sevClass(v.severity)}`}>
-                            {v.severity}
-                          </span>
-                        )}
-                        {/* ── Fix Button ── */}
-                        {!isFixed && (
-                          <button
-                            className={styles.vulnFixBtn}
-                            title={`Auto-fix: ${v.title}`}
-                            onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
-                            disabled={!!aiFixLoading}
-                          >
-                            {aiFixLoading === v.id
-                              ? <Loader2 size={13} className={styles.spinner} />
-                              : <Zap size={13} />
-                            }
-                          </button>
-                        )}
-                        {expandedVuln === v.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                      </div>
-                      <div className={styles.vulnDesc}>{v.description}</div>
-                      {v.lineNumbers && v.lineNumbers.length > 0 && (
-                        <div className={styles.vulnLines}>
-                          Lines: {v.lineNumbers.join(', ')}
-                        </div>
-                      )}
-                      <AnimatePresence>
-                        {expandedVuln === v.id && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                          >
-                            <div className={styles.vulnReco}>
-                              💡 {v.recommendation}
-                            </div>
-                            {v.cweId && (
-                              <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', marginTop: 6 }}>
-                                {v.cweId}
-                              </div>
+                      const isFixed = isEditMode && !activeVulnerabilities.find(av => av.id === v.id);
+                      return (
+                        <motion.div
+                          key={v.id}
+                          className={`${styles.vulnCard} ${isFixed ? styles.vulnCardFixed : ''}`}
+                          onClick={() => setExpandedVuln(expandedVuln === v.id ? null : v.id)}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: isFixed ? 0.5 : 1, y: 0 }}
+                          layout
+                        >
+                          <div className={styles.vulnCardHeader}>
+                            {isFixed ? (
+                              <CheckCircle2 size={14} className={styles.vulnFixedIcon} />
+                            ) : (
+                              <span className={`${styles.severityDot} ${dotClass(v.severity)}`} />
                             )}
-                            {/* Expanded Fix Button */}
+                            <span className={`${styles.vulnTitle} ${isFixed ? styles.vulnTitleFixed : ''}`}>{v.title}</span>
+                            {isFixed ? (
+                              <span className={styles.fixedTag}>FIXED</span>
+                            ) : (
+                              <span className={`${styles.severityTag} ${sevClass(v.severity)}`}>
+                                {v.severity}
+                              </span>
+                            )}
+                            {/* ── Fix Button ── */}
                             {!isFixed && (
                               <button
-                                className={styles.vulnFixBtnExpanded}
+                                className={styles.vulnFixBtn}
+                                title={`Auto-fix: ${v.title}`}
                                 onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
                                 disabled={!!aiFixLoading}
                               >
                                 {aiFixLoading === v.id
-                                  ? <><Loader2 size={14} className={styles.spinner} /> Generating suggestion...</>
-                                  : <><WandSparkles size={14} /> Auto-Fix This Issue</>
+                                  ? <Loader2 size={13} className={styles.spinner} />
+                                  : <Zap size={13} />
                                 }
                               </button>
                             )}
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
-                    );
-                  })}
+                            {expandedVuln === v.id ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                          </div>
+                          <div className={styles.vulnDesc}>{v.description}</div>
+                          {v.lineNumbers && v.lineNumbers.length > 0 && (
+                            <div className={styles.vulnLines}>
+                              Lines: {v.lineNumbers.join(', ')}
+                            </div>
+                          )}
+                          <AnimatePresence>
+                            {expandedVuln === v.id && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                              >
+                                <div className={styles.vulnReco}>
+                                  💡 {v.recommendation}
+                                </div>
+                                {v.cweId && (
+                                  <div style={{ fontSize: '0.68rem', color: 'var(--text-tertiary)', marginTop: 6 }}>
+                                    {v.cweId}
+                                  </div>
+                                )}
+                                {/* Expanded Fix Button */}
+                                {!isFixed && (
+                                  <button
+                                    className={styles.vulnFixBtnExpanded}
+                                    onClick={(e) => { e.stopPropagation(); handleFixVuln(v); }}
+                                    disabled={!!aiFixLoading}
+                                  >
+                                    {aiFixLoading === v.id
+                                      ? <><Loader2 size={14} className={styles.spinner} /> Generating suggestion...</>
+                                      : <><WandSparkles size={14} /> Auto-Fix This Issue</>
+                                    }
+                                  </button>
+                                )}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </motion.div>
+                      );
+                    })}
                   {auditResult.vulnerabilities.length === 0 && (
                     <div style={{ textAlign: 'center', padding: 24, color: '#22c55e', fontSize: '0.82rem' }}>
                       <CheckCircle2 size={24} style={{ marginBottom: 8 }} />
@@ -1546,10 +1569,9 @@ export default function AuditPage() {
                     <span className={styles.scoreMax}>/ 100</span>
                   </div>
                 </div>
-                <span className={`${styles.scoreBadge} ${
-                  auditResult.badge === 'Safe' ? styles.badgeSafe :
-                  auditResult.badge === 'Warning' ? styles.badgeWarning : styles.badgeCritical
-                }`}>
+                <span className={`${styles.scoreBadge} ${auditResult.badge === 'Safe' ? styles.badgeSafe :
+                    ditResult.badge === 'Warning' ? styles.badgeWarning : styles.badgeCritical
+                  }`}>
                   {auditResult.badge === 'Safe' ? '✅' : auditResult.badge === 'Warning' ? '⚠️' : '🚨'} {auditResult.badge}
                 </span>
               </div>
@@ -1599,19 +1621,17 @@ export default function AuditPage() {
                 <div className={styles.complianceGrid}>
                   {compliance.map((check, i) => (
                     <div key={i} className={styles.complianceRow}>
-                      <div className={`${styles.complianceIcon} ${
-                        check.status === 'pass' ? styles.complianceIconPass :
-                        check.status === 'fail' ? styles.complianceIconFail : styles.complianceIconWarn
-                      }`}>
+                      <div className={`${styles.complianceIcon} ${check.status === 'pass' ? styles.complianceIconPass :
+                          eck.status === 'fail' ? styles.complianceIconFail : styles.complianceIconWarn
+                        }`}>
                         {check.status === 'pass' ? <CheckCircle2 size={14} /> :
-                         check.status === 'fail' ? <XCircle size={14} /> :
-                         <AlertTriangle size={14} />}
+                          check.status === 'fail' ? <XCircle size={14} /> :
+                            <AlertTriangle size={14} />}
                       </div>
                       <span className={styles.complianceLabel}>{check.label}</span>
-                      <span className={`${styles.complianceStatus} ${
-                        check.status === 'pass' ? styles.statusPass :
-                        check.status === 'fail' ? styles.statusFail : styles.statusWarn
-                      }`}>
+                      <span className={`${styles.complianceStatus} ${check.status === 'pass' ? styles.statusPass :
+                          eck.status === 'fail' ? styles.statusFail : styles.statusWarn
+                        }`}>
                         {check.status === 'pass' ? 'PASS' : check.status === 'fail' ? 'FAIL' : 'WARN'}
                       </span>
                     </div>

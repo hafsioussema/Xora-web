@@ -226,6 +226,7 @@ export async function validateIntegration(prompt: string): Promise<{
 export async function auditContract(
   code: string,
   contractName?: string,
+  forceRefresh = false,
 ): Promise<SecurityAuditResult> {
   try {
     const token = localStorage.getItem('access_token');
@@ -234,6 +235,7 @@ export async function auditContract(
     const response = await axios.post(`${API_URL}/api/security-audit/audit`, {
       code,
       contractName,
+      forceRefresh,
     }, {
       headers,
       timeout: 120000
