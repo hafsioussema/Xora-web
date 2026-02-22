@@ -13,6 +13,8 @@ const runtimeHost =
 
 const TRADING_API_BASE =
     process.env.NEXT_PUBLIC_TRADING_API_URL || `http://${runtimeHost}:8001`;
+const AUTH_API_BASE =
+    (process.env.NEXT_PUBLIC_API_URL || `http://${runtimeHost}:3001`) + '/api';
 
 class TradingApiService {
     private api: AxiosInstance;
@@ -28,8 +30,54 @@ class TradingApiService {
             },
             withCredentials: false,
         });
+
+        this.api.interceptors.request.use((config) => {
+            const token = this.getAccessToken();
+            if (token) {
+                config.headers.Authorization = `Bearer ${token}`;
+                config.headers['X-Auth-Token'] = token;
+            }
+            return config;
+        });
         
         console.log('[TradingApiService] Initialized with baseURL:', TRADING_API_BASE);
+    }
+
+    private getAccessToken(): string | null {
+        if (typeof window === 'undefined') return null;
+        return localStorage.getItem('access_token');
+    }
+
+    private shouldSendUserId(userId?: string): boolean {
+        return !!userId && userId.trim().length > 0 && userId !== 'default';
+    }
+
+    private getRefreshToken(): string | null {
+        if (typeof window === 'undefined') return null;
+        return localStorage.getItem('refresh_token');
+    }
+
+    private setTokens(accessToken: string, refreshToken: string): void {
+        if (typeof window === 'undefined') return;
+        localStorage.setItem('access_token', accessToken);
+        localStorage.setItem('refresh_token', refreshToken);
+    }
+
+    private async refreshAuthToken(): Promise<boolean> {
+        const refreshToken = this.getRefreshToken();
+        if (!refreshToken) return false;
+        try {
+            const response = await axios.post(`${AUTH_API_BASE}/auth/refresh`, {
+                refresh_token: refreshToken,
+            });
+            const accessToken = response?.data?.access_token;
+            const nextRefreshToken = response?.data?.refresh_token || refreshToken;
+            if (!accessToken) return false;
+            this.setTokens(accessToken, nextRefreshToken);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     /**
@@ -328,8 +376,8 @@ class TradingApiService {
     ) {
         const payload: any = {
             message,
-            user_id: userId,
         };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
         if (history !== null) {
             payload.history = history;
         }
@@ -347,86 +395,185 @@ class TradingApiService {
         return data; // { response, tool, tool_output, thought }
     }
 
+    /** POST /api/v1/chat/stream (NDJSON streaming) */
+    async streamMessage(
+        message: string,
+        history: Array<{ role: string; content: string }> | null = [],
+        userId: string = 'default',
+        sessionId: string | undefined,
+        handlers: {
+            onEvent?: (event: any) => void;
+            signal?: AbortSignal;
+        } = {},
+        hasRetried: boolean = false
+    ) {
+        const payload: any = {
+            message,
+        };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        if (history !== null) payload.history = history;
+        if (sessionId) payload.session_id = sessionId;
+
+        const token = this.getAccessToken();
+        const response = await fetch(`${TRADING_API_BASE}/api/v1/chat/stream`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-API-URL': TRADING_API_BASE,
+                ...(token ? {
+                    Authorization: `Bearer ${token}`,
+                    'X-Auth-Token': token,
+                } : {}),
+            },
+            body: JSON.stringify(payload),
+            signal: handlers.signal,
+        });
+
+        if (!response.ok || !response.body) {
+            const text = await response.text().catch(() => '');
+            if (!hasRetried && /Invalid or expired token/i.test(text || '')) {
+                const refreshed = await this.refreshAuthToken();
+                if (refreshed) {
+                    return this.streamMessage(
+                        message,
+                        history,
+                        userId,
+                        sessionId,
+                        handlers,
+                        true
+                    );
+                }
+            }
+            try {
+                const parsed = JSON.parse(text);
+                if (parsed?.detail) throw new Error(typeof parsed.detail === 'string' ? parsed.detail : JSON.stringify(parsed.detail));
+            } catch {
+                // ignore parse errors and fallback below
+            }
+            throw new Error(text || `HTTP ${response.status}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+                try {
+                    const event = JSON.parse(trimmed);
+                    handlers.onEvent?.(event);
+                } catch {
+                    // Ignore malformed chunks to keep stream resilient.
+                }
+            }
+        }
+
+        const tail = buffer.trim();
+        if (tail) {
+            try {
+                handlers.onEvent?.(JSON.parse(tail));
+            } catch {
+                // ignore
+            }
+        }
+    }
+
     /** GET /api/v1/chat/history */
     async getChatHistory(userId: string = 'default', limit: number = 50) {
+        const params: any = { limit };
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
         const { data } = await this.api.get('/api/v1/chat/history', {
-            params: { user_id: userId, limit },
+            params,
         });
         return data; // { user_id, count, items }
     }
 
     async listChatSessions(userId: string = 'default') {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
         const { data } = await this.api.get('/api/v1/chat/sessions', {
-            params: { user_id: userId },
+            params,
         });
         return data;
     }
 
     async createChatSession(userId: string = 'default', title?: string) {
-        const { data } = await this.api.post('/api/v1/chat/sessions', {
-            user_id: userId,
-            title,
-        });
+        const payload: any = { title };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.post('/api/v1/chat/sessions', payload);
         return data;
     }
 
     async getChatSession(sessionId: string, userId: string = 'default') {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
         const { data } = await this.api.get(`/api/v1/chat/sessions/${sessionId}`, {
-            params: { user_id: userId },
+            params,
         });
         return data;
     }
 
     async renameChatSession(sessionId: string, title: string, userId: string = 'default') {
-        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}`, {
-            user_id: userId,
-            title,
-        });
+        const payload: any = { title };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}`, payload);
         return data;
     }
 
     async setChatSessionPinned(sessionId: string, pinned: boolean, userId: string = 'default') {
-        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}/pin`, {
-            user_id: userId,
-            pinned,
-        });
+        const payload: any = { pinned };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}/pin`, payload);
         return data;
     }
 
     async deleteChatSession(sessionId: string, userId: string = 'default') {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
         const { data } = await this.api.delete(`/api/v1/chat/sessions/${sessionId}`, {
-            params: { user_id: userId },
+            params,
         });
         return data;
     }
 
     async deleteChatMessage(sessionId: string, messageId: string, userId: string = 'default') {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
         const { data } = await this.api.delete(`/api/v1/chat/sessions/${sessionId}/messages/${messageId}`, {
-            params: { user_id: userId },
+            params,
         });
         return data;
     }
 
     async updateChatMessage(sessionId: string, messageId: string, content: string, userId: string = 'default') {
-        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}/messages/${messageId}`, {
-            user_id: userId,
-            content,
-        });
+        const payload: any = { content };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}/messages/${messageId}`, payload);
         return data;
     }
 
     /** POST /api/v1/sandbox/reset */
     async resetSandbox(userId: string = 'default') {
-        const { data } = await this.api.post('/api/v1/sandbox/reset', {
-            user_id: userId,
-        });
+        const payload: any = {};
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.post('/api/v1/sandbox/reset', payload);
         return data;
     }
 
     /** GET /api/v1/sandbox/portfolio */
     async getSandboxPortfolio(userId: string = 'default') {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
         const { data } = await this.api.get('/api/v1/sandbox/portfolio', {
-            params: { user_id: userId },
+            params,
         });
         return data;
     }

@@ -122,9 +122,10 @@ export const useCCXTData = ({
   // Initial fetch
   useEffect(() => {
     if (exchangeRef.current && symbol) {
-      fetchCandles();
+      // Intentionally empty or handled by the polling effect below
+      // to avoid double fetching on mount.
     }
-  }, [symbol, fetchCandles]);
+  }, [symbol]);
 
   // Set up polling for updates
   useEffect(() => {
@@ -133,10 +134,10 @@ export const useCCXTData = ({
     // Fetch immediately
     fetchCandles();
 
-    // Poll every 5 seconds for updates
+    // Poll every 60 seconds (1 minute) for updates
     pollingIntervalRef.current = setInterval(() => {
       fetchCandles();
-    }, 5000);
+    }, 60000);
 
     return () => {
       if (pollingIntervalRef.current) {
