@@ -5,7 +5,7 @@ const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '
 export interface CreateWorkflowPayload {
     name: string;
     description?: string;
-    triggerType: 'telegram' | 'whatsapp' | 'manual';
+    triggerType: 'telegram' | 'whatsapp' | 'discord' | 'manual';
     templateId?: string; // Added templateId
     prompt: string;
     metadata?: Record<string, any>;
@@ -97,10 +97,9 @@ export const workflowsApi = {
         const response = await axios.post(`${API_URL}/workflows`, {
             name: data.name,
             triggerType: data.triggerType,
-            templateId: data.templateId, // Added templateId
+            templateId: data.templateId,
             metadata: {
                 ...data.metadata,
-                telegramBotToken: data.metadata?.telegramBotToken,
                 prompt: data.prompt,
             },
         }, {

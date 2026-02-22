@@ -38,6 +38,9 @@ export default function NewWorkflowPage() {
         twilioAccountSid: string;
         twilioAuthToken: string;
         whatsappNumber: string;
+        discordBotToken: string;
+        discordApplicationId: string;
+        discordPublicKey: string;
         metadata: Record<string, any>;
     }>({
         name: '',
@@ -48,6 +51,9 @@ export default function NewWorkflowPage() {
         twilioAccountSid: '',
         twilioAuthToken: '',
         whatsappNumber: '',
+        discordBotToken: '',
+        discordApplicationId: '',
+        discordPublicKey: '',
         metadata: {}
     });
 
@@ -179,11 +185,11 @@ export default function NewWorkflowPage() {
         };
 
         // Hide specific fields based on template
-        if (field.key === 'SHEET_NAME' && ['telegram-faq', 'telegram-lead-collector', 'whatsapp-faq', 'whatsapp-lead-collector'].includes(formData.templateId)) {
+        if (field.key === 'SHEET_NAME' && ['telegram-faq', 'telegram-lead-collector', 'whatsapp-faq', 'whatsapp-lead-collector', 'discord-faq', 'discord-lead-collector'].includes(formData.templateId)) {
             return null;
         }
 
-        const isOAuthTemplate = ['telegram-faq', 'telegram-lead-collector', 'telegram-appointment', 'whatsapp-faq', 'whatsapp-lead-collector', 'whatsapp-appointment'].includes(formData.templateId);
+        const isOAuthTemplate = ['telegram-faq', 'telegram-lead-collector', 'telegram-appointment', 'whatsapp-faq', 'whatsapp-lead-collector', 'whatsapp-appointment', 'discord-faq', 'discord-lead-collector', 'discord-appointment'].includes(formData.templateId);
 
         switch (field.type) {
             case 'textarea':
@@ -376,6 +382,7 @@ export default function NewWorkflowPage() {
         setError(null);
         try {
             const isWhatsApp = formData.triggerType === 'whatsapp';
+            const isDiscord = formData.triggerType === 'discord';
             const platformMeta: Record<string, any> = {
                 ...formData.metadata,
                 prompt: formData.prompt,
@@ -385,13 +392,17 @@ export default function NewWorkflowPage() {
                 platformMeta.twilioAccountSid = formData.twilioAccountSid;
                 platformMeta.twilioAuthToken = formData.twilioAuthToken;
                 platformMeta.whatsappNumber = formData.whatsappNumber;
+            } else if (isDiscord) {
+                platformMeta.discordBotToken = formData.discordBotToken;
+                platformMeta.discordApplicationId = formData.discordApplicationId;
+                platformMeta.discordPublicKey = formData.discordPublicKey;
             } else {
                 platformMeta.telegramBotToken = formData.telegramToken;
             }
 
             const created = await workflowsApi.createWorkflow({
                 name: formData.name,
-                triggerType: formData.triggerType as 'telegram' | 'whatsapp',
+                triggerType: formData.triggerType as 'telegram' | 'whatsapp' | 'discord',
                 templateId: formData.templateId,
                 prompt: formData.prompt,
                 metadata: platformMeta,
@@ -531,6 +542,23 @@ export default function NewWorkflowPage() {
                                                     </div>
                                                 )}
                                             </button>
+                                            <button
+                                                className={`${styles.platformOption} ${formData.triggerType === 'discord' ? styles.platformSelected : ''}`}
+                                                onClick={() => handlePlatformChange('discord')}
+                                            >
+                                                <div className={`${styles.platformIcon} ${styles.platformIconDiscord}`}>
+                                                    <MessageSquare size={18} />
+                                                </div>
+                                                <div>
+                                                    <div className={styles.platformName}>Discord</div>
+                                                    <div className={styles.platformSub}>Direct integration</div>
+                                                </div>
+                                                {formData.triggerType === 'discord' && (
+                                                    <div className={styles.platformCheck}>
+                                                        <Check size={12} />
+                                                    </div>
+                                                )}
+                                            </button>
                                         </div>
                                     </div>
 
@@ -659,7 +687,9 @@ export default function NewWorkflowPage() {
                                         <p className={styles.wizardSubtitle}>
                                             {formData.triggerType === 'whatsapp'
                                                 ? 'Provide your Twilio credentials and deploy your WhatsApp agent.'
-                                                : 'Provide your Telegram Bot Token and deploy your agent.'}
+                                                : formData.triggerType === 'discord'
+                                                    ? 'Provide your Discord Bot Token and Application ID to deploy your agent.'
+                                                    : 'Provide your Telegram Bot Token and deploy your agent.'}
                                         </p>
                                     </div>
 
@@ -705,6 +735,51 @@ export default function NewWorkflowPage() {
                                                         Twilio Console
                                                     </a>{' '}
                                                     (format: whatsapp:+1234567890)
+                                                </p>
+                                            </div>
+                                        </>
+                                    ) : formData.triggerType === 'discord' ? (
+                                        <>
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Bot Token</label>
+                                                <input
+                                                    type="password"
+                                                    value={formData.discordBotToken}
+                                                    onChange={(e) => setFormData({ ...formData, discordBotToken: e.target.value })}
+                                                    className={`${styles.formInput} ${styles.formInputMono}`}
+                                                    placeholder="MTEz..."
+                                                />
+                                            </div>
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Application ID</label>
+                                                <input
+                                                    type="text"
+                                                    value={formData.discordApplicationId}
+                                                    onChange={(e) => setFormData({ ...formData, discordApplicationId: e.target.value })}
+                                                    className={`${styles.formInput} ${styles.formInputMono}`}
+                                                    placeholder="123456789012345678"
+                                                />
+                                            </div>
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Public Key</label>
+                                                <input
+                                                    type="text"
+                                                    value={formData.discordPublicKey}
+                                                    onChange={(e) => setFormData({ ...formData, discordPublicKey: e.target.value })}
+                                                    className={`${styles.formInput} ${styles.formInputMono}`}
+                                                    placeholder="64-character hex string"
+                                                />
+                                                <p className={styles.formHint}>
+                                                    Get these from the{' '}
+                                                    <a
+                                                        href="https://discord.com/developers/applications"
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className={styles.formHintLink}
+                                                    >
+                                                        Discord Developer Portal
+                                                    </a>
+                                                    . Found under "General Information".
                                                 </p>
                                             </div>
                                         </>
@@ -770,7 +845,11 @@ export default function NewWorkflowPage() {
                                             Back
                                         </button>
                                         <button
-                                            disabled={(formData.triggerType === 'whatsapp' ? (!formData.twilioAccountSid.trim() || !formData.twilioAuthToken.trim() || !formData.whatsappNumber.trim()) : !formData.telegramToken.trim()) || loading}
+                                            disabled={
+                                                (formData.triggerType === 'whatsapp' ? (!formData.twilioAccountSid.trim() || !formData.twilioAuthToken.trim() || !formData.whatsappNumber.trim())
+                                                    : formData.triggerType === 'discord' ? (!formData.discordBotToken.trim() || !formData.discordApplicationId.trim() || !formData.discordPublicKey.trim())
+                                                        : !formData.telegramToken.trim()) || loading
+                                            }
                                             onClick={handleCreate}
                                             className={styles.btnNext}
                                         >
@@ -810,6 +889,63 @@ export default function NewWorkflowPage() {
                                             <p style={{ color: 'var(--text-secondary)' }}>
                                                 Your Telegram bot is successfully connected and listening for messages.
                                             </p>
+                                        ) : formData.triggerType === 'discord' ? (
+                                            // Discord specific status
+                                            <div style={{ marginTop: '16px', textAlign: 'left', background: 'var(--bg-card)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border)' }}>
+                                                <h4 style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Discord Bot Setup</h4>
+
+                                                <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+                                                    <div style={{ background: 'rgba(88, 101, 242, 0.15)', color: '#5865F2', padding: '6px', borderRadius: '50%' }}>
+                                                        <Check size={16} />
+                                                    </div>
+                                                    <div>
+                                                        <p style={{ fontWeight: 600, color: '#5865F2', marginBottom: '4px' }}>Bot Created Successfully</p>
+                                                        <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+                                                            Your Discord bot workflow has been deployed. Follow these steps to complete setup:
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                {createdWorkflowDetails?.metadata?._inviteUrl && (
+                                                    <div style={{ marginTop: '12px', background: 'var(--bg-subtle)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                                                        <p style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text)' }}>1. Invite the bot to your server:</p>
+                                                        <a
+                                                            href={createdWorkflowDetails.metadata._inviteUrl}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            style={{
+                                                                display: 'inline-block',
+                                                                background: '#5865F2',
+                                                                color: '#fff',
+                                                                padding: '8px 16px',
+                                                                borderRadius: '6px',
+                                                                fontWeight: 600,
+                                                                fontSize: '0.85rem',
+                                                                textDecoration: 'none',
+                                                            }}
+                                                        >
+                                                            Add Bot to Discord Server →
+                                                        </a>
+                                                    </div>
+                                                )}
+
+                                                <div style={{ marginTop: '12px', background: 'var(--bg-subtle)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                                                    <p style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text)' }}>2. Set the Interactions Endpoint URL:</p>
+                                                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>
+                                                        In the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer" style={{ color: '#5865F2', textDecoration: 'underline' }}>Developer Portal</a> → General Information → <b>Interactions Endpoint URL</b>:
+                                                    </p>
+                                                    <code style={{ display: 'block', background: 'var(--bg-card)', padding: '8px', borderRadius: '4px', border: '1px solid var(--border)', fontSize: '0.8rem', wordBreak: 'break-all' }}>
+                                                        {(process.env.NEXT_PUBLIC_WEBHOOK_URL || process.env.NEXT_PUBLIC_N8N_URL || 'https://n8n.example.com').replace(/\/$/, '')}/webhook/discord-webhook-{createdWorkflowDetails?.metadata?.WEBHOOK_ID}
+                                                    </code>
+                                                </div>
+
+                                                <div style={{ marginTop: '12px', background: 'var(--bg-subtle)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                                                    <p style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: '6px', color: 'var(--text)' }}>3. How to use your Bot:</p>
+                                                    <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                                                        Go to your Discord server and type <b>/chat hello</b> to trigger the workflow. Regular messages won't trigger the Integration Endpoint.
+                                                    </p>
+                                                </div>
+                                            </div>
                                         ) : (
                                             // WhatsApp specific status
                                             <div style={{ marginTop: '16px', textAlign: 'left', background: 'var(--bg-card)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border)' }}>
