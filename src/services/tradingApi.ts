@@ -81,16 +81,16 @@ class TradingApiService {
 
     /**
      * Encode symbol for path params.
-     * "HBAR/USDT" → "HBAR-USDT" to avoid slash issues in URL paths.
-     * Backend routes accept {symbol} as path param — we URL-encode it.
+     * "HBAR/USDT" â†’ "HBAR-USDT" to avoid slash issues in URL paths.
+     * Backend routes accept {symbol} as path param â€” we URL-encode it.
      */
     private encSym(symbol: string): string {
         return encodeURIComponent(symbol);
     }
 
-    // ── Market Data ───────────────────────────────────────────
+    // â”€â”€ Market Data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    /** GET /api/v1/data/market/{symbol} — stored OHLCV candles */
+    /** GET /api/v1/data/market/{symbol} â€” stored OHLCV candles */
     async getCandles(
         symbol: string = 'HBAR/USDT',
         timeframe: string = '1h',
@@ -128,7 +128,7 @@ class TradingApiService {
         }
     }
 
-    /** POST /api/v1/data/collect/market — trigger market data collection */
+    /** POST /api/v1/data/collect/market â€” trigger market data collection */
     async collectMarketData(
         symbol: string = 'HBAR/USDT',
         timeframe: string = '1h',
@@ -140,7 +140,7 @@ class TradingApiService {
         return data;
     }
 
-    /** POST /api/v1/data/collect — trigger full data collection */
+    /** POST /api/v1/data/collect â€” trigger full data collection */
     async collectAllData(symbol: string = 'HBAR/USDT') {
         const { data } = await this.api.post('/api/v1/data/collect', null, {
             params: { symbol },
@@ -148,7 +148,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Predictions ───────────────────────────────────────────
+    // â”€â”€ Predictions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** GET /api/v1/ml/predictions/{symbol}/latest */
     async getLatestPrediction(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
@@ -174,7 +174,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Explanation ───────────────────────────────────────────
+    // â”€â”€ Explanation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** POST /api/v1/explain/generate */
     async generateExplanation(
@@ -201,7 +201,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Risk Management ───────────────────────────────────────
+    // â”€â”€ Risk Management â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** POST /api/v1/risk/evaluate */
     async evaluateRisk(params: {
@@ -238,7 +238,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Alerts ────────────────────────────────────────────────
+    // â”€â”€ Alerts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** GET /api/v1/risk/alerts */
     async getAlerts(limit: number = 20) {
@@ -254,7 +254,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Backtesting ───────────────────────────────────────────
+    // â”€â”€ Backtesting â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** POST /api/v1/backtest/run */
     async runBacktest(params: {
@@ -323,28 +323,15 @@ class TradingApiService {
         }
     }
 
-    /** POST /api/v1/data/refresh - Refresh market data */
+    /** POST /api/v1/data/collect/market - Refresh market data */
     async refreshMarketData(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
-        try {
-            // Try the refresh endpoint first
-            const { data } = await this.api.post('/api/v1/data/refresh', {}, {
-                params: { symbol, timeframe, limit: 100 }
-            });
-            return data;
-        } catch (error: any) {
-            // If refresh endpoint doesn't exist, fallback to collect/market
-            if (error?.response?.status === 404) {
-                console.warn('Refresh endpoint not available, using collect/market...');
-                const { data } = await this.api.post('/api/v1/data/collect/market', {}, {
-                    params: { symbol, timeframe, limit: 100 }
-                });
-                return data;
-            }
-            throw error;
-        }
+        const { data } = await this.api.post('/api/v1/data/collect/market', {}, {
+            params: { symbol, timeframe, limit: 200 }
+        });
+        return data;
     }
 
-    // ── Chat & Sandbox ────────────────────────────────────────
+    // â”€â”€ Chat â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** POST /api/v1/chat/message */
     async sendMessage(
@@ -539,25 +526,127 @@ class TradingApiService {
         return data;
     }
 
-    /** POST /api/v1/sandbox/reset */
-    async resetSandbox(userId: string = 'default') {
-        const payload: any = {};
-        if (this.shouldSendUserId(userId)) payload.user_id = userId;
-        const { data } = await this.api.post('/api/v1/sandbox/reset', payload);
-        return data;
-    }
+    // ── Sandbox ─────────────────────────────────────────────────
 
-    /** GET /api/v1/sandbox/portfolio */
-    async getSandboxPortfolio(userId: string = 'default') {
-        const params: any = {};
-        if (this.shouldSendUserId(userId)) params.user_id = userId;
-        const { data } = await this.api.get('/api/v1/sandbox/portfolio', {
-            params,
+    /** GET /api/v1/sandbox/account */
+    async getSandboxAccount(userId: string = 'default') {
+        const { data } = await this.api.get('/api/v1/sandbox/account', {
+            params: { user_id: userId },
         });
         return data;
     }
 
-    // ── Health ────────────────────────────────────────────────
+    /** POST /api/v1/sandbox/order */
+    async placeSandboxOrder(params: {
+        symbol?: string;
+        side: string;
+        quantity: number;
+        currentPrice?: number;
+    }, userId: string = 'default') {
+        const { data } = await this.api.post('/api/v1/sandbox/order', {
+            symbol: params.symbol || 'HBAR/USDT',
+            side: params.side,
+            quantity: params.quantity,
+            current_price: params.currentPrice,
+        }, { params: { user_id: userId } });
+        return data;
+    }
+
+    /** POST /api/v1/sandbox/account/reset */
+    async resetSandboxAccount(userId: string = 'default') {
+        const { data } = await this.api.post('/api/v1/sandbox/account/reset', {}, {
+            params: { user_id: userId },
+        });
+        return data;
+    }
+
+    // ── Strategies ──────────────────────────────────────────────
+
+    /** GET /api/v1/strategies */
+    async listStrategies(userId: string = 'default') {
+        const { data } = await this.api.get('/api/v1/strategies', {
+            params: { user_id: userId },
+        });
+        return data;
+    }
+
+    /** POST /api/v1/strategies */
+    async createStrategy(strategy: {
+        name: string;
+        symbol?: string;
+        description?: string;
+        entry_rules?: Record<string, unknown>;
+        exit_rules?: Record<string, unknown>;
+        position_sizing?: Record<string, unknown>;
+        max_trades_per_day?: number;
+    }, userId: string = 'default') {
+        const { data } = await this.api.post('/api/v1/strategies', strategy, {
+            params: { user_id: userId },
+        });
+        return data;
+    }
+
+    /** GET /api/v1/strategies/:id */
+    async getStrategy(strategyId: string) {
+        const { data } = await this.api.get(`/api/v1/strategies/${strategyId}`);
+        return data;
+    }
+
+    /** PUT /api/v1/strategies/:id */
+    async updateStrategy(strategyId: string, updates: Record<string, unknown>) {
+        const { data } = await this.api.put(`/api/v1/strategies/${strategyId}`, updates);
+        return data;
+    }
+
+    /** POST /api/v1/strategies/:id/enable */
+    async enableStrategy(strategyId: string) {
+        const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/enable`);
+        return data;
+    }
+
+    /** POST /api/v1/strategies/:id/disable */
+    async disableStrategy(strategyId: string) {
+        const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/disable`);
+        return data;
+    }
+
+    /** DELETE /api/v1/strategies/:id */
+    async deleteStrategy(strategyId: string) {
+        const { data } = await this.api.delete(`/api/v1/strategies/${strategyId}`);
+        return data;
+    }
+
+    /** POST /api/v1/strategies/:id/clone */
+    async cloneStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/clone`, {}, {
+            params: { user_id: userId },
+        });
+        return data;
+    }
+
+    /** POST /api/v1/strategies/:id/evaluate */
+    async evaluateStrategy(strategyId: string) {
+        const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/evaluate`);
+        return data;
+    }
+
+    /** GET /api/v1/strategies/:id/signals */
+    async getStrategySignals(strategyId: string, limit: number = 50) {
+        const { data } = await this.api.get(`/api/v1/strategies/${strategyId}/signals`, {
+            params: { limit },
+        });
+        return data;
+    }
+
+    /** POST /api/v1/strategies/signals/:id/confirm */
+    async confirmSignal(signalId: string, confirm: boolean = true) {
+        const { data } = await this.api.post(`/api/v1/strategies/signals/${signalId}/confirm`, {}, {
+            params: { confirm },
+        });
+        return data;
+    }
+
+    // ── Health ────────────────────────────────────────────────────
 
     async healthCheck() {
         try {

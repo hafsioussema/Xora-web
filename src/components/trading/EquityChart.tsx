@@ -135,17 +135,18 @@ export default function EquityChart({ data, height = 300 }: EquityChartProps) {
         if (!chartReady || !areaSeriesRef.current || !data || data.length === 0) return;
 
         try {
-            // Deduplicate and format data
-            const formattedData = data.map(point => {
-                // Ensure timestamp is either a valid string (YY-MM-DD or unix timestamp)
-                // lightweight-charts expects unix timestamp in seconds, or a string 'YYYY-MM-DD'
-                let timeValue = Math.floor(new Date(point.timestamp).getTime() / 1000);
-
-                return {
-                    time: timeValue,
-                    value: point.equity
-                };
-            });
+            // Deduplicate and format data — filter out nulls and invalid timestamps
+            const formattedData = data
+                .filter(point => point.timestamp != null)
+                .map(point => {
+                    const timeValue = Math.floor(new Date(point.timestamp).getTime() / 1000);
+                    if (isNaN(timeValue) || timeValue <= 0) return null;
+                    return {
+                        time: timeValue,
+                        value: point.equity
+                    };
+                })
+                .filter(Boolean) as { time: number; value: number }[];
 
             // Remove duplicates by time
             const uniqueData = Array.from(

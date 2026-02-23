@@ -124,10 +124,21 @@ export default function BacktestView() {
                     take_profit_pct: parseFloat(takeProfit) || 5.0,
                 },
             });
+            // Check for 0-result backtest
+            if (res && res.metrics?.total_trades === 0) {
+                setError('ℹ️ Backtest ran but found 0 trades. This usually means the AI predictions weren\'t strong enough to trigger trades. Try widening your timeframe or adjusting take-profit/stop-loss.');
+            }
             setResult(res);
             await loadHistory();
         } catch (err: unknown) {
-            setError(err instanceof Error ? err.message : 'Backtest failed');
+            const msg = err instanceof Error ? err.message : 'Backtest failed';
+            if (msg.includes('timeout') || msg.includes('ECONNABORTED')) {
+                setError('⏱ The backtest is taking too long. The server may be fetching market data from Binance for the first time — please try again in 30 seconds.');
+            } else if (msg.includes('503') || msg.includes('MongoDB')) {
+                setError('🔌 Database connection issue. Make sure MongoDB is running and the API server is connected.');
+            } else {
+                setError(`❌ ${msg}`);
+            }
         } finally {
             setRunning(false);
         }
@@ -456,93 +467,36 @@ export default function BacktestView() {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        style={{
-                            position: 'fixed',
-                            top: 0,
-                            left: 0,
-                            right: 0,
-                            bottom: 0,
-                            background: 'rgba(0, 0, 0, 0.5)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            zIndex: 10000
-                        }}
-                        onClick={() => setDeleteModal({ isOpen: false, backtestId: null })}
+                        className={styles.modalOverlay}
                     >
                         <motion.div
-                            initial={{ scale: 0.95, opacity: 0 }}
+                            initial={{ scale: 0.96, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.95, opacity: 0 }}
-                            className={styles.modal}
-                            onClick={(e) => e.stopPropagation()}
-                            style={{
-                                background: '#1f2937',
-                                border: '1px solid rgba(255, 255, 255, 0.1)',
-                                borderRadius: 12,
-                                padding: 24,
-                                maxWidth: 400,
-                                boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3)'
-                            }}
+                            exit={{ scale: 0.96, opacity: 0 }}
+                            className={styles.modalCard}
                         >
-                            <h3 style={{ color: '#fff', marginBottom: 12, fontSize: 16, fontWeight: 600 }}>
+                            <div className={styles.modalTitle}>
                                 {deleteModal.backtestId === 'all' ? 'Clear All History?' : 'Delete Backtest?'}
-                            </h3>
-                            <p style={{ color: '#9ca3af', marginBottom: 24, fontSize: 14 }}>
+                            </div>
+                            <div className={styles.modalDesc}>
                                 {deleteModal.backtestId === 'all'
                                     ? 'This will permanently delete all backtest results. This action cannot be undone.'
                                     : 'This will permanently delete this backtest result. This action cannot be undone.'}
-                            </p>
-                            <div style={{ display: 'flex', gap: 12 }}>
+                            </div>
+                            <div className={styles.modalFooter}>
                                 <button
                                     onClick={() => setDeleteModal({ isOpen: false, backtestId: null })}
-                                    style={{
-                                        flex: 1,
-                                        padding: '10px 16px',
-                                        background: 'rgba(107, 114, 128, 0.2)',
-                                        color: '#e5e7eb',
-                                        border: '1px solid rgba(107, 114, 128, 0.3)',
-                                        borderRadius: 6,
-                                        cursor: 'pointer',
-                                        fontSize: 13,
-                                        fontWeight: 500,
-                                        transition: 'all 0.2s'
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        e.currentTarget.style.background = 'rgba(107, 114, 128, 0.3)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.background = 'rgba(107, 114, 128, 0.2)';
-                                    }}
+                                    className={styles.modalBtnCancel}
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     onClick={() => {
-                                        if (deleteModal.backtestId === 'all') {
-                                            confirmDeleteAll();
-                                        } else {
-                                            confirmDelete();
-                                        }
+                                        const action = deleteModal.backtestId === 'all' ? confirmDeleteAll : confirmDelete;
+                                        setDeleteModal({ isOpen: false, backtestId: null });
+                                        action();
                                     }}
-                                    style={{
-                                        flex: 1,
-                                        padding: '10px 16px',
-                                        background: 'rgba(248, 113, 113, 0.2)',
-                                        color: '#fca5a5',
-                                        border: '1px solid rgba(248, 113, 113, 0.3)',
-                                        borderRadius: 6,
-                                        cursor: 'pointer',
-                                        fontSize: 13,
-                                        fontWeight: 500,
-                                        transition: 'all 0.2s'
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        e.currentTarget.style.background = 'rgba(248, 113, 113, 0.3)';
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.background = 'rgba(248, 113, 113, 0.2)';
-                                    }}
+                                    className={styles.modalBtnDanger}
                                 >
                                     Delete
                                 </button>

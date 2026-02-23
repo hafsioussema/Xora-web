@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    Send, Bot, User, Terminal, RefreshCw, Sparkles,
-    Wallet, TrendingUp, TrendingDown, ShieldAlert,
+    Send, Bot, User, Terminal, Sparkles,
+    TrendingUp, ShieldAlert,
     Zap, MessageCircle, BarChart3, DollarSign,
     Copy, Pencil, Trash2, Plus, FolderOpen, Star,
     Search, ChevronDown, AlertTriangle, Check
@@ -12,7 +12,7 @@ import {
 import { tradingApi } from '@/services/tradingApi';
 import styles from './ChatInterface.module.css';
 
-/* ─── Types ──────────────────────────────────────────── */
+/* â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 interface Message {
     id: string;
@@ -36,18 +36,9 @@ interface ChatSession {
     pinned?: boolean;
 }
 
-interface PortfolioState {
-    usdt_balance: number;
-    total_value: number;
-    positions_value?: number;
-    positions: Record<string, any>;
-    trades: any[];
-}
-
 type ChatModalState =
     | { type: 'delete_message'; messageId: string }
     | { type: 'delete_chat' }
-    | { type: 'reset_sandbox' }
     | { type: 'rename_chat'; value: string }
     | null;
 
@@ -60,30 +51,30 @@ const SOURCE_LABELS: Record<string, string> = {
     risk_engine: 'Risk',
 };
 
-/* ─── Suggested Prompts ──────────────────────────────── */
+/* â”€â”€â”€ Suggested Prompts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const QUICK_PROMPTS = [
     { icon: <DollarSign className="w-4 h-4" />, label: 'Check HBAR Price', prompt: 'What is the current price of HBAR?' },
     { icon: <BarChart3 className="w-4 h-4" />, label: 'AI Prediction', prompt: 'What is the AI prediction for HBAR?' },
-    { icon: <Zap className="w-4 h-4" />, label: 'Buy 500 HBAR', prompt: 'Buy 500 HBAR in my sandbox' },
+    { icon: <Zap className="w-4 h-4" />, label: 'Buy 500 HBAR', prompt: 'Buy 500 HBAR' },
     { icon: <TrendingUp className="w-4 h-4" />, label: 'My Portfolio', prompt: 'Show my portfolio' },
     { icon: <ShieldAlert className="w-4 h-4" />, label: 'Risk Analysis', prompt: 'What is the risk level for HBAR?' },
     { icon: <MessageCircle className="w-4 h-4" />, label: 'Explain Market', prompt: 'Explain the current HBAR market conditions' },
 ];
 
-/* ─── Tool Badge Labels ──────────────────────────────── */
+/* â”€â”€â”€ Tool Badge Labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const TOOL_LABELS: Record<string, string> = {
-    get_price: '💰 Price Lookup',
-    buy: '🟢 Buy Order',
-    sell: '🔴 Sell Order',
-    portfolio: '👛 Portfolio',
-    predict: '🧠 AI Prediction',
-    risk: '🛡️ Risk Analysis',
-    explain: '📊 Market Analysis',
+    get_price: 'Price Lookup',
+    buy: 'Buy Order',
+    sell: 'Sell Order',
+    portfolio: 'Portfolio',
+    predict: 'AI Prediction',
+    risk: 'Risk Analysis',
+    explain: 'Market Analysis',
 };
 
-/* ─── Lightweight Markdown Renderer ──────────────────── */
+/* â”€â”€â”€ Lightweight Markdown Renderer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 function renderMarkdown(text: string): React.ReactNode {
     if (!text) return text;
@@ -140,7 +131,7 @@ function renderMarkdown(text: string): React.ReactNode {
             continue;
         }
 
-        if (line.startsWith('- ') || line.startsWith('• ')) {
+        if (line.startsWith('- ') || line.startsWith('* ')) {
             elements.push(<li key={i}>{processInline(line.slice(2))}</li>);
         } else if (/^\d+\.\s/.test(line)) {
             elements.push(<li key={i}>{processInline(line.replace(/^\d+\.\s/, ''))}</li>);
@@ -161,7 +152,7 @@ function renderMarkdown(text: string): React.ReactNode {
     return elements;
 }
 
-/* ─── Date Grouping Helpers ──────────────────────────── */
+/* â”€â”€â”€ Date Grouping Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 function getDateGroup(dateStr?: string): string {
     if (!dateStr) return 'Older';
@@ -192,15 +183,13 @@ function groupSessions(sessions: ChatSession[]): { label: string; items: ChatSes
     return order.filter(l => groups[l]?.length).map(label => ({ label, items: groups[label] }));
 }
 
-/* ─── Component ──────────────────────────────────────── */
+/* â”€â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export default function ChatInterface() {
     const USER_ID = 'default';
     const [input, setInput] = useState('');
     const [messages, setMessages] = useState<Message[]>([]);
     const [isLoading, setIsLoading] = useState(false);
-    const [portfolio, setPortfolio] = useState<PortfolioState | null>(null);
-    const [showSandbox, setShowSandbox] = useState(true);
     const [sessions, setSessions] = useState<ChatSession[]>([]);
     const [sessionId, setSessionId] = useState<string | undefined>(undefined);
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -247,7 +236,7 @@ export default function ChatInterface() {
         return trimmed;
     };
 
-    /* ─ Scroll Logic ─ */
+    /* â”€ Scroll Logic â”€ */
     const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
         messagesEndRef.current?.scrollIntoView({ behavior });
         setShowScrollFab(false);
@@ -273,7 +262,7 @@ export default function ChatInterface() {
         }
     }, [messages.length, scrollToBottom]);
 
-    /* ─ Textarea Auto-Grow ─ */
+    /* â”€ Textarea Auto-Grow â”€ */
     const autoGrow = useCallback(() => {
         const el = textareaRef.current;
         if (!el) return;
@@ -283,14 +272,7 @@ export default function ChatInterface() {
 
     useEffect(() => { autoGrow(); }, [input, autoGrow]);
 
-    /* ─ Data Fetching ─ */
-    const refreshPortfolio = useCallback(async () => {
-        try {
-            const data = await tradingApi.getSandboxPortfolio();
-            setPortfolio(data);
-        } catch { /* silently fail */ }
-    }, []);
-
+    /* â”€ Data Fetching â”€ */
     const hydrateFromSession = useCallback((session: any) => {
         const msgs = Array.isArray(session?.messages) ? session.messages : [];
         const hydrated: Message[] = msgs
@@ -350,7 +332,7 @@ export default function ChatInterface() {
         }
     }, [USER_ID, loadSessions]);
 
-    /* ─ Handlers ─ */
+    /* â”€ Handlers â”€ */
     const sendMessage = async (text: string) => {
         const trimmed = text.trim();
         if (!trimmed || isLoading) return;
@@ -385,10 +367,6 @@ export default function ChatInterface() {
                 thought: res.thought,
                 timestamp: new Date(),
             }]);
-
-            if (['buy', 'sell', 'portfolio', 'reset'].includes(res.tool)) {
-                refreshPortfolio();
-            }
             loadSessions();
         } catch (err) {
             console.error('[ChatInterface] sendMessage error:', err);
@@ -419,8 +397,6 @@ export default function ChatInterface() {
             textareaRef.current?.focus();
         }
     };
-
-    const handleReset = () => setChatModal({ type: 'reset_sandbox' });
 
     const copyMessage = async (content: string) => {
         try {
@@ -470,20 +446,21 @@ export default function ChatInterface() {
 
         if (chatModal.type === 'delete_message') {
             if (!sessionId) return;
+            const messageId = chatModal.messageId;
+            setChatModal(null);
             try {
-                await tradingApi.deleteChatMessage(sessionId, chatModal.messageId, USER_ID);
-                setMessages(prev => prev.filter(m => m.id !== chatModal.messageId));
+                await tradingApi.deleteChatMessage(sessionId, messageId, USER_ID);
+                setMessages(prev => prev.filter(m => m.id !== messageId));
                 await loadSessions();
             } catch (err) {
                 console.warn('[ChatInterface] Failed to delete message:', err);
-            } finally {
-                setChatModal(null);
             }
             return;
         }
 
         if (chatModal.type === 'delete_chat') {
             if (!sessionId) return;
+            setChatModal(null);
             try {
                 await tradingApi.deleteChatSession(sessionId, USER_ID);
                 setMessages([]);
@@ -496,38 +473,20 @@ export default function ChatInterface() {
                 }
             } catch (err) {
                 console.warn('[ChatInterface] Failed to delete chat:', err);
-            } finally {
-                setChatModal(null);
             }
-            return;
-        }
-
-        if (chatModal.type === 'reset_sandbox') {
-            try {
-                await tradingApi.resetSandbox();
-                await refreshPortfolio();
-                setMessages(prev => [...prev, {
-                    id: `s-${Date.now()}`,
-                    role: 'assistant',
-                    content: '✅ Sandbox portfolio has been reset to **$10,000 USDT**. Ready for a fresh start!',
-                    timestamp: new Date(),
-                }]);
-            } catch { /* ignore */ }
-            finally { setChatModal(null); }
             return;
         }
 
         if (chatModal.type === 'rename_chat') {
             if (!sessionId) return;
             const next = chatModal.value.trim();
+            setChatModal(null);
             if (!next) return;
             try {
                 await tradingApi.renameChatSession(sessionId, next, USER_ID);
                 await loadSessions();
             } catch (err) {
                 console.warn('[ChatInterface] Failed to rename chat:', err);
-            } finally {
-                setChatModal(null);
             }
         }
     };
@@ -543,7 +502,6 @@ export default function ChatInterface() {
 
     useEffect(() => {
         const boot = async () => {
-            await refreshPortfolio();
             const items = await loadSessions();
             if (items.length > 0) {
                 await openSession(items[0].session_id);
@@ -552,7 +510,7 @@ export default function ChatInterface() {
             }
         };
         boot();
-    }, [refreshPortfolio, loadSessions, openSession, createNewChat]);
+    }, [loadSessions, openSession, createNewChat]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -578,7 +536,7 @@ export default function ChatInterface() {
         return () => window.removeEventListener('keydown', onKey);
     }, [chatModal, createNewChat, editingMessageId]);
 
-    /* ─ Textarea key handler ─ */
+    /* â”€ Textarea key handler â”€ */
     const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
@@ -590,13 +548,10 @@ export default function ChatInterface() {
         }
     };
 
-    /* ─ Derived State ─ */
-    const pnl = portfolio ? portfolio.total_value - 10000 : 0;
-    const pnlPct = portfolio ? ((portfolio.total_value / 10000 - 1) * 100) : 0;
-    const positionCount = portfolio ? Object.keys(portfolio.positions).filter(k => portfolio.positions[k]?.amount > 0).length : 0;
+    /* â”€ Derived State â”€ */
     const hasRecentFallback = messages.slice(-4).some(m => m.role === 'assistant' && m.engine === 'fallback');
 
-    /* ─ Filtered & grouped sessions ─ */
+    /* â”€ Filtered & grouped sessions â”€ */
     const filteredSessions = useMemo(() => {
         if (!sidebarSearch.trim()) return sessions;
         const q = sidebarSearch.toLowerCase();
@@ -608,7 +563,7 @@ export default function ChatInterface() {
 
     const sessionGroups = useMemo(() => groupSessions(filteredSessions), [filteredSessions]);
 
-    /* ─ Should show grouped timestamp ─ */
+    /* â”€ Should show grouped timestamp â”€ */
     const shouldShowTimestamp = (msg: Message, idx: number): boolean => {
         if (idx === messages.length - 1) return true;
         const next = messages[idx + 1];
@@ -618,10 +573,10 @@ export default function ChatInterface() {
         return diff > 2 * 60 * 1000; // 2 min gap
     };
 
-    /* ─── Render ─────────────────────────────────────────── */
+    /* â”€â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     return (
         <div className={styles.root}>
-            {/* ════════ SIDEBAR ════════ */}
+            {/* â•â•â•â•â•â•â•â• SIDEBAR â•â•â•â•â•â•â•â• */}
             <div className={styles.sidebar}>
                 <div className={styles.sidebarHeader}>
                     <span className={styles.sidebarTitle}>
@@ -699,7 +654,7 @@ export default function ChatInterface() {
                 </div>
             </div>
 
-            {/* ════════ CHAT AREA ════════ */}
+            {/* â•â•â•â•â•â•â•â• CHAT AREA â•â•â•â•â•â•â•â• */}
             <div className={styles.chatArea}>
                 {/* Header */}
                 <div className={styles.chatHeader}>
@@ -712,13 +667,6 @@ export default function ChatInterface() {
                             <p><span className={styles.onlineDot} /> Powered by Ollama</p>
                         </div>
                     </div>
-                    <button
-                        onClick={() => setShowSandbox(!showSandbox)}
-                        className={`${styles.portfolioToggle} ${showSandbox ? styles.portfolioToggleActive : styles.portfolioToggleInactive}`}
-                    >
-                        <Wallet style={{ width: 14, height: 14 }} />
-                        Portfolio
-                    </button>
                 </div>
 
                 {hasRecentFallback && (
@@ -780,8 +728,8 @@ export default function ChatInterface() {
                                     <div className={styles.badgeRow}>
                                         {msg.engine && (
                                             <span className={`${styles.engineBadge} ${msg.engine === 'ollama' ? styles.engineOllama
-                                                    : msg.engine === 'fallback' ? styles.engineFallback
-                                                        : styles.engineUnknown
+                                                : msg.engine === 'fallback' ? styles.engineFallback
+                                                    : styles.engineUnknown
                                                 }`}>
                                                 {msg.engine === 'ollama' ? 'AI' : msg.engine === 'fallback' ? 'LOCAL' : 'UNKNOWN'}
                                             </span>
@@ -799,7 +747,7 @@ export default function ChatInterface() {
                                         )}
                                         {msg.sources && msg.sources.length > 0 && (
                                             <span className={styles.confidenceRow}>
-                                                {msg.sources.slice(0, 2).map(s => SOURCE_LABELS[s] || s).join(' • ')}
+                                                {msg.sources.slice(0, 2).map(s => SOURCE_LABELS[s] || s).join(' | ')}
                                             </span>
                                         )}
                                     </div>
@@ -866,12 +814,12 @@ export default function ChatInterface() {
                     )}
                 </div>
 
-                {/* ─── Input ──────────────────────────────────── */}
+                {/* â”€â”€â”€ Input â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                 <div className={styles.inputBar}>
                     {editingMessageId && (
                         <div className={styles.editBanner}>
                             <Pencil style={{ width: 12, height: 12 }} />
-                            Editing message — Enter to resend, Esc to cancel
+                            Editing message â€” Enter to resend, Esc to cancel
                         </div>
                     )}
                     <form
@@ -883,7 +831,7 @@ export default function ChatInterface() {
                             value={input}
                             onChange={e => setInput(e.target.value)}
                             onKeyDown={handleTextareaKeyDown}
-                            placeholder={editingMessageId ? 'Edit your message and resend...' : 'Ask about prices, predictions, or trade in sandbox...'}
+                            placeholder={editingMessageId ? 'Edit your message and resend...' : 'Ask about prices, predictions, risk, or market analysis...'}
                             className={styles.textarea}
                             rows={1}
                         />
@@ -896,7 +844,7 @@ export default function ChatInterface() {
                         </button>
                     </form>
                     <div className={styles.inputHints}>
-                        <span>Shift+Enter new line · Ctrl+K focus · Ctrl+N new chat</span>
+                        <span>Shift+Enter new line Â· Ctrl+K focus Â· Ctrl+N new chat</span>
                         <span className={`${styles.charCount} ${input.length > 900 ? styles.charCountWarn : ''}`}>
                             {input.length > 0 && `${input.length} / 1000`}
                         </span>
@@ -904,127 +852,8 @@ export default function ChatInterface() {
                 </div>
             </div>
 
-            {/* ════════ PORTFOLIO SIDEBAR ════════ */}
-            <AnimatePresence>
-                {showSandbox && (
-                    <motion.div
-                        initial={{ width: 0, opacity: 0 }}
-                        animate={{ width: 300, opacity: 1 }}
-                        exit={{ width: 0, opacity: 0 }}
-                        transition={{ duration: 0.25 }}
-                        className={styles.portfolioSidebar}
-                    >
-                        <div className={styles.portfolioHeader}>
-                            <span className={styles.portfolioTitle}>
-                                <Terminal style={{ width: 14, height: 14, color: '#34d399' }} />
-                                Sandbox Portfolio
-                            </span>
-                            <div style={{ display: 'flex', gap: 4 }}>
-                                <button onClick={refreshPortfolio} title="Refresh" className={styles.iconBtn}>
-                                    <RefreshCw style={{ width: 14, height: 14 }} />
-                                </button>
-                                <button onClick={handleReset} title="Reset to $10k" className={styles.iconBtn}>
-                                    <ShieldAlert style={{ width: 14, height: 14 }} />
-                                </button>
-                            </div>
-                        </div>
 
-                        <div className={styles.portfolioContent}>
-                            {/* Total Equity Card */}
-                            <div className={styles.equityCard}>
-                                <div className={styles.equityLabel}>Total Equity</div>
-                                <div className={styles.equityValue}>
-                                    ${portfolio ? portfolio.total_value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '10,000.00'}
-                                </div>
-                                <div className={styles.pnlRow}>
-                                    <span className={`${styles.pnlBadge} ${pnl >= 0 ? styles.pnlPositive : styles.pnlNegative}`}>
-                                        {pnl >= 0 ? <TrendingUp style={{ width: 12, height: 12 }} /> : <TrendingDown style={{ width: 12, height: 12 }} />}
-                                        {pnl >= 0 ? '+' : ''}{pnlPct.toFixed(2)}%
-                                    </span>
-                                    <span className={styles.pnlLabel}>Paper Trading</span>
-                                </div>
-                            </div>
-
-                            {/* Assets */}
-                            <div style={{ marginBottom: 20 }}>
-                                <div className={styles.sectionLabel}>Assets</div>
-
-                                {/* USDT */}
-                                <div className={styles.assetRow}>
-                                    <div className={styles.assetInfo}>
-                                        <div className={`${styles.assetIcon} ${styles.assetIconUSD}`}>$</div>
-                                        <div>
-                                            <div className={styles.assetName}>USDT</div>
-                                            <div className={styles.assetSub}>Available</div>
-                                        </div>
-                                    </div>
-                                    <div className={styles.assetValue}>
-                                        <div className={styles.assetValueMain}>
-                                            ${portfolio?.usdt_balance?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? '10,000.00'}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Positions */}
-                                {portfolio && Object.entries(portfolio.positions)
-                                    .filter(([_, d]) => d.amount > 0)
-                                    .map(([sym, data]) => (
-                                        <div key={sym} className={styles.assetRow}>
-                                            <div className={styles.assetInfo}>
-                                                <div className={`${styles.assetIcon} ${styles.assetIconCrypto}`}>{sym[0]}</div>
-                                                <div>
-                                                    <div className={styles.assetName}>{sym}</div>
-                                                    <div className={styles.assetSub}>{data.amount.toLocaleString()} units</div>
-                                                </div>
-                                            </div>
-                                            <div className={styles.assetValue}>
-                                                <div className={styles.assetValueMain}>
-                                                    ${data.current_value?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? '—'}
-                                                </div>
-                                                <div className={styles.assetPnl} style={{ color: (data.pnl ?? 0) >= 0 ? '#34d399' : '#f87171' }}>
-                                                    {(data.pnl ?? 0) >= 0 ? '+' : ''}{(data.pnl_pct ?? 0).toFixed(2)}%
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
-
-                                {positionCount === 0 && (
-                                    <div className={styles.emptyState}>
-                                        No crypto positions yet.
-                                        <br />
-                                        <span className={styles.emptyHint}>Try: &quot;Buy 500 HBAR&quot;</span>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Recent Trades */}
-                            <div>
-                                <div className={styles.sectionLabel}>Recent Trades</div>
-                                {portfolio?.trades && portfolio.trades.length > 0 ? (
-                                    portfolio.trades.slice().reverse().slice(0, 5).map((t, i) => (
-                                        <div key={i} className={`${styles.tradeRow} ${i < 4 ? styles.tradeRowBorder : ''}`}>
-                                            <div className={styles.tradeInfo}>
-                                                <div className={`${styles.tradeDot} ${t.action === 'buy' ? styles.tradeBuy : styles.tradeSell}`} />
-                                                <span className={styles.tradeAction} style={{ color: t.action === 'buy' ? '#34d399' : '#f87171' }}>
-                                                    {t.action}
-                                                </span>
-                                                <span className={styles.tradeSymbol}>{t.symbol?.split('/')[0]}</span>
-                                            </div>
-                                            <div className={styles.tradeDetail}>
-                                                {t.amount} @ ${t.price?.toFixed?.(4) ?? '—'}
-                                            </div>
-                                        </div>
-                                    ))
-                                ) : (
-                                    <div className={styles.emptyState}>No trades yet</div>
-                                )}
-                            </div>
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* ─── Modal ─── */}
+            {/* â”€â”€â”€ Modal â”€â”€â”€ */}
             <AnimatePresence>
                 {chatModal && (
                     <motion.div
@@ -1042,13 +871,11 @@ export default function ChatInterface() {
                             <div className={styles.modalTitle}>
                                 {chatModal.type === 'delete_message' && 'Delete message?'}
                                 {chatModal.type === 'delete_chat' && 'Delete chat?'}
-                                {chatModal.type === 'reset_sandbox' && 'Reset sandbox portfolio?'}
                                 {chatModal.type === 'rename_chat' && 'Rename chat'}
                             </div>
                             <div className={styles.modalDesc}>
                                 {chatModal.type === 'delete_message' && 'This message will be permanently removed.'}
                                 {chatModal.type === 'delete_chat' && 'This chat and all its messages will be deleted permanently.'}
-                                {chatModal.type === 'reset_sandbox' && 'Portfolio will return to $10,000 USDT and current paper positions will be reset.'}
                                 {chatModal.type === 'rename_chat' && 'Set a new name for this chat session.'}
                             </div>
                             {chatModal.type === 'rename_chat' && (
@@ -1069,7 +896,7 @@ export default function ChatInterface() {
                                     className={`${styles.modalBtnConfirm} ${chatModal.type === 'rename_chat' ? styles.modalBtnPrimary : styles.modalBtnDanger
                                         }`}
                                 >
-                                    {chatModal.type === 'rename_chat' ? 'Save' : chatModal.type === 'reset_sandbox' ? 'Reset' : 'Delete'}
+                                    {chatModal.type === 'rename_chat' ? 'Save' : 'Delete'}
                                 </button>
                             </div>
                         </motion.div>

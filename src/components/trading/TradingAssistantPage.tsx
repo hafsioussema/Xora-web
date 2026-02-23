@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot } from 'lucide-react';
+import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot, Wallet, Zap } from 'lucide-react';
 import { useTradingData } from '@/hooks/trading/useTradingData';
 import { useCCXTData } from '@/hooks/trading/useCCXTData';
 import TradingHeader from './TradingHeader';
@@ -16,15 +16,23 @@ import ChatInterface from '../chat/ChatInterface';
 import WatchlistSidebar from './WatchlistSidebar';
 import MultiTimeframeHeatmap from './MultiTimeframeHeatmap';
 import CorrelationPanel from './CorrelationPanel';
-import PortfolioDashboard from './PortfolioDashboard';
+import SandboxView from './SandboxView';
+import type { SandboxPendingOrder } from './SandboxView';
+import StrategyView from './StrategyView';
 import styles from './trading.module.css';
 
-type Tab = 'chat' | 'overview' | 'backtest';
+type Tab = 'chat' | 'overview' | 'backtest' | 'sandbox' | 'strategies';
 
 export default function TradingAssistantPage() {
     const [symbol, setSymbol] = useState('HBAR/USDT');
     const [timeframe, setTimeframe] = useState('1h');
     const [activeTab, setActiveTab] = useState<Tab>('overview');
+    const [pendingOrder, setPendingOrder] = useState<SandboxPendingOrder | null>(null);
+
+    const handleTestInSandbox = useCallback((order: SandboxPendingOrder) => {
+        setPendingOrder(order);
+        setActiveTab('sandbox');
+    }, []);
 
     // Real-time market data from Binance via CCXT
     const { candles, currentPrice, loading: chartLoading, wsConnected } = useCCXTData({
@@ -37,7 +45,7 @@ export default function TradingAssistantPage() {
     // Traditional API data (predictions, risk, etc)
     const tradingData = useTradingData(symbol, timeframe);
 
-    // Keyboard shortcuts: Ctrl+1 = Chat, Ctrl+2 = Overview, Ctrl+3 = Backtest
+    // Keyboard shortcuts: Ctrl+1 = Chat, Ctrl+2 = Overview, Ctrl+3 = Backtest, Ctrl+4 = Sandbox, Ctrl+5 = Strategies
     useEffect(() => {
         const handleKey = (e: KeyboardEvent) => {
             if (!e.ctrlKey && !e.metaKey) return;
@@ -45,6 +53,8 @@ export default function TradingAssistantPage() {
                 case '1': e.preventDefault(); setActiveTab('chat'); break;
                 case '2': e.preventDefault(); setActiveTab('overview'); break;
                 case '3': e.preventDefault(); setActiveTab('backtest'); break;
+                case '4': e.preventDefault(); setActiveTab('sandbox'); break;
+                case '5': e.preventDefault(); setActiveTab('strategies'); break;
             }
         };
         window.addEventListener('keydown', handleKey);
@@ -55,6 +65,8 @@ export default function TradingAssistantPage() {
         { id: 'chat', label: 'AI Assistant', icon: <Bot size={14} /> },
         { id: 'overview', label: 'Market Overview', icon: <BarChart3 size={14} /> },
         { id: 'backtest', label: 'Backtest', icon: <FlaskConical size={14} /> },
+        { id: 'sandbox', label: 'Sandbox', icon: <Wallet size={14} /> },
+        { id: 'strategies', label: 'Strategies', icon: <Zap size={14} /> },
     ];
 
     return (
@@ -178,7 +190,6 @@ export default function TradingAssistantPage() {
                                         />
                                         <MultiTimeframeHeatmap symbol={symbol} />
                                         <CorrelationPanel symbol={symbol} />
-                                        <PortfolioDashboard symbol={symbol} />
                                         <AlertsPanel
                                             alerts={tradingData.alerts}
                                             onAcknowledge={tradingData.acknowledgeAlert}
@@ -197,6 +208,37 @@ export default function TradingAssistantPage() {
                                 transition={{ duration: 0.3 }}
                             >
                                 <BacktestView />
+                            </motion.div>
+                        )}
+
+                        {/* Sandbox Tab */}
+                        {activeTab === 'sandbox' && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <SandboxView
+                                    currentSymbol={symbol}
+                                    currentPrice={currentPrice}
+                                    pendingOrder={pendingOrder}
+                                    onClearPendingOrder={() => setPendingOrder(null)}
+                                />
+                            </motion.div>
+                        )}
+
+                        {/* Strategies Tab */}
+                        {activeTab === 'strategies' && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <StrategyView
+                                    currentSymbol={symbol}
+                                    currentPrice={currentPrice}
+                                    onTestInSandbox={handleTestInSandbox}
+                                />
                             </motion.div>
                         )}
                     </div>
