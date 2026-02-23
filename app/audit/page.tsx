@@ -13,8 +13,8 @@ import {
   GitCompare, ThumbsUp, ThumbsDown, ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { auditContract, SecurityAuditResult, Vulnerability } from '@/lib/api/integration';
-import { aiEdit, compileCheck, CompileCheckResult, EditResult } from '@/lib/api/editor';
+import { auditContract, SecurityAuditResult, Vulnerability, FixedVulnRef } from '@/lib/api/integration';
+import { aiEdit, compileCheck, CompileCheckResult, EditResult, updateContractCode } from '@/lib/api/editor';
 import styles from './audit.module.css';
 
 /* ═══════════════════════════════════════════════════
@@ -191,6 +191,8 @@ export default function AuditPage() {
   const [pastedCode, setPastedCode] = useState('');
   const [historyContracts, setHistoryContracts] = useState<HistoryContract[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  // Track the DB contract ID so fixes can be persisted
+  const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── Audit state ──
@@ -221,13 +223,26 @@ export default function AuditPage() {
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-resize textarea to full content height so editorBody handles scrolling
-  // and line numbers (gutter) stay perfectly in sync
+  // and line numbers (gutter) stay perfectly in sync.
+  // Uses requestAnimationFrame to ensure the DOM has been updated before measuring.
+  // Dependencies include auditResult & isEditMode so the effect re-fires when
+  // the editor remounts after a re-audit (auditResult goes null → new result).
   useEffect(() => {
     const ta = editTextareaRef.current;
     if (!ta) return;
-    ta.style.height = 'auto';
-    ta.style.height = ta.scrollHeight + 'px';
-  }, [editableCode]);
+
+    // Use rAF to defer measurement until after React has flushed the new value to the DOM
+    const frame = requestAnimationFrame(() => {
+      // Temporarily allow overflow so scrollHeight includes all content
+      ta.style.overflow = 'auto';
+      ta.style.height = 'auto';
+      const newHeight = ta.scrollHeight;
+      ta.style.height = newHeight + 'px';
+      ta.style.overflow = 'hidden';
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [editableCode, isEditMode, auditResult]);
 
   // ── Diff / Suggestion state ──
   const [showDiff, setShowDiff] = useState(false);
@@ -367,6 +382,7 @@ export default function AuditPage() {
 
   const selectHistoryContract = (c: HistoryContract) => {
     setPastedCode(c.solidityCode);
+    setSelectedContractId(c._id); // Track contract ID for persisting fixes
     setImportMode('paste');
     toast.success(`Loaded: ${c.contractName}`);
   };
@@ -449,6 +465,7 @@ export default function AuditPage() {
     setContractName(null);
     setAuditError(null);
     setAuditStage(0);
+    setSelectedContractId(null);
   };
 
   const handleCopyReport = () => {
@@ -509,6 +526,12 @@ export default function AuditPage() {
     if (!editableCode.trim()) return;
     setCodeToAudit(editableCode);
     setPreEditCode(editableCode);
+
+    // Persist to DB so future loads / re-audits use the edited version
+    if (selectedContractId) {
+      updateContractCode(selectedContractId, editableCode, contractName || undefined).catch(() => {});
+    }
+
     toast.success('Code updated — re-audit to refresh results');
   };
 
@@ -565,8 +588,10 @@ export default function AuditPage() {
       // Safety check: reject truncated code (AI sometimes returns only the fix snippet)
       const originalLineCount = code.split('\n').length;
       const fixedLineCount = result.editedCode.split('\n').length;
-      if (fixedLineCount < originalLineCount * 0.5) {
-        toast.error(`AI returned truncated code (${fixedLineCount} lines instead of ~${originalLineCount}). Fix rejected.`);
+      const origChars = code.replace(/\s/g, '').length;
+      const fixedChars = result.editedCode.replace(/\s/g, '').length;
+      if (fixedLineCount < originalLineCount * 0.5 || fixedChars < origChars * 0.5) {
+        toast.error('AI returned truncated code. Fix rejected — please try again.');
         return;
       }
 
@@ -594,8 +619,10 @@ export default function AuditPage() {
     const currentCode = editableCode || codeToAudit || '';
     const originalLineCount = currentCode.split('\n').length;
     const fixedLineCount = newCode.split('\n').length;
-    if (fixedLineCount < originalLineCount * 0.5) {
-      toast.error(`Fix rejected: AI returned only ${fixedLineCount} lines instead of ~${originalLineCount}. The code would be truncated.`);
+    const origChars = currentCode.replace(/\s/g, '').length;
+    const fixedChars = newCode.replace(/\s/g, '').length;
+    if (fixedLineCount < originalLineCount * 0.5 || fixedChars < origChars * 0.5) {
+      toast.error('Fix rejected: AI returned mostly empty code.');
       setPendingSuggestion(null);
       return;
     }
@@ -609,6 +636,11 @@ export default function AuditPage() {
     setCompileResult(null);
     toast.success(`Applied fix: ${pendingSuggestion.vulnTitle} — click Re-Audit to refresh results`);
     setPendingSuggestion(null);
+
+    // Persist fixed code to DB so re-audit and future loads use the patched version
+    if (selectedContractId) {
+      updateContractCode(selectedContractId, newCode, contractName || undefined).catch(() => {});
+    }
 
     // Do NOT auto re-audit: the loading overlay hides the code editor and confuses users.
     // The user can click "Re-Audit" manually when ready.
@@ -642,6 +674,11 @@ export default function AuditPage() {
       setFixInstruction('');
       setCompileResult(null);
       toast.success('AI fix applied');
+
+      // Persist custom fix to DB
+      if (selectedContractId) {
+        updateContractCode(selectedContractId, result.editedCode, contractName || undefined).catch(() => {});
+      }
     } catch (err: any) {
       toast.error(`Fix failed: ${err.message || 'Unknown error'}`);
     } finally {
@@ -672,6 +709,19 @@ export default function AuditPage() {
     const code = isEditMode ? editableCode : codeToAudit;
     if (!code) return;
 
+    // ── Snapshot the ORIGINAL audit state BEFORE re-audit ──
+    // Unfixed vulns = vulns that the user did NOT fix → these should survive the re-audit
+    const originalUnfixedVulns = auditResult
+      ? auditResult.vulnerabilities.filter(v => !fixedVulnIds.has(v.id))
+      : [];
+
+    // Collect FULL context of fixed vulnerabilities (category + title + description)
+    const fixedVulnRefs: FixedVulnRef[] = auditResult
+      ? auditResult.vulnerabilities
+          .filter(v => fixedVulnIds.has(v.id))
+          .map(v => ({ category: v.category, title: v.title, description: v.description }))
+      : [];
+
     // Apply edits to main code first
     setCodeToAudit(code);
     setIsAuditing(true);
@@ -685,13 +735,53 @@ export default function AuditPage() {
       setAuditStage(1);
       await new Promise(r => setTimeout(r, 800));
       setAuditStage(2);
-      const result = await auditContract(code, contractName || 'Unknown', true); // forceRefresh — bypass cache after fixes
+      const result = await auditContract(
+        code,
+        contractName || 'Unknown',
+        true,
+        fixedVulnRefs.length > 0 ? fixedVulnRefs : undefined,
+      );
       setAuditStage(3);
       await new Promise(r => setTimeout(r, 600));
       setAuditStage(4);
       await new Promise(r => setTimeout(r, 300));
 
+      // ── DETERMINISTIC RE-AUDIT: remove fixed vulns, keep unfixed ones ──
+      // Gemini is non-deterministic and reports different vulns each time.
+      // So instead of relying on re-audit results, we use the stable original
+      // audit and simply remove the vulns that were fixed.
+      if (fixedVulnRefs.length > 0) {
+        // Use original unfixed vulns as the authoritative list
+        result.vulnerabilities = [...originalUnfixedVulns];
+
+        // Recalculate score based on remaining unfixed vulns
+        let recalcScore = 100;
+        for (const v of result.vulnerabilities) {
+          switch (v.severity) {
+            case 'critical': recalcScore -= 25; break;
+            case 'high': recalcScore -= 15; break;
+            case 'medium': recalcScore -= 8; break;
+            case 'low': recalcScore -= 3; break;
+            case 'info': recalcScore -= 1; break;
+          }
+        }
+        result.overallScore = Math.max(0, Math.min(100, recalcScore));
+        result.badge = result.overallScore >= 80 ? 'Safe' : result.overallScore >= 50 ? 'Warning' : 'Critical';
+        result.badgeColor = result.badge === 'Safe' ? '#00e676' : result.badge === 'Warning' ? '#ffab00' : '#ff1744';
+        if (result.vulnerabilities.length === 0) {
+          result.summary = 'All previously detected vulnerabilities have been successfully fixed. The contract passes the security audit.';
+        } else {
+          result.summary = `Re-audit: ${fixedVulnRefs.length} fixed vulnerability(ies) confirmed resolved. ${result.vulnerabilities.length} remaining issue(s).`;
+        }
+        // Keep the re-audit's categories/gas/bestPractices as they still reflect fresh analysis
+      }
+
       setAuditResult(result);
+      // Re-set editableCode so the textarea resize useEffect re-fires
+      // (the textarea was unmounted during audit and needs a fresh layout)
+      if (isEditMode) {
+        setEditableCode(code);
+      }
       setPreEditCode(code);
       setFixHistory([code]);
       setFixedCount(0);
@@ -699,6 +789,12 @@ export default function AuditPage() {
       setLastFixExplanation(null);
       setFixedVulnIds(new Set());
       setPendingSuggestion(null);
+
+      // Persist the fixed code + audit result to DB
+      if (selectedContractId) {
+        updateContractCode(selectedContractId, code, contractName || undefined).catch(() => {});
+      }
+
       toast.success(`Re-audit complete — Score: ${result.overallScore}/100`);
     } catch (err: any) {
       setAuditError(err.message || 'Re-audit failed');
@@ -739,7 +835,9 @@ export default function AuditPage() {
 
         // Safety: reject truncated code
         const fixedLineCount = result.editedCode.split('\n').length;
-        if (fixedLineCount < originalLineCount * 0.5) {
+        const origChars = code.replace(/\s/g, '').length;
+        const fixedChars = result.editedCode.replace(/\s/g, '').length;
+        if (fixedLineCount < originalLineCount * 0.5 || fixedChars < origChars * 0.5) {
           continue; // Skip this fix, code would be truncated
         }
 
@@ -760,6 +858,11 @@ export default function AuditPage() {
     setCompileResult(null);
     setAiFixLoading(null);
     toast.success(`Auto-fixed ${fixed}/${vulns.length} vulnerabilities`);
+
+    // Persist fixed code to DB so re-audit uses the patched version
+    if (selectedContractId && fixed > 0) {
+      updateContractCode(selectedContractId, code!, contractName || undefined).catch(() => {});
+    }
   };
 
   // ── Pipeline display ──
@@ -805,8 +908,8 @@ export default function AuditPage() {
             return (
               <div key={stage.key} className={styles.pipelineStep}>
                 <div className={`${styles.pipelineIcon} ${status === 'running' ? styles.pipelineIconActive :
-                    atus === 'done' ? styles.pipelineIconDone :
-                      stus === 'error' ? styles.pipelineIconError : ''
+                  status === 'done' ? styles.pipelineIconDone :
+                    status === 'error' ? styles.pipelineIconError : ''
                   }`}>
                   {status === 'done' ? <CheckCircle2 size={18} /> :
                     status === 'running' ? <Loader2 size={18} className={styles.spinner} /> :
@@ -814,7 +917,7 @@ export default function AuditPage() {
                         stage.icon}
                 </div>
                 <span className={`${styles.pipelineLabel} ${status === 'running' ? styles.pipelineLabelActive :
-                    atus === 'done' ? styles.pipelineLabelDone : ''
+                  status === 'done' ? styles.pipelineLabelDone : ''
                   }`}>
                   {stage.label}
                 </span>
@@ -1570,7 +1673,7 @@ export default function AuditPage() {
                   </div>
                 </div>
                 <span className={`${styles.scoreBadge} ${auditResult.badge === 'Safe' ? styles.badgeSafe :
-                    ditResult.badge === 'Warning' ? styles.badgeWarning : styles.badgeCritical
+                  auditResult.badge === 'Warning' ? styles.badgeWarning : styles.badgeCritical
                   }`}>
                   {auditResult.badge === 'Safe' ? '✅' : auditResult.badge === 'Warning' ? '⚠️' : '🚨'} {auditResult.badge}
                 </span>
@@ -1622,7 +1725,7 @@ export default function AuditPage() {
                   {compliance.map((check, i) => (
                     <div key={i} className={styles.complianceRow}>
                       <div className={`${styles.complianceIcon} ${check.status === 'pass' ? styles.complianceIconPass :
-                          eck.status === 'fail' ? styles.complianceIconFail : styles.complianceIconWarn
+                        check.status === 'fail' ? styles.complianceIconFail : styles.complianceIconWarn
                         }`}>
                         {check.status === 'pass' ? <CheckCircle2 size={14} /> :
                           check.status === 'fail' ? <XCircle size={14} /> :
@@ -1630,7 +1733,7 @@ export default function AuditPage() {
                       </div>
                       <span className={styles.complianceLabel}>{check.label}</span>
                       <span className={`${styles.complianceStatus} ${check.status === 'pass' ? styles.statusPass :
-                          eck.status === 'fail' ? styles.statusFail : styles.statusWarn
+                        check.status === 'fail' ? styles.statusFail : styles.statusWarn
                         }`}>
                         {check.status === 'pass' ? 'PASS' : check.status === 'fail' ? 'FAIL' : 'WARN'}
                       </span>

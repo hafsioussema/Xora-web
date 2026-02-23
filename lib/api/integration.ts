@@ -223,10 +223,17 @@ export async function validateIntegration(prompt: string): Promise<{
 /**
  * Run a standalone security audit on Solidity code
  */
+export interface FixedVulnRef {
+  category: string;
+  title: string;
+  description?: string;
+}
+
 export async function auditContract(
   code: string,
   contractName?: string,
   forceRefresh = false,
+  fixedVulnerabilities?: FixedVulnRef[],
 ): Promise<SecurityAuditResult> {
   try {
     const token = localStorage.getItem('access_token');
@@ -236,6 +243,7 @@ export async function auditContract(
       code,
       contractName,
       forceRefresh,
+      fixedVulnerabilities,
     }, {
       headers,
       timeout: 120000
