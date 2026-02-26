@@ -22,6 +22,8 @@ export interface NFTGenerationRequest {
     styles: string[];
     steps?: number; // 2 steps option from UI
     singleImage?: boolean; // Single Image vs Multi-NFT Collection
+    provider?: string;
+    apiKey?: string;
 }
 
 export interface GeneratedNFT {

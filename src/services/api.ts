@@ -247,7 +247,9 @@ class ApiService {
    * Générer des NFTs
    */
   async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
-    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
+    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request, {
+      timeout: 120000, // 120s — AI image generation + IPFS upload can take a while
+    });
     return response.data;
   }
 
@@ -285,7 +287,9 @@ class ApiService {
     serialNumber: number;
     hashscanUrl: string;
   }> {
-    const response = await this.api.post(`/nft/${id}/mint`);
+    const response = await this.api.post(`/nft/${id}/mint`, {}, {
+      timeout: 120000, // 120s — Hedera minting can take time
+    });
     return response.data;
   }
 

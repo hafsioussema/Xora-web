@@ -22,7 +22,8 @@ export default function NftGenerator() {
     const [supply, setSupply] = useState(8);
     const [prompt, setPrompt] = useState('');
     const [isGenerating, setIsGenerating] = useState(false);
-    const [selectedModel, setSelectedModel] = useState({ name: 'FLUX', category: 'fast', modelId: 'flux' });
+    const [selectedModel, setSelectedModel] = useState({ name: 'Pollinations Flux', category: 'Free Provider', modelId: 'flux', provider: 'free' });
+    const [apiKey, setApiKey] = useState('');
     const [generatedNFTs, setGeneratedNFTs] = useState<GeneratedNFT[]>([]);
     const [userCredits, setUserCredits] = useState(0);
     const [mintingId, setMintingId] = useState<string | null>(null);
@@ -134,7 +135,9 @@ export default function NftGenerator() {
                 supply,
                 styles: [],
                 steps: 2,
-                singleImage: true
+                singleImage: true,
+                provider: selectedModel.provider,
+                apiKey: apiKey.trim() || undefined
             });
 
             if (response.success && response.nfts.length > 0) {
@@ -262,6 +265,23 @@ export default function NftGenerator() {
                             </div>
                         </div>
 
+                        {selectedModel.provider !== 'free' && (
+                            <div className="mt-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                                <div className="flex items-center gap-3 bg-[#1a1a2e]/50 backdrop-blur-md border border-amber-500/30 p-3 rounded-lg">
+                                    <div className="text-amber-400">
+                                        <Settings size={18} />
+                                    </div>
+                                    <input
+                                        type="password"
+                                        placeholder={`Enter your ${selectedModel.provider.toUpperCase()} API Key`}
+                                        value={apiKey}
+                                        onChange={(e) => setApiKey(e.target.value)}
+                                        className="bg-transparent flex-1 text-sm text-white border-none outline-none placeholder:text-slate-500"
+                                    />
+                                </div>
+                            </div>
+                        )}
+
                         <div className={styles.footerControls}>
                             <div className="flex flex-wrap items-stretch gap-4">
                                 <div className="relative group">
@@ -318,26 +338,20 @@ export default function NftGenerator() {
                                     <div className="absolute bottom-full left-0 mb-1 w-64 bg-[#1a1a2e]/90 backdrop-blur-xl border border-white/[0.08] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 origin-bottom scale-95 group-hover:scale-100">
                                         <div className="py-1.5 flex flex-col">
                                             {[
-                                                { name: 'FLUX', category: 'fast', modelId: 'flux' },
-                                                { name: 'FLUX Realism', category: 'realistic', modelId: 'flux-realism' },
-                                                { name: 'FLUX Anime', category: 'stylized', modelId: 'flux-anime' },
-                                                { name: 'FLUX 3D', category: 'stylized', modelId: 'flux-3d' },
-                                                { name: 'Turbo', category: 'fast', modelId: 'turbo' },
+                                                { name: 'Pollinations Flux', category: 'Free', modelId: 'flux', provider: 'free' },
+                                                { name: 'Gemini 2.5 Flash', category: 'Premium (BYOK)', modelId: 'gemini-2.5-flash-image', provider: 'gemini' },
+                                                { name: 'OpenAI DALL-E 3', category: 'Premium (BYOK)', modelId: 'dall-e-3', provider: 'openai' },
+                                                { name: 'Fal.ai Flux', category: 'Premium (BYOK)', modelId: 'fal-ai/flux/schnell', provider: 'fal' },
                                             ].map((model) => (
                                                 <div
                                                     key={model.name}
                                                     className="cursor-pointer flex items-center justify-between px-4 py-2.5 hover:bg-white/[0.06] transition-colors text-left rounded-lg mx-1.5"
-                                                    onClick={() => setSelectedModel({ name: model.name, category: model.category, modelId: model.modelId })}
+                                                    onClick={() => setSelectedModel(model)}
                                                 >
                                                     <div className="flex flex-col">
                                                         <span className={`text-[13px] font-semibold ${selectedModel.name === model.name ? 'text-[#00f2ff]' : 'text-white'}`}>{model.name}</span>
-                                                        <span className="text-[11px] text-slate-500 mt-0.5">{model.category}</span>
+                                                        <span className={`text-[11px] mt-0.5 ${model.provider === 'free' ? 'text-green-500' : 'text-amber-500'}`}>{model.category}</span>
                                                     </div>
-                                                    {model.category === 'stylized' && (
-                                                        <div className="w-5 h-5 rounded-full border border-slate-600 flex items-center justify-center">
-                                                            <span className="text-slate-500 text-[10px]">?</span>
-                                                        </div>
-                                                    )}
                                                 </div>
                                             ))}
                                         </div>
