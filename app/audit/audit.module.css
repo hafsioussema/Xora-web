@@ -525,20 +525,23 @@
 .codeLineMedium { background: rgba(234, 179, 8, 0.06); border-left: 3px solid #eab308; padding-left: 5px; margin-left: -8px; }
 .codeLineLow { background: rgba(59, 130, 246, 0.06); border-left: 3px solid #3b82f6; padding-left: 5px; margin-left: -8px; }
 
-.vulnTooltip {
+.vulnTooltipEdit {
   position: absolute;
-  left: 100%;
+  left: 48px; /* décalé à droite du gutter */
   top: 0;
-  margin-left: 8px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: rgba(20, 20, 40, 0.97);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  z-index: 20;
-  min-width: 220px;
-  max-width: 320px;
-  font-family: 'Inter', sans-serif;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  background: rgba(30, 30, 40, 0.98);
+  color: #ffe082;
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #444;
+  z-index: 999;
+  max-width: 340px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+  pointer-events: none;
+  white-space: pre-line;
+  transition: opacity 0.15s, transform 0.15s;
+  opacity: 1;
 }
 .vulnTooltipTitle {
   font-size: 0.74rem;
@@ -549,6 +552,20 @@
   font-size: 0.7rem;
   color: var(--text-tertiary);
   line-height: 1.4;
+}
+.vulnTooltipEdit {
+  position: absolute;
+  left: 12px;
+  top: 0;
+  transform: translateY(-2px);
+  padding: 8px 12px;
+  border-radius: 8px;
+  z-index: 30;
+  min-width: 220px;
+  max-width: 320px;
+  font-family: 'Inter', sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
 }
 
 /* Syntax */
@@ -945,6 +962,58 @@
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+/* ─── Audit History ─── */
+.historyCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.historyItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  font-size: 0.72rem;
+  transition: background 0.2s;
+}
+.historyItem:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.historyScore {
+  font-weight: 700;
+  font-size: 0.82rem;
+  min-width: 50px;
+  text-align: right;
+}
+.historyDetails {
+  flex: 1;
+}
+.historyName {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.historyDate {
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+}
+.historyVulns {
+  color: var(--text-tertiary);
+  font-size: 0.65rem;
+  margin-top: 2px;
+}
+.historyTrend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--text-tertiary);
 }
 
 /* ─── Loading ─── */

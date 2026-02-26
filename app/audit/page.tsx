@@ -205,8 +205,10 @@ export default function AuditPage() {
   // ── UI state ──
   const [expandedVuln, setExpandedVuln] = useState<string | null>(null);
   const [hoveredLine, setHoveredLine] = useState<number | null>(null);
+  const [hoveredEditLine, setHoveredEditLine] = useState<number | null>(null); // Edit mode strip hover
   const [copied, setCopied] = useState(false);
   const [auditStage, setAuditStage] = useState(0);
+  const [auditHistory, setAuditHistory] = useState<Array<{ score: number; date: string; vulnCount: number; name: string }>>([]);
 
   // ── Edit / Fix state ──
   const [isEditMode, setIsEditMode] = useState(false);
@@ -221,6 +223,19 @@ export default function AuditPage() {
   const [lastFixExplanation, setLastFixExplanation] = useState<string | null>(null);
   const [fixedCount, setFixedCount] = useState(0);
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const vulnMapGutterRef = useRef<HTMLDivElement>(null); // View mode gutter — for scroll sync
+  const vulnMapCodeRef = useRef<HTMLPreElement>(null); // View mode code — for scroll sync
+
+  // ── Diff / Suggestion state ──
+  const [showDiff, setShowDiff] = useState(false);
+  const [pendingSuggestion, setPendingSuggestion] = useState<{
+    vulnId: string;
+    vulnTitle: string;
+    originalCode: string;
+    suggestedCode: string;
+    explanation: string;
+  } | null>(null);
+  const [fixedVulnIds, setFixedVulnIds] = useState<Set<string>>(new Set());
 
   // Auto-resize textarea to full content height so editorBody handles scrolling
   // and line numbers (gutter) stay perfectly in sync.
@@ -242,18 +257,45 @@ export default function AuditPage() {
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [editableCode, isEditMode, auditResult]);
+  }, [editableCode, isEditMode, auditResult, showDiff]);
 
-  // ── Diff / Suggestion state ──
-  const [showDiff, setShowDiff] = useState(false);
-  const [pendingSuggestion, setPendingSuggestion] = useState<{
-    vulnId: string;
-    vulnTitle: string;
-    originalCode: string;
-    suggestedCode: string;
-    explanation: string;
-  } | null>(null);
-  const [fixedVulnIds, setFixedVulnIds] = useState<Set<string>>(new Set());
+  // ── Load audit history on component mount ──
+  useEffect(() => {
+    const loadAuditHistory = async () => {
+      try {
+        const token = localStorage.getItem('access_token');
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/security-audit/history`,
+          { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+        );
+        if (res.ok) {
+          const data = await res.json();
+          // API returns audited contracts with auditResult
+          const contracts = data.contracts || [];
+          const history = contracts.slice(0, 10).map((c: any) => ({
+            score: c.auditResult?.overallScore ?? 0,
+            date: c.lastAuditedAt ? new Date(c.lastAuditedAt).toLocaleDateString() : 'Unknown',
+            vulnCount: (c.auditResult?.vulnerabilities || []).length,
+            name: c.contractName || 'Contract',
+          }));
+          setAuditHistory(history);
+        }
+      } catch { /* silent */ }
+    };
+    loadAuditHistory();
+  }, []);
+
+  // ── Sync gutter ↔ code scroll in view mode ──
+  useEffect(() => {
+    const code = vulnMapCodeRef.current;
+    if (!code) return;
+    const handleCodeScroll = () => {
+      const gutter = vulnMapGutterRef.current;
+      if (gutter) gutter.scrollTop = code.scrollTop;
+    };
+    code.addEventListener('scroll', handleCodeScroll);
+    return () => code.removeEventListener('scroll', handleCodeScroll);
+  }, []);
 
   // ── Post-accept diff highlight ──
   // Stores changed-line info to temporarily highlight the editor after a fix is applied
@@ -1503,6 +1545,8 @@ export default function AuditPage() {
                                     vuln.severity === 'medium' ? '#eab308' :
                                       vuln.severity === 'low' ? '#00f0ff' : '#8B5CF6'
                               } : undefined}
+                              onMouseEnter={() => vuln && setHoveredEditLine(i + 1)}
+                              onMouseLeave={() => vuln && setHoveredEditLine(null)}
                             >
                               {vuln && <span className={`${styles.gutterMarker} ${gutterClass(vuln.severity)}`} />}
                               {i + 1}
@@ -1547,6 +1591,22 @@ export default function AuditPage() {
                             );
                           })}
                         </div>
+
+                        {/* Edit mode tooltip (hover line numbers) */}
+                        {hoveredEditLine && liveVulnMap.get(hoveredEditLine) && (() => {
+                          const v = liveVulnMap.get(hoveredEditLine)!;
+                          const LINE_H = 20;
+                          const PAD_TOP = 12;
+                          const topPx = PAD_TOP + (hoveredEditLine - 1) * LINE_H;
+                          return (
+                            <div className={styles.vulnTooltipEdit} style={{ top: `${topPx}px` }}>
+                              <div className={styles.vulnTooltipTitle} style={{ color: getScoreColor(0) }}>
+                                [{v.severity.toUpperCase()}] {v.title}
+                              </div>
+                              <div className={styles.vulnTooltipDesc}>{v.description}</div>
+                            </div>
+                          );
+                        })()}
 
                         {/* Post-accept diff strips — green/blue glow on changed lines */}
                         {postAcceptDiff && (
@@ -1600,7 +1660,7 @@ export default function AuditPage() {
                   ) : (
                     /* ── View Mode: Syntax highlighted with vuln markers ── */
                     <div className={styles.vulnMapBody}>
-                      <div className={styles.vulnMapGutter}>
+                      <div className={styles.vulnMapGutter} ref={vulnMapGutterRef}>
                         {codeToAudit.split('\n').map((_, i) => {
                           const vuln = lineVulnMap.get(i + 1);
                           return (
@@ -1611,7 +1671,7 @@ export default function AuditPage() {
                           );
                         })}
                       </div>
-                      <pre className={styles.vulnMapCode}>
+                      <pre className={styles.vulnMapCode} ref={vulnMapCodeRef}>
                         {codeToAudit.split('\n').map((line, i) => {
                           const vuln = lineVulnMap.get(i + 1);
                           return (
@@ -2006,6 +2066,45 @@ export default function AuditPage() {
                   </button>
                 </div>
               </div>
+
+              {/* Audit History */}
+              {auditHistory.length > 0 && (
+                <div className={styles.section}>
+                  <div className={styles.sectionTitle}>
+                    <History size={14} />
+                    Recent Audits
+                  </div>
+                  <div className={styles.historyCard}>
+                    {auditHistory.map((audit, idx) => (
+                      <div key={idx} className={styles.historyItem}>
+                        <div className={styles.historyScore}
+                          style={{ color: getScoreColor(audit.score) }}
+                        >
+                          {audit.score}%
+                        </div>
+                        <div className={styles.historyDetails}>
+                          <div className={styles.historyName}>{audit.name}</div>
+                          <div className={styles.historyDate}>{audit.date}</div>
+                          <div className={styles.historyVulns}>
+                            {audit.vulnCount} {audit.vulnCount === 1 ? 'issue' : 'issues'}
+                          </div>
+                        </div>
+                        {idx > 0 && (
+                          <div className={styles.historyTrend}>
+                            {audit.score > auditHistory[idx - 1].score ? (
+                              <ArrowRight size={12} style={{ color: '#22c55e', transform: 'rotate(-45deg)' }} />
+                            ) : audit.score < auditHistory[idx - 1].score ? (
+                              <ArrowRight size={12} style={{ color: '#ef4444', transform: 'rotate(135deg)' }} />
+                            ) : (
+                              <span style={{ fontSize: '0.7rem', color: '#64748b' }}>—</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className={styles.emptyState}>
