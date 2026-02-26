@@ -255,6 +255,78 @@ export default function AuditPage() {
   } | null>(null);
   const [fixedVulnIds, setFixedVulnIds] = useState<Set<string>>(new Set());
 
+  // ── Post-accept diff highlight ──
+  // Stores changed-line info to temporarily highlight the editor after a fix is applied
+  const [postAcceptDiff, setPostAcceptDiff] = useState<{
+    changedLines: Map<number, 'added' | 'modified'>;
+    removedSnippets: { afterLine: number; lines: string[] }[];
+  } | null>(null);
+  const postAcceptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** Compute diff highlights between oldCode and newCode and set postAcceptDiff */
+  const triggerPostAcceptDiff = useCallback((oldCode: string, newCode: string) => {
+    const oldLines = oldCode.split('\n');
+    const newLines = newCode.split('\n');
+
+    // LCS to determine added / removed / same
+    const m = oldLines.length, n = newLines.length;
+    const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+    for (let i = 1; i <= m; i++)
+      for (let j = 1; j <= n; j++)
+        dp[i][j] = oldLines[i - 1] === newLines[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+
+    const ops: { type: 'same' | 'added' | 'removed'; text: string }[] = [];
+    let i = m, j = n;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1]) {
+        ops.unshift({ type: 'same', text: oldLines[i - 1] }); i--; j--;
+      } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+        ops.unshift({ type: 'added', text: newLines[j - 1] }); j--;
+      } else {
+        ops.unshift({ type: 'removed', text: oldLines[i - 1] }); i--;
+      }
+    }
+
+    // Map new line numbers for added/modified lines
+    const changedLines = new Map<number, 'added' | 'modified'>();
+    const removedSnippets: { afterLine: number; lines: string[] }[] = [];
+    let newLn = 0;
+    let pendingRemoved: string[] = [];
+
+    for (const op of ops) {
+      if (op.type === 'same') {
+        if (pendingRemoved.length > 0) {
+          removedSnippets.push({ afterLine: newLn, lines: pendingRemoved });
+          pendingRemoved = [];
+        }
+        newLn++;
+      } else if (op.type === 'added') {
+        newLn++;
+        changedLines.set(newLn, pendingRemoved.length > 0 ? 'modified' : 'added');
+        if (pendingRemoved.length > 0) {
+          removedSnippets.push({ afterLine: newLn - 1, lines: pendingRemoved });
+          pendingRemoved = [];
+        }
+      } else {
+        pendingRemoved.push(op.text);
+      }
+    }
+    if (pendingRemoved.length > 0) {
+      removedSnippets.push({ afterLine: newLn, lines: pendingRemoved });
+    }
+
+    if (changedLines.size === 0 && removedSnippets.length === 0) return;
+
+    setPostAcceptDiff({ changedLines, removedSnippets });
+
+    // Auto-clear after 12 seconds
+    if (postAcceptTimerRef.current) clearTimeout(postAcceptTimerRef.current);
+    postAcceptTimerRef.current = setTimeout(() => {
+      setPostAcceptDiff(null);
+      postAcceptTimerRef.current = null;
+    }, 12000);
+  }, []);
+
   const stages: PipelineStage[] = [
     { key: 'parse', label: 'Parsing', icon: <Code2 size={16} />, status: 'waiting' },
     { key: 'static', label: 'Static Analysis', icon: <Search size={16} />, status: 'waiting' },
@@ -627,6 +699,10 @@ export default function AuditPage() {
       return;
     }
 
+    // Compute diff highlight between old and new code BEFORE updating state
+    const previousCode = editableCode || codeToAudit || '';
+    triggerPostAcceptDiff(previousCode, newCode);
+
     setEditableCode(newCode);
     setCodeToAudit(newCode);
     setFixHistory(h => [...h, newCode]);
@@ -634,6 +710,8 @@ export default function AuditPage() {
     setFixedCount(c => c + 1);
     setFixedVulnIds(prev => new Set([...prev, pendingSuggestion.vulnId]));
     setCompileResult(null);
+    // Auto-show diff view so user sees the changes immediately
+    if (preEditCode) setShowDiff(true);
     toast.success(`Applied fix: ${pendingSuggestion.vulnTitle} — click Re-Audit to refresh results`);
     setPendingSuggestion(null);
 
@@ -667,12 +745,14 @@ export default function AuditPage() {
     setLastFixExplanation(null);
     try {
       const result: EditResult = await aiEdit(code, fixInstruction.trim());
+      triggerPostAcceptDiff(code, result.editedCode);
       setEditableCode(result.editedCode);
       setFixHistory(h => [...h, result.editedCode]);
       setLastFixExplanation(result.explanation);
       setFixedCount(c => c + 1);
       setFixInstruction('');
       setCompileResult(null);
+      if (preEditCode) setShowDiff(true);
       toast.success('AI fix applied');
 
       // Persist custom fix to DB
@@ -848,6 +928,10 @@ export default function AuditPage() {
         // Continue with next vuln
       }
     }
+    // Trigger diff highlight between original code and fully-fixed code
+    const origCodeBeforeFix = editableCode || codeToAudit || '';
+    triggerPostAcceptDiff(origCodeBeforeFix, code!);
+
     setEditableCode(code);
     setCodeToAudit(code);
     setFixHistory(h => [...h, code!]);
@@ -857,6 +941,7 @@ export default function AuditPage() {
     setLastFixExplanation(`Auto-fixed ${fixed}/${vulns.length} vulnerabilities`);
     setCompileResult(null);
     setAiFixLoading(null);
+    if (preEditCode) setShowDiff(true);
     toast.success(`Auto-fixed ${fixed}/${vulns.length} vulnerabilities`);
 
     // Persist fixed code to DB so re-audit uses the patched version
@@ -1330,6 +1415,24 @@ export default function AuditPage() {
                   {isEditMode && showDiff ? (
                     /* ── Diff View ── */
                     <div className={styles.diffBody}>
+                      {/* Post-accept diff banner */}
+                      {postAcceptDiff && (
+                        <div className={styles.postAcceptBanner}>
+                          <CheckCircle2 size={14} />
+                          <span>
+                            <strong>{postAcceptDiff.changedLines.size}</strong> line(s) changed
+                            {postAcceptDiff.removedSnippets.length > 0 && (
+                              <>, <strong>{postAcceptDiff.removedSnippets.reduce((s, r) => s + r.lines.length, 0)}</strong> line(s) removed</>
+                            )}
+                          </span>
+                          <button
+                            className={styles.postAcceptDismiss}
+                            onClick={() => { setPostAcceptDiff(null); if (postAcceptTimerRef.current) { clearTimeout(postAcceptTimerRef.current); postAcceptTimerRef.current = null; } }}
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      )}
                       <pre className={styles.diffCode}>
                         {diffLines.map((dl, idx) => (
                           <div key={idx} className={
@@ -1351,14 +1454,36 @@ export default function AuditPage() {
                   ) : isEditMode ? (
                     /* ── Edit Mode: editor with vulnerability line highlights ── */
                     <div className={styles.editorBody}>
+                      {/* Post-accept diff banner in editor mode */}
+                      {postAcceptDiff && !showDiff && (
+                        <div className={styles.postAcceptBanner}>
+                          <CheckCircle2 size={14} />
+                          <span>
+                            <strong>{postAcceptDiff.changedLines.size}</strong> line(s) changed
+                            {postAcceptDiff.removedSnippets.length > 0 && (
+                              <>, <strong>{postAcceptDiff.removedSnippets.reduce((s, r) => s + r.lines.length, 0)}</strong> line(s) removed</>
+                            )}
+                            {' '}<span style={{ opacity: 0.6 }}>(auto-clears in a few seconds)</span>
+                          </span>
+                          <button
+                            className={styles.postAcceptDismiss}
+                            onClick={() => { setPostAcceptDiff(null); if (postAcceptTimerRef.current) { clearTimeout(postAcceptTimerRef.current); postAcceptTimerRef.current = null; } }}
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      )}
                       <div className={styles.editorGutter}>
                         {(editableCode || '').split('\n').map((_, i) => {
                           const vuln = liveVulnMap.get(i + 1);
+                          const diffType = postAcceptDiff?.changedLines.get(i + 1);
                           return (
                             <div
                               key={i}
-                              className={`${styles.gutterLine} ${vuln ? styles.gutterLineVuln : ''}`}
-                              style={vuln ? {
+                              className={`${styles.gutterLine} ${vuln ? styles.gutterLineVuln : ''} ${diffType ? styles.gutterLineDiff : ''}`}
+                              style={diffType ? {
+                                color: diffType === 'added' ? '#22c55e' : '#3b82f6',
+                              } : vuln ? {
                                 color: vuln.severity === 'critical' ? '#ef4444' :
                                   vuln.severity === 'high' ? '#f97316' :
                                     vuln.severity === 'medium' ? '#eab308' :
@@ -1409,6 +1534,44 @@ export default function AuditPage() {
                             );
                           })}
                         </div>
+
+                        {/* Post-accept diff strips — green/blue glow on changed lines */}
+                        {postAcceptDiff && (
+                          <div className={styles.vulnStrips} aria-hidden="true">
+                            {(editableCode || '').split('\n').map((_, i) => {
+                              const diffType = postAcceptDiff.changedLines.get(i + 1);
+                              if (!diffType) return null;
+                              const lineH = 1.65;
+                              const topValue = `calc(12px + ${i * lineH}em)`;
+                              return (
+                                <div
+                                  key={`diff-${i}`}
+                                  className={`${styles.vulnStrip} ${styles.postAcceptStrip} ${diffType === 'added' ? styles.postAcceptStripAdded : styles.postAcceptStripModified}`}
+                                  style={{
+                                    top: topValue,
+                                    height: `${lineH}em`,
+                                  }}
+                                />
+                              );
+                            })}
+                            {/* Removed line indicators */}
+                            {postAcceptDiff.removedSnippets.map((snippet, idx) => {
+                              const lineH = 1.65;
+                              const topValue = `calc(12px + ${snippet.afterLine * lineH}em)`;
+                              return (
+                                <div
+                                  key={`rm-${idx}`}
+                                  className={`${styles.postAcceptRemovedIndicator}`}
+                                  style={{ top: topValue }}
+                                  title={`${snippet.lines.length} line(s) removed:\n${snippet.lines.join('\n')}`}
+                                >
+                                  <span className={styles.postAcceptRemovedIcon}>−{snippet.lines.length}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         <textarea
                           ref={editTextareaRef}
                           className={styles.editorTextarea}
