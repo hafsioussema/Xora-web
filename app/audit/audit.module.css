@@ -630,6 +630,18 @@
   color: var(--text-tertiary);
   font-family: 'JetBrains Mono', monospace;
 }
+.vulnLineLink {
+  color: var(--neon-cyan);
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 1px 3px;
+  border-radius: 3px;
+  transition: background 0.15s, color 0.15s;
+}
+.vulnLineLink:hover {
+  background: rgba(0, 240, 255, 0.15);
+  color: #fff;
+}
 
 .vulnReco {
   font-size: 0.72rem;
@@ -1433,7 +1445,7 @@
   color: var(--text-tertiary);
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.72rem;
-  line-height: 1.65;
+  line-height: 20px;
   background: rgba(5, 5, 16, 0.95);
   border-right: 1px solid rgba(0, 240, 255, 0.08);
   flex-shrink: 0;
@@ -1450,7 +1462,7 @@
   caret-color: #00f0ff;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.78rem;
-  line-height: 1.65;
+  line-height: 20px;
   padding: 12px 14px;
   outline: none;
   resize: none;
@@ -1641,6 +1653,28 @@
   text-align: center;
   padding: 12px;
   font-style: italic;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.suggestionRetryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-radius: 8px;
+  background: rgba(0, 240, 255, 0.08);
+  color: #00f0ff;
+  font-size: 0.74rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-style: normal;
+}
+.suggestionRetryBtn:hover {
+  background: rgba(0, 240, 255, 0.18);
+  border-color: rgba(0, 240, 255, 0.5);
 }
 .suggestionActions {
   display: flex;

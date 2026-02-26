@@ -1340,7 +1340,21 @@ export default function AuditPage() {
                         }
                         // Only show changed lines + context
                         const changedIdxs = changes.map((c, idx) => c.type !== 'same' ? idx : -1).filter(x => x >= 0);
-                        if (changedIdxs.length === 0) return <div className={styles.suggestionNoChange}>No visible changes</div>;
+                        if (changedIdxs.length === 0) return (
+                          <div className={styles.suggestionNoChange}>
+                            <span>⚠️ L'IA n'a pas modifié le code. Essayez de relancer le fix.</span>
+                            <button
+                              className={styles.suggestionRetryBtn}
+                              onClick={() => {
+                                const vuln = auditResult?.vulnerabilities.find(v => v.id === pendingSuggestion?.vulnId);
+                                setPendingSuggestion(null);
+                                if (vuln) handleFixVuln(vuln);
+                              }}
+                            >
+                              🔄 Retry
+                            </button>
+                          </div>
+                        );
                         const min = Math.max(0, changedIdxs[0] - 2);
                         const max = Math.min(changes.length - 1, changedIdxs[changedIdxs.length - 1] + 2);
                         const slice = changes.slice(min, max + 1);
@@ -1503,10 +1517,9 @@ export default function AuditPage() {
                           {(editableCode || '').split('\n').map((_, i) => {
                             const vuln = liveVulnMap.get(i + 1);
                             if (!vuln) return null;
-                            const lineH = 1.65; // matches line-height in em
-                            // 12px = textarea padding-top; i * lineH em = line offset
-                            // Must use calc() to mix px and em correctly
-                            const topValue = `calc(12px + ${i * lineH}em)`;
+                            const LINE_H = 20; // fixed 20px — must match editorGutter + editorTextarea line-height
+                            const PAD_TOP = 12; // textarea padding-top
+                            const topPx = PAD_TOP + i * LINE_H;
                             const bgColor =
                               vuln.severity === 'critical' ? 'rgba(239,68,68,0.12)' :
                                 vuln.severity === 'high' ? 'rgba(249,115,22,0.10)' :
@@ -1524,8 +1537,8 @@ export default function AuditPage() {
                                 key={i}
                                 className={styles.vulnStrip}
                                 style={{
-                                  top: topValue,
-                                  height: `${lineH}em`,
+                                  top: `${topPx}px`,
+                                  height: `${LINE_H}px`,
                                   background: bgColor,
                                   borderLeft: `3px solid ${borderColor}`,
                                 }}
@@ -1541,23 +1554,25 @@ export default function AuditPage() {
                             {(editableCode || '').split('\n').map((_, i) => {
                               const diffType = postAcceptDiff.changedLines.get(i + 1);
                               if (!diffType) return null;
-                              const lineH = 1.65;
-                              const topValue = `calc(12px + ${i * lineH}em)`;
+                              const LINE_H = 20;
+                              const PAD_TOP = 12;
+                              const topPx = PAD_TOP + i * LINE_H;
                               return (
                                 <div
                                   key={`diff-${i}`}
                                   className={`${styles.vulnStrip} ${styles.postAcceptStrip} ${diffType === 'added' ? styles.postAcceptStripAdded : styles.postAcceptStripModified}`}
                                   style={{
-                                    top: topValue,
-                                    height: `${lineH}em`,
+                                    top: `${topPx}px`,
+                                    height: `${LINE_H}px`,
                                   }}
                                 />
                               );
                             })}
                             {/* Removed line indicators */}
                             {postAcceptDiff.removedSnippets.map((snippet, idx) => {
-                              const lineH = 1.65;
-                              const topValue = `calc(12px + ${snippet.afterLine * lineH}em)`;
+                              const LINE_H = 20;
+                              const PAD_TOP = 12;
+                              const topValue = `${PAD_TOP + snippet.afterLine * LINE_H}px`;
                               return (
                                 <div
                                   key={`rm-${idx}`}
@@ -1681,7 +1696,28 @@ export default function AuditPage() {
                           <div className={styles.vulnDesc}>{v.description}</div>
                           {v.lineNumbers && v.lineNumbers.length > 0 && (
                             <div className={styles.vulnLines}>
-                              Lines: {v.lineNumbers.join(', ')}
+                              📍 Lines:{' '}
+                              {v.lineNumbers.map((ln, lnIdx) => (
+                                <span key={ln}>
+                                  <span
+                                    className={styles.vulnLineLink}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      // Scroll to the line in view mode
+                                      const codeContainer = document.querySelector(`.${styles.vulnMapCode}`) || document.querySelector(`.${styles.editorContentWrap}`);
+                                      if (codeContainer) {
+                                        const lineH = 20; // line-height in px
+                                        codeContainer.scrollTop = Math.max(0, (ln - 3) * lineH);
+                                      }
+                                      setHoveredLine(ln);
+                                      setTimeout(() => setHoveredLine(null), 3000);
+                                    }}
+                                  >
+                                    {ln}
+                                  </span>
+                                  {lnIdx < v.lineNumbers!.length - 1 && ', '}
+                                </span>
+                              ))}
                             </div>
                           )}
                           <AnimatePresence>
