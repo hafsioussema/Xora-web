@@ -911,6 +911,8 @@ export default function AuditPage() {
       setLastFixExplanation(null);
       setFixedVulnIds(new Set());
       setPendingSuggestion(null);
+      setShowDiff(false);          // Reset diff view so vulnerability strips render in editor mode
+      setPostAcceptDiff(null);     // Clear stale diff highlights
 
       // Persist the fixed code + audit result to DB
       if (selectedContractId) {
