@@ -48,21 +48,25 @@ export default memo(function N8nNode({ data }: NodeProps) {
     const type = (data.n8nType || 'fallback') as string;
 
     // Simple helper to match n8n types to our keys
-    const getStyleKey = (t: string) => {
+    const getStyleKey = (t: string, label?: string) => {
         const lower = t.toLowerCase();
+        const nameLower = (label || '').toLowerCase();
+        // Trigger nodes: explicit trigger type OR named "trigger" in workflow
+        if (lower.includes('trigger')) return 'trigger';
+        if (nameLower.includes('trigger')) return 'trigger';
         if (lower.includes('telegram')) return 'telegram';
         if (lower.includes('sheet')) return 'sheets';
         if (lower.includes('switch') || lower.includes('if')) return 'switch';
         if (lower.includes('code') || lower.includes('function')) return 'code';
         if (lower.includes('http') || lower.includes('webhook')) return 'http';
-        if (lower.includes('trigger') && !lower.includes('telegram')) return 'trigger'; // Generic trigger
         if (lower.includes('ai') || lower.includes('chain') || lower.includes('model')) return 'ai';
         if (lower.includes('wait') || lower.includes('schedule')) return 'wait';
         if (lower.includes('set')) return 'set';
         return 'fallback';
     };
 
-    const styleKey = getStyleKey(type);
+    const styleKey = getStyleKey(type, String(data.label || ''));
+    const isTrigger = styleKey === 'trigger' || !!data.webhook;
     const Icon = ICONS[styleKey] || ICONS.fallback;
     const headerColor = COLORS[styleKey] || COLORS.fallback;
 
@@ -71,22 +75,21 @@ export default memo(function N8nNode({ data }: NodeProps) {
             minWidth: '160px',
             background: '#fff',
             borderRadius: '8px',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+            boxShadow: isTrigger
+                ? `0 4px 12px -1px ${headerColor}55`
+                : '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
             overflow: 'hidden',
             fontFamily: 'Inter, sans-serif',
-            border: '1px solid #e5e7eb',
+            border: isTrigger ? `2px solid ${headerColor}` : '1px solid #e5e7eb',
         }}>
-            {/* Connection Handles */}
-            <Handle
-                type="target"
-                position={Position.Left}
-                style={{
-                    width: '8px',
-                    height: '8px',
-                    background: '#666',
-                    border: '2px solid #fff'
-                }}
-            />
+            {/* Trigger nodes have no incoming connections */}
+            {!isTrigger && (
+                <Handle
+                    type="target"
+                    position={Position.Left}
+                    style={{ width: '8px', height: '8px', background: '#666', border: '2px solid #fff' }}
+                />
+            )}
 
             {/* Header Strip */}
             <div style={{

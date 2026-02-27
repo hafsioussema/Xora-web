@@ -11,6 +11,7 @@ import {
     Check, Loader2, Rocket, FileJson, Layout
 } from 'lucide-react';
 import styles from '../workflows.module.css';
+import AIWorkflowCreator from '@/components/workflows/AIWorkflowCreator';
 
 /**
  * New Workflow Wizard — 3-step setup
@@ -25,6 +26,7 @@ export default function NewWorkflowPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [createdWorkflowDetails, setCreatedWorkflowDetails] = useState<any>(null);
+    const [useAiMode, setUseAiMode] = useState(false);
 
     const [templates, setTemplates] = useState<Template[]>([]);
     const [loadingTemplates, setLoadingTemplates] = useState(false);
@@ -131,6 +133,23 @@ export default function NewWorkflowPage() {
             setGmailConnected(hasGmail);
         }
     }, [user]);
+
+    // AI Generation Handler
+    const handleAiGenerated = (data: { workflow: any; explanation: string; suggestedName: string; prompt: string }) => {
+        setFormData(prev => ({
+            ...prev,
+            name: data.suggestedName || prev.name,
+            prompt: data.explanation || prev.prompt,
+            metadata: {
+                ...prev.metadata,
+                aiGeneratedWorkflow: data.workflow,
+                aiExplanation: data.explanation,
+                isAiGenerated: true
+            }
+        }));
+        setUseAiMode(false);
+        setStep(2); // Proceed to review configuration
+    };
 
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -475,147 +494,189 @@ export default function NewWorkflowPage() {
                                         </p>
                                     </div>
 
-                                    {/* ─── Success Message ─── */}
-                                    {successMessage && (
-                                        <div style={{
-                                            padding: '12px 16px',
-                                            background: 'rgba(0, 255, 150, 0.1)',
-                                            border: '1px solid rgba(0, 255, 150, 0.3)',
-                                            borderRadius: '12px',
-                                            marginBottom: '24px',
-                                            color: '#00ff96',
-                                            fontSize: '0.85rem',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '8px'
-                                        }}>
-                                            <Check size={16} />
-                                            {successMessage}
-                                        </div>
-                                    )}
+                                    {/* ─── AI Magic Mode Toggle ─── */}
+                                    <div className={styles.aiToggleWrapper} style={{ marginBottom: '24px' }}>
+                                        <button
+                                            className={`${styles.aiToggleBtn} ${useAiMode ? styles.aiToggleBtnActive : ''}`}
+                                            onClick={() => setUseAiMode(!useAiMode)}
+                                            style={{
+                                                width: '100%',
+                                                padding: '16px',
+                                                borderRadius: '16px',
+                                                border: useAiMode ? '2px solid #8b5cf6' : '1px solid rgba(255,255,255,0.1)',
+                                                background: useAiMode ? 'rgba(139, 92, 246, 0.1)' : 'rgba(255,255,255,0.03)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                gap: '12px',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.3s',
+                                                color: 'inherit'
+                                            }}
+                                        >
+                                            <Sparkles size={20} className={useAiMode ? 'pulse' : ''} style={{ color: useAiMode ? '#a78bfa' : '#666' }} />
+                                            <div style={{ textAlign: 'left' }}>
+                                                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: useAiMode ? '#fff' : '#aaa' }}>
+                                                    {useAiMode ? 'Switch to Manual Templates' : 'Generate with AI (Magic Mode)'}
+                                                </div>
+                                                <div style={{ fontSize: '0.75rem', color: useAiMode ? '#a78bfa' : '#666' }}>
+                                                    {useAiMode ? 'Classic template selection' : 'Describe your bot, we build the workflow'}
+                                                </div>
+                                            </div>
+                                        </button>
+                                    </div>
 
-                                    <div className={styles.formGroup}>
-                                        <label className={styles.formLabel}>Bot Name</label>
-                                        <input
-                                            type="text"
-                                            value={formData.name}
-                                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                            className={styles.formInput}
-                                            placeholder="e.g., Customer Support Architect"
+                                    {useAiMode ? (
+                                        <AIWorkflowCreator
+                                            token={token || ''}
+                                            platform={formData.triggerType}
+                                            onGenerated={handleAiGenerated}
                                         />
-                                    </div>
+                                    ) : (
+                                        <>
+                                            {/* ─── Success Message ─── */}
+                                            {successMessage && (
+                                                <div style={{
+                                                    padding: '12px 16px',
+                                                    background: 'rgba(0, 255, 150, 0.1)',
+                                                    border: '1px solid rgba(0, 255, 150, 0.3)',
+                                                    borderRadius: '12px',
+                                                    marginBottom: '24px',
+                                                    color: '#00ff96',
+                                                    fontSize: '0.85rem',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '8px'
+                                                }}>
+                                                    <Check size={16} />
+                                                    {successMessage}
+                                                </div>
+                                            )}
 
-                                    <div className={styles.formGroup}>
-                                        <label className={styles.formLabel}>Select Platform</label>
-                                        <div className={styles.platformGrid}>
-                                            <button
-                                                className={`${styles.platformOption} ${formData.triggerType === 'telegram' ? styles.platformSelected : ''}`}
-                                                onClick={() => handlePlatformChange('telegram')}
-                                            >
-                                                <div className={`${styles.platformIcon} ${styles.platformIconTelegram}`}>
-                                                    <MessageSquare size={18} />
-                                                </div>
-                                                <div>
-                                                    <div className={styles.platformName}>Telegram</div>
-                                                    <div className={styles.platformSub}>Direct integration</div>
-                                                </div>
-                                                {formData.triggerType === 'telegram' && (
-                                                    <div className={styles.platformCheck}>
-                                                        <Check size={12} />
-                                                    </div>
-                                                )}
-                                            </button>
-                                            <button
-                                                className={`${styles.platformOption} ${formData.triggerType === 'whatsapp' ? styles.platformSelected : ''}`}
-                                                onClick={() => handlePlatformChange('whatsapp')}
-                                            >
-                                                <div className={`${styles.platformIcon} ${styles.platformIconWhatsApp}`}>
-                                                    <MessageSquare size={18} />
-                                                </div>
-                                                <div>
-                                                    <div className={styles.platformName}>WhatsApp</div>
-                                                    <div className={styles.platformSub}>Twilio integration</div>
-                                                </div>
-                                                {formData.triggerType === 'whatsapp' && (
-                                                    <div className={styles.platformCheck}>
-                                                        <Check size={12} />
-                                                    </div>
-                                                )}
-                                            </button>
-                                            <button
-                                                className={`${styles.platformOption} ${formData.triggerType === 'discord' ? styles.platformSelected : ''}`}
-                                                onClick={() => handlePlatformChange('discord')}
-                                            >
-                                                <div className={`${styles.platformIcon} ${styles.platformIconDiscord}`}>
-                                                    <MessageSquare size={18} />
-                                                </div>
-                                                <div>
-                                                    <div className={styles.platformName}>Discord</div>
-                                                    <div className={styles.platformSub}>Direct integration</div>
-                                                </div>
-                                                {formData.triggerType === 'discord' && (
-                                                    <div className={styles.platformCheck}>
-                                                        <Check size={12} />
-                                                    </div>
-                                                )}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* ─── Template Selection ─── */}
-                                    <div className={styles.formGroup}>
-                                        <label className={styles.formLabel}>Select Template</label>
-
-                                        {loadingTemplates ? (
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#666' }}>
-                                                <Loader2 size={16} className={styles.spinner} /> Loading templates...
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Bot Name</label>
+                                                <input
+                                                    type="text"
+                                                    value={formData.name}
+                                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                                    className={styles.formInput}
+                                                    placeholder="e.g., Customer Support Architect"
+                                                />
                                             </div>
-                                        ) : (
-                                            <div className={styles.templateGrid}>
-                                                {templates.map((tpl) => (
-                                                    <div
-                                                        key={tpl.id}
-                                                        className={`${styles.templateCard} ${formData.templateId === tpl.file.replace('.json', '') ? styles.templateSelected : ''} ${formData.templateId === tpl.id ? styles.templateSelected : ''}`}
-                                                        onClick={() => {
-                                                            // Pre-populate metadata with config field defaults for the selected template
-                                                            const defaultMeta: Record<string, any> = {};
-                                                            tpl.configFields?.forEach((f: any) => {
-                                                                if (f.default !== undefined) {
-                                                                    defaultMeta[f.key] = f.default;
-                                                                }
-                                                            });
-                                                            setFormData({ ...formData, templateId: tpl.id, metadata: { ...defaultMeta, ...formData.metadata } });
-                                                        }}
-                                                        style={{
-                                                            padding: '12px',
-                                                            border: '1px solid var(--border)',
-                                                            borderRadius: '8px',
-                                                            background: formData.templateId === tpl.id ? 'var(--bg-subtle-active)' : 'var(--bg-subtle)',
-                                                            borderColor: formData.templateId === tpl.id ? 'var(--neon-cyan)' : 'var(--border)',
-                                                            cursor: 'pointer',
-                                                            transition: 'all 0.2s'
-                                                        }}
+
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Select Platform</label>
+                                                <div className={styles.platformGrid}>
+                                                    <button
+                                                        className={`${styles.platformOption} ${formData.triggerType === 'telegram' ? styles.platformSelected : ''}`}
+                                                        onClick={() => handlePlatformChange('telegram')}
                                                     >
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                                            <span style={{ fontSize: '1.2rem' }}>{tpl.icon}</span>
-                                                            {formData.templateId === tpl.id && <Check size={16} color="var(--neon-cyan)" />}
+                                                        <div className={`${styles.platformIcon} ${styles.platformIconTelegram}`}>
+                                                            <MessageSquare size={18} />
                                                         </div>
-                                                        <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{tpl.name}</div>
-                                                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{tpl.description}</div>
-                                                    </div>
-                                                ))}
+                                                        <div>
+                                                            <div className={styles.platformName}>Telegram</div>
+                                                            <div className={styles.platformSub}>Direct integration</div>
+                                                        </div>
+                                                        {formData.triggerType === 'telegram' && (
+                                                            <div className={styles.platformCheck}>
+                                                                <Check size={12} />
+                                                            </div>
+                                                        )}
+                                                    </button>
+                                                    <button
+                                                        className={`${styles.platformOption} ${formData.triggerType === 'whatsapp' ? styles.platformSelected : ''}`}
+                                                        onClick={() => handlePlatformChange('whatsapp')}
+                                                    >
+                                                        <div className={`${styles.platformIcon} ${styles.platformIconWhatsApp}`}>
+                                                            <MessageSquare size={18} />
+                                                        </div>
+                                                        <div>
+                                                            <div className={styles.platformName}>WhatsApp</div>
+                                                            <div className={styles.platformSub}>Twilio integration</div>
+                                                        </div>
+                                                        {formData.triggerType === 'whatsapp' && (
+                                                            <div className={styles.platformCheck}>
+                                                                <Check size={12} />
+                                                            </div>
+                                                        )}
+                                                    </button>
+                                                    <button
+                                                        className={`${styles.platformOption} ${formData.triggerType === 'discord' ? styles.platformSelected : ''}`}
+                                                        onClick={() => handlePlatformChange('discord')}
+                                                    >
+                                                        <div className={`${styles.platformIcon} ${styles.platformIconDiscord}`}>
+                                                            <MessageSquare size={18} />
+                                                        </div>
+                                                        <div>
+                                                            <div className={styles.platformName}>Discord</div>
+                                                            <div className={styles.platformSub}>Direct integration</div>
+                                                        </div>
+                                                        {formData.triggerType === 'discord' && (
+                                                            <div className={styles.platformCheck}>
+                                                                <Check size={12} />
+                                                            </div>
+                                                        )}
+                                                    </button>
+                                                </div>
                                             </div>
-                                        )}
-                                    </div>
 
-                                    <button
-                                        disabled={!formData.name.trim() || !formData.templateId}
-                                        onClick={() => setStep(2)}
-                                        className={`${styles.btnNext} ${styles.btnFull}`}
-                                    >
-                                        CONTINUE TO CONFIGURATION
-                                        <ArrowRight size={16} />
-                                    </button>
+                                            {/* ─── Template Selection ─── */}
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Select Template</label>
+
+                                                {loadingTemplates ? (
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#666' }}>
+                                                        <Loader2 size={16} className={styles.spinner} /> Loading templates...
+                                                    </div>
+                                                ) : (
+                                                    <div className={styles.templateGrid}>
+                                                        {templates.map((tpl) => (
+                                                            <div
+                                                                key={tpl.id}
+                                                                className={`${styles.templateCard} ${formData.templateId === tpl.file.replace('.json', '') ? styles.templateSelected : ''} ${formData.templateId === tpl.id ? styles.templateSelected : ''}`}
+                                                                onClick={() => {
+                                                                    // Pre-populate metadata with config field defaults for the selected template
+                                                                    const defaultMeta: Record<string, any> = {};
+                                                                    tpl.configFields?.forEach((f: any) => {
+                                                                        if (f.default !== undefined) {
+                                                                            defaultMeta[f.key] = f.default;
+                                                                        }
+                                                                    });
+                                                                    setFormData({ ...formData, templateId: tpl.id, metadata: { ...defaultMeta, ...formData.metadata } });
+                                                                }}
+                                                                style={{
+                                                                    padding: '12px',
+                                                                    border: '1px solid var(--border)',
+                                                                    borderRadius: '8px',
+                                                                    background: formData.templateId === tpl.id ? 'var(--bg-subtle-active)' : 'var(--bg-subtle)',
+                                                                    borderColor: formData.templateId === tpl.id ? 'var(--neon-cyan)' : 'var(--border)',
+                                                                    cursor: 'pointer',
+                                                                    transition: 'all 0.2s'
+                                                                }}
+                                                            >
+                                                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                                                    <span style={{ fontSize: '1.2rem' }}>{tpl.icon}</span>
+                                                                    {formData.templateId === tpl.id && <Check size={16} color="var(--neon-cyan)" />}
+                                                                </div>
+                                                                <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{tpl.name}</div>
+                                                                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{tpl.description}</div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <button
+                                                disabled={!formData.name.trim() || !formData.templateId}
+                                                onClick={() => setStep(2)}
+                                                className={`${styles.btnNext} ${styles.btnFull}`}
+                                            >
+                                                CONTINUE TO CONFIGURATION
+                                                <ArrowRight size={16} />
+                                            </button>
+                                        </>
+                                    )}
                                 </>
                             )}
 
@@ -1048,6 +1109,6 @@ export default function NewWorkflowPage() {
                     </div>
                 </div>
             </div>
-        </div>
+        </div >
     );
 }

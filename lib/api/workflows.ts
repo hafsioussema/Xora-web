@@ -159,4 +159,15 @@ export const workflowsApi = {
             headers: { Authorization: `Bearer ${token}` },
         });
     },
+
+    aiGenerate: async (data: {
+        prompt: string;
+        platform?: string;
+        integrations?: string[];
+    }, token: string): Promise<{ workflow: any; explanation: string; suggestedName: string }> => {
+        const response = await axios.post(`${API_URL}/ai/generate`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
 };
