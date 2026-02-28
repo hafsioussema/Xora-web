@@ -4,6 +4,7 @@ import AnimatedBackground from "@/app/components/AnimatedBackground";
 import { Web3Provider } from "@/context/web3";
 import { Toaster } from 'sonner';
 import AuthGuard from "@/components/AuthGuard";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 export const metadata: Metadata = {
   title: "PromptChain — AI-Powered Smart Contract Generation",
@@ -28,16 +29,21 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
         />
       </head>
+
       <body className="antialiased" style={{ position: 'relative', minHeight: '100vh', overflowX: 'hidden' }}>
-        <Web3Provider>
-          <AnimatedBackground />
-          <AuthGuard>
-            <div style={{ position: 'relative', zIndex: 10 }}>
-              {children}
-            </div>
-          </AuthGuard>
-          <Toaster position="top-right" theme="dark" richColors />
-        </Web3Provider>
+        <ErrorBoundary>
+          <Web3Provider>
+            <AnimatedBackground />
+            <AuthGuard>
+              <div style={{ position: 'relative', zIndex: 10 }}>
+                {children}
+              </div>
+
+            </AuthGuard>
+            <Toaster position="top-right" theme="dark" richColors />
+          </Web3Provider>
+        </ErrorBoundary>
+
       </body>
     </html>
   );
