@@ -5,6 +5,9 @@ import { useDropzone } from 'react-dropzone';
 import { Upload, FileText, X, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { useAuthStore } from '@/context/auth';
+import { ragApi } from '@/lib/api/rag';
+import { toast } from 'sonner';
 
 interface KnowledgeBaseUploadProps {
     workflowId: string;
@@ -19,6 +22,7 @@ interface UploadingFile {
 }
 
 export function KnowledgeBaseUpload({ workflowId, onUploadSuccess }: KnowledgeBaseUploadProps) {
+    const { token } = useAuthStore();
     const [files, setFiles] = useState<UploadingFile[]>([]);
     const [isUploading, setIsUploading] = useState(false);
 
@@ -55,62 +59,63 @@ export function KnowledgeBaseUpload({ workflowId, onUploadSuccess }: KnowledgeBa
     });
 
     const handleUpload = async (filesToUpload: UploadingFile[]) => {
-        setIsUploading(true);
-
-        for (let currentFile of filesToUpload) {
-            const formData = new FormData();
-            formData.append('file', currentFile.file);
-            formData.append('workflowId', workflowId);
-
-            try {
-                // Obtenir le token pour l'API via localStorage ou cookie si existant
-                const token = localStorage.getItem('token');
-
-                // Simuler la progression
-                const progressInterval = setInterval(() => {
-                    setFiles(prev => prev.map(f => {
-                        if (f.file.name === currentFile.file.name && f.status === 'uploading') {
-                            return { ...f, progress: Math.min(f.progress + 10, 90) };
-                        }
-                        return f;
-                    }));
-                }, 300);
-
-                const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/rag/upload`, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${token}`
-                    },
-                    body: formData,
-                });
-
-                clearInterval(progressInterval);
-
-                if (!response.ok) {
-                    const errorData = await response.json();
-                    throw new Error(errorData.message || 'Erreur lors du téléversement');
-                }
-
-                setFiles(prev => prev.map(f =>
-                    f.file.name === currentFile.file.name
-                        ? { ...f, progress: 100, status: 'success' }
-                        : f
-                ));
-
-                if (onUploadSuccess) {
-                    onUploadSuccess();
-                }
-
-            } catch (error: any) {
-                setFiles(prev => prev.map(f =>
-                    f.file.name === currentFile.file.name
-                        ? { ...f, status: 'error', error: error.message }
-                        : f
-                ));
-            }
+        if (!token) {
+            toast.error('Session expirée. Veuillez vous reconnecter.');
+            return;
         }
 
-        setIsUploading(false);
+        setIsUploading(true);
+
+        try {
+            // 1. Check if knowledge base exists for this workflow
+            let kb = await ragApi.getKnowledgeBaseByWorkflow(workflowId, token);
+
+            // 2. Create if not exists
+            if (!kb) {
+                kb = await ragApi.createKnowledgeBase({
+                    workflowId,
+                    name: `KB for Workflow ${workflowId}`,
+                    description: 'Auto-created knowledge base'
+                }, token);
+            }
+
+            const kbId = kb._id;
+
+            // 3. Upload files to the KB
+            for (let currentFile of filesToUpload) {
+                try {
+                    await ragApi.uploadFile(kbId, currentFile.file, token, (progress) => {
+                        setFiles(prev => prev.map(f => {
+                            if (f.file.name === currentFile.file.name && f.status === 'uploading') {
+                                return { ...f, progress };
+                            }
+                            return f;
+                        }));
+                    });
+
+                    setFiles(prev => prev.map(f =>
+                        f.file.name === currentFile.file.name
+                            ? { ...f, progress: 100, status: 'success' }
+                            : f
+                    ));
+
+                    if (onUploadSuccess) {
+                        onUploadSuccess();
+                    }
+                } catch (error: any) {
+                    setFiles(prev => prev.map(f =>
+                        f.file.name === currentFile.file.name
+                            ? { ...f, status: 'error', error: error.response?.data?.message || error.message }
+                            : f
+                    ));
+                }
+            }
+        } catch (error: any) {
+            toast.error('Erreur lors de la configuration de la base de connaissances');
+            console.error(error);
+        } finally {
+            setIsUploading(false);
+        }
     };
 
     const removeFile = (fileName: string) => {

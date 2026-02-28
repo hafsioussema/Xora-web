@@ -1117,13 +1117,6 @@ export default function NewWorkflowPage() {
                                         </p>
                                     </div>
 
-                                    {/* Upload Knowledge Base if supported by template */}
-                                    {templates.find(t => t.id === formData.templateId)?.supportsKnowledgeBase && createdWorkflowDetails?._id && (
-                                        <div style={{ marginBottom: '32px' }}>
-                                            <KnowledgeBaseUpload workflowId={createdWorkflowDetails._id} />
-                                        </div>
-                                    )}
-
                                     <div className={styles.reviewBox} style={{ background: 'var(--bg-subtle-active)', borderColor: 'var(--neon-cyan)', textAlign: 'center', padding: '32px 16px' }}>
                                         <Bot size={48} color="var(--neon-cyan)" style={{ margin: '0 auto 16px' }} />
                                         <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text)', marginBottom: '8px' }}>
