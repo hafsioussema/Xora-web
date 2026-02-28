@@ -51,6 +51,10 @@ class TradingApiService {
         return !!userId && userId.trim().length > 0 && userId !== 'default';
     }
 
+    private userScopeParams(userId: string = 'default'): Record<string, string> {
+        return this.shouldSendUserId(userId) ? { user_id: userId } : {};
+    }
+
     private getRefreshToken(): string | null {
         if (typeof window === 'undefined') return null;
         return localStorage.getItem('refresh_token');
@@ -478,9 +482,15 @@ class TradingApiService {
         return data;
     }
 
-    async getChatSession(sessionId: string, userId: string = 'default') {
+    async getChatSession(
+        sessionId: string,
+        userId: string = 'default',
+        options?: { limit?: number; before?: string }
+    ) {
         const params: any = {};
         if (this.shouldSendUserId(userId)) params.user_id = userId;
+        if (typeof options?.limit === 'number') params.limit = options.limit;
+        if (options?.before) params.before = options.before;
         const { data } = await this.api.get(`/api/v1/chat/sessions/${sessionId}`, {
             params,
         });
@@ -531,7 +541,7 @@ class TradingApiService {
     /** GET /api/v1/sandbox/account */
     async getSandboxAccount(userId: string = 'default') {
         const { data } = await this.api.get('/api/v1/sandbox/account', {
-            params: { user_id: userId },
+            params: this.userScopeParams(userId),
         });
         return data;
     }
@@ -548,14 +558,14 @@ class TradingApiService {
             side: params.side,
             quantity: params.quantity,
             current_price: params.currentPrice,
-        }, { params: { user_id: userId } });
+        }, { params: this.userScopeParams(userId) });
         return data;
     }
 
     /** POST /api/v1/sandbox/account/reset */
     async resetSandboxAccount(userId: string = 'default') {
         const { data } = await this.api.post('/api/v1/sandbox/account/reset', {}, {
-            params: { user_id: userId },
+            params: this.userScopeParams(userId),
         });
         return data;
     }
@@ -565,7 +575,7 @@ class TradingApiService {
     /** GET /api/v1/strategies */
     async listStrategies(userId: string = 'default') {
         const { data } = await this.api.get('/api/v1/strategies', {
-            params: { user_id: userId },
+            params: this.userScopeParams(userId),
         });
         return data;
     }
@@ -581,67 +591,85 @@ class TradingApiService {
         max_trades_per_day?: number;
     }, userId: string = 'default') {
         const { data } = await this.api.post('/api/v1/strategies', strategy, {
-            params: { user_id: userId },
+            params: this.userScopeParams(userId),
         });
         return data;
     }
 
     /** GET /api/v1/strategies/:id */
-    async getStrategy(strategyId: string) {
-        const { data } = await this.api.get(`/api/v1/strategies/${strategyId}`);
+    async getStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.get(`/api/v1/strategies/${strategyId}`, {
+            params: this.userScopeParams(userId),
+        });
         return data;
     }
 
     /** PUT /api/v1/strategies/:id */
-    async updateStrategy(strategyId: string, updates: Record<string, unknown>) {
-        const { data } = await this.api.put(`/api/v1/strategies/${strategyId}`, updates);
+    async updateStrategy(strategyId: string, updates: Record<string, unknown>, userId: string = 'default') {
+        const { data } = await this.api.put(`/api/v1/strategies/${strategyId}`, updates, {
+            params: this.userScopeParams(userId),
+        });
         return data;
     }
 
     /** POST /api/v1/strategies/:id/enable */
-    async enableStrategy(strategyId: string) {
-        const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/enable`);
+    async enableStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.post(
+            `/api/v1/strategies/${strategyId}/enable`,
+            {},
+            { params: this.userScopeParams(userId) },
+        );
         return data;
     }
 
     /** POST /api/v1/strategies/:id/disable */
-    async disableStrategy(strategyId: string) {
-        const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/disable`);
+    async disableStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.post(
+            `/api/v1/strategies/${strategyId}/disable`,
+            {},
+            { params: this.userScopeParams(userId) },
+        );
         return data;
     }
 
     /** DELETE /api/v1/strategies/:id */
-    async deleteStrategy(strategyId: string) {
-        const { data } = await this.api.delete(`/api/v1/strategies/${strategyId}`);
+    async deleteStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.delete(`/api/v1/strategies/${strategyId}`, {
+            params: this.userScopeParams(userId),
+        });
         return data;
     }
 
     /** POST /api/v1/strategies/:id/clone */
     async cloneStrategy(strategyId: string, userId: string = 'default') {
         const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/clone`, {}, {
-            params: { user_id: userId },
+            params: this.userScopeParams(userId),
         });
         return data;
     }
 
     /** POST /api/v1/strategies/:id/evaluate */
-    async evaluateStrategy(strategyId: string) {
-        const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/evaluate`);
+    async evaluateStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.post(
+            `/api/v1/strategies/${strategyId}/evaluate`,
+            {},
+            { params: this.userScopeParams(userId) },
+        );
         return data;
     }
 
     /** GET /api/v1/strategies/:id/signals */
-    async getStrategySignals(strategyId: string, limit: number = 50) {
+    async getStrategySignals(strategyId: string, limit: number = 50, userId: string = 'default') {
         const { data } = await this.api.get(`/api/v1/strategies/${strategyId}/signals`, {
-            params: { limit },
+            params: { limit, ...this.userScopeParams(userId) },
         });
         return data;
     }
 
     /** POST /api/v1/strategies/signals/:id/confirm */
-    async confirmSignal(signalId: string, confirm: boolean = true) {
+    async confirmSignal(signalId: string, confirm: boolean = true, userId: string = 'default') {
         const { data } = await this.api.post(`/api/v1/strategies/signals/${signalId}/confirm`, {}, {
-            params: { confirm },
+            params: { confirm, ...this.userScopeParams(userId) },
         });
         return data;
     }

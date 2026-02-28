@@ -57,10 +57,11 @@ function Tooltip({ text }: { text: string }) {
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
                         style={{
-                            position: 'absolute', bottom: '100%', left: '50%', transform: 'translateX(-50%)',
+                            position: 'absolute', bottom: '100%', right: 0,
                             background: '#1f2937', color: '#e5e7eb', fontSize: '0.7rem', padding: '6px 10px',
                             borderRadius: 6, border: '1px solid rgba(255,255,255,0.1)',
-                            whiteSpace: 'nowrap', zIndex: 100, marginBottom: 4,
+                            whiteSpace: 'normal', maxWidth: 200, width: 'max-content',
+                            zIndex: 100, marginBottom: 4,
                             boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
                         }}
                     >
@@ -307,7 +308,7 @@ export default function SandboxView({
                                     <Tooltip text="Your available USDT to buy crypto" />
                                 </div>
                                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#e5e7eb' }}>
-                                    ${livePortfolio?.usdt_balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    ${livePortfolio?.usdt_balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </div>
                             </div>
                             <div style={{
@@ -321,7 +322,7 @@ export default function SandboxView({
                                     <Tooltip text="Total value = Cash + Crypto holdings" />
                                 </div>
                                 <div style={{ fontSize: '1.2rem', fontWeight: 700, color: pnl >= 0 ? '#00ff87' : '#ff6b6b' }}>
-                                    ${livePortfolio?.total_value.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                    ${livePortfolio?.total_value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                 </div>
                                 <div style={{ fontSize: '0.7rem', color: pnl >= 0 ? '#00ff87' : '#ff6b6b', marginTop: 2 }}>
                                     {pnl >= 0 ? '+' : ''}{pnl.toFixed(2)} ({pnlPct.toFixed(2)}%)
@@ -349,7 +350,7 @@ export default function SandboxView({
                                         <div>
                                             <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#e5e7eb' }}>{sym}</div>
                                             <div style={{ fontSize: '0.7rem', color: '#9ca3af' }}>
-                                                {pos.amount.toLocaleString()} coins @ ${pos.avg_price?.toFixed(6) || '—'}
+                                                {pos.amount.toLocaleString('en-US')} coins @ ${pos.avg_price?.toFixed(6) || '—'}
                                             </div>
                                         </div>
                                         <div style={{ textAlign: 'right' }}>
@@ -521,7 +522,7 @@ export default function SandboxView({
                                     fontWeight: 600,
                                 }}
                             >
-                                {Number(q).toLocaleString()}
+                                {Number(q).toLocaleString('en-US')}
                             </button>
                         ))}
                     </div>
@@ -561,8 +562,8 @@ export default function SandboxView({
                                             : message.startsWith('🔄') ? '#93c5fd'
                                                 : '#ff6b6b',
                                     border: `1px solid ${message.startsWith('✅') ? 'rgba(16,185,129,0.2)'
-                                            : message.startsWith('🎯') ? 'rgba(139,92,246,0.2)'
-                                                : 'rgba(239,68,68,0.2)'
+                                        : message.startsWith('🎯') ? 'rgba(139,92,246,0.2)'
+                                            : 'rgba(239,68,68,0.2)'
                                         }`,
                                 }}
                             >
@@ -626,7 +627,7 @@ export default function SandboxView({
                                     )}
                                     <div>
                                         <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#e5e7eb' }}>
-                                            {trade.action.toUpperCase()} {trade.amount.toLocaleString()} {trade.symbol?.split('/')[0]}
+                                            {trade.action.toUpperCase()} {trade.amount.toLocaleString('en-US')} {trade.symbol?.split('/')[0]}
                                         </div>
                                         <div style={{ fontSize: '0.65rem', color: '#9ca3af' }}>
                                             @ ${trade.price?.toFixed(6)} • {trade.timestamp ? new Date(trade.timestamp).toLocaleTimeString() : ''}

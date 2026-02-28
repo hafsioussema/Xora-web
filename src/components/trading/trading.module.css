@@ -10,7 +10,7 @@
     --semantic-neutral: var(--semantic-neutral);
 
     min-height: 100vh;
-    background: var(--bg-primary);
+    background: transparent;
     position: relative;
     overflow-x: hidden;
 }
