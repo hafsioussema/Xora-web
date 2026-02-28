@@ -206,6 +206,33 @@ class ApiService {
   }
 
   /**
+   * Créer un message SIWE (Sign-In with Ethereum)
+   */
+  private createSiweMessage({
+    address,
+    nonce,
+    statement,
+  }: {
+    address: string;
+    nonce: string;
+    statement: string;
+  }): string {
+    const domain = typeof window !== 'undefined' ? window.location.host : 'localhost';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+
+    return `${domain} wants you to sign in with your Ethereum account:
+${address}
+
+${statement}
+
+URI: ${origin}
+Version: 1
+Chain ID: 1
+Nonce: ${nonce}
+Issued At: ${new Date().toISOString()}`;
+  }
+
+  /**
    * Déconnecter (délier) le wallet du compte existant
    */
   async disconnectWallet(): Promise<{ success: boolean; message: string }> {

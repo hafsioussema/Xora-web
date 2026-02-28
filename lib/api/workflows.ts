@@ -17,6 +17,7 @@ export interface Workflow {
     description: string;
     triggerType: string;
     isActive: boolean;
+    templateId?: string;
     n8nWorkflowId?: string;
     n8nActive?: boolean;
     n8nWorkflowJson?: any;
@@ -62,6 +63,7 @@ export interface Template {
     configFields: TemplateConfigField[];
     integrations: string[];
     useCases: string[];
+    supportsKnowledgeBase?: boolean;
 }
 
 export interface TemplatesResponse {

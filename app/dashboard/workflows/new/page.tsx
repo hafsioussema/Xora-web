@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiService } from '@/services/api';
 import { useAuthStore } from '@/context/auth';
@@ -8,10 +8,12 @@ import { workflowsApi, Template } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Bot, MessageSquare, Sparkles, ArrowRight,
-    Check, Loader2, Rocket, FileJson, Layout
+    Check, Loader2, Rocket, FileJson, Layout,
+    Upload, FileText, X, AlertCircle
 } from 'lucide-react';
 import styles from '../workflows.module.css';
 import AIWorkflowCreator from '@/components/workflows/AIWorkflowCreator';
+import { KnowledgeBaseUpload } from '@/components/KnowledgeBaseUpload';
 
 /**
  * New Workflow Wizard — 3-step setup
@@ -27,6 +29,10 @@ export default function NewWorkflowPage() {
     const [error, setError] = useState<string | null>(null);
     const [createdWorkflowDetails, setCreatedWorkflowDetails] = useState<any>(null);
     const [useAiMode, setUseAiMode] = useState(false);
+
+    /** RAG: files collected at Step 2, uploaded after workflow creation */
+    const [ragFiles, setRagFiles] = useState<File[]>([]);
+    const [ragUploadStatus, setRagUploadStatus] = useState<'idle' | 'uploading' | 'done' | 'error'>('idle');
 
     const [templates, setTemplates] = useState<Template[]>([]);
     const [loadingTemplates, setLoadingTemplates] = useState(false);
@@ -392,6 +398,65 @@ export default function NewWorkflowPage() {
     /**
      * Submit the workflow creation request
      */
+    /**
+     * Upload collected RAG files to the backend after workflow creation
+     */
+    const uploadRagFiles = async (workflowId: string, authToken: string) => {
+        if (ragFiles.length === 0) return;
+        setRagUploadStatus('uploading');
+        const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
+
+        try {
+            // 1. Create the Knowledge Base first
+            const kbRes = await fetch(`${apiUrl}/rag/knowledge-bases`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${authToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    workflowId,
+                    name: `KB for ${formData.name}`,
+                    description: 'Knowledge base for RAG agent'
+                }),
+            });
+
+            if (!kbRes.ok) {
+                throw new Error('Failed to create knowledge base container');
+            }
+
+            const kbData = await kbRes.json();
+            const kbId = kbData.knowledgeBase?._id || kbData.knowledgeBase?.id;
+
+            if (!kbId) {
+                throw new Error('Knowledge base ID not returned');
+            }
+
+            // 2. Upload each file to the created KB
+            for (const file of ragFiles) {
+                const fd = new FormData();
+                fd.append('file', file);
+
+                const res = await fetch(`${apiUrl}/rag/knowledge-bases/${kbId}/files`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${authToken}` },
+                    body: fd,
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.message || `Upload failed for ${file.name}`);
+                }
+            }
+            setRagUploadStatus('done');
+        } catch (err: any) {
+            console.error('RAG Upload Error:', err);
+            setRagUploadStatus('error');
+            // Show error message to user
+            setError(`Error uploading knowledge base: ${err.message}`);
+        }
+    };
+
     const handleCreate = async () => {
         if (!token) {
             setError('You must be logged in to create a workflow. Please log in first.');
@@ -428,6 +493,13 @@ export default function NewWorkflowPage() {
             }, token);
 
             setCreatedWorkflowDetails(created);
+
+            // Upload RAG files if template supports knowledge base
+            const isRag = selectedTemplate?.supportsKnowledgeBase;
+            if (isRag && ragFiles.length > 0 && created?._id) {
+                await uploadRagFiles(created._id, token);
+            }
+
             setStep(4); // Go to success step for webhook status visualization
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'Failed to create workflow';
@@ -706,8 +778,113 @@ export default function NewWorkflowPage() {
                                             )
                                         ))}
 
-                                        {/* Fallback for templates without explicit config (e.g. intelligent) */}
-                                        {(!selectedTemplate?.configFields || selectedTemplate.configFields.length === 0) && (
+                                        {/* RAG Template: Knowledge Base Upload */}
+                                        {selectedTemplate?.supportsKnowledgeBase && (
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>📚 Knowledge Base</label>
+                                                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '16px' }}>
+                                                    Upload your documents — the bot will answer questions based on this knowledge.
+                                                </p>
+
+                                                {/* Drop Zone */}
+                                                <div
+                                                    onDragOver={(e) => { e.preventDefault(); e.currentTarget.style.borderColor = 'var(--neon-cyan)'; }}
+                                                    onDragLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }}
+                                                    onDrop={(e) => {
+                                                        e.preventDefault();
+                                                        e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)';
+                                                        const droppedFiles = Array.from(e.dataTransfer.files).filter(f =>
+                                                            (f.type === 'application/pdf' || f.type === 'text/plain' ||
+                                                                f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') &&
+                                                            f.size <= 5 * 1024 * 1024
+                                                        );
+                                                        setRagFiles(prev => [...prev, ...droppedFiles]);
+                                                    }}
+                                                    onClick={() => {
+                                                        const input = document.createElement('input');
+                                                        input.type = 'file';
+                                                        input.multiple = true;
+                                                        input.accept = '.pdf,.txt,.docx';
+                                                        input.onchange = (ev) => {
+                                                            const selected = Array.from((ev.target as HTMLInputElement).files || []);
+                                                            setRagFiles(prev => [...prev, ...selected]);
+                                                        };
+                                                        input.click();
+                                                    }}
+                                                    style={{
+                                                        border: '2px dashed rgba(255,255,255,0.08)',
+                                                        borderRadius: '16px',
+                                                        padding: '32px 16px',
+                                                        textAlign: 'center',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.3s ease',
+                                                        background: 'rgba(255,255,255,0.02)',
+                                                    }}
+                                                >
+                                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                                                        <div style={{ padding: '12px', background: 'rgba(0, 240, 255, 0.08)', borderRadius: '50%' }}>
+                                                            <Upload size={24} style={{ color: 'var(--neon-cyan)' }} />
+                                                        </div>
+                                                        <div>
+                                                            <p style={{ fontWeight: 600, fontSize: '0.95rem' }}>Drag & drop your files here</p>
+                                                            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>or click to browse</p>
+                                                        </div>
+                                                        <div style={{ display: 'flex', gap: '8px', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                                                            <span>PDF</span><span>•</span><span>DOCX</span><span>•</span><span>TXT</span><span>•</span><span>Max 5MB</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* File List */}
+                                                {ragFiles.length > 0 && (
+                                                    <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                        {ragFiles.map((file, idx) => (
+                                                            <div key={`${file.name}-${idx}`} style={{
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'space-between',
+                                                                padding: '10px 14px',
+                                                                background: 'rgba(255,255,255,0.03)',
+                                                                border: '1px solid rgba(255,255,255,0.06)',
+                                                                borderRadius: '12px',
+                                                            }}>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                                                                    <FileText size={16} style={{ color: 'var(--neon-cyan)', flexShrink: 0 }} />
+                                                                    <span style={{ fontSize: '0.85rem', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                        {file.name}
+                                                                    </span>
+                                                                    <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', flexShrink: 0 }}>
+                                                                        {(file.size / 1024 / 1024).toFixed(2)} MB
+                                                                    </span>
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setRagFiles(prev => prev.filter((_, i) => i !== idx));
+                                                                    }}
+                                                                    style={{
+                                                                        background: 'none',
+                                                                        border: 'none',
+                                                                        color: 'var(--text-tertiary)',
+                                                                        cursor: 'pointer',
+                                                                        padding: '4px',
+                                                                        borderRadius: '6px',
+                                                                        display: 'flex',
+                                                                        alignItems: 'center',
+                                                                    }}
+                                                                >
+                                                                    <X size={14} />
+                                                                </button>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* Fallback for templates without explicit config and NOT RAG */}
+                                        {(!selectedTemplate?.configFields || selectedTemplate.configFields.length === 0) && !selectedTemplate?.supportsKnowledgeBase && (
                                             <div className={styles.formGroup}>
                                                 <label className={styles.formLabel}>System Prompt</label>
                                                 <textarea
@@ -939,6 +1116,13 @@ export default function NewWorkflowPage() {
                                             Your agent is now live and ready to use.
                                         </p>
                                     </div>
+
+                                    {/* Upload Knowledge Base if supported by template */}
+                                    {templates.find(t => t.id === formData.templateId)?.supportsKnowledgeBase && createdWorkflowDetails?._id && (
+                                        <div style={{ marginBottom: '32px' }}>
+                                            <KnowledgeBaseUpload workflowId={createdWorkflowDetails._id} />
+                                        </div>
+                                    )}
 
                                     <div className={styles.reviewBox} style={{ background: 'var(--bg-subtle-active)', borderColor: 'var(--neon-cyan)', textAlign: 'center', padding: '32px 16px' }}>
                                         <Bot size={48} color="var(--neon-cyan)" style={{ margin: '0 auto 16px' }} />
