@@ -19,14 +19,11 @@ import CorrelationPanel from './CorrelationPanel';
 import SandboxView from './SandboxView';
 import type { SandboxPendingOrder } from './SandboxView';
 import StrategyView from './StrategyView';
+import { useTradingStore, type Tab } from '@/store/useTradingStore';
 import styles from './trading.module.css';
 
-type Tab = 'chat' | 'overview' | 'backtest' | 'sandbox' | 'strategies';
-
 export default function TradingAssistantPage() {
-    const [symbol, setSymbol] = useState('HBAR/USDT');
-    const [timeframe, setTimeframe] = useState('1h');
-    const [activeTab, setActiveTab] = useState<Tab>('overview');
+    const { symbol, timeframe, activeTab, setSymbol, setTimeframe, setActiveTab } = useTradingStore();
     const [pendingOrder, setPendingOrder] = useState<SandboxPendingOrder | null>(null);
 
     const handleTestInSandbox = useCallback((order: SandboxPendingOrder) => {
@@ -71,10 +68,6 @@ export default function TradingAssistantPage() {
 
     return (
         <div className={styles.tradingPage}>
-            {/* Ambient background */}
-            <div className={styles.bgOrb1} />
-            <div className={styles.bgOrb2} />
-
             {/* Top Bar */}
             <header className={styles.topBar}>
                 <div className={styles.topBarInner}>
