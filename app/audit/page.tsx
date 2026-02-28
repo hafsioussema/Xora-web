@@ -10,13 +10,11 @@ import {
   Search, Bug, Gauge, FileCheck, FileWarning, Sparkles, Wrench,
   Shield, Info, Clock, Code2, Hash, Pencil, Undo2, RotateCcw,
   Send, WandSparkles, RefreshCw, Save, Terminal, X,
-  GitCompare, ThumbsUp, ThumbsDown, ArrowRight, Rocket, ExternalLink, Wallet,
+  GitCompare, ThumbsUp, ThumbsDown, ArrowRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability, FixedVulnRef } from '@/lib/api/integration';
 import { aiEdit, compileCheck, CompileCheckResult, EditResult, updateContractCode } from '@/lib/api/editor';
-import { useHederaWeb3 } from '@/context/hedera-web3';
-import WalletConnector from '@/components/contract/generate/WalletConnector';
 import styles from './audit.module.css';
 
 /* ═══════════════════════════════════════════════════
@@ -238,21 +236,6 @@ export default function AuditPage() {
     explanation: string;
   } | null>(null);
   const [fixedVulnIds, setFixedVulnIds] = useState<Set<string>>(new Set());
-
-  // ── Deployment state ──
-  const { wallet, deployContract } = useHederaWeb3();
-  const [showDeployPanel, setShowDeployPanel] = useState(false);
-  const [isCompilingForDeploy, setIsCompilingForDeploy] = useState(false);
-  const [deployAbi, setDeployAbi] = useState<string | null>(null);
-  const [deployBytecode, setDeployBytecode] = useState<string | null>(null);
-  const [isDeploying, setIsDeploying] = useState(false);
-  const [deploymentResult, setDeploymentResult] = useState<{
-    success: boolean;
-    contractAddress?: string;
-    transactionHash?: string;
-    error?: string;
-  } | null>(null);
-  const [constructorArgs, setConstructorArgs] = useState<Record<string, string>>({});
 
   // Auto-resize textarea to full content height so editorBody handles scrolling
   // and line numbers (gutter) stay perfectly in sync.
@@ -597,10 +580,6 @@ export default function AuditPage() {
     setAuditError(null);
     setAuditStage(0);
     setSelectedContractId(null);
-    setShowDeployPanel(false);
-    setDeployAbi(null);
-    setDeployBytecode(null);
-    setDeploymentResult(null);
   };
 
   const handleCopyReport = () => {
@@ -838,9 +817,6 @@ export default function AuditPage() {
       setCompileResult(result);
       if (result.success) {
         toast.success('Compilation successful ✓');
-        // Store ABI + bytecode for potential deployment
-        if (result.abi) setDeployAbi(result.abi);
-        if (result.bytecode) setDeployBytecode(result.bytecode);
       } else {
         toast.error(`${result.errors.length} compilation error(s)`);
       }
@@ -848,119 +824,6 @@ export default function AuditPage() {
       toast.error(`Compile check failed: ${err.message}`);
     } finally {
       setCompileLoading(false);
-    }
-  };
-
-  // ── Deployment helpers ──
-
-  /** Parse constructor inputs from an ABI JSON string */
-  const getConstructorInputs = useCallback((abi: string): { name: string; type: string }[] => {
-    try {
-      const parsed = typeof abi === 'string' ? JSON.parse(abi) : abi;
-      if (!Array.isArray(parsed)) return [];
-      const ctor = parsed.find((entry: any) => entry.type === 'constructor');
-      return ctor?.inputs ?? [];
-    } catch {
-      return [];
-    }
-  }, []);
-
-  /** Best-effort default value for a Solidity constructor parameter */
-  const defaultForArg = (name: string, type: string): string => {
-    if (type === 'string') {
-      if (/name/i.test(name)) return 'MyToken';
-      if (/symbol/i.test(name)) return 'MTK';
-      return '';
-    }
-    if (type.startsWith('uint')) {
-      if (/decimal/i.test(name)) return '18';
-      if (/supply|amount|cap/i.test(name)) return '1000000';
-      return '0';
-    }
-    if (type.startsWith('int')) return '0';
-    if (type === 'bool') return 'false';
-    if (type === 'address') return '0x0000000000000000000000000000000000000000';
-    return '';
-  };
-
-  /** Coerce a string value into the appropriate JS type for a Solidity type */
-  const coerceArg = (value: string, solidityType: string): any => {
-    if (solidityType.startsWith('uint') || solidityType.startsWith('int')) return value;
-    if (solidityType === 'bool') return value === 'true' || value === '1';
-    if (solidityType === 'address') return value.trim();
-    return value;
-  };
-
-  /** Whether the code was modified (fixes applied) — gates the Deploy button */
-  const codeWasModified = useMemo(() => {
-    if (!preEditCode || !codeToAudit) return false;
-    return preEditCode !== codeToAudit;
-  }, [preEditCode, codeToAudit]);
-
-  /** Open deployment panel: compile first to get ABI + bytecode */
-  const handleOpenDeployPanel = async () => {
-    const code = isEditMode ? editableCode : codeToAudit;
-    if (!code) return;
-
-    setShowDeployPanel(true);
-    setDeploymentResult(null);
-
-    // If we already have ABI+bytecode from a recent compile, skip
-    if (deployAbi && deployBytecode) return;
-
-    setIsCompilingForDeploy(true);
-    try {
-      const result = await compileCheck(code);
-      if (result.success && result.abi && result.bytecode) {
-        setDeployAbi(result.abi);
-        setDeployBytecode(result.bytecode);
-        // Initialize constructor args with defaults
-        const inputs = getConstructorInputs(result.abi);
-        const defaults: Record<string, string> = {};
-        inputs.forEach(inp => { defaults[inp.name] = defaultForArg(inp.name, inp.type); });
-        setConstructorArgs(defaults);
-        toast.success('Contract compiled — ready to deploy');
-      } else {
-        toast.error('Compilation failed — fix errors before deploying');
-        setShowDeployPanel(false);
-      }
-    } catch (err: any) {
-      toast.error(`Compilation failed: ${err.message}`);
-      setShowDeployPanel(false);
-    } finally {
-      setIsCompilingForDeploy(false);
-    }
-  };
-
-  /** Deploy the contract to Hedera */
-  const handleDeploy = async () => {
-    if (!wallet.isConnected) {
-      toast.error('Please connect your wallet first');
-      return;
-    }
-    if (!deployAbi || !deployBytecode) {
-      toast.error('Missing compilation artifacts — recompile first');
-      return;
-    }
-
-    const inputs = getConstructorInputs(deployAbi);
-    const orderedArgs = inputs.map(inp => coerceArg(constructorArgs[inp.name] ?? '', inp.type));
-
-    setIsDeploying(true);
-    setDeploymentResult(null);
-    try {
-      const result = await deployContract(deployAbi, deployBytecode, orderedArgs);
-      setDeploymentResult(result);
-      if (result.success) {
-        toast.success('Contract deployed successfully!');
-      } else {
-        toast.error(`Deployment failed: ${result.error}`);
-      }
-    } catch (err: any) {
-      setDeploymentResult({ success: false, error: err.message });
-      toast.error(`Deployment failed: ${err.message}`);
-    } finally {
-      setIsDeploying(false);
     }
   };
 
@@ -1050,11 +913,6 @@ export default function AuditPage() {
       setPendingSuggestion(null);
       setShowDiff(false);          // Reset diff view so vulnerability strips render in editor mode
       setPostAcceptDiff(null);     // Clear stale diff highlights
-      // Reset deployment artifacts (code changed → need recompile before deploy)
-      setDeployAbi(null);
-      setDeployBytecode(null);
-      setDeploymentResult(null);
-      setShowDeployPanel(false);
 
       // Persist the fixed code + audit result to DB
       if (selectedContractId) {
@@ -2001,219 +1859,6 @@ export default function AuditPage() {
                       );
                     })}
                   </div>
-                </div>
-              )}
-
-              {/* ═══ Deployment Section ═══ */}
-              {codeWasModified && auditResult && (
-                <div className={styles.section}>
-                  <div className={styles.sectionTitle}>
-                    <Rocket size={16} />
-                    Deploy Modified Contract
-                  </div>
-
-                  {!showDeployPanel ? (
-                    <div className={styles.deployPromptCard}>
-                      <div className={styles.deployPromptInfo}>
-                        <CheckCircle2 size={18} style={{ color: '#22c55e' }} />
-                        <div>
-                          <div className={styles.deployPromptTitle}>
-                            Contract modified &amp; ready to deploy
-                          </div>
-                          <div className={styles.deployPromptDesc}>
-                            Your fixes have been applied. Compile &amp; deploy the updated contract to Hedera.
-                          </div>
-                        </div>
-                      </div>
-                      <button
-                        className={styles.deployOpenBtn}
-                        onClick={handleOpenDeployPanel}
-                        disabled={isCompilingForDeploy}
-                      >
-                        {isCompilingForDeploy ? (
-                          <><Loader2 size={16} className={styles.spinner} /> Compiling...</>
-                        ) : (
-                          <><Rocket size={16} /> Deploy to Hedera</>
-                        )}
-                      </button>
-                    </div>
-                  ) : (
-                    <motion.div
-                      className={styles.deployPanel}
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      {/* Close deploy panel */}
-                      <button
-                        className={styles.deployPanelClose}
-                        onClick={() => { setShowDeployPanel(false); setDeploymentResult(null); }}
-                      >
-                        <X size={14} />
-                      </button>
-
-                      {/* Step 1: Wallet */}
-                      <div className={styles.deployStep}>
-                        <div className={styles.deployStepHeader}>
-                          <span className={styles.deployStepNum}>1</span>
-                          <span>Connect Wallet</span>
-                          {wallet.isConnected && <CheckCircle2 size={14} style={{ color: '#22c55e', marginLeft: 'auto' }} />}
-                        </div>
-                        <WalletConnector />
-                      </div>
-
-                      {/* Step 2: Contract Summary */}
-                      <div className={styles.deployStep}>
-                        <div className={styles.deployStepHeader}>
-                          <span className={styles.deployStepNum}>2</span>
-                          <span>Contract Summary</span>
-                        </div>
-                        <div className={styles.deploySummaryGrid}>
-                          <div className={styles.deploySummaryItem}>
-                            <span className={styles.deploySummaryLabel}>Name</span>
-                            <span className={styles.deploySummaryValue}>{contractName}</span>
-                          </div>
-                          <div className={styles.deploySummaryItem}>
-                            <span className={styles.deploySummaryLabel}>Size</span>
-                            <span className={styles.deploySummaryValue}>
-                              {((codeToAudit?.length || 0) / 1024).toFixed(2)} KB
-                            </span>
-                          </div>
-                          <div className={styles.deploySummaryItem}>
-                            <span className={styles.deploySummaryLabel}>Score</span>
-                            <span className={styles.deploySummaryValue} style={{ color: getScoreColor(auditResult.overallScore) }}>
-                              {auditResult.overallScore}/100
-                            </span>
-                          </div>
-                          <div className={styles.deploySummaryItem}>
-                            <span className={styles.deploySummaryLabel}>Network</span>
-                            <span className={styles.deploySummaryValue}>
-                              Hedera {wallet.network}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Step 3: Constructor Args + Deploy */}
-                      <div className={styles.deployStep}>
-                        <div className={styles.deployStepHeader}>
-                          <span className={styles.deployStepNum}>3</span>
-                          <span>Configure &amp; Deploy</span>
-                        </div>
-
-                        {/* Constructor arguments */}
-                        {deployAbi && getConstructorInputs(deployAbi).length > 0 && (
-                          <div className={styles.deployConstructorArgs}>
-                            <div className={styles.deployArgsHint}>
-                              This contract requires constructor parameters:
-                            </div>
-                            {getConstructorInputs(deployAbi).map(inp => (
-                              <div key={inp.name} className={styles.deployArgField}>
-                                <label className={styles.deployArgLabel}>
-                                  <span>{inp.name}</span>
-                                  <span className={styles.deployArgType}>{inp.type}</span>
-                                </label>
-                                <input
-                                  className={styles.deployArgInput}
-                                  type="text"
-                                  value={constructorArgs[inp.name] ?? ''}
-                                  onChange={e => setConstructorArgs(prev => ({ ...prev, [inp.name]: e.target.value }))}
-                                  placeholder={`Enter ${inp.name} (${inp.type})`}
-                                  disabled={isDeploying}
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {!deploymentResult?.success && (
-                          <button
-                            className={styles.deployExecuteBtn}
-                            onClick={handleDeploy}
-                            disabled={!wallet.isConnected || isDeploying || !deployAbi || !deployBytecode}
-                          >
-                            {isDeploying ? (
-                              <><Loader2 size={16} className={styles.spinner} /> Deploying to Hedera...</>
-                            ) : (
-                              <><Rocket size={16} /> Deploy to Hedera {wallet.network}</>
-                            )}
-                          </button>
-                        )}
-
-                        {!wallet.isConnected && !deploymentResult && (
-                          <div className={styles.deployWarning}>
-                            <AlertTriangle size={14} /> Connect your wallet above to deploy
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Deployment Result */}
-                      {deploymentResult && (
-                        <div className={styles.deployStep}>
-                          <div className={styles.deployStepHeader}>
-                            <span className={styles.deployStepNum}>✓</span>
-                            <span>Result</span>
-                          </div>
-                          {deploymentResult.success ? (
-                            <div className={styles.deploySuccess}>
-                              <CheckCircle2 size={22} />
-                              <div className={styles.deploySuccessContent}>
-                                <div className={styles.deploySuccessTitle}>Deployment Successful!</div>
-                                <div className={styles.deployResultRow}>
-                                  <span className={styles.deployResultLabel}>Contract Address</span>
-                                  <a
-                                    href={`https://hashscan.io/${wallet.network}/contract/${deploymentResult.contractAddress}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={styles.deployResultLink}
-                                  >
-                                    <code>{deploymentResult.contractAddress}</code>
-                                    <ExternalLink size={12} />
-                                  </a>
-                                  <button
-                                    className={styles.deployCopyBtn}
-                                    onClick={() => {
-                                      navigator.clipboard.writeText(deploymentResult.contractAddress || '');
-                                      toast.success('Address copied');
-                                    }}
-                                  >
-                                    <Copy size={12} />
-                                  </button>
-                                </div>
-                                <div className={styles.deployResultRow}>
-                                  <span className={styles.deployResultLabel}>Transaction</span>
-                                  <a
-                                    href={`https://hashscan.io/${wallet.network}/transaction/${deploymentResult.transactionHash}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={styles.deployResultLink}
-                                  >
-                                    View on HashScan <ExternalLink size={12} />
-                                  </a>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className={styles.deployError}>
-                              <XCircle size={18} />
-                              <div>
-                                <div className={styles.deployErrorTitle}>Deployment Failed</div>
-                                <div className={styles.deployErrorMsg}>{deploymentResult.error}</div>
-                              </div>
-                            </div>
-                          )}
-                          {!deploymentResult.success && (
-                            <button
-                              className={styles.deployRetryBtn}
-                              onClick={() => setDeploymentResult(null)}
-                            >
-                              <RotateCcw size={14} /> Try Again
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </motion.div>
-                  )}
                 </div>
               )}
 

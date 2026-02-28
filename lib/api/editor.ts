@@ -90,8 +90,6 @@ export interface CompileCheckResult {
   success: boolean;
   errors: { message: string; line?: number; severity: string }[];
   warnings: string[];
-  abi?: string;
-  bytecode?: string;
 }
 
 // ── API Functions ──
