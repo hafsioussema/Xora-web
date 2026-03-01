@@ -17,6 +17,7 @@ export interface Workflow {
     description: string;
     triggerType: string;
     isActive: boolean;
+    templateId?: string;
     n8nWorkflowId?: string;
     n8nActive?: boolean;
     n8nWorkflowJson?: any;
@@ -62,6 +63,7 @@ export interface Template {
     configFields: TemplateConfigField[];
     integrations: string[];
     useCases: string[];
+    supportsKnowledgeBase?: boolean;
 }
 
 export interface TemplatesResponse {
@@ -158,5 +160,16 @@ export const workflowsApi = {
         await axios.delete(`${API_URL}/workflows/n8n/credentials/${id}`, {
             headers: { Authorization: `Bearer ${token}` },
         });
+    },
+
+    aiGenerate: async (data: {
+        prompt: string;
+        platform?: string;
+        integrations?: string[];
+    }, token: string): Promise<{ workflow: any; explanation: string; suggestedName: string }> => {
+        const response = await axios.post(`${API_URL}/ai/generate`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
     },
 };

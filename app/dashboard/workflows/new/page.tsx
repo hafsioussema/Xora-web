@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiService } from '@/services/api';
 import { useAuthStore } from '@/context/auth';
@@ -8,9 +8,12 @@ import { workflowsApi, Template } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Bot, MessageSquare, Sparkles, ArrowRight,
-    Check, Loader2, Rocket, FileJson, Layout
+    Check, Loader2, Rocket, FileJson, Layout,
+    Upload, FileText, X, AlertCircle
 } from 'lucide-react';
 import styles from '../workflows.module.css';
+import AIWorkflowCreator from '@/components/workflows/AIWorkflowCreator';
+import { KnowledgeBaseUpload } from '@/components/KnowledgeBaseUpload';
 
 /**
  * New Workflow Wizard — 3-step setup
@@ -25,6 +28,11 @@ export default function NewWorkflowPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [createdWorkflowDetails, setCreatedWorkflowDetails] = useState<any>(null);
+    const [useAiMode, setUseAiMode] = useState(false);
+
+    /** RAG: files collected at Step 2, uploaded after workflow creation */
+    const [ragFiles, setRagFiles] = useState<File[]>([]);
+    const [ragUploadStatus, setRagUploadStatus] = useState<'idle' | 'uploading' | 'done' | 'error'>('idle');
 
     const [templates, setTemplates] = useState<Template[]>([]);
     const [loadingTemplates, setLoadingTemplates] = useState(false);
@@ -131,6 +139,23 @@ export default function NewWorkflowPage() {
             setGmailConnected(hasGmail);
         }
     }, [user]);
+
+    // AI Generation Handler
+    const handleAiGenerated = (data: { workflow: any; explanation: string; suggestedName: string; prompt: string }) => {
+        setFormData(prev => ({
+            ...prev,
+            name: data.suggestedName || prev.name,
+            prompt: data.explanation || prev.prompt,
+            metadata: {
+                ...prev.metadata,
+                aiGeneratedWorkflow: data.workflow,
+                aiExplanation: data.explanation,
+                isAiGenerated: true
+            }
+        }));
+        setUseAiMode(false);
+        setStep(2); // Proceed to review configuration
+    };
 
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -373,6 +398,65 @@ export default function NewWorkflowPage() {
     /**
      * Submit the workflow creation request
      */
+    /**
+     * Upload collected RAG files to the backend after workflow creation
+     */
+    const uploadRagFiles = async (workflowId: string, authToken: string) => {
+        if (ragFiles.length === 0) return;
+        setRagUploadStatus('uploading');
+        const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
+
+        try {
+            // 1. Create the Knowledge Base first
+            const kbRes = await fetch(`${apiUrl}/rag/knowledge-bases`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${authToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    workflowId,
+                    name: `KB for ${formData.name}`,
+                    description: 'Knowledge base for RAG agent'
+                }),
+            });
+
+            if (!kbRes.ok) {
+                throw new Error('Failed to create knowledge base container');
+            }
+
+            const kbData = await kbRes.json();
+            const kbId = kbData.knowledgeBase?._id || kbData.knowledgeBase?.id;
+
+            if (!kbId) {
+                throw new Error('Knowledge base ID not returned');
+            }
+
+            // 2. Upload each file to the created KB
+            for (const file of ragFiles) {
+                const fd = new FormData();
+                fd.append('file', file);
+
+                const res = await fetch(`${apiUrl}/rag/knowledge-bases/${kbId}/files`, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${authToken}` },
+                    body: fd,
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.message || `Upload failed for ${file.name}`);
+                }
+            }
+            setRagUploadStatus('done');
+        } catch (err: any) {
+            console.error('RAG Upload Error:', err);
+            setRagUploadStatus('error');
+            // Show error message to user
+            setError(`Error uploading knowledge base: ${err.message}`);
+        }
+    };
+
     const handleCreate = async () => {
         if (!token) {
             setError('You must be logged in to create a workflow. Please log in first.');
@@ -409,6 +493,13 @@ export default function NewWorkflowPage() {
             }, token);
 
             setCreatedWorkflowDetails(created);
+
+            // Upload RAG files if template supports knowledge base
+            const isRag = selectedTemplate?.supportsKnowledgeBase;
+            if (isRag && ragFiles.length > 0 && created?._id) {
+                await uploadRagFiles(created._id, token);
+            }
+
             setStep(4); // Go to success step for webhook status visualization
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'Failed to create workflow';
@@ -475,147 +566,189 @@ export default function NewWorkflowPage() {
                                         </p>
                                     </div>
 
-                                    {/* ─── Success Message ─── */}
-                                    {successMessage && (
-                                        <div style={{
-                                            padding: '12px 16px',
-                                            background: 'rgba(0, 255, 150, 0.1)',
-                                            border: '1px solid rgba(0, 255, 150, 0.3)',
-                                            borderRadius: '12px',
-                                            marginBottom: '24px',
-                                            color: '#00ff96',
-                                            fontSize: '0.85rem',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '8px'
-                                        }}>
-                                            <Check size={16} />
-                                            {successMessage}
-                                        </div>
-                                    )}
+                                    {/* ─── AI Magic Mode Toggle ─── */}
+                                    <div className={styles.aiToggleWrapper} style={{ marginBottom: '24px' }}>
+                                        <button
+                                            className={`${styles.aiToggleBtn} ${useAiMode ? styles.aiToggleBtnActive : ''}`}
+                                            onClick={() => setUseAiMode(!useAiMode)}
+                                            style={{
+                                                width: '100%',
+                                                padding: '16px',
+                                                borderRadius: '16px',
+                                                border: useAiMode ? '2px solid #8b5cf6' : '1px solid rgba(255,255,255,0.1)',
+                                                background: useAiMode ? 'rgba(139, 92, 246, 0.1)' : 'rgba(255,255,255,0.03)',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                gap: '12px',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.3s',
+                                                color: 'inherit'
+                                            }}
+                                        >
+                                            <Sparkles size={20} className={useAiMode ? 'pulse' : ''} style={{ color: useAiMode ? '#a78bfa' : '#666' }} />
+                                            <div style={{ textAlign: 'left' }}>
+                                                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: useAiMode ? '#fff' : '#aaa' }}>
+                                                    {useAiMode ? 'Switch to Manual Templates' : 'Generate with AI (Magic Mode)'}
+                                                </div>
+                                                <div style={{ fontSize: '0.75rem', color: useAiMode ? '#a78bfa' : '#666' }}>
+                                                    {useAiMode ? 'Classic template selection' : 'Describe your bot, we build the workflow'}
+                                                </div>
+                                            </div>
+                                        </button>
+                                    </div>
 
-                                    <div className={styles.formGroup}>
-                                        <label className={styles.formLabel}>Bot Name</label>
-                                        <input
-                                            type="text"
-                                            value={formData.name}
-                                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                            className={styles.formInput}
-                                            placeholder="e.g., Customer Support Architect"
+                                    {useAiMode ? (
+                                        <AIWorkflowCreator
+                                            token={token || ''}
+                                            platform={formData.triggerType}
+                                            onGenerated={handleAiGenerated}
                                         />
-                                    </div>
+                                    ) : (
+                                        <>
+                                            {/* ─── Success Message ─── */}
+                                            {successMessage && (
+                                                <div style={{
+                                                    padding: '12px 16px',
+                                                    background: 'rgba(0, 255, 150, 0.1)',
+                                                    border: '1px solid rgba(0, 255, 150, 0.3)',
+                                                    borderRadius: '12px',
+                                                    marginBottom: '24px',
+                                                    color: '#00ff96',
+                                                    fontSize: '0.85rem',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '8px'
+                                                }}>
+                                                    <Check size={16} />
+                                                    {successMessage}
+                                                </div>
+                                            )}
 
-                                    <div className={styles.formGroup}>
-                                        <label className={styles.formLabel}>Select Platform</label>
-                                        <div className={styles.platformGrid}>
-                                            <button
-                                                className={`${styles.platformOption} ${formData.triggerType === 'telegram' ? styles.platformSelected : ''}`}
-                                                onClick={() => handlePlatformChange('telegram')}
-                                            >
-                                                <div className={`${styles.platformIcon} ${styles.platformIconTelegram}`}>
-                                                    <MessageSquare size={18} />
-                                                </div>
-                                                <div>
-                                                    <div className={styles.platformName}>Telegram</div>
-                                                    <div className={styles.platformSub}>Direct integration</div>
-                                                </div>
-                                                {formData.triggerType === 'telegram' && (
-                                                    <div className={styles.platformCheck}>
-                                                        <Check size={12} />
-                                                    </div>
-                                                )}
-                                            </button>
-                                            <button
-                                                className={`${styles.platformOption} ${formData.triggerType === 'whatsapp' ? styles.platformSelected : ''}`}
-                                                onClick={() => handlePlatformChange('whatsapp')}
-                                            >
-                                                <div className={`${styles.platformIcon} ${styles.platformIconWhatsApp}`}>
-                                                    <MessageSquare size={18} />
-                                                </div>
-                                                <div>
-                                                    <div className={styles.platformName}>WhatsApp</div>
-                                                    <div className={styles.platformSub}>Twilio integration</div>
-                                                </div>
-                                                {formData.triggerType === 'whatsapp' && (
-                                                    <div className={styles.platformCheck}>
-                                                        <Check size={12} />
-                                                    </div>
-                                                )}
-                                            </button>
-                                            <button
-                                                className={`${styles.platformOption} ${formData.triggerType === 'discord' ? styles.platformSelected : ''}`}
-                                                onClick={() => handlePlatformChange('discord')}
-                                            >
-                                                <div className={`${styles.platformIcon} ${styles.platformIconDiscord}`}>
-                                                    <MessageSquare size={18} />
-                                                </div>
-                                                <div>
-                                                    <div className={styles.platformName}>Discord</div>
-                                                    <div className={styles.platformSub}>Direct integration</div>
-                                                </div>
-                                                {formData.triggerType === 'discord' && (
-                                                    <div className={styles.platformCheck}>
-                                                        <Check size={12} />
-                                                    </div>
-                                                )}
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* ─── Template Selection ─── */}
-                                    <div className={styles.formGroup}>
-                                        <label className={styles.formLabel}>Select Template</label>
-
-                                        {loadingTemplates ? (
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#666' }}>
-                                                <Loader2 size={16} className={styles.spinner} /> Loading templates...
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Bot Name</label>
+                                                <input
+                                                    type="text"
+                                                    value={formData.name}
+                                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                                    className={styles.formInput}
+                                                    placeholder="e.g., Customer Support Architect"
+                                                />
                                             </div>
-                                        ) : (
-                                            <div className={styles.templateGrid}>
-                                                {templates.map((tpl) => (
-                                                    <div
-                                                        key={tpl.id}
-                                                        className={`${styles.templateCard} ${formData.templateId === tpl.file.replace('.json', '') ? styles.templateSelected : ''} ${formData.templateId === tpl.id ? styles.templateSelected : ''}`}
-                                                        onClick={() => {
-                                                            // Pre-populate metadata with config field defaults for the selected template
-                                                            const defaultMeta: Record<string, any> = {};
-                                                            tpl.configFields?.forEach((f: any) => {
-                                                                if (f.default !== undefined) {
-                                                                    defaultMeta[f.key] = f.default;
-                                                                }
-                                                            });
-                                                            setFormData({ ...formData, templateId: tpl.id, metadata: { ...defaultMeta, ...formData.metadata } });
-                                                        }}
-                                                        style={{
-                                                            padding: '12px',
-                                                            border: '1px solid var(--border)',
-                                                            borderRadius: '8px',
-                                                            background: formData.templateId === tpl.id ? 'var(--bg-subtle-active)' : 'var(--bg-subtle)',
-                                                            borderColor: formData.templateId === tpl.id ? 'var(--neon-cyan)' : 'var(--border)',
-                                                            cursor: 'pointer',
-                                                            transition: 'all 0.2s'
-                                                        }}
+
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Select Platform</label>
+                                                <div className={styles.platformGrid}>
+                                                    <button
+                                                        className={`${styles.platformOption} ${formData.triggerType === 'telegram' ? styles.platformSelected : ''}`}
+                                                        onClick={() => handlePlatformChange('telegram')}
                                                     >
-                                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                                            <span style={{ fontSize: '1.2rem' }}>{tpl.icon}</span>
-                                                            {formData.templateId === tpl.id && <Check size={16} color="var(--neon-cyan)" />}
+                                                        <div className={`${styles.platformIcon} ${styles.platformIconTelegram}`}>
+                                                            <MessageSquare size={18} />
                                                         </div>
-                                                        <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{tpl.name}</div>
-                                                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{tpl.description}</div>
-                                                    </div>
-                                                ))}
+                                                        <div>
+                                                            <div className={styles.platformName}>Telegram</div>
+                                                            <div className={styles.platformSub}>Direct integration</div>
+                                                        </div>
+                                                        {formData.triggerType === 'telegram' && (
+                                                            <div className={styles.platformCheck}>
+                                                                <Check size={12} />
+                                                            </div>
+                                                        )}
+                                                    </button>
+                                                    <button
+                                                        className={`${styles.platformOption} ${formData.triggerType === 'whatsapp' ? styles.platformSelected : ''}`}
+                                                        onClick={() => handlePlatformChange('whatsapp')}
+                                                    >
+                                                        <div className={`${styles.platformIcon} ${styles.platformIconWhatsApp}`}>
+                                                            <MessageSquare size={18} />
+                                                        </div>
+                                                        <div>
+                                                            <div className={styles.platformName}>WhatsApp</div>
+                                                            <div className={styles.platformSub}>Twilio integration</div>
+                                                        </div>
+                                                        {formData.triggerType === 'whatsapp' && (
+                                                            <div className={styles.platformCheck}>
+                                                                <Check size={12} />
+                                                            </div>
+                                                        )}
+                                                    </button>
+                                                    <button
+                                                        className={`${styles.platformOption} ${formData.triggerType === 'discord' ? styles.platformSelected : ''}`}
+                                                        onClick={() => handlePlatformChange('discord')}
+                                                    >
+                                                        <div className={`${styles.platformIcon} ${styles.platformIconDiscord}`}>
+                                                            <MessageSquare size={18} />
+                                                        </div>
+                                                        <div>
+                                                            <div className={styles.platformName}>Discord</div>
+                                                            <div className={styles.platformSub}>Direct integration</div>
+                                                        </div>
+                                                        {formData.triggerType === 'discord' && (
+                                                            <div className={styles.platformCheck}>
+                                                                <Check size={12} />
+                                                            </div>
+                                                        )}
+                                                    </button>
+                                                </div>
                                             </div>
-                                        )}
-                                    </div>
 
-                                    <button
-                                        disabled={!formData.name.trim() || !formData.templateId}
-                                        onClick={() => setStep(2)}
-                                        className={`${styles.btnNext} ${styles.btnFull}`}
-                                    >
-                                        CONTINUE TO CONFIGURATION
-                                        <ArrowRight size={16} />
-                                    </button>
+                                            {/* ─── Template Selection ─── */}
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>Select Template</label>
+
+                                                {loadingTemplates ? (
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#666' }}>
+                                                        <Loader2 size={16} className={styles.spinner} /> Loading templates...
+                                                    </div>
+                                                ) : (
+                                                    <div className={styles.templateGrid}>
+                                                        {templates.map((tpl) => (
+                                                            <div
+                                                                key={tpl.id}
+                                                                className={`${styles.templateCard} ${formData.templateId === tpl.file.replace('.json', '') ? styles.templateSelected : ''} ${formData.templateId === tpl.id ? styles.templateSelected : ''}`}
+                                                                onClick={() => {
+                                                                    // Pre-populate metadata with config field defaults for the selected template
+                                                                    const defaultMeta: Record<string, any> = {};
+                                                                    tpl.configFields?.forEach((f: any) => {
+                                                                        if (f.default !== undefined) {
+                                                                            defaultMeta[f.key] = f.default;
+                                                                        }
+                                                                    });
+                                                                    setFormData({ ...formData, templateId: tpl.id, metadata: { ...defaultMeta, ...formData.metadata } });
+                                                                }}
+                                                                style={{
+                                                                    padding: '12px',
+                                                                    border: '1px solid var(--border)',
+                                                                    borderRadius: '8px',
+                                                                    background: formData.templateId === tpl.id ? 'var(--bg-subtle-active)' : 'var(--bg-subtle)',
+                                                                    borderColor: formData.templateId === tpl.id ? 'var(--neon-cyan)' : 'var(--border)',
+                                                                    cursor: 'pointer',
+                                                                    transition: 'all 0.2s'
+                                                                }}
+                                                            >
+                                                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                                                    <span style={{ fontSize: '1.2rem' }}>{tpl.icon}</span>
+                                                                    {formData.templateId === tpl.id && <Check size={16} color="var(--neon-cyan)" />}
+                                                                </div>
+                                                                <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{tpl.name}</div>
+                                                                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{tpl.description}</div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <button
+                                                disabled={!formData.name.trim() || !formData.templateId}
+                                                onClick={() => setStep(2)}
+                                                className={`${styles.btnNext} ${styles.btnFull}`}
+                                            >
+                                                CONTINUE TO CONFIGURATION
+                                                <ArrowRight size={16} />
+                                            </button>
+                                        </>
+                                    )}
                                 </>
                             )}
 
@@ -645,8 +778,113 @@ export default function NewWorkflowPage() {
                                             )
                                         ))}
 
-                                        {/* Fallback for templates without explicit config (e.g. intelligent) */}
-                                        {(!selectedTemplate?.configFields || selectedTemplate.configFields.length === 0) && (
+                                        {/* RAG Template: Knowledge Base Upload */}
+                                        {selectedTemplate?.supportsKnowledgeBase && (
+                                            <div className={styles.formGroup}>
+                                                <label className={styles.formLabel}>📚 Knowledge Base</label>
+                                                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '16px' }}>
+                                                    Upload your documents — the bot will answer questions based on this knowledge.
+                                                </p>
+
+                                                {/* Drop Zone */}
+                                                <div
+                                                    onDragOver={(e) => { e.preventDefault(); e.currentTarget.style.borderColor = 'var(--neon-cyan)'; }}
+                                                    onDragLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)'; }}
+                                                    onDrop={(e) => {
+                                                        e.preventDefault();
+                                                        e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)';
+                                                        const droppedFiles = Array.from(e.dataTransfer.files).filter(f =>
+                                                            (f.type === 'application/pdf' || f.type === 'text/plain' ||
+                                                                f.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') &&
+                                                            f.size <= 5 * 1024 * 1024
+                                                        );
+                                                        setRagFiles(prev => [...prev, ...droppedFiles]);
+                                                    }}
+                                                    onClick={() => {
+                                                        const input = document.createElement('input');
+                                                        input.type = 'file';
+                                                        input.multiple = true;
+                                                        input.accept = '.pdf,.txt,.docx';
+                                                        input.onchange = (ev) => {
+                                                            const selected = Array.from((ev.target as HTMLInputElement).files || []);
+                                                            setRagFiles(prev => [...prev, ...selected]);
+                                                        };
+                                                        input.click();
+                                                    }}
+                                                    style={{
+                                                        border: '2px dashed rgba(255,255,255,0.08)',
+                                                        borderRadius: '16px',
+                                                        padding: '32px 16px',
+                                                        textAlign: 'center',
+                                                        cursor: 'pointer',
+                                                        transition: 'all 0.3s ease',
+                                                        background: 'rgba(255,255,255,0.02)',
+                                                    }}
+                                                >
+                                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                                                        <div style={{ padding: '12px', background: 'rgba(0, 240, 255, 0.08)', borderRadius: '50%' }}>
+                                                            <Upload size={24} style={{ color: 'var(--neon-cyan)' }} />
+                                                        </div>
+                                                        <div>
+                                                            <p style={{ fontWeight: 600, fontSize: '0.95rem' }}>Drag & drop your files here</p>
+                                                            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '4px' }}>or click to browse</p>
+                                                        </div>
+                                                        <div style={{ display: 'flex', gap: '8px', fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                                                            <span>PDF</span><span>•</span><span>DOCX</span><span>•</span><span>TXT</span><span>•</span><span>Max 5MB</span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* File List */}
+                                                {ragFiles.length > 0 && (
+                                                    <div style={{ marginTop: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                                        {ragFiles.map((file, idx) => (
+                                                            <div key={`${file.name}-${idx}`} style={{
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'space-between',
+                                                                padding: '10px 14px',
+                                                                background: 'rgba(255,255,255,0.03)',
+                                                                border: '1px solid rgba(255,255,255,0.06)',
+                                                                borderRadius: '12px',
+                                                            }}>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                                                                    <FileText size={16} style={{ color: 'var(--neon-cyan)', flexShrink: 0 }} />
+                                                                    <span style={{ fontSize: '0.85rem', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                                        {file.name}
+                                                                    </span>
+                                                                    <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', flexShrink: 0 }}>
+                                                                        {(file.size / 1024 / 1024).toFixed(2)} MB
+                                                                    </span>
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setRagFiles(prev => prev.filter((_, i) => i !== idx));
+                                                                    }}
+                                                                    style={{
+                                                                        background: 'none',
+                                                                        border: 'none',
+                                                                        color: 'var(--text-tertiary)',
+                                                                        cursor: 'pointer',
+                                                                        padding: '4px',
+                                                                        borderRadius: '6px',
+                                                                        display: 'flex',
+                                                                        alignItems: 'center',
+                                                                    }}
+                                                                >
+                                                                    <X size={14} />
+                                                                </button>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* Fallback for templates without explicit config and NOT RAG */}
+                                        {(!selectedTemplate?.configFields || selectedTemplate.configFields.length === 0) && !selectedTemplate?.supportsKnowledgeBase && (
                                             <div className={styles.formGroup}>
                                                 <label className={styles.formLabel}>System Prompt</label>
                                                 <textarea
@@ -1048,6 +1286,6 @@ export default function NewWorkflowPage() {
                     </div>
                 </div>
             </div>
-        </div>
+        </div >
     );
 }
