@@ -100,6 +100,17 @@
     padding: 32px 40px;
 }
 
+.liveWarningBanner {
+    margin: -8px 0 16px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--semantic-warning) 40%, transparent);
+    background: color-mix(in srgb, var(--semantic-warning) 8%, transparent);
+    color: var(--semantic-warning);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
 /* ─── Wallet Gate ─── */
 .walletGate {
     display: flex;
@@ -662,6 +673,16 @@
     font-family: 'JetBrains Mono', monospace;
 }
 
+.predictionCardDisclaimer {
+    margin-top: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 0.68rem;
+    color: var(--semantic-warning);
+    border: 1px solid color-mix(in srgb, var(--semantic-warning) 35%, transparent);
+    background: color-mix(in srgb, var(--semantic-warning) 8%, transparent);
+}
+
 /* ─── Prediction Card Indicators ─── */
 .predictionCardEmpty {
     text-align: center;
@@ -776,6 +797,24 @@
 .predictionCardReasonBullet {
     color: #8b5cf6;
     flex-shrink: 0;
+}
+
+.predictionCardReasonToggle {
+    margin-top: 8px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    background: rgba(139, 92, 246, 0.08);
+    color: #8b5cf6;
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.predictionCardReasonToggle:hover {
+    background: rgba(139, 92, 246, 0.14);
+    border-color: rgba(139, 92, 246, 0.4);
 }
 
 /* ─── Health Monitor ─── */
@@ -1133,6 +1172,123 @@
     height: 380px;
     border-radius: 12px;
     overflow: hidden;
+}
+
+.askAiWrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.widgetWithAsk {
+    position: relative;
+}
+
+.widgetAskCorner {
+    position: absolute;
+    z-index: 6;
+}
+
+.widgetWithAskCard .widgetAskCorner {
+    top: 16px;
+    right: 20px;
+}
+
+.widgetWithAskChart .widgetAskCorner {
+    top: 16px;
+    right: 20px;
+}
+
+.widgetWithAskCompact .widgetAskCorner {
+    top: 10px;
+    right: 34px;
+}
+
+.widgetWithAskAlerts .widgetAskCorner {
+    top: 10px;
+    right: 100px;
+}
+
+.widgetWithAskSidebar .widgetAskCorner {
+    top: 12px;
+    right: 14px;
+}
+
+/* Replace existing widget header icons/refresh controls with Ask AI */
+.widgetWithAskCard .cardIcon {
+    display: none;
+}
+
+.widgetWithAskCompact .mthRefreshBtn,
+.widgetWithAskCompact .watchlistRefreshBtn,
+.widgetWithAskSidebar .watchlistRefreshBtn {
+    display: none;
+}
+
+.askAiActionButton {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(139, 92, 246, 0.45);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(99, 102, 241, 0.18));
+    color: #c4b5fd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.askAiActionButton:hover,
+.askAiActionButton:focus-visible {
+    border-color: rgba(139, 92, 246, 0.72);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(99, 102, 241, 0.26));
+    color: #ddd6fe;
+    transform: translateY(-1px);
+    outline: none;
+}
+
+.sectionAskRow {
+    display: flex;
+    justify-content: flex-end;
+    margin: 2px 0 6px;
+}
+
+.globalAskFab {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 140;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(139, 92, 246, 0.45);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(99, 102, 241, 0.22));
+    color: #c4b5fd;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(8px);
+    transition: all 0.18s ease;
+}
+
+.globalAskFab:hover,
+.globalAskFab:focus-visible {
+    color: #ddd6fe;
+    border-color: rgba(139, 92, 246, 0.72);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(99, 102, 241, 0.3));
+    transform: translateY(-1px);
+    outline: none;
 }
 
 /* ─── Backtest View ─── */

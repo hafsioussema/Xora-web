@@ -3,12 +3,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    Wallet, TrendingUp, TrendingDown, RefreshCw, Loader2,
+    Wallet, TrendingUp, RefreshCw, Loader2,
     ArrowUpCircle, ArrowDownCircle, RotateCcw, DollarSign,
-    Info, HelpCircle, Activity, Zap
+    HelpCircle, Activity, Zap
 } from 'lucide-react';
 import { tradingApi } from '@/services/tradingApi';
 import styles from './trading.module.css';
+import AskInChatButton from './AskInChatButton';
 
 interface Position {
     amount: number;
@@ -140,8 +141,12 @@ export default function SandboxView({
             setMessage(`✅ ${orderSide.toUpperCase()} ${orderQty} ${currentSymbol.split('/')[0]} @ $${result.price?.toFixed(6) || '—'}`);
             await loadPortfolio();
             if (onClearPendingOrder) onClearPendingOrder();
-        } catch (err: any) {
-            const detail = err?.response?.data?.detail || err.message || 'Order failed';
+        } catch (err: unknown) {
+            const detail =
+                (typeof err === 'object' && err !== null && 'response' in err
+                    ? (err as { response?: { data?: { detail?: string } } }).response?.data?.detail
+                    : undefined) ||
+                (err instanceof Error ? err.message : 'Order failed');
             setMessage(`❌ ${detail}`);
         } finally {
             setExecuting(false);
@@ -154,7 +159,7 @@ export default function SandboxView({
             await tradingApi.resetSandboxAccount();
             setMessage('🔄 Account reset to $10,000');
             await loadPortfolio();
-        } catch (err) {
+        } catch {
             setMessage('❌ Reset failed');
         } finally {
             setResetting(false);
@@ -367,6 +372,13 @@ export default function SandboxView({
                                 ))}
                             </div>
                         )}
+                        {/* Ask AI about sandbox */}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                            <AskInChatButton
+                                label="Ask AI about sandbox account"
+                                prompt={`Review my sandbox account: total value is $${livePortfolio?.total_value.toFixed(2) || '10000'} (${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)} USDT, ${pnlPct.toFixed(2)}% PnL), cash balance is $${livePortfolio?.usdt_balance.toFixed(2) || '0'}, and I have ${Object.keys(livePortfolio?.positions || {}).length} open positions on ${currentSymbol}. Give me one clear next step for risk control and one for execution quality.`}
+                            />
+                        </div>
                     </div>
                 ) : null}
             </div>
@@ -646,6 +658,6 @@ export default function SandboxView({
                     )}
                 </div>
             </div>
-        </div>
+        </div >
     );
 }

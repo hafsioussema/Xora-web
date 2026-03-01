@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Loader2, FlaskConical, Trash2, Info, X, ChevronRight } from 'lucide-react';
 import { tradingApi } from '@/services/tradingApi';
 import styles from './trading.module.css';
+import AskInChatButton from './AskInChatButton';
 import BacktestForm from './BacktestForm';
 import BacktestMetrics from './BacktestMetrics';
 import BacktestResultsList from './BacktestResultsList';
@@ -111,19 +112,26 @@ export default function BacktestView() {
             const filtered = Array.isArray(list)
                 ? list.filter(bt => bt.timeframe === timeframe)
                 : [];
-            setHistory(filtered);
+            const sorted = [...filtered].sort((a, b) => {
+                const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
+                const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
+                return bTime - aTime;
+            });
+
+            setHistory(sorted);
+            setResult(prev => {
+                if (prev && prev.timeframe === timeframe) return prev;
+                return sorted[0] || null;
+            });
         } catch (err) {
             console.error('Failed to load history:', err);
             setHistory([]);
+            setResult(null);
         }
     };
 
     useEffect(() => {
         loadHistory();
-        // Clear result if timeframe doesn't match
-        if (result && result.timeframe !== timeframe) {
-            setResult(null);
-        }
     }, [timeframe]);
 
     const runBacktest = async () => {
@@ -315,6 +323,33 @@ export default function BacktestView() {
 
                 {/* Right: Results */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                    {/* Ask AI about this backtest (placed above results section) */}
+                    {r && !running && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '2px 0 8px' }}>
+                            <AskInChatButton
+                                label="Explain results"
+                                prompt={`Explain this ${strategy} backtest on ${symbol} (${timeframe}): ${((r.win_rate || 0) * 100).toFixed(1)}% win rate, ${(r.total_return_pct || 0).toFixed(2)}% return, ${r.total_trades || 0} trades, profit factor ${(r.profit_factor || 0).toFixed(2)}, max drawdown ${(r.max_drawdown_pct || 0).toFixed(2)}%. Is this a good result?`}
+                            />
+                            <AskInChatButton
+                                label="Win rate good?"
+                                prompt={`My backtest shows ${((r.win_rate || 0) * 100).toFixed(1)}% win rate across ${r.total_trades || 0} trades on ${symbol} — is that good or bad?`}
+                            />
+                            <AskInChatButton
+                                label="Improve strategy"
+                                prompt={`How can I improve this ${strategy} strategy on ${symbol}? Current results: ${(r.total_return_pct || 0).toFixed(2)}% return, ${((r.win_rate || 0) * 100).toFixed(1)}% win rate, ${(r.max_drawdown_pct || 0).toFixed(2)}% max drawdown, profit factor ${(r.profit_factor || 0).toFixed(2)}.`}
+                            />
+                        </div>
+                    )}
+
+                    {!r && !running && (
+                        <div style={{ display: 'flex', gap: 8, padding: '2px 0 8px' }}>
+                            <AskInChatButton
+                                label="What is backtesting?"
+                                prompt={`Educational question (not a buy/sell signal): Explain backtesting in trading in beginner-friendly language and how it works step-by-step. Then tailor it to running a ${strategy} strategy on ${symbol} (${timeframe}) with: (1) required data, (2) entry/exit logic test flow, (3) key metrics to evaluate (win rate, profit factor, max drawdown, Sharpe), (4) common pitfalls like overfitting and look-ahead bias, and (5) a practical checklist before going live.`}
+                            />
+                        </div>
+                    )}
+
                     {result?.created_at && (
                         <motion.div
                             className={styles.card}

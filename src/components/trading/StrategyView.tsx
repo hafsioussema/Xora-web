@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { tradingApi } from '@/services/tradingApi';
 import styles from './trading.module.css';
+import AskInChatButton from './AskInChatButton';
 import type { SandboxPendingOrder } from './SandboxView';
 
 // ── Types ───────────────────────────────────────────────────
@@ -646,7 +647,7 @@ export default function StrategyView({
                             <div style={{ padding: 40, textAlign: 'center', color: '#6b7280', fontSize: '0.8rem' }}>
                                 <div style={{ marginBottom: 8, fontSize: '1.5rem' }}>🚀</div>
                                 No strategies yet!<br />
-                                <span style={{ fontSize: '0.7rem' }}>Use a template above or click "Custom" to create one</span>
+                                <span style={{ fontSize: '0.7rem' }}>Use a template above or click Custom to create one</span>
                             </div>
                         ) : (
                             strategies.map(s => (
@@ -717,7 +718,13 @@ export default function StrategyView({
                                 <Target size={32} style={{ margin: '0 auto 12px', opacity: 0.4 }} />
                                 <div>Select a strategy to view details</div>
                                 <div style={{ fontSize: '0.7rem', marginTop: 6, color: '#4b5563' }}>
-                                    💡 Tip: Enable a strategy first, then click "Evaluate" to check for trade signals
+                                    💡 Tip: Enable a strategy first, then click Evaluate to check for trade signals
+                                </div>
+                                <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}>
+                                    <AskInChatButton
+                                        label="Ask AI to choose a strategy"
+                                        prompt={`Help me choose a trading strategy for ${currentSymbol}. Compare beginner-friendly options, explain risk level, and suggest which one to start with in sandbox first.`}
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -933,6 +940,20 @@ export default function StrategyView({
                                             </div>
                                         ))}
                                     </div>
+                                )}
+                            </div>
+
+                            {/* Ask AI about this strategy */}
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '8px 16px 12px' }}>
+                                <AskInChatButton
+                                    label="Explain strategy"
+                                    prompt={`Explain the "${selected.name}" trading strategy: entry rules are ${JSON.stringify(selected.entry_rules || {})}, exit rules are ${JSON.stringify(selected.exit_rules || {})}. Is this a good strategy for ${currentSymbol}?`}
+                                />
+                                {(selected.stats?.total_signals || 0) > 0 && (
+                                    <AskInChatButton
+                                        label="Analyze signals"
+                                        prompt={`My strategy "${selected.name}" has ${selected.stats.total_signals} signals, ${selected.stats.confirmed_signals} confirmed, ${selected.stats.win_count} wins, ${selected.stats.loss_count} losses, ${selected.stats.total_pnl.toFixed(2)} total PnL. How is it performing?`}
+                                    />
                                 )}
                             </div>
                         </div>

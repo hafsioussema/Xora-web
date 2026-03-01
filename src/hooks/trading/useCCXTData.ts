@@ -10,6 +10,7 @@ export interface Candle {
   low: number;
   close: number;
   volume: number;
+  isLive?: boolean;
 }
 
 export interface UseCCXTDataReturn {
@@ -17,6 +18,7 @@ export interface UseCCXTDataReturn {
   currentPrice: number;
   loading: boolean;
   wsConnected: boolean;
+  reconnectAttempts: number;
   error?: string;
   refresh: () => Promise<void>;
 }
@@ -38,10 +40,14 @@ export const useCCXTData = ({
   const [currentPrice, setCurrentPrice] = useState(0);
   const [loading, setLoading] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
+  const [reconnectAttempts, setReconnectAttempts] = useState(0);
   const [error, setError] = useState<string>();
 
   const exchangeRef = useRef<any>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectAttemptsRef = useRef(0);
+  const isUnmountedRef = useRef(false);
 
   // Initialize CCXT for historical data fetch
   useEffect(() => {
@@ -58,10 +64,17 @@ export const useCCXTData = ({
     }
   }, [exchange]);
 
+  useEffect(() => {
+    isUnmountedRef.current = false;
+    return () => {
+      isUnmountedRef.current = true;
+    };
+  }, []);
+
   // Initial historical data fetch
   const fetchHistoricalCandles = useCallback(async () => {
     if (!exchangeRef.current) return;
-    setLoading(true);
+    if (!isUnmountedRef.current) setLoading(true);
 
     try {
       const ohlcv = await exchangeRef.current.fetch_ohlcv(symbol, timeframe, undefined, limit);
@@ -73,85 +86,165 @@ export const useCCXTData = ({
         low: c[3],
         close: c[4],
         volume: c[5],
+        isLive: false,
       }));
+      if (isUnmountedRef.current) return;
       setCandles(transformed);
       if (transformed.length > 0) {
         setCurrentPrice(transformed[transformed.length - 1].close);
       }
       setError(undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch history');
+      if (!isUnmountedRef.current) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch history');
+      }
     } finally {
-      setLoading(false);
+      if (!isUnmountedRef.current) setLoading(false);
     }
   }, [symbol, timeframe, limit]);
+
+  const resolveWsUrl = useCallback(
+    (nextSymbol: string) => {
+      const encodedSymbol = encodeURIComponent(nextSymbol);
+      const envBase = process.env.NEXT_PUBLIC_TRADING_WS_URL;
+      if (envBase) {
+        const normalized = envBase.replace(/\/$/, '');
+        return `${normalized}/api/v1/stream/ws/price/${encodedSymbol}`;
+      }
+
+      const apiBase = process.env.NEXT_PUBLIC_TRADING_API_URL;
+      if (apiBase) {
+        const normalizedApi = apiBase.replace(/\/$/, '');
+        const wsBase = normalizedApi
+          .replace(/^http:\/\//i, 'ws://')
+          .replace(/^https:\/\//i, 'wss://');
+        return `${wsBase}/api/v1/stream/ws/price/${encodedSymbol}`;
+      }
+
+      if (typeof window !== 'undefined') {
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        return `${proto}//${window.location.hostname}:8001/api/v1/stream/ws/price/${encodedSymbol}`;
+      }
+
+      return `ws://127.0.0.1:8001/api/v1/stream/ws/price/${encodedSymbol}`;
+    },
+    []
+  );
+
+  const closeSocket = useCallback(() => {
+    const current = wsRef.current;
+    if (!current) return;
+    try {
+      if (current.readyState === WebSocket.OPEN) {
+        current.send(JSON.stringify({ action: 'stop' }));
+      }
+      current.close();
+    } catch {
+      // no-op
+    }
+    wsRef.current = null;
+  }, []);
 
   // WebSocket Connection
   useEffect(() => {
     fetchHistoricalCandles();
 
-    // Connect to FastAPI WebSocket Router
-    const encodedSymbol = encodeURIComponent(symbol);
-    const wsUrl = `ws://localhost:8001/api/v1/stream/ws/price/${encodedSymbol}`;
-    const ws = new WebSocket(wsUrl);
-    wsRef.current = ws;
+    let disposed = false;
 
-    ws.onopen = () => {
-      setWsConnected(true);
-      setError(undefined);
-    };
+    const connect = () => {
+      if (disposed || isUnmountedRef.current) return;
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === 'price_update' && data.last) {
-          const price = data.last;
-          const vol = data.volume;
-          setCurrentPrice(price);
+      const ws = new WebSocket(resolveWsUrl(symbol));
+      wsRef.current = ws;
 
-          setCandles((prev) => {
-            if (prev.length === 0) return prev;
-
-            const newCandles = [...prev];
-            const lastCandle = newCandles[newCandles.length - 1];
-
-            // Simple logic: update the current latest candle's close, high, low, volume
-            // Realistically you'd check timestamp against timeframe boundaries.
-            lastCandle.close = price;
-            lastCandle.high = Math.max(lastCandle.high, price);
-            lastCandle.low = Math.min(lastCandle.low, price);
-            // Rough volume accumulator 
-            lastCandle.volume = vol;
-
-            return newCandles;
-          });
+      ws.onopen = () => {
+        reconnectAttemptsRef.current = 0;
+        if (!isUnmountedRef.current) {
+          setReconnectAttempts(0);
+          setWsConnected(true);
+          setError(undefined);
         }
-      } catch (err) {
-        console.error('WS parse error:', err);
-      }
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'price_update' && data.last) {
+            const price = data.last;
+            const vol = data.volume;
+            if (!isUnmountedRef.current) {
+              setCurrentPrice(price);
+              setCandles((prev) => {
+                if (prev.length === 0) return prev;
+
+                const next = [...prev];
+                const last = next[next.length - 1];
+                next[next.length - 1] = {
+                  ...last,
+                  close: price,
+                  high: Math.max(last.high, price),
+                  low: Math.min(last.low, price),
+                  volume: vol,
+                  isLive: true,
+                };
+                return next;
+              });
+            }
+          }
+        } catch {
+          // no-op
+        }
+      };
+
+      ws.onerror = () => {
+        if (!isUnmountedRef.current) {
+          setError('WebSocket connection error');
+        }
+      };
+
+      ws.onclose = () => {
+        if (isUnmountedRef.current || disposed) return;
+        setWsConnected(false);
+        setCandles((prev) => {
+          if (prev.length === 0) return prev;
+          const next = [...prev];
+          const last = next[next.length - 1];
+          next[next.length - 1] = { ...last, isLive: false };
+          return next;
+        });
+
+        const attempt = reconnectAttemptsRef.current + 1;
+        reconnectAttemptsRef.current = attempt;
+        setReconnectAttempts(attempt);
+        const delay = Math.min(30000, 1000 * Math.pow(2, Math.min(attempt, 5)));
+
+        if (reconnectTimeoutRef.current) {
+          clearTimeout(reconnectTimeoutRef.current);
+        }
+        reconnectTimeoutRef.current = setTimeout(() => {
+          connect();
+        }, delay);
+      };
     };
 
-    ws.onclose = () => {
-      setWsConnected(false);
-    };
-
-    ws.onerror = () => {
-      setError('WebSocket connection error');
-    };
+    connect();
 
     return () => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ action: 'stop' }));
-        ws.close();
+      disposed = true;
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
       }
+      closeSocket();
     };
-  }, [symbol, fetchHistoricalCandles]);
+  }, [symbol, fetchHistoricalCandles, resolveWsUrl, closeSocket]);
 
   return {
     candles,
     currentPrice,
     loading,
     wsConnected,
+    reconnectAttempts,
     error,
     refresh: fetchHistoricalCandles,
   };

@@ -66,6 +66,15 @@ export default function PriceChartImproved({
     const [hoveredPrice, setHoveredPrice] = useState<number | null>(null);
     const [hoveredTime, setHoveredTime] = useState<string | null>(null);
 
+    const formatPrice = (value: number) => {
+        if (!Number.isFinite(value)) return '-';
+        if (value >= 1000) return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (value >= 100) return value.toFixed(3);
+        if (value >= 1) return value.toFixed(4);
+        if (value >= 0.01) return value.toFixed(6);
+        return value.toFixed(8);
+    };
+
     // Calculate MA20 and MA50
     const movingAverages = useMemo(() => {
         if (candles.length === 0) return { ma20: [], ma50: [] };
@@ -112,14 +121,8 @@ export default function PriceChartImproved({
     }, [candles]);
 
     const lastCandle = candles[candles.length - 1];
-    const priceChange = lastCandle && candles.length > 1
-        ? lastCandle.close - candles[candles.length - 2].close
-        : 0;
-    const percentChange = lastCandle && candles.length > 1
-        ? ((priceChange / candles[candles.length - 2].close) * 100).toFixed(2)
-        : '0.00';
 
-    const lastTime = lastCandle ? new Date(lastCandle.timestamp).getTime() : Date.now();
+    const lastTime = lastCandle ? new Date(lastCandle.timestamp).getTime() : 0;
     const candles24h = useMemo(() => candles.filter(c => lastTime - new Date(c.timestamp).getTime() <= 24 * 60 * 60 * 1000), [candles, lastTime]);
     const statsCandles = candles24h.length > 0 ? candles24h : (lastCandle ? [lastCandle] : []);
     const high24h = statsCandles.length > 0 ? Math.max(...statsCandles.map(c => c.high)) : 0;
@@ -138,14 +141,6 @@ export default function PriceChartImproved({
                         <span className={styles.liveDot} />
                         {candles[candles.length - 1]?.isLive ? 'LIVE' : 'CACHED'}
                     </div>
-                </div>
-                <div className={styles.priceDisplay}>
-                    <span className={styles.currentPrice}>
-                        {lastCandle?.close.toFixed(8) || '-'}
-                    </span>
-                    <span className={`${styles.priceChange} ${priceChange >= 0 ? styles.positive : styles.negative}`}>
-                        {priceChange >= 0 ? '📈' : '📉'} {Math.abs(parseFloat(percentChange))}%
-                    </span>
                 </div>
             </div>
 
@@ -172,7 +167,7 @@ export default function PriceChartImproved({
                         />
 
                         {/* Hover overlay */}
-                        {hoveredPrice && (
+                        {hoveredPrice != null && (
                             <div style={{
                                 position: 'absolute',
                                 top: '10px',
@@ -186,7 +181,7 @@ export default function PriceChartImproved({
                                 pointerEvents: 'none',
                             }}>
                                 <div style={{ color: '#00ff87', fontWeight: '600' }}>
-                                    ${hoveredPrice.toFixed(8)}
+                                    ${formatPrice(hoveredPrice)}
                                 </div>
                                 <div style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.75rem' }}>
                                     {hoveredTime}
@@ -206,13 +201,13 @@ export default function PriceChartImproved({
                         <div style={{ textAlign: 'center', fontSize: '0.8rem' }}>
                             <p style={{ opacity: 0.6, margin: 0 }}>24h High</p>
                             <p style={{ fontFamily: "'JetBrains Mono'", fontWeight: '600', margin: 0 }}>
-                                ${high24h.toFixed(8)}
+                                ${formatPrice(high24h)}
                             </p>
                         </div>
                         <div style={{ textAlign: 'center', fontSize: '0.8rem' }}>
                             <p style={{ opacity: 0.6, margin: 0 }}>24h Low</p>
                             <p style={{ fontFamily: "'JetBrains Mono'", fontWeight: '600', margin: 0 }}>
-                                ${low24h.toFixed(8)}
+                                ${formatPrice(low24h)}
                             </p>
                         </div>
                         <div style={{ textAlign: 'center', fontSize: '0.8rem' }}>
