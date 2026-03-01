@@ -1,0 +1,196 @@
+.walletConnector {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.05) 0%, rgba(0, 100, 255, 0.05) 100%);
+  border: 1px solid rgba(0, 255, 136, 0.2);
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+}
+
+.errorBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(255, 67, 67, 0.1);
+  border: 1px solid rgba(255, 67, 67, 0.3);
+  border-radius: 8px;
+  color: #ff4343;
+  font-size: 0.85rem;
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.networkSelector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.networkSelector label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #a0a0a0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.networkSelector select {
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(0, 255, 136, 0.2);
+  border-radius: 6px;
+  color: #00ff88;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.networkSelector select:hover:not(:disabled) {
+  border-color: rgba(0, 255, 136, 0.5);
+  background: rgba(0, 255, 136, 0.05);
+}
+
+.networkSelector select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.connectBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #00ff88 0%, #00d4ff 100%);
+  border: none;
+  border-radius: 8px;
+  color: #000;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  font-size: 0.95rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.connectBtn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 255, 136, 0.3);
+}
+
+.connectBtn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.connectBtn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: #909090;
+  margin: 0;
+  text-align: center;
+}
+
+.hint a {
+  color: #00ff88;
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.hint a:hover {
+  color: #00d4ff;
+}
+
+/* Connected State */
+.walletConnected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.15) 0%, rgba(0, 100, 255, 0.1) 100%);
+  border: 1px solid rgba(0, 255, 136, 0.4);
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+}
+
+.accountInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  color: #00ff88;
+  font-size: 0.9rem;
+}
+
+.accountId {
+  font-family: 'Courier New', monospace;
+  font-weight: 600;
+}
+
+.network {
+  display: inline-block;
+  padding: 2px 8px;
+  background: rgba(0, 255, 136, 0.2);
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.disconnectBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: rgba(255, 67, 67, 0.2);
+  border: 1px solid rgba(255, 67, 67, 0.3);
+  border-radius: 6px;
+  color: #ff4343;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.disconnectBtn:hover {
+  background: rgba(255, 67, 67, 0.3);
+  box-shadow: 0 4px 12px rgba(255, 67, 67, 0.2);
+}
+
+.disconnectBtn:active {
+  transform: scale(0.95);
+}
