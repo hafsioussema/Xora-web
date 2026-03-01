@@ -35,6 +35,21 @@
   50%      { opacity: 1; }
 }
 
+@keyframes shimmerSkeleton {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ─── Session skeleton loader ─── */
+.sessionSkeleton {
+  height: 48px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%);
+  background-size: 200% 100%;
+  animation: shimmerSkeleton 1.5s ease-in-out infinite;
+}
+
 /* ─── Root Container ─────────────────────────────────────── */
 
 .root {
@@ -604,6 +619,39 @@
   margin-bottom: 3px;
 }
 
+.mdParagraph {
+  margin: 0 0 10px 0;
+}
+
+.mdParagraph:last-child {
+  margin-bottom: 0;
+}
+
+.mdH1, .mdH2, .mdH3, .mdH4 {
+  margin: 14px 0 8px;
+  color: #f3f4f6;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.mdH1 { font-size: 18px; }
+.mdH2 { font-size: 16px; }
+.mdH3 { font-size: 15px; }
+.mdH4 { font-size: 14px; }
+
+.mdCodeBlock {
+  background: rgba(0,0,0,0.4);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 8px 0;
+  overflow-x: auto;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c4b5fd;
+}
+
 /* ─── Hover Actions ─── */
 
 .messageActions {
@@ -668,6 +716,55 @@
   display: flex;
   gap: 10px;
   animation: fadeInUp 0.25s ease-out both;
+}
+
+.loadingStatusBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: #60a5fa;
+  border: 1px solid rgba(96,165,250,0.28);
+  background: rgba(96,165,250,0.10);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.loadingBubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.loadingBull {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.loadingText {
+  color: #d1d5db;
+}
+
+.loadingDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.loadingDots > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #818cf8;
+  animation: dotPulse 1.2s infinite ease-in-out;
+}
+
+.loadingDots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.loadingDots > span:nth-child(3) {
+  animation-delay: 0.3s;
 }
 
 .skeletonWrap {

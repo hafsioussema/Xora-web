@@ -10,6 +10,7 @@ import {
     Search, ChevronDown, AlertTriangle, Check
 } from 'lucide-react';
 import { tradingApi } from '@/services/tradingApi';
+import { useTradingStore } from '@/store/useTradingStore';
 import styles from './ChatInterface.module.css';
 
 /* â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -79,10 +80,17 @@ const TOOL_LABELS: Record<string, string> = {
 function renderMarkdown(text: string): React.ReactNode {
     if (!text) return text;
 
-    const lines = text.split('\n');
+    const safeText = text
+        .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+        .replace(/javascript:/gi, '');
+
+    const lines = safeText.split('\n');
     const elements: React.ReactNode[] = [];
     let inCodeBlock = false;
     let codeLines: string[] = [];
+    let paragraphLines: string[] = [];
+    let listType: 'ul' | 'ol' | null = null;
+    let listItems: string[] = [];
 
     const processInline = (line: string): React.ReactNode => {
         const parts: React.ReactNode[] = [];
@@ -112,12 +120,48 @@ function renderMarkdown(text: string): React.ReactNode {
         return parts.length > 0 ? parts : line;
     };
 
+    const flushParagraph = (keySeed: number) => {
+        if (paragraphLines.length === 0) return;
+        elements.push(
+            <p key={`p-${keySeed}-${elements.length}`} className={styles.mdParagraph}>
+                {paragraphLines.map((part, index) => (
+                    <React.Fragment key={`pf-${index}`}>
+                        {processInline(part)}
+                        {index < paragraphLines.length - 1 && <br />}
+                    </React.Fragment>
+                ))}
+            </p>
+        );
+        paragraphLines = [];
+    };
+
+    const flushList = (keySeed: number) => {
+        if (!listType || listItems.length === 0) return;
+        const items = listItems.map((item, index) => (
+            <li key={`li-${index}`}>{processInline(item)}</li>
+        ));
+        elements.push(
+            listType === 'ul'
+                ? <ul key={`ul-${keySeed}-${elements.length}`}>{items}</ul>
+                : <ol key={`ol-${keySeed}-${elements.length}`}>{items}</ol>
+        );
+        listType = null;
+        listItems = [];
+    };
+
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
+        const trimmed = line.trim();
 
         if (line.startsWith('```')) {
+            flushParagraph(i);
+            flushList(i);
             if (inCodeBlock) {
-                elements.push(<pre key={`code-${i}`}>{codeLines.join('\n')}</pre>);
+                elements.push(
+                    <pre key={`code-${i}`} className={styles.mdCodeBlock}>
+                        <code>{codeLines.join('\n')}</code>
+                    </pre>
+                );
                 codeLines = [];
                 inCodeBlock = false;
             } else {
@@ -131,23 +175,76 @@ function renderMarkdown(text: string): React.ReactNode {
             continue;
         }
 
-        if (line.startsWith('- ') || line.startsWith('* ')) {
-            elements.push(<li key={i}>{processInline(line.slice(2))}</li>);
-        } else if (/^\d+\.\s/.test(line)) {
-            elements.push(<li key={i}>{processInline(line.replace(/^\d+\.\s/, ''))}</li>);
-        } else {
-            elements.push(
-                <React.Fragment key={i}>
-                    {processInline(line)}
-                    {i < lines.length - 1 && <br />}
-                </React.Fragment>
-            );
+        if (!trimmed) {
+            flushParagraph(i);
+            flushList(i);
+            continue;
         }
+
+        const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+        if (headingMatch) {
+            flushParagraph(i);
+            flushList(i);
+            const level = headingMatch[1].length;
+            const headingText = headingMatch[2];
+            const headingClass = level === 1
+                ? styles.mdH1
+                : level === 2
+                    ? styles.mdH2
+                    : level === 3
+                        ? styles.mdH3
+                        : styles.mdH4;
+
+            if (level === 1) {
+                elements.push(<h1 key={`h1-${i}`} className={headingClass}>{processInline(headingText)}</h1>);
+            } else if (level === 2) {
+                elements.push(<h2 key={`h2-${i}`} className={headingClass}>{processInline(headingText)}</h2>);
+            } else if (level === 3) {
+                elements.push(<h3 key={`h3-${i}`} className={headingClass}>{processInline(headingText)}</h3>);
+            } else {
+                elements.push(<h4 key={`h4-${i}`} className={headingClass}>{processInline(headingText)}</h4>);
+            }
+            continue;
+        }
+
+        const bulletMatch = trimmed.match(/^[-*]\s+(.+)$/);
+        if (bulletMatch) {
+            flushParagraph(i);
+            if (listType && listType !== 'ul') {
+                flushList(i);
+            }
+            listType = 'ul';
+            listItems.push(bulletMatch[1]);
+            continue;
+        }
+
+        const orderedMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+        if (orderedMatch) {
+            flushParagraph(i);
+            if (listType && listType !== 'ol') {
+                flushList(i);
+            }
+            listType = 'ol';
+            listItems.push(orderedMatch[1]);
+            continue;
+        }
+
+        if (listType) {
+            flushList(i);
+        }
+        paragraphLines.push(line);
     }
 
     if (inCodeBlock && codeLines.length > 0) {
-        elements.push(<pre key="code-end">{codeLines.join('\n')}</pre>);
+        elements.push(
+            <pre key="code-end" className={styles.mdCodeBlock}>
+                <code>{codeLines.join('\n')}</code>
+            </pre>
+        );
     }
+
+    flushParagraph(lines.length);
+    flushList(lines.length);
 
     return elements;
 }
@@ -183,14 +280,40 @@ function groupSessions(sessions: ChatSession[]): { label: string; items: ChatSes
     return order.filter(l => groups[l]?.length).map(label => ({ label, items: groups[label] }));
 }
 
+function getUserIdFromStoredToken(): string {
+    if (typeof window === 'undefined') return '';
+    const token = sessionStorage.getItem('access_token') || localStorage.getItem('access_token') || '';
+    if (!token) return '';
+
+    try {
+        const parts = token.split('.');
+        if (parts.length < 2) return '';
+        const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+        const payload = JSON.parse(atob(padded));
+
+        const direct = payload?.user_id || payload?.userId || payload?.sub || payload?.id;
+        if (typeof direct === 'string' && direct.trim()) return direct.trim();
+
+        const nested = payload?.user?.user_id || payload?.user?.userId || payload?.user?.sub || payload?.user?.id;
+        if (typeof nested === 'string' && nested.trim()) return nested.trim();
+    } catch {
+        return '';
+    }
+
+    return '';
+}
+
 /* â”€â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export default function ChatInterface() {
-    const USER_ID = 'default';
+    const USER_ID = useMemo(() => getUserIdFromStoredToken(), []);
+    const { pendingPrompt, setPendingPrompt } = useTradingStore();
     const [input, setInput] = useState('');
     const [messages, setMessages] = useState<Message[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [sessions, setSessions] = useState<ChatSession[]>([]);
+    const [sessionsLoading, setSessionsLoading] = useState(true);
     const [sessionId, setSessionId] = useState<string | undefined>(undefined);
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [chatModal, setChatModal] = useState<ChatModalState>(null);
@@ -203,6 +326,30 @@ export default function ChatInterface() {
     const messageListRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const isNearBottomRef = useRef(true);
+    const messagesRef = useRef<Message[]>([]);
+    const isMountedRef = useRef(true);
+    const sendAbortRef = useRef<AbortController | null>(null);
+    const sendMessageRef = useRef<(
+        text: string,
+        options?: { historyOverride?: Array<{ role: string; content: string }>; sessionIdOverride?: string }
+    ) => Promise<void>>(async () => { });
+    const sessionsRequestIdRef = useRef(0);
+    const sessionDetailRequestIdRef = useRef(0);
+
+    useEffect(() => {
+        messagesRef.current = messages;
+    }, [messages]);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            if (sendAbortRef.current) {
+                sendAbortRef.current.abort('component unmounted');
+                sendAbortRef.current = null;
+            }
+        };
+    }, []);
 
     const sanitizeAssistantText = (text: string) => {
         if (!text) return text;
@@ -281,7 +428,9 @@ export default function ChatInterface() {
                 id: m.id || `${m.role}-${idx}-${Date.now()}`,
                 role: m.role === 'assistant' ? 'assistant' : 'user',
                 content: m.content,
-                engine: m.engine || (m.role === 'assistant' ? 'unknown' : undefined),
+                engine: m.role === 'assistant' && (m.engine === 'ollama' || m.engine === 'fallback')
+                    ? m.engine
+                    : undefined,
                 confidence: typeof m.confidence === 'number' ? m.confidence : undefined,
                 sources: Array.isArray(m.sources) ? m.sources : [],
                 tool: m.tool && m.tool !== 'none' ? m.tool : undefined,
@@ -295,22 +444,37 @@ export default function ChatInterface() {
     }, [scrollToBottom]);
 
     const loadSessions = useCallback(async () => {
+        const requestId = ++sessionsRequestIdRef.current;
+        setSessionsLoading(true);
         try {
             const res = await tradingApi.listChatSessions(USER_ID);
             const items: ChatSession[] = Array.isArray(res?.items) ? res.items : [];
+            if (!isMountedRef.current || requestId !== sessionsRequestIdRef.current) {
+                return items;
+            }
             setSessions(items);
             return items;
         } catch (err) {
             console.warn('[ChatInterface] Failed to load sessions:', err);
-            setSessions([]);
+            if (isMountedRef.current && requestId === sessionsRequestIdRef.current) {
+                setSessions([]);
+            }
             return [] as ChatSession[];
+        } finally {
+            if (isMountedRef.current && requestId === sessionsRequestIdRef.current) {
+                setSessionsLoading(false);
+            }
         }
     }, [USER_ID]);
 
     const openSession = useCallback(async (nextSessionId: string) => {
         if (!nextSessionId) return;
+        const requestId = ++sessionDetailRequestIdRef.current;
         try {
             const session = await tradingApi.getChatSession(nextSessionId, USER_ID);
+            if (!isMountedRef.current || requestId !== sessionDetailRequestIdRef.current) {
+                return;
+            }
             setSessionId(nextSessionId);
             hydrateFromSession(session);
         } catch (err) {
@@ -318,24 +482,36 @@ export default function ChatInterface() {
         }
     }, [USER_ID, hydrateFromSession]);
 
-    const createNewChat = useCallback(async () => {
+    const createNewChat = useCallback(async (): Promise<string | undefined> => {
         try {
             const created = await tradingApi.createChatSession(USER_ID);
             const nextSessionId = created?.session_id;
-            if (nextSessionId) {
+            if (nextSessionId && isMountedRef.current) {
                 setSessionId(nextSessionId);
                 setMessages([]);
+                messagesRef.current = [];
                 await loadSessions();
             }
+            return nextSessionId;
         } catch (err) {
             console.warn('[ChatInterface] Failed to create session:', err);
+            return undefined;
         }
     }, [USER_ID, loadSessions]);
 
     /* â”€ Handlers â”€ */
-    const sendMessage = async (text: string) => {
-        const trimmed = text.trim();
+    const sendMessage = async (
+        text: string,
+        options?: { historyOverride?: Array<{ role: string; content: string }>; sessionIdOverride?: string }
+    ) => {
+        const trimmed = text.trim().slice(0, 1000);
         if (!trimmed || isLoading) return;
+
+        if (sendAbortRef.current) {
+            sendAbortRef.current.abort();
+        }
+        const controller = new AbortController();
+        sendAbortRef.current = controller;
 
         const userMsg: Message = {
             id: `u-${Date.now()}`,
@@ -344,34 +520,154 @@ export default function ChatInterface() {
             timestamp: new Date(),
         };
 
+        if (!isMountedRef.current) return;
         setMessages(prev => [...prev, userMsg]);
         setInput('');
         setIsLoading(true);
 
+        const assistantId = `a-${Date.now()}`;
+        setMessages(prev => [...prev, {
+            id: assistantId,
+            role: 'assistant',
+            content: '',
+            engine: undefined,
+            confidence: undefined,
+            sources: [],
+            tool: undefined,
+            toolOutput: undefined,
+            thought: undefined,
+            timestamp: new Date(),
+        }]);
+
+        let streamedText = '';
+        let streamedSources: string[] = [];
+        let streamedTool: string | undefined;
+        let streamedToolOutput: any;
+        let streamEngine: Message['engine'] = 'ollama';
+        let receivedDone = false;
+        let seededFromToolResult = false;
+
         try {
-            const history = messages.slice(-12).map(m => ({ role: m.role, content: m.content }));
-            const res = await tradingApi.sendMessage(trimmed, history, USER_ID, sessionId);
-            if (res?.session_id && !sessionId) {
-                setSessionId(res.session_id);
+            const history = options?.historyOverride ?? messagesRef.current.slice(-12).map(m => ({ role: m.role, content: m.content }));
+            const targetSessionId = options?.sessionIdOverride ?? sessionId;
+
+            const updateAssistant = (patch: Partial<Message>) => {
+                setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, ...patch } : m)));
+            };
+
+            await tradingApi.streamMessage(trimmed, history, USER_ID, targetSessionId, {
+                signal: controller.signal,
+                onEvent: (event) => {
+                    if (!isMountedRef.current || !event || typeof event !== 'object') return;
+                    const eventType = String(event.type || '');
+
+                    if (eventType === 'typing') {
+                        return;
+                    }
+
+                    if (eventType === 'token') {
+                        const tokenChunk = String(event.content || '');
+                        if (seededFromToolResult && streamedText && tokenChunk === streamedText) {
+                            seededFromToolResult = false;
+                            return;
+                        }
+                        seededFromToolResult = false;
+                        streamedText += tokenChunk;
+                        updateAssistant({
+                            content: sanitizeAssistantText(streamedText),
+                            engine: streamEngine,
+                            sources: streamedSources,
+                            tool: streamedTool,
+                            toolOutput: streamedToolOutput,
+                        });
+                        return;
+                    }
+
+                    if (eventType === 'tool_result') {
+                        streamedTool = event.tool && event.tool !== 'none' ? String(event.tool) : undefined;
+                        streamedToolOutput = event.output;
+                        if (!streamedText && event.formatted) {
+                            streamedText = String(event.formatted);
+                            seededFromToolResult = true;
+                        }
+                        updateAssistant({
+                            content: sanitizeAssistantText(streamedText),
+                            tool: streamedTool,
+                            toolOutput: streamedToolOutput,
+                            engine: streamEngine,
+                        });
+                        return;
+                    }
+
+                    if (eventType === 'sources') {
+                        streamedSources = Array.isArray(event.sources) ? event.sources : streamedSources;
+                        if (streamedSources.includes('fallback_parser')) {
+                            streamEngine = 'fallback';
+                        }
+                        updateAssistant({
+                            sources: streamedSources,
+                            engine: streamEngine,
+                        });
+                        return;
+                    }
+
+                    if (eventType === 'done') {
+                        receivedDone = true;
+                        if (event.session_id && !targetSessionId) {
+                            setSessionId(String(event.session_id));
+                        }
+                        const finalText = sanitizeAssistantText(
+                            streamedText || String(event.response || 'I received your message but had trouble responding.')
+                        );
+                        updateAssistant({
+                            content: finalText,
+                            sources: streamedSources,
+                            tool: streamedTool,
+                            toolOutput: streamedToolOutput,
+                            engine: streamEngine,
+                        });
+                        return;
+                    }
+
+                    if (eventType === 'error') {
+                        throw new Error(String(event.message || 'Streaming error'));
+                    }
+                },
+            });
+
+            if (!receivedDone) {
+                throw new Error('Stream ended before completion');
             }
 
-            setMessages(prev => [...prev, {
-                id: `a-${Date.now()}`,
-                role: 'assistant',
-                content: sanitizeAssistantText(res.response || 'I received your message but had trouble responding.'),
-                engine: res.engine || 'unknown',
-                confidence: typeof res.confidence === 'number' ? res.confidence : undefined,
-                sources: Array.isArray(res.sources) ? res.sources : [],
-                tool: res.tool !== 'none' ? res.tool : undefined,
-                toolOutput: res.tool_output,
-                thought: res.thought,
-                timestamp: new Date(),
-            }]);
+            if (!isMountedRef.current) return;
             loadSessions();
         } catch (err) {
+            if ((err as any)?.code === 'ERR_CANCELED') {
+                return;
+            }
+            if (!isMountedRef.current) return;
             console.error('[ChatInterface] sendMessage error:', err);
             const e = err as any;
             let content = 'The backend returned an error while processing your message.';
+
+            const partial = sanitizeAssistantText(streamedText || '');
+            if (partial) {
+                const interrupted = `${partial}\n\n⚠️ Response interrupted before completion. Please retry.`;
+                setMessages(prev => prev.map(m => (
+                    m.id === assistantId
+                        ? {
+                            ...m,
+                            content: interrupted,
+                            engine: streamEngine,
+                            sources: streamedSources,
+                            tool: streamedTool,
+                            toolOutput: streamedToolOutput,
+                            timestamp: new Date(),
+                        }
+                        : m
+                )));
+                return;
+            }
 
             if (!e?.response) {
                 content = 'Network error: unable to contact backend API.';
@@ -386,17 +682,27 @@ export default function ChatInterface() {
                 }
             }
 
-            setMessages(prev => [...prev, {
-                id: `e-${Date.now()}`,
-                role: 'assistant',
-                content,
-                timestamp: new Date(),
-            }]);
+            setMessages(prev => prev.map(m => (
+                m.id === assistantId
+                    ? {
+                        ...m,
+                        content,
+                        engine: undefined,
+                        timestamp: new Date(),
+                    }
+                    : m
+            )));
         } finally {
+            if (sendAbortRef.current === controller) {
+                sendAbortRef.current = null;
+            }
+            if (!isMountedRef.current) return;
             setIsLoading(false);
             textareaRef.current?.focus();
         }
     };
+
+    sendMessageRef.current = sendMessage;
 
     const copyMessage = async (content: string) => {
         try {
@@ -501,8 +807,12 @@ export default function ChatInterface() {
     };
 
     useEffect(() => {
+        let cancelled = false;
         const boot = async () => {
+            if (pendingPrompt) return;
             const items = await loadSessions();
+            if (cancelled || !isMountedRef.current) return;
+            if (sessionId) return;
             if (items.length > 0) {
                 await openSession(items[0].session_id);
             } else {
@@ -510,7 +820,26 @@ export default function ChatInterface() {
             }
         };
         boot();
-    }, [loadSessions, openSession, createNewChat]);
+        return () => {
+            cancelled = true;
+        };
+    }, [loadSessions, openSession, createNewChat, pendingPrompt, sessionId]);
+
+    /* ─ Consume pending prompt from other views (Ask AI button) ─ */
+    useEffect(() => {
+        if (!pendingPrompt || isLoading) return;
+        const prompt = pendingPrompt;
+        setPendingPrompt(null);   // Clear FIRST to prevent double-send
+
+        // Create a fresh chat session, then send the question
+        void (async () => {
+            const nextSessionId = await createNewChat();
+            await sendMessageRef.current(prompt, {
+                historyOverride: [],
+                sessionIdOverride: nextSessionId,
+            });
+        })();
+    }, [pendingPrompt, isLoading, setPendingPrompt, createNewChat]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -636,9 +965,16 @@ export default function ChatInterface() {
                             ))}
                         </div>
                     ))}
-                    {filteredSessions.length === 0 && (
+                    {filteredSessions.length === 0 && !sessionsLoading && (
                         <div className={styles.emptyState} style={{ padding: '24px 12px' }}>
                             {sidebarSearch ? 'No matching chats' : 'No chats yet'}
+                        </div>
+                    )}
+                    {sessionsLoading && filteredSessions.length === 0 && (
+                        <div style={{ padding: '12px' }}>
+                            {[1, 2, 3].map(i => (
+                                <div key={i} className={styles.sessionSkeleton} />
+                            ))}
                         </div>
                     )}
                 </div>
@@ -711,7 +1047,13 @@ export default function ChatInterface() {
                     )}
 
                     {/* Message Bubbles */}
-                    {messages.map((msg, idx) => (
+                    {messages.map((msg, idx) => {
+                        const isPendingAssistant = msg.role === 'assistant' && !msg.content.trim();
+                        if (isPendingAssistant) return null;
+
+                        const showEngineBadge = msg.engine === 'ollama' || msg.engine === 'fallback';
+
+                        return (
                         <div
                             key={msg.id}
                             className={`${styles.messageRow} ${msg.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant}`}
@@ -724,14 +1066,11 @@ export default function ChatInterface() {
 
                             <div className={styles.messageContent}>
                                 {/* Metadata badges */}
-                                {msg.role === 'assistant' && (msg.engine || msg.tool || typeof msg.confidence === 'number' || (msg.sources && msg.sources.length > 0)) && (
+                                {msg.role === 'assistant' && (showEngineBadge || msg.tool || typeof msg.confidence === 'number' || (msg.sources && msg.sources.length > 0)) && (
                                     <div className={styles.badgeRow}>
-                                        {msg.engine && (
-                                            <span className={`${styles.engineBadge} ${msg.engine === 'ollama' ? styles.engineOllama
-                                                : msg.engine === 'fallback' ? styles.engineFallback
-                                                    : styles.engineUnknown
-                                                }`}>
-                                                {msg.engine === 'ollama' ? 'AI' : msg.engine === 'fallback' ? 'LOCAL' : 'UNKNOWN'}
+                                        {showEngineBadge && (
+                                            <span className={`${styles.engineBadge} ${msg.engine === 'ollama' ? styles.engineOllama : styles.engineFallback}`}>
+                                                {msg.engine === 'ollama' ? 'AI' : 'LOCAL'}
                                             </span>
                                         )}
                                         {msg.tool && (
@@ -787,17 +1126,29 @@ export default function ChatInterface() {
                                 </div>
                             )}
                         </div>
-                    ))}
+                        );
+                    })}
 
-                    {/* Shimmer Typing Skeleton */}
+                    {/* Loading bubble */}
                     {isLoading && (
-                        <div className={styles.typingRow}>
+                        <div className={`${styles.messageRow} ${styles.messageRowAssistant} ${styles.typingRow}`}>
                             <div className={`${styles.avatarSmall} ${styles.avatarAssistant}`}>
                                 <Bot style={{ width: 15, height: 15, color: '#fff' }} />
                             </div>
-                            <div className={styles.skeletonWrap}>
-                                <div className={`${styles.skeletonLine} ${styles.skeletonLong}`} />
-                                <div className={`${styles.skeletonLine} ${styles.skeletonShort}`} />
+                            <div className={styles.messageContent}>
+                                <div className={styles.badgeRow}>
+                                    <span className={`${styles.engineBadge} ${styles.engineOllama}`}>AI</span>
+                                    <span className={styles.loadingStatusBadge}>Analyzing</span>
+                                </div>
+                                <div className={`${styles.bubble} ${styles.bubbleAssistant} ${styles.loadingBubble}`}>
+                                    <span className={styles.loadingBull} aria-hidden="true">🐂</span>
+                                    <span className={styles.loadingText}>Reading market data and preparing your response</span>
+                                    <span className={styles.loadingDots} aria-hidden="true">
+                                        <span />
+                                        <span />
+                                        <span />
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     )}
@@ -834,6 +1185,7 @@ export default function ChatInterface() {
                             placeholder={editingMessageId ? 'Edit your message and resend...' : 'Ask about prices, predictions, risk, or market analysis...'}
                             className={styles.textarea}
                             rows={1}
+                            maxLength={1000}
                         />
                         <button
                             type="submit"

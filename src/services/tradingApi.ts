@@ -26,7 +26,6 @@ class TradingApiService {
             timeout: 30000,
             headers: {
                 'Content-Type': 'application/json',
-                'X-API-URL': TRADING_API_BASE,
             },
             withCredentials: false,
         });
@@ -35,16 +34,47 @@ class TradingApiService {
             const token = this.getAccessToken();
             if (token) {
                 config.headers.Authorization = `Bearer ${token}`;
-                config.headers['X-Auth-Token'] = token;
             }
             return config;
         });
 
+        this.api.interceptors.response.use(
+            (response) => response,
+            async (error) => {
+                const status = error?.response?.status;
+                const originalRequest = error?.config as (typeof error.config & { _retry?: boolean });
+
+                if (status !== 401 || !originalRequest || originalRequest._retry) {
+                    return Promise.reject(error);
+                }
+
+                originalRequest._retry = true;
+                const refreshed = await this.refreshAuthToken();
+                if (!refreshed) {
+                    return Promise.reject(error);
+                }
+
+                const newToken = this.getAccessToken();
+                if (newToken && originalRequest.headers) {
+                    originalRequest.headers.Authorization = `Bearer ${newToken}`;
+                }
+                return this.api(originalRequest);
+            }
+        );
+
+    }
+
+    private clearTokens(): void {
+        if (typeof window === 'undefined') return;
+        sessionStorage.removeItem('access_token');
+        sessionStorage.removeItem('refresh_token');
     }
 
     private getAccessToken(): string | null {
         if (typeof window === 'undefined') return null;
-        return localStorage.getItem('access_token');
+        const localToken = localStorage.getItem('access_token');
+        if (localToken) return localToken;
+        return sessionStorage.getItem('access_token');
     }
 
     private shouldSendUserId(userId?: string): boolean {
@@ -57,13 +87,17 @@ class TradingApiService {
 
     private getRefreshToken(): string | null {
         if (typeof window === 'undefined') return null;
-        return localStorage.getItem('refresh_token');
+        const localToken = localStorage.getItem('refresh_token');
+        if (localToken) return localToken;
+        return sessionStorage.getItem('refresh_token');
     }
 
     private setTokens(accessToken: string, refreshToken: string): void {
         if (typeof window === 'undefined') return;
         localStorage.setItem('access_token', accessToken);
         localStorage.setItem('refresh_token', refreshToken);
+        sessionStorage.setItem('access_token', accessToken);
+        sessionStorage.setItem('refresh_token', refreshToken);
     }
 
     private async refreshAuthToken(): Promise<boolean> {
@@ -360,7 +394,8 @@ class TradingApiService {
         message: string,
         history: Array<{ role: string; content: string }> | null = [],
         userId: string = 'default',
-        sessionId?: string
+        sessionId?: string,
+        options?: { signal?: AbortSignal }
     ) {
         const payload: any = {
             message,
@@ -378,6 +413,7 @@ class TradingApiService {
             {
                 // Chat can take longer (LLM/tool calls). Avoid false "network error" on 30s timeout.
                 timeout: 120000,
+                signal: options?.signal,
             }
         );
         return data; // { response, tool, tool_output, thought }
@@ -407,10 +443,8 @@ class TradingApiService {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'X-API-URL': TRADING_API_BASE,
                 ...(token ? {
                     Authorization: `Bearer ${token}`,
-                    'X-Auth-Token': token,
                 } : {}),
             },
             body: JSON.stringify(payload),
@@ -455,19 +489,22 @@ class TradingApiService {
             for (const line of lines) {
                 const trimmed = line.trim();
                 if (!trimmed) continue;
+                let event: any;
                 try {
-                    const event = JSON.parse(trimmed);
-                    handlers.onEvent?.(event);
+                    event = JSON.parse(trimmed);
                 } catch {
                     // Ignore malformed chunks to keep stream resilient.
+                    continue;
                 }
+                handlers.onEvent?.(event);
             }
         }
 
         const tail = buffer.trim();
         if (tail) {
             try {
-                handlers.onEvent?.(JSON.parse(tail));
+                const tailEvent = JSON.parse(tail);
+                handlers.onEvent?.(tailEvent);
             } catch {
                 // ignore
             }
