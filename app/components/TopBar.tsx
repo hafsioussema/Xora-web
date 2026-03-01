@@ -82,9 +82,7 @@ export default function TopBar() {
                                     <Link href="/explore" className={styles.dropdownItem}>
                                         <Search size={15} className={styles.dropdownIcon} /> Explore All NFTs
                                     </Link>
-                                    <Link href="#" className={styles.dropdownItem}>
-                                        <Trophy size={15} className={styles.dropdownIcon} /> Leaderboard
-                                    </Link>
+
                                     <Link href="/marketplace" className={`${styles.dropdownItem} ${pathname === '/marketplace' || pathname.startsWith('/marketplace/') ? styles.dropdownItemActive : ''}`}>
                                         <ShoppingCart size={15} className={styles.dropdownIcon} /> Marketplace
                                     </Link>

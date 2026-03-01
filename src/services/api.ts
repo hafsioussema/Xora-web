@@ -4,6 +4,7 @@
  */
 
 import axios, { AxiosInstance } from 'axios';
+import { SiweMessage } from 'siwe';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
 import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
 import { NFTGenerationRequest, NFTGenerationResponse, GeneratedNFT } from '@/types/nft';
@@ -198,6 +199,26 @@ class ApiService {
   }
 
   /**
+   * Créer le message SIWE pour la signature
+   */
+  private createSiweMessage({ address, nonce, statement }: { address: string; nonce: string; statement: string }): string {
+    const domain = typeof window !== 'undefined' ? window.location.host : 'localhost';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+
+    const message = new SiweMessage({
+      domain,
+      address,
+      statement,
+      uri: origin,
+      version: '1',
+      chainId: 1,
+      nonce,
+    });
+
+    return message.prepareMessage();
+  }
+
+  /**
    * Connecter un wallet au compte existant (flux complet nonce + verify)
    */
   async connectWallet(
@@ -247,9 +268,7 @@ class ApiService {
    * Générer des NFTs
    */
   async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
-    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request, {
-      timeout: 120000, // 120s — AI image generation + IPFS upload can take a while
-    });
+    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
     return response.data;
   }
 
@@ -287,9 +306,7 @@ class ApiService {
     serialNumber: number;
     hashscanUrl: string;
   }> {
-    const response = await this.api.post(`/nft/${id}/mint`, {}, {
-      timeout: 120000, // 120s — Hedera minting can take time
-    });
+    const response = await this.api.post(`/nft/${id}/mint`);
     return response.data;
   }
 
