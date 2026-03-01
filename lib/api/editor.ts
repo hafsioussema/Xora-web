@@ -129,3 +129,40 @@ export async function compileCheck(code: string): Promise<CompileCheckResult> {
   );
   return res.data;
 }
+
+export interface CompileFullResult {
+  success: boolean;
+  abi: string;
+  bytecode: string;
+  contractName: string;
+  errors: { message: string; line?: number; severity: string }[];
+  warnings: string[];
+}
+
+/**
+ * Full compilation — returns ABI + bytecode needed for deployment.
+ */
+export async function compileFull(code: string, contractName?: string): Promise<CompileFullResult> {
+  const res = await axios.post(
+    `${API_URL}/codegen/editor/compile-full`,
+    { code, contractName },
+    { headers: getAuthHeaders() }
+  );
+  return res.data;
+}
+
+/**
+ * Persist the edited Solidity code back to the database.
+ * Called after the user saves changes in the VisualEditor.
+ */
+export async function updateContractCode(
+  contractId: string,
+  solidityCode: string,
+  contractName?: string,
+): Promise<void> {
+  await axios.post(
+    `${API_URL}/contracts/${contractId}/code`,
+    { solidityCode, contractName },
+    { headers: getAuthHeaders() },
+  );
+}

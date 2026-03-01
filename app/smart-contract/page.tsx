@@ -23,8 +23,10 @@ import TemplatePreview from '@/components/contract/template/TemplatePreview';
 import DynamicForm from '@/components/contract/template/DynamicForm';
 import AdvancedCustomizer from '@/components/contract/template/AdvancedCustomizer';
 import AnalysisResult from './components/AnalysisResult';
+import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import { generateSmartContract } from '@/lib/api/integration';
 import { SecurityAuditResult } from '@/lib/api/integration';
+import { updateContractCode } from '@/lib/api/editor';
 import { analyzeIntent } from '@/lib/api/analysis';
 import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, getTemplates } from '@/lib/api/templates';
 import { AnalysisResponse } from '@/types/analysis';
@@ -63,6 +65,7 @@ export default function SmartContractPage() {
   const [selectedTemplateData, setSelectedTemplateData] = useState<SmartContractTemplate | null>(null);
   const [templateSelectionResult, setTemplateSelectionResult] = useState<TemplateSelectionResult | null>(null);
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+  const [savedContractId, setSavedContractId] = useState<string | null>(null);
 
   const [templates, setTemplates] = useState<SmartContractTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
@@ -108,6 +111,7 @@ export default function SmartContractPage() {
     setCurrentStep(0);
     setAnalysisData(null);
     setGeneratedCode(null);
+    setSavedContractId(null);
     setCodeGeneration(null);
     setSelectedTemplateData(null);
     setTemplateSelectionResult(null);
@@ -163,6 +167,7 @@ export default function SmartContractPage() {
         setSelectedTemplateData(null);
         setTemplateSelectionResult(null);
         setGeneratedCode(null);
+        setSavedContractId(null);
         setCodeGeneration(null);
 
         // Phase 3: AI mode — analysis only (code generation happens on "Confirm & Generate")
@@ -264,6 +269,7 @@ Output ONLY valid JSON, NO additional text.`;
         setCodeGeneration(result);
         setAnalysisData(result.analysis);
         setGeneratedCode(result.codeGeneration.code);
+        setSavedContractId(result.savedContractId || null);
 
         // Extract security audit from integrated pipeline
         if (result.securityAudit) {
@@ -524,7 +530,22 @@ Output ONLY valid JSON, NO additional text.`;
               <div className={styles.panelSection}>
                 <VisualEditor
                   code={generatedCode}
-                  onCodeChange={(c: string) => setGeneratedCode(c)}
+                  onCodeChange={async (c: string) => {
+                    setGeneratedCode(c);
+                    // Extract contract name from updated Solidity code
+                    const nameMatch = c.match(/^\s*(?:abstract\s+)?(?:contract|interface|library)\s+(\w+)/m);
+                    const parsedName = nameMatch ? nameMatch[1] : null;
+                    if (parsedName && selectedTemplateData && parsedName !== selectedTemplateData.name) {
+                      setSelectedTemplateData(prev => prev ? { ...prev, name: parsedName } : prev);
+                    }
+                    if (savedContractId) {
+                      try {
+                        await updateContractCode(savedContractId, c, parsedName ?? undefined);
+                      } catch (err) {
+                        console.error('Failed to persist contract code:', err);
+                      }
+                    }
+                  }}
                   contractName={selectedTemplateData?.name}
                 />
               </div>
@@ -540,19 +561,58 @@ Output ONLY valid JSON, NO additional text.`;
             </>
           )}
 
-          {/* AI Progress Overlay — Simple Mode */}
-          {isProcessing && !isExpertMode && currentStep > 0 && (
-            <div className={styles.panelSection}>
+          {/* AI Progress Overlay — Immersive Animation (both modes) */}
+          {isProcessing && currentStep > 0 && (
+            <div className={styles.aiOverlayBackdrop}>
               <div className={styles.aiProgressOverlay}>
-                <div className={styles.aiRingContainer}>
-                  <div className={styles.aiRingOuter} />
-                  <div className={styles.aiSpinner} />
-                  <Sparkles size={24} className={styles.aiIcon} />
+                {/* Animated grid background */}
+                <div className={styles.gridBg} />
+
+                {/* Floating code particles */}
+                <div className={styles.particlesField}>
+                  {['{', '}', '//', '0x', '=>', '();', 'fn', '[ ]', '&&', '::'].map((char, i) => (
+                    <span key={i} className={styles.codeParticle} style={{ animationDelay: `${i * 0.7}s`, left: `${8 + i * 9}%` }}>
+                      {char}
+                    </span>
+                  ))}
                 </div>
-                <span className={styles.aiStatusText} key={processingStage}>
-                  {processingStages[processingStage]}
-                </span>
-                <span className={styles.aiSubText}>This usually takes 15-30 seconds</span>
+
+                {/* Central orb with multi-ring animation */}
+                <div className={styles.orbContainer}>
+                  <div className={styles.orbGlow} />
+                  <div className={styles.orbRing1} />
+                  <div className={styles.orbRing2} />
+                  <div className={styles.orbRing3} />
+                  <div className={styles.orbCore}>
+                    <Sparkles size={28} className={styles.orbIcon} />
+                  </div>
+                  {/* Orbiting dots */}
+                  <div className={styles.orbitDot} style={{ animationDuration: '3s' }} />
+                  <div className={styles.orbitDot} style={{ animationDuration: '4.5s', animationDelay: '-1.5s' }} />
+                  <div className={styles.orbitDot} style={{ animationDuration: '6s', animationDelay: '-3s' }} />
+                </div>
+
+                {/* Status text with animated underline */}
+                <div className={styles.statusBlock}>
+                  <span className={styles.aiStatusText} key={processingStage}>
+                    {processingStages[processingStage]}
+                  </span>
+                  <div className={styles.statusUnderline} />
+                </div>
+
+                {/* Animated progress steps */}
+                <div className={styles.progressSteps}>
+                  {['Parsing', 'Analyzing', 'Generating', 'Compiling', 'Validating'].map((label, i) => (
+                    <div key={label} className={`${styles.progressStep} ${processingStage >= i ? styles.progressStepActive : ''}`}>
+                      <div className={styles.progressDot}>
+                        {processingStage > i && <Check size={10} />}
+                      </div>
+                      <span className={styles.progressLabel}>{label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <span className={styles.aiSubText}>AI is crafting your smart contract...</span>
               </div>
             </div>
           )}
@@ -625,12 +685,14 @@ Output ONLY valid JSON, NO additional text.`;
           )}
 
           {/* Phase 4: Testnet Deployment */}
-          {currentStep === 5 && generatedCode && (
+          {currentStep === 5 && generatedCode && codeGeneration && (
             <div className={styles.panelSection}>
-              <div className={styles.deployPlaceholder}>
-                <p>Testnet deployment requires wallet connection (currently disabled).</p>
-                <p>Copy your contract code and deploy manually.</p>
-              </div>
+              <DeploymentPanel
+                code={generatedCode}
+                abi={codeGeneration.codeGeneration?.compilation?.abi || '[]'}
+                bytecode={codeGeneration.codeGeneration?.compilation?.bytecode || '0x'}
+                contractName={codeGeneration.codeGeneration?.blueprint?.contractName || 'GeneratedContract'}
+              />
             </div>
           )}
 

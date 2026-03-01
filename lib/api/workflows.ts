@@ -5,7 +5,7 @@ const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '
 export interface CreateWorkflowPayload {
     name: string;
     description?: string;
-    triggerType: 'telegram' | 'whatsapp' | 'manual';
+    triggerType: 'telegram' | 'whatsapp' | 'discord' | 'manual';
     templateId?: string; // Added templateId
     prompt: string;
     metadata?: Record<string, any>;
@@ -17,11 +17,13 @@ export interface Workflow {
     description: string;
     triggerType: string;
     isActive: boolean;
+    templateId?: string;
     n8nWorkflowId?: string;
     n8nActive?: boolean;
     n8nWorkflowJson?: any;
     createdAt: string;
     metadata?: Record<string, any>;
+    webhookConfigStatus?: string;
 }
 
 export interface TemplateVariable {
@@ -61,6 +63,7 @@ export interface Template {
     configFields: TemplateConfigField[];
     integrations: string[];
     useCases: string[];
+    supportsKnowledgeBase?: boolean;
 }
 
 export interface TemplatesResponse {
@@ -96,10 +99,9 @@ export const workflowsApi = {
         const response = await axios.post(`${API_URL}/workflows`, {
             name: data.name,
             triggerType: data.triggerType,
-            templateId: data.templateId, // Added templateId
+            templateId: data.templateId,
             metadata: {
                 ...data.metadata,
-                telegramBotToken: data.metadata?.telegramBotToken,
                 prompt: data.prompt,
             },
         }, {
@@ -158,5 +160,16 @@ export const workflowsApi = {
         await axios.delete(`${API_URL}/workflows/n8n/credentials/${id}`, {
             headers: { Authorization: `Bearer ${token}` },
         });
+    },
+
+    aiGenerate: async (data: {
+        prompt: string;
+        platform?: string;
+        integrations?: string[];
+    }, token: string): Promise<{ workflow: any; explanation: string; suggestedName: string }> => {
+        const response = await axios.post(`${API_URL}/ai/generate`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
     },
 };
