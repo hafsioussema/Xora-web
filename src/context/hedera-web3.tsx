@@ -268,6 +268,13 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }
 
       try {
+        // Validate bytecode before sending
+        const cleanBytecode = bytecode?.replace(/^0x/, '') || '';
+        if (!cleanBytecode || cleanBytecode.length < 2) {
+          toast.error('❌ Cannot deploy: bytecode is empty. Compile the contract first.');
+          return { success: false, error: 'Bytecode is empty — compile the contract first.' };
+        }
+
         console.log('🚀 [deployContract] Starting deployment with accountId:', wallet.accountId);
         console.log('📊 Contract details:', { abiLength: abi.length, bytecodeLength: bytecode.length, network: wallet.network });
 

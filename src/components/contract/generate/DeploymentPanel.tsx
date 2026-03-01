@@ -93,6 +93,17 @@ export default function DeploymentPanel({
       return;
     }
 
+    // Validate bytecode is not empty
+    const cleanBytecode = bytecode?.replace(/^0x/, '') || '';
+    if (!cleanBytecode || cleanBytecode.length < 2) {
+      toast.error('❌ Missing bytecode — compile the contract first');
+      return;
+    }
+    if (!abi || abi === '[]') {
+      toast.error('❌ Missing ABI — compile the contract first');
+      return;
+    }
+
     // Build ordered constructor args from input values
     const orderedArgs = constructorInputs.map((inp) =>
       coerceArg(argValues[inp.name] ?? '', inp.type),
