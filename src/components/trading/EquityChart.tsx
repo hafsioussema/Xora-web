@@ -11,10 +11,16 @@ interface EquityPoint {
 
 interface EquityChartProps {
     data: EquityPoint[];
+    trades?: Array<{
+        entry_time?: string;
+        exit_time?: string;
+        pnl_pct?: number;
+        entry_confidence?: number;
+    }>;
     height?: number;
 }
 
-export default function EquityChart({ data, height = 300 }: EquityChartProps) {
+export default function EquityChart({ data, trades = [], height = 300 }: EquityChartProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const chartRef = useRef<any>(null);
     const areaSeriesRef = useRef<any>(null);
@@ -158,12 +164,44 @@ export default function EquityChart({ data, height = 300 }: EquityChartProps) {
 
             if (uniqueData.length > 0) {
                 areaSeriesRef.current.setData(uniqueData);
+
+                if (typeof areaSeriesRef.current.setMarkers === 'function' && trades.length > 0) {
+                    const markers = trades.flatMap((trade) => {
+                        const entryTs = trade.entry_time ? Math.floor(new Date(trade.entry_time).getTime() / 1000) : null;
+                        const exitTs = trade.exit_time ? Math.floor(new Date(trade.exit_time).getTime() / 1000) : null;
+
+                        const entryMarker = entryTs && entryTs > 0
+                            ? {
+                                time: entryTs,
+                                position: 'belowBar' as const,
+                                color: '#3b82f6',
+                                shape: 'arrowUp' as const,
+                                text: `E ${((trade.entry_confidence || 0) * 100).toFixed(0)}%`,
+                            }
+                            : null;
+
+                        const exitMarker = exitTs && exitTs > 0
+                            ? {
+                                time: exitTs,
+                                position: 'aboveBar' as const,
+                                color: (trade.pnl_pct || 0) >= 0 ? '#00ff87' : '#ff6b6b',
+                                shape: 'arrowDown' as const,
+                                text: `X ${(trade.pnl_pct || 0).toFixed(2)}%`,
+                            }
+                            : null;
+
+                        return [entryMarker, exitMarker].filter(Boolean);
+                    });
+
+                    areaSeriesRef.current.setMarkers(markers);
+                }
+
                 chartRef.current?.timeScale().fitContent();
             }
         } catch (err) {
             console.error("[EquityChart] Failed to update data:", err);
         }
-    }, [data, chartReady]);
+    }, [data, trades, chartReady]);
 
     return (
         <div style={{ width: '100%', height, position: 'relative' }}>

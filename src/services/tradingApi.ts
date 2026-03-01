@@ -329,10 +329,28 @@ class TradingApiService {
 
     /** POST /api/v1/data/collect/market - Refresh market data */
     async refreshMarketData(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
-        const { data } = await this.api.post('/api/v1/data/collect/market', {}, {
-            params: { symbol, timeframe, limit: 200 }
-        });
-        return data;
+        const runCollect = async (limit: number) => {
+            const { data } = await this.api.post('/api/v1/data/collect/market', {}, {
+                params: { symbol, timeframe, limit },
+                timeout: 120000,
+            });
+            return data;
+        };
+
+        try {
+            return await runCollect(200);
+        } catch (error: any) {
+            const isTimeout = error?.code === 'ECONNABORTED' || String(error?.message || '').includes('timeout');
+            if (!isTimeout) throw error;
+
+            try {
+                return await runCollect(100);
+            } catch (retryError: any) {
+                const retryIsTimeout = retryError?.code === 'ECONNABORTED' || String(retryError?.message || '').includes('timeout');
+                if (!retryIsTimeout) throw retryError;
+                return await runCollect(50);
+            }
+        }
     }
 
     // â”€â”€ Chat â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

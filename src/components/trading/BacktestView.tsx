@@ -10,6 +10,7 @@ import BacktestMetrics from './BacktestMetrics';
 import BacktestResultsList from './BacktestResultsList';
 import BacktestTradesList from './BacktestTradesList';
 import BacktestChart from './BacktestChart';
+import BacktestConfidenceTable from './BacktestConfidenceTable';
 
 export interface BacktestResult {
     id?: string;
@@ -23,12 +24,22 @@ export interface BacktestResult {
         win_rate?: number;
         profit_factor?: number;
         sharpe_ratio?: number;
+        sortino_ratio?: number;
+        annualized_return_pct?: number;
         total_return_pct?: number;
         max_drawdown_pct?: number;
         expectancy?: number;
         final_equity?: number;
+        confidence_reliability?: Array<{
+            confidence_range: string;
+            trades: number;
+            win_rate: number;
+            avg_pnl_pct: number;
+            avg_confidence: number;
+            calibration_gap: number;
+        }>;
     };
-    equity_curve?: Array<{ timestamp: string; equity: number }>;
+    equity_curve?: Array<{ timestamp: string; equity: number; drawdown_pct?: number }>;
     trades?: Array<{
         entry_time?: string;
         exit_time?: string;
@@ -38,6 +49,7 @@ export interface BacktestResult {
         pnl_pct?: number;
         exit_reason?: string;
         bars_held?: number;
+        entry_confidence?: number;
     }>;
     created_at?: string;
 }
@@ -47,7 +59,9 @@ const METRIC_EXPLANATIONS: Record<string, string> = {
     'Win Rate': 'The percentage of trades that resulted in a profit. A rate above 50% is generally desired.',
     'Profit Factor': 'The ratio of gross profit to gross loss. Value > 1.0 means the strategy is profitable.',
     'Sharpe Ratio': 'A measure of risk-adjusted return. Higher is better. > 1.0 is considered good.',
+    'Sortino Ratio': 'Risk-adjusted return using downside volatility only (penalizes harmful volatility).',
     'Total Return': 'The total percentage change in portfolio value from the start to the end of the simulation.',
+    'Annualized Return': 'Compounded return normalized to 1 year based on the selected timeframe.',
     'Max Drawdown': 'The largest percentage drop in portfolio value from a peak to a trough. Lower is is safer.',
     'Net Profit': 'Total profit or loss in quote currency (e.g. USDT) based on the initial capital.',
     'Avg Win': 'Average percentage gain on winning trades.',
@@ -58,6 +72,8 @@ const METRIC_EXPLANATIONS: Record<string, string> = {
     'Max DD Duration': 'Longest drawdown duration measured in number of trades.',
     'Final Equity': 'Portfolio value at the end of the backtest.',
     'Peak Equity': 'Highest portfolio value reached during the backtest.',
+    'Confidence Bins': 'Number of AI confidence buckets used to check calibration quality.',
+    'Avg Calibration Gap': 'Average difference between predicted confidence and realized win rate. Lower is better.',
 };
 
 export interface DeleteConfirmModal {
@@ -72,6 +88,7 @@ export default function BacktestView() {
     const [initialCapital, setInitialCapital] = useState('10000');
     const [stopLoss, setStopLoss] = useState('2.0');
     const [takeProfit, setTakeProfit] = useState('5.0');
+    const [feeBps, setFeeBps] = useState('10');
     const [coinAmount, setCoinAmount] = useState<string>('');
     const [walkForward, setWalkForward] = useState(true);
     const [running, setRunning] = useState(false);
@@ -122,11 +139,17 @@ export default function BacktestView() {
                     initial_capital: Number(initialCapital) || 10000,
                     stop_loss_pct: parseFloat(stopLoss) || 2.0,
                     take_profit_pct: parseFloat(takeProfit) || 5.0,
+                    fee_bps: parseFloat(feeBps) || 10.0,
                 },
             });
             // Check for 0-result backtest
             if (res && res.metrics?.total_trades === 0) {
-                setError('ℹ️ Backtest ran but found 0 trades. This usually means the AI predictions weren\'t strong enough to trigger trades. Try widening your timeframe or adjusting take-profit/stop-loss.');
+                setError(
+                    '📭 The backtest completed but found 0 trades. This can happen when:\n' +
+                    '• The market data is too short — click "Update Data" first to fetch more candles\n' +
+                    '• The AI signals were too weak to trigger entries — try lowering Stop Loss to 3% or raising Take Profit to 8%\n' +
+                    '• Try a different timeframe (e.g., 4h or 1d) or a more volatile coin like SOL or DOGE'
+                );
             }
             setResult(res);
             await loadHistory();
@@ -188,6 +211,8 @@ export default function BacktestView() {
             // Show helpful error message
             if (err?.response?.status === 404) {
                 setError('⚠️ Data refresh endpoint not found. Make sure backend is running.');
+            } else if (err?.code === 'ECONNABORTED' || String(errMsg).toLowerCase().includes('timeout')) {
+                setError('⏱ Market data refresh timed out. The API is still reachable but Binance/network is slow. Try again once, or reduce load by selecting a higher timeframe (e.g., 4h/1d).');
             } else if (err?.code === 'ECONNREFUSED' || errMsg.includes('Connection')) {
                 setError('❌ Cannot connect to backend at :8001. Start the Python server first.');
             } else if (errMsg.includes('Binance')) {
@@ -235,7 +260,9 @@ export default function BacktestView() {
         { label: 'Win Rate', value: `${((r.win_rate || 0) * 100).toFixed(1)}%`, positive: (r.win_rate || 0) > 0.5 },
         { label: 'Profit Factor', value: (r.profit_factor || 0).toFixed(2), positive: (r.profit_factor || 0) > 1 },
         { label: 'Sharpe Ratio', value: (r.sharpe_ratio || 0).toFixed(2), positive: (r.sharpe_ratio || 0) > 0 },
+        { label: 'Sortino Ratio', value: `${((r as any).sortino_ratio || 0).toFixed(2)}`, positive: ((r as any).sortino_ratio || 0) > 0 },
         { label: 'Total Return', value: `${(r.total_return_pct || 0).toFixed(2)}%`, positive: (r.total_return_pct || 0) > 0 },
+        { label: 'Annualized Return', value: `${((r as any).annualized_return_pct || 0).toFixed(2)}%`, positive: ((r as any).annualized_return_pct || 0) > 0 },
         { label: 'Max Drawdown', value: `${(r.max_drawdown_pct || 0).toFixed(2)}%`, positive: false },
         {
             label: 'Net Profit',
@@ -272,6 +299,8 @@ export default function BacktestView() {
                     setStopLoss={setStopLoss}
                     takeProfit={takeProfit}
                     setTakeProfit={setTakeProfit}
+                    feeBps={feeBps}
+                    setFeeBps={setFeeBps}
                     walkForward={walkForward}
                     setWalkForward={setWalkForward}
                     running={running}
@@ -349,13 +378,16 @@ export default function BacktestView() {
                             metrics={metrics}
                             advancedMetrics={advancedMetrics}
                             validationWarnings={(r as any)?.validation_warnings}
+                            confidenceReliability={(r as any)?.confidence_reliability || []}
                             activeTooltip={activeTooltip}
                             setActiveTooltip={setActiveTooltip}
                             METRIC_EXPLANATIONS={METRIC_EXPLANATIONS}
                         />
                     )}
 
-                    <BacktestChart data={result?.equity_curve || []} />
+                    <BacktestChart data={result?.equity_curve || []} trades={result?.trades || []} />
+
+                    <BacktestConfidenceTable rows={(r as any)?.confidence_reliability || []} />
 
                     {result?.trades && result.trades.length > 0 && (
                         <BacktestTradesList trades={result.trades as any} />
