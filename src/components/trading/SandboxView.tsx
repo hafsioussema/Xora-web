@@ -228,7 +228,7 @@ export default function SandboxView({
     return (
         <div className={styles.backtestGrid} style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
             {/* Account Overview */}
-            <div className={styles.card}>
+            <div id="tour-sandbox-account" className={styles.card}>
                 <div className={styles.cardHeader}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <Wallet size={18} style={{ color: '#3b82f6' }} />
@@ -331,7 +331,7 @@ export default function SandboxView({
                         </div>
 
                         {/* Positions */}
-                        <div style={{ fontSize: '0.7rem', color: '#9ca3af', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
+                        <div id="tour-sandbox-holdings" style={{ fontSize: '0.7rem', color: '#9ca3af', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
                             Your Holdings
                             <Tooltip text="Crypto you currently own in your sandbox portfolio" />
                         </div>
@@ -372,7 +372,7 @@ export default function SandboxView({
             </div>
 
             {/* Order Form */}
-            <div className={styles.card}>
+            <div id="tour-sandbox-order" className={styles.card}>
                 <div className={styles.cardHeader}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <DollarSign size={18} style={{ color: '#f59e0b' }} />
@@ -575,7 +575,7 @@ export default function SandboxView({
             </div>
 
             {/* Trade History */}
-            <div className={styles.card}>
+            <div id="tour-sandbox-history" className={styles.card}>
                 <div className={styles.cardHeader}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <TrendingUp size={18} style={{ color: '#8b5cf6' }} />

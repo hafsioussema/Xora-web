@@ -409,7 +409,7 @@ export default function StrategyView({
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* ── Predefined Strategy Templates ─────────────────── */}
-            <div className={styles.card}>
+            <div id="tour-strategy-templates" className={styles.card}>
                 <div
                     className={styles.cardHeader}
                     onClick={() => setShowTemplates(!showTemplates)}
@@ -527,7 +527,7 @@ export default function StrategyView({
             {/* ── My Strategies + Detail ──────────────────────── */}
             <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: 16, minHeight: 400 }}>
                 {/* Left: Strategy List */}
-                <div className={styles.card} style={{ display: 'flex', flexDirection: 'column' }}>
+                <div id="tour-strategy-list" className={styles.card} style={{ display: 'flex', flexDirection: 'column' }}>
                     <div className={styles.cardHeader}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <Zap size={18} style={{ color: '#f59e0b' }} />
@@ -544,6 +544,7 @@ export default function StrategyView({
                                 <RefreshCw size={14} />
                             </button>
                             <button
+                                id="tour-strategy-custom"
                                 onClick={() => setShowCreate(!showCreate)}
                                 style={{
                                     background: 'rgba(59, 130, 246, 0.15)',
@@ -709,7 +710,7 @@ export default function StrategyView({
                 </div>
 
                 {/* Right: Strategy Detail */}
-                <div className={styles.card}>
+                <div id="tour-strategy-detail" className={styles.card}>
                     {!selected ? (
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#6b7280', fontSize: '0.9rem' }}>
                             <div style={{ textAlign: 'center' }}>

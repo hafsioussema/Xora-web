@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot, Wallet, Zap } from 'lucide-react';
+import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot, Wallet, Zap, HelpCircle } from 'lucide-react';
 import { useTradingData } from '@/hooks/trading/useTradingData';
 import { useCCXTData } from '@/hooks/trading/useCCXTData';
 import TradingHeader from './TradingHeader';
@@ -19,12 +19,14 @@ import CorrelationPanel from './CorrelationPanel';
 import SandboxView from './SandboxView';
 import type { SandboxPendingOrder } from './SandboxView';
 import StrategyView from './StrategyView';
+import GuidedTour from './GuidedTour';
 import { useTradingStore, type Tab } from '@/store/useTradingStore';
 import styles from './trading.module.css';
 
 export default function TradingAssistantPage() {
     const { symbol, timeframe, activeTab, setSymbol, setTimeframe, setActiveTab } = useTradingStore();
     const [pendingOrder, setPendingOrder] = useState<SandboxPendingOrder | null>(null);
+    const [forcePlayTrigger, setForcePlayTrigger] = useState(0);
 
     const handleTestInSandbox = useCallback((order: SandboxPendingOrder) => {
         setPendingOrder(order);
@@ -80,9 +82,11 @@ export default function TradingAssistantPage() {
                         AI Trading Assistant
                     </div>
                 </div>
+
             </header>
 
             <main className={styles.main}>
+                <GuidedTour activeTab={activeTab} forcePlayTrigger={forcePlayTrigger} />
                 {/* Header: Symbol selector + status */}
                 <TradingHeader
                     symbol={symbol}
@@ -99,20 +103,49 @@ export default function TradingAssistantPage() {
                 />
 
 
-                {/* Tab Bar */}
-                <div className={styles.tabBar}>
-                    {tabs.map(tab => (
+                {/* Tab Bar Container */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 30 }}>
+                    {/* Tab Bar */}
+                    <div className={styles.tabBar} style={{ marginBottom: 0 }}>
+                        {tabs.map(tab => (
+                            <button
+                                key={tab.id}
+                                className={`${styles.tabBtn} ${activeTab === tab.id ? styles.tabBtnActive : ''}`}
+                                onClick={() => setActiveTab(tab.id)}
+                            >
+                                <span style={{ marginRight: 6, verticalAlign: 'middle', display: 'inline-flex' }}>
+                                    {tab.icon}
+                                </span>
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Replay Tour Button (only visible on Sandbox/Strategies) */}
+                    {(activeTab === 'sandbox' || activeTab === 'strategies') && (
                         <button
-                            key={tab.id}
-                            className={`${styles.tabBtn} ${activeTab === tab.id ? styles.tabBtnActive : ''}`}
-                            onClick={() => setActiveTab(tab.id)}
+                            onClick={() => setForcePlayTrigger(Date.now())}
+                            style={{
+                                display: 'flex', alignItems: 'center', gap: 6,
+                                padding: '8px 16px', borderRadius: 8,
+                                background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.05), rgba(139, 92, 246, 0.05))',
+                                color: '#00f0ff', border: '1px solid rgba(0, 240, 255, 0.2)',
+                                fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer',
+                                transition: 'all 0.2s',
+                            }}
+                            onMouseEnter={(e) => {
+                                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15))';
+                                e.currentTarget.style.borderColor = 'rgba(0, 240, 255, 0.4)';
+                            }}
+                            onMouseLeave={(e) => {
+                                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 240, 255, 0.05), rgba(139, 92, 246, 0.05))';
+                                e.currentTarget.style.borderColor = 'rgba(0, 240, 255, 0.2)';
+                            }}
                         >
-                            <span style={{ marginRight: 6, verticalAlign: 'middle', display: 'inline-flex' }}>
-                                {tab.icon}
-                            </span>
-                            {tab.label}
+                            <HelpCircle size={14} />
+                            Replay Tour
                         </button>
-                    ))}
+                    )}
                 </div>
 
                 <div
