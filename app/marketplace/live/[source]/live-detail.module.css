@@ -1,0 +1,460 @@
+.page {
+    min-height: 100vh;
+    background: #080818;
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+}
+
+.bgOrb1 {
+    position: fixed;
+    top: -200px;
+    left: -200px;
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.12), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bgOrb2 {
+    position: fixed;
+    bottom: -200px;
+    right: -100px;
+    width: 500px;
+    height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 240, 255, 0.08), transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bgGrid {
+    position: fixed;
+    inset: 0;
+    background-image: linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.main {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 100px 24px 80px;
+    position: relative;
+    z-index: 1;
+}
+
+.backBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    margin-bottom: 20px;
+    transition: color 0.2s;
+}
+
+.backBtn:hover {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.sourceBanner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-radius: 12px;
+    border: 1px solid;
+    margin-bottom: 32px;
+    font-size: 0.8rem;
+}
+
+.sourceLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: opacity 0.2s;
+}
+
+.sourceLink:hover {
+    opacity: 0.75;
+}
+
+/* ── Main layout ── */
+.layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+.imageWrap {
+    position: sticky;
+    top: 100px;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+    aspect-ratio: 1/1;
+}
+
+.nftImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* ── Info column ── */
+.infoColumn {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.chainRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.chainBadge {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.chainBadge.ethereum {
+    background: rgba(98, 126, 234, 0.2);
+    border-color: rgba(98, 126, 234, 0.4);
+    color: #627eea;
+}
+
+.chainBadge.solana {
+    background: rgba(20, 241, 149, 0.15);
+    border-color: rgba(20, 241, 149, 0.35);
+    color: #14f195;
+}
+
+.chainBadge.hedera {
+    background: rgba(62, 200, 120, 0.15);
+    border-color: rgba(62, 200, 120, 0.35);
+    color: #3ec878;
+}
+
+.chainBadge.polygon {
+    background: rgba(130, 71, 229, 0.2);
+    border-color: rgba(130, 71, 229, 0.4);
+    color: #8247e5;
+}
+
+.chainBadge.binance {
+    background: rgba(240, 185, 11, 0.15);
+    border-color: rgba(240, 185, 11, 0.3);
+    color: #f0b90b;
+}
+
+.sourcePill {
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    border: 1px solid;
+}
+
+.nftTitle {
+    font-size: clamp(1.6rem, 3vw, 2.4rem);
+    font-weight: 900;
+    line-height: 1.1;
+    color: #fff;
+    margin: 0;
+}
+
+.nftDesc {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 0.88rem;
+    line-height: 1.6;
+    margin: 0;
+}
+
+/* ── Price card ── */
+.priceCard {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.priceLabel {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.priceValue {
+    font-size: 2rem;
+    font-weight: 900;
+    color: #fff;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.priceCurrency {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.actionRow {
+    display: flex;
+    gap: 12px;
+}
+
+.buyBtn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 13px 20px;
+    border-radius: 10px;
+    border: none;
+    background: linear-gradient(135deg, #7c3aed, #06b6d4);
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.buyBtn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 24px rgba(124, 58, 237, 0.5);
+}
+
+.buyBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.offerBtn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 13px 18px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.offerBtn:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: #fff;
+}
+
+.walletHint {
+    font-size: 0.76rem;
+    color: rgba(255, 255, 255, 0.35);
+    margin: 0;
+    text-align: center;
+}
+
+/* ── Offer form ── */
+.offerForm {
+    background: rgba(139, 92, 246, 0.07);
+    border: 1px solid rgba(139, 92, 246, 0.2);
+    border-radius: 14px;
+    padding: 18px;
+    overflow: hidden;
+}
+
+.offerFormTitle {
+    font-size: 0.82rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #c4b5fd;
+    margin-bottom: 12px;
+}
+
+.offerInputRow {
+    display: flex;
+    gap: 10px;
+}
+
+.offerInput {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #fff;
+    font-size: 0.9rem;
+    outline: none;
+}
+
+.offerInput:focus {
+    border-color: rgba(139, 92, 246, 0.5);
+}
+
+.offerSubmitBtn {
+    padding: 10px 18px;
+    border-radius: 8px;
+    border: none;
+    background: linear-gradient(135deg, #7c3aed, #8b5cf6);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.offerSubmitBtn:hover {
+    transform: translateY(-1px);
+}
+
+.offerSubmitBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* ── Metadata ── */
+.metaSection {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 16px;
+    padding: 18px;
+}
+
+.metaTitle {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: rgba(255, 255, 255, 0.35);
+    margin-bottom: 14px;
+}
+
+.metaRow {
+    display: flex;
+    justifyContent: space-between;
+    padding: 9px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    font-size: 0.83rem;
+}
+
+.metaKey {
+    color: rgba(255, 255, 255, 0.35);
+    font-weight: 500;
+}
+
+.metaVal {
+    color: rgba(255, 255, 255, 0.85);
+    font-weight: 700;
+    text-align: right;
+}
+
+/* ── Traits ── */
+.traitsSection {}
+
+.traitsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+}
+
+.traitCard {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: center;
+}
+
+.traitType {
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(139, 92, 246, 0.8);
+    font-weight: 700;
+    margin-bottom: 4px;
+}
+
+.traitVal {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+/* ── Messages ── */
+.successMsg {
+    background: rgba(74, 222, 128, 0.08);
+    border: 1px solid rgba(74, 222, 128, 0.2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 0.83rem;
+    color: #4ade80;
+    line-height: 1.5;
+}
+
+.errorMsg {
+    background: rgba(248, 113, 113, 0.08);
+    border: 1px solid rgba(248, 113, 113, 0.2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 0.83rem;
+    color: #f87171;
+    line-height: 1.5;
+}
+
+/* ── Platform note ── */
+.platformNote {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: rgba(0, 240, 255, 0.05);
+    border: 1px solid rgba(0, 240, 255, 0.12);
+    color: rgba(0, 240, 255, 0.6);
+    font-size: 0.76rem;
+    font-weight: 500;
+}

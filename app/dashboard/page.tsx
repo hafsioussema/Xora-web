@@ -40,7 +40,7 @@ const solutionCategories = [
     color: '#8b5cf6',
     items: [
       { icon: <Code2 size={22} />, label: 'API/SDK Access', desc: 'REST & WebSocket APIs for integration', status: 'live' },
-      { icon: <BrainCircuit size={22} />, label: 'On-Chain LLM Deployment', desc: 'Deploy AI models on-chain', status: 'beta' },
+      { icon: <BrainCircuit size={22} />, label: 'Teachable AI Agent', desc: 'Train custom vision AI models in browser', status: 'live', href: '/teachable' },
       { icon: <Dumbbell size={22} />, label: 'On-Chain LLM Training', desc: 'Train models with on-chain data', status: 'soon' },
       { icon: <GitBranch size={22} />, label: 'Cross-Chain Bridge', desc: 'Seamless cross-chain operations', status: 'beta' },
       { icon: <Layers size={22} />, label: 'Multi-Chain Support', desc: 'Deploy across 5+ blockchains', status: 'live' },

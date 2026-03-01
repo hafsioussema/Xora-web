@@ -11,6 +11,30 @@ export interface OpenSeaFetchResult {
     nextCursor?: string;
 }
 
+export interface TopCollectionModel {
+    name: string;
+    slug: string;
+    image: string;
+    contract: string;
+    floorPrice?: number;
+    totalVolume?: number;
+}
+
+export interface CollectionDetailModel {
+    name: string;
+    slug: string;
+    image: string;
+    banner: string;
+    description: string;
+    contract: string;
+    owner: string;
+    totalSupply: number;
+    createdDate: string;
+    category: string;
+    floorPrice?: number;
+    totalVolume?: number;
+    owners?: number;
+}
 export const TOP_COLLECTIONS = [
     {
         name: 'Bored Ape',
