@@ -69,26 +69,12 @@ export default function TopBar() {
                         >
                             <Sparkles size={16} /> Generate
                         </Link>
-                        <div className={`relative ${styles.exploreGroup}`}>
-                            <Link
-                                href="/explore"
-                                className={`${styles.navLink} ${isExploreActive ? styles.navLinkActive : ''}`}
-                            >
-                                <Compass size={16} /> Explore{' '}
-                                <ChevronDown size={14} style={{ transition: 'transform 0.2s' }} />
-                            </Link>
-                            <div className={styles.exploreDropdown}>
-                                <div className={styles.dropdownInner}>
-                                    <Link href="/explore" className={styles.dropdownItem}>
-                                        <Search size={15} className={styles.dropdownIcon} /> Explore All NFTs
-                                    </Link>
-
-                                    <Link href="/marketplace" className={`${styles.dropdownItem} ${pathname === '/marketplace' || pathname.startsWith('/marketplace/') ? styles.dropdownItemActive : ''}`}>
-                                        <ShoppingCart size={15} className={styles.dropdownIcon} /> Marketplace
-                                    </Link>
-                                </div>
-                            </div>
-                        </div>
+                        <Link
+                            href="/explore"
+                            className={`${styles.navLink} ${isExploreActive ? styles.navLinkActive : ''}`}
+                        >
+                            <Compass size={16} /> Explore
+                        </Link>
                         <div className={styles.navDivider} />
 
                         <Link
@@ -107,8 +93,11 @@ export default function TopBar() {
                         </Link>
                         <div className={styles.navDivider} />
 
-                        <Link href="#" className={styles.navLink}>
-                            <Code size={16} /> Dev <ChevronDown size={14} />
+                        <Link
+                            href="/marketplace"
+                            className={`${styles.navLink} ${pathname === '/marketplace' || pathname.startsWith('/marketplace/') ? styles.navLinkActive : ''}`}
+                        >
+                            <ShoppingCart size={16} /> Market
                         </Link>
                     </nav>
                 </div>

@@ -7,11 +7,14 @@ import { useAccount } from 'wagmi';
 import {
     ChevronDown, ChevronUp, Type, Wand2, Plus,
     Loader2, Download, ExternalLink, Settings, Hexagon, CheckCircle2,
-    X, Ban, Grid, Image as ImageIcon, Check
+    X, Ban, Grid, Image as ImageIcon, Check, Upload as UploadIcon, Wallet, Edit3, Trash2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiService } from '@/services/api';
 import { GeneratedNFT } from '@/types/nft';
+import { useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
+import { useWeb3Modal } from '@web3modal/wagmi/react';
+import { ERC721_ABI } from '@/contracts/ERC721';
 import TopBar from '@/app/components/TopBar';
 import styles from './nft-generator.module.css';
 
@@ -30,7 +33,14 @@ const STYLE_OPTIONS = [
 export default function NftGenerator() {
     const router = useRouter();
     const { user, setUser } = useAuthStore();
-    const { address } = useAccount();
+    const { address, isConnected } = useAccount();
+    const { open: openWeb3Modal } = useWeb3Modal();
+
+    // Wagmi Hooks
+    const { data: hash, writeContractAsync } = useWriteContract();
+    const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
+        hash,
+    });
 
     const [supply, setSupply] = useState(8);
     const [prompt, setPrompt] = useState('');
@@ -40,8 +50,19 @@ export default function NftGenerator() {
     const [generatedNFTs, setGeneratedNFTs] = useState<GeneratedNFT[]>([]);
     const [userCredits, setUserCredits] = useState(0);
     const [mintingId, setMintingId] = useState<string | null>(null);
+    const [web3MintingId, setWeb3MintingId] = useState<string | null>(null);
     const [isStyleModalOpen, setIsStyleModalOpen] = useState(false);
     const [selectedStyle, setSelectedStyle] = useState('none');
+
+    // Trait Editor State
+    const [isTraitModalOpen, setIsTraitModalOpen] = useState(false);
+    const [editingNftId, setEditingNftId] = useState<string | null>(null);
+    const [nftName, setNftName] = useState('');
+    const [nftDescription, setNftDescription] = useState('');
+    const [nftTraits, setNftTraits] = useState<{ trait_type: string, value: string }[]>([]);
+
+    // Image-to-Image State
+    const [referenceImage, setReferenceImage] = useState<string | null>(null);
 
     // Load user NFTs and credits on mount
     React.useEffect(() => {
@@ -61,7 +82,7 @@ export default function NftGenerator() {
             } else {
                 setUserCredits(0);
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to load user data:', error);
             setGeneratedNFTs([]);
             setUserCredits(0);
@@ -127,12 +148,63 @@ export default function NftGenerator() {
                     )
                 );
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Mint error:', error);
-            const msg = error.response?.data?.message || 'Failed to mint NFT';
+            const msg = (error as any).response?.data?.message || 'Failed to mint NFT';
             toast.error(msg);
         } finally {
             setMintingId(null);
+        }
+    };
+
+    const handleWeb3Mint = async (nft: GeneratedNFT) => {
+        if (!isConnected || !address) {
+            openWeb3Modal();
+            return;
+        }
+
+        if (nft.web3Minted) {
+            toast.info('This NFT is already minted on EVM');
+            return;
+        }
+
+        // In a real app, you would have a contract registry or let the user deploy one.
+        // For this demo, we'll use a placeholder or prompt the user gracefully later.
+        const contractAddress = "0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B"; // Mock Sepolia Contract
+
+        setWeb3MintingId(nft.id);
+        try {
+            // Upload to IPFS First (Simulation for UI since direct endpoint might need building)
+            const metadataJson = {
+                name: nft.metadata?.name || nft.prompt.substring(0, 30),
+                description: nft.metadata?.description || nft.prompt,
+                image: nft.imageUrl,
+                attributes: nft.metadata?.traits || []
+            };
+            const tokenUri = `data:application/json;base64,${btoa(JSON.stringify(metadataJson))}`;
+
+            const txHash = await writeContractAsync({
+                address: contractAddress as `0x${string}`,
+                abi: ERC721_ABI,
+                functionName: 'safeMint',
+                args: [address as `0x${string}`, tokenUri],
+            });
+
+            toast.success('Transaction submitted! Waiting for confirmation...');
+
+            setGeneratedNFTs(prev =>
+                prev.map(n =>
+                    n.id === nft.id
+                        ? { ...n, web3Minted: true, web3TxHash: txHash }
+                        : n
+                )
+            );
+        } catch (error: unknown) {
+            console.error('Web3 Mint error:', error);
+            const web3Error = error as any;
+            toast.error(web3Error.shortMessage || web3Error.message || 'Failed to mint on EVM');
+        } finally {
+            setWeb3MintingId(null);
         }
     };
 
@@ -152,7 +224,8 @@ export default function NftGenerator() {
                 steps: 2,
                 singleImage: true,
                 provider: selectedModel.provider,
-                apiKey: apiKey.trim() || undefined
+                apiKey: apiKey.trim() || undefined,
+                referenceImage: referenceImage || undefined
             });
 
             if (response.success && response.nfts.length > 0) {
@@ -162,19 +235,24 @@ export default function NftGenerator() {
                     setUser({ ...user, credits: response.remainingCredits });
                 }
                 toast.success(`Successfully generated ${response.nfts.length} NFTs! Credits used: ${response.creditsUsed}`);
+                // Auto-scroll to results
+                setTimeout(() => {
+                    document.getElementById('nft-results')?.scrollIntoView({ behavior: 'smooth' });
+                }, 300);
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Generation error:', error);
+            const genError = error as any;
 
-            if (error.response?.status === 400) {
-                if (error.response.data.message.includes('credits')) {
+            if (genError.response?.status === 400) {
+                if (genError.response?.data?.message?.includes('credits')) {
                     toast.error('Insufficient credits. Please upgrade your plan.');
                 } else {
-                    toast.error(error.response.data.message || 'Invalid request parameters');
+                    toast.error(genError.response?.data?.message || 'Invalid request parameters');
                 }
-            } else if (error.response?.status === 401) {
+            } else if (genError.response?.status === 401) {
                 toast.error('Please login to generate NFTs');
-            } else if (error.response?.status === 500) {
+            } else if (genError.response?.status === 500) {
                 toast.error('Server error. Please try again later.');
             } else {
                 toast.error('Failed to generate NFT. Please try again.');
@@ -198,7 +276,7 @@ export default function NftGenerator() {
     };
 
     return (
-        <div className="h-screen overflow-hidden transition-colors duration-300 font-sans dark text-slate-100 bg-[#0a0a0a]">
+        <div className="min-h-screen overflow-y-auto transition-colors duration-300 font-sans dark text-slate-100 bg-[#0a0a0a]">
             {/* Shared Top Bar */}
             <TopBar />
 
@@ -254,11 +332,43 @@ export default function NftGenerator() {
                                     onChange={(e) => setPrompt(e.target.value)}
                                     disabled={isGenerating}
                                 ></textarea>
+
+                                {/* Reference Image Preview */}
+                                {referenceImage && (
+                                    <div className="absolute top-3 right-3 w-16 h-16 rounded-lg border border-white/20 overflow-hidden group/ref z-10">
+                                        <img src={referenceImage} alt="Reference" className="w-full h-full object-cover" />
+                                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/ref:opacity-100 transition-opacity flex items-center justify-center">
+                                            <button
+                                                onClick={() => setReferenceImage(null)}
+                                                className="p-1 hover:text-red-400 text-white transition-colors"
+                                            >
+                                                <X size={14} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
                                 <div className={styles.actionRow}>
                                     <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-600 text-white rounded">NEW</span>
-                                    <button className="p-2 text-slate-400 hover:text-[#00f2ff]">
-                                        <Type size={20} />
-                                    </button>
+
+                                    {/* Image Upload Button */}
+                                    <label className="p-2 text-slate-400 hover:text-[#00f2ff] cursor-pointer transition-colors" title="Upload Reference Image">
+                                        <ImageIcon size={20} />
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="hidden"
+                                            onChange={(e) => {
+                                                const file = e.target.files?.[0];
+                                                if (file) {
+                                                    const reader = new FileReader();
+                                                    reader.onloadend = () => setReferenceImage(reader.result as string);
+                                                    reader.readAsDataURL(file);
+                                                }
+                                            }}
+                                        />
+                                    </label>
+
                                     <button className="p-2 text-slate-400 hover:text-[#00f2ff]">
                                         <Wand2 size={20} />
                                     </button>
@@ -404,7 +514,7 @@ export default function NftGenerator() {
 
                 {/* Results Section */}
                 {generatedNFTs.length > 0 && (
-                    <div className="max-w-[1440px] mx-auto px-4 py-12 relative z-30">
+                    <div id="nft-results" className="max-w-[1440px] mx-auto px-4 py-12 relative z-30">
                         <div className="flex items-center justify-between mb-8">
                             <h2 className="text-2xl font-bold text-white font-['Space_Grotesk']">
                                 Generated <span className="text-[#00f2ff]">Results</span>
@@ -414,81 +524,106 @@ export default function NftGenerator() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-6">
                             {generatedNFTs.map((nft) => (
-                                <div key={nft.id} className="bg-[#1C1C1E] border border-[#2C2C2E] rounded-xl overflow-hidden group hover:border-[#00f2ff]/50 transition-all duration-300">
-                                    <div className="relative aspect-square">
+                                <div key={nft.id} className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-[20px] overflow-hidden group hover:border-[#00f2ff]/30 hover:-translate-y-1.5 hover:shadow-[0_12px_48px_rgba(0,0,0,0.4),0_0_20px_rgba(0,240,255,0.05)] transition-all duration-400 flex flex-col">
+                                    <div className="relative aspect-square overflow-hidden bg-[#060608]">
                                         <img
                                             src={nft.imageUrl}
                                             alt={nft.prompt}
-                                            className="w-full h-full object-cover"
+                                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.08]"
                                         />
-                                        {/* Minted badge */}
-                                        {nft.isDeployed && (
-                                            <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/20 border border-emerald-500/40 rounded-full backdrop-blur-md">
-                                                <CheckCircle2 size={12} className="text-emerald-400" />
-                                                <span className="text-[10px] font-bold text-emerald-400 tracking-wider">MINTED</span>
-                                            </div>
-                                        )}
-                                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                                            <button
-                                                className="p-2 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"
-                                                title="Download"
-                                                onClick={() => handleDownload(nft)}
-                                            >
-                                                <Download size={18} />
-                                            </button>
-                                            {nft.hashscanUrl && (
-                                                <a
-                                                    href={nft.hashscanUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="p-2 bg-white/10 rounded-full hover:bg-white/20 text-white transition-colors"
-                                                    title="View on HashScan"
-                                                >
-                                                    <ExternalLink size={18} />
-                                                </a>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div className="p-4">
-                                        <p className="text-sm text-slate-300 line-clamp-2 mb-2" title={nft.prompt}>{nft.prompt}</p>
-                                        <div className="flex items-center justify-between text-xs mb-3">
-                                            <span className="text-slate-500">{new Date(nft.createdAt).toLocaleDateString()}</span>
-                                            <span className="text-[#00f2ff]">{nft.modelId}</span>
+                                        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[rgba(5,5,8,0.7)] pointer-events-none" />
+
+                                        {/* Status Badge */}
+                                        <div className={`absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1 rounded-lg backdrop-blur-md font-mono text-[10px] font-bold tracking-wider uppercase ${nft.isDeployed ? 'bg-[rgba(0,255,135,0.1)] border border-[rgba(0,255,135,0.25)] text-[#00ff87]' : 'bg-white/5 border border-white/10 text-slate-400'}`}>
+                                            <div className={`w-1.5 h-1.5 rounded-full ${nft.isDeployed ? 'bg-[#00ff87] shadow-[0_0_8px_rgba(0,255,135,0.5)]' : 'bg-slate-400'}`} />
+                                            {nft.isDeployed ? 'MINTED' : 'DRAFT'}
                                         </div>
 
-                                        {/* Mint Button or Minted Status */}
-                                        {nft.isDeployed ? (
-                                            <a
-                                                href={nft.hashscanUrl || '#'}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="flex items-center justify-center gap-2 w-full py-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-400 text-xs font-semibold transition-all hover:bg-emerald-500/20"
-                                            >
-                                                <CheckCircle2 size={14} />
-                                                <span>MINTED #{nft.hederaSerialNumber}</span>
-                                                <ExternalLink size={12} />
-                                            </a>
-                                        ) : (
-                                            <button
-                                                onClick={() => handleMint(nft)}
-                                                disabled={mintingId === nft.id}
-                                                className="flex items-center justify-center gap-2 w-full py-2.5 bg-[#00f2ff]/10 border border-[#00f2ff]/30 rounded-lg text-[#00f2ff] text-xs font-semibold transition-all hover:bg-[#00f2ff]/20 hover:border-[#00f2ff]/50 disabled:opacity-50 disabled:cursor-not-allowed"
-                                            >
-                                                {mintingId === nft.id ? (
-                                                    <>
-                                                        <Loader2 size={14} className="animate-spin" />
-                                                        <span>Minting on Hedera...</span>
-                                                    </>
+                                        {/* Hover Overlay */}
+                                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 backdrop-blur-[4px] opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                                            <div className="flex gap-4 mb-6">
+                                                <button
+                                                    className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center backdrop-blur-md transition-all hover:scale-110"
+                                                    title="Download"
+                                                    onClick={() => handleDownload(nft)}
+                                                >
+                                                    <Download size={22} />
+                                                </button>
+                                                <button
+                                                    className="w-12 h-12 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center backdrop-blur-md transition-all hover:scale-110"
+                                                    title="Edit Traits & Metadata"
+                                                    onClick={() => {
+                                                        setEditingNftId(nft.id);
+                                                        setNftName(nft.metadata?.name || '');
+                                                        setNftDescription(nft.metadata?.description || '');
+                                                        setNftTraits(nft.metadata?.traits || []);
+                                                        setIsTraitModalOpen(true);
+                                                    }}
+                                                >
+                                                    <Edit3 size={22} />
+                                                </button>
+                                            </div>
+                                            <div className="flex flex-col gap-2.5 w-full px-8">
+                                                {/* EVM Mint */}
+                                                {nft.web3Minted ? (
+                                                    <a
+                                                        href={`https://sepolia.etherscan.io/tx/${nft.web3TxHash}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="w-full h-10 rounded-full bg-blue-500/20 border border-blue-500/40 text-blue-400 font-extrabold text-[11px] tracking-wide flex items-center justify-center gap-1.5 hover:bg-blue-500/30 transition-all uppercase"
+                                                    >
+                                                        <Wallet size={14} /> MINTED (EVM) <ExternalLink size={12} className="opacity-70" />
+                                                    </a>
                                                 ) : (
-                                                    <>
-                                                        <Hexagon size={14} />
-                                                        <span>MINT ON HEDERA</span>
-                                                    </>
+                                                    <button
+                                                        onClick={() => handleWeb3Mint(nft)}
+                                                        disabled={web3MintingId === nft.id}
+                                                        className="w-full h-10 rounded-full bg-blue-500 text-white font-extrabold text-[11px] tracking-wide flex items-center justify-center gap-1.5 hover:shadow-[0_0_20px_rgba(59,130,246,0.4)] transition-all disabled:opacity-50 uppercase"
+                                                    >
+                                                        {web3MintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} EVM MINT
+                                                    </button>
                                                 )}
-                                            </button>
-                                        )}
+
+                                                {/* Hedera Mint */}
+                                                {nft.isDeployed ? (
+                                                    <a
+                                                        href={nft.hashscanUrl || '#'}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="w-full h-10 rounded-full bg-[#00ff87] text-black font-extrabold text-[11px] tracking-wide flex items-center justify-center gap-1.5 hover:shadow-[0_0_20px_rgba(0,255,135,0.4)] transition-all uppercase"
+                                                    >
+                                                        <Hexagon size={14} /> VIEW ON CHAIN <ExternalLink size={12} className="opacity-70" />
+                                                    </a>
+                                                ) : (
+                                                    <button
+                                                        onClick={() => handleMint(nft)}
+                                                        disabled={mintingId === nft.id}
+                                                        className="w-full h-10 rounded-full bg-[#00f2ff] text-black font-extrabold text-[11px] tracking-wide flex items-center justify-center gap-1.5 hover:shadow-[0_0_20px_rgba(0,240,255,0.4)] transition-all disabled:opacity-50 uppercase"
+                                                    >
+                                                        {mintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Hexagon size={14} />} HEDERA MINT
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-4 flex-1 flex flex-col">
+                                        <h3 className="font-['Space_Grotesk'] text-[16px] font-bold text-white whitespace-nowrap overflow-hidden text-ellipsis mb-1.5 transition-colors group-hover:text-[#00f2ff]">
+                                            {nft.prompt ? (nft.prompt.length > 30 ? nft.prompt.substring(0, 30) + '...' : nft.prompt) : 'Untitled NFT'}
+                                        </h3>
+                                        <p className="text-[13px] text-slate-300 line-clamp-2 leading-relaxed mb-4">
+                                            {nft.prompt}
+                                        </p>
+                                        <div className="mt-auto pt-3.5 border-t border-[rgba(255,255,255,0.1)] flex items-center justify-between">
+                                            <div className="flex items-center gap-1.5 text-[12px] text-slate-300">
+                                                <span>{new Date(nft.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                                            </div>
+                                            <span className="font-mono text-[10px] font-bold tracking-wider text-[#00f2ff] uppercase">
+                                                AI GENERATED
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
                             ))}
@@ -569,8 +704,137 @@ export default function NftGenerator() {
                 </div>
             )}
 
+            {/* Trait Editor Modal */}
+            {isTraitModalOpen && (
+                <div style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
+                    <div style={{ background: '#111116', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 16, width: '100%', maxWidth: 520, overflow: 'hidden', boxShadow: '0 25px 80px rgba(0,0,0,0.6), 0 0 40px rgba(0,242,255,0.05)', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
+                        {/* Header */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'linear-gradient(135deg, #15151a 0%, #1a1a2e 100%)' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(0,242,255,0.1)', border: '1px solid rgba(0,242,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                    <Edit3 style={{ color: '#00f2ff' }} size={18} />
+                                </div>
+                                <h3 style={{ fontSize: 17, fontWeight: 600, color: '#fff', letterSpacing: '0.3px', margin: 0 }}>
+                                    Edit Metadata &amp; Traits
+                                </h3>
+                            </div>
+                            <button
+                                onClick={() => setIsTraitModalOpen(false)}
+                                style={{ padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: 'none', cursor: 'pointer', color: '#94a3b8', display: 'flex' }}
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        {/* Form */}
+                        <div style={{ padding: 24, overflowY: 'auto', flex: 1, background: '#111116', display: 'flex', flexDirection: 'column', gap: 20 }}>
+                            <div>
+                                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.5px' }}>NFT Name</label>
+                                <input
+                                    type="text"
+                                    value={nftName}
+                                    onChange={(e) => setNftName(e.target.value)}
+                                    style={{ width: '100%', background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '12px 16px', color: '#fff', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
+                                    placeholder="Enter NFT Name"
+                                />
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Description</label>
+                                <textarea
+                                    value={nftDescription}
+                                    onChange={(e) => setNftDescription(e.target.value)}
+                                    style={{ width: '100%', background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '12px 16px', color: '#fff', fontSize: 15, outline: 'none', resize: 'none', height: 100, boxSizing: 'border-box' }}
+                                    placeholder="Enter NFT Description"
+                                />
+                            </div>
+
+                            <div>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                                    <label style={{ fontSize: 12, fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Custom Traits</label>
+                                    <button
+                                        onClick={() => setNftTraits([...nftTraits, { trait_type: '', value: '' }])}
+                                        style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600, color: '#00f2ff', background: 'rgba(0,242,255,0.08)', border: '1px solid rgba(0,242,255,0.2)', borderRadius: 8, padding: '6px 12px', cursor: 'pointer' }}
+                                    >
+                                        <Plus size={12} /> ADD TRAIT
+                                    </button>
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                    {nftTraits.map((trait, index) => (
+                                        <div key={index} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                                            <input
+                                                type="text"
+                                                value={trait.trait_type}
+                                                onChange={(e) => {
+                                                    const newTraits = [...nftTraits];
+                                                    newTraits[index].trait_type = e.target.value;
+                                                    setNftTraits(newTraits);
+                                                }}
+                                                style={{ flex: 1, background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '10px 14px', color: '#fff', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                                                placeholder="e.g. Background"
+                                            />
+                                            <input
+                                                type="text"
+                                                value={trait.value}
+                                                onChange={(e) => {
+                                                    const newTraits = [...nftTraits];
+                                                    newTraits[index].value = e.target.value;
+                                                    setNftTraits(newTraits);
+                                                }}
+                                                style={{ flex: 1, background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '10px 14px', color: '#fff', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                                                placeholder="e.g. Neon Purple"
+                                            />
+                                            <button
+                                                onClick={() => {
+                                                    const newTraits = [...nftTraits];
+                                                    newTraits.splice(index, 1);
+                                                    setNftTraits(newTraits);
+                                                }}
+                                                style={{ padding: 10, color: '#64748b', background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, cursor: 'pointer', display: 'flex' }}
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                    {nftTraits.length === 0 && (
+                                        <div style={{ textAlign: 'center', padding: '20px 0', border: '1px dashed rgba(255,255,255,0.1)', borderRadius: 12, background: 'rgba(255,255,255,0.02)' }}>
+                                            <span style={{ fontSize: 13, color: '#475569' }}>No custom traits yet. Click &apos;Add Trait&apos; to create one.</span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Footer */}
+                        <div style={{ padding: '16px 24px', borderTop: '1px solid rgba(255,255,255,0.06)', background: '#15151a', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                            <button
+                                onClick={() => setIsTraitModalOpen(false)}
+                                style={{ padding: '10px 20px', borderRadius: 12, fontWeight: 500, fontSize: 14, color: '#94a3b8', background: 'transparent', border: '1px solid rgba(255,255,255,0.08)', cursor: 'pointer' }}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setGeneratedNFTs(prev => prev.map(n =>
+                                        n.id === editingNftId
+                                            ? { ...n, metadata: { ...n.metadata, name: nftName, description: nftDescription, traits: nftTraits, supply: n.metadata?.supply || 1, styles: n.metadata?.styles || [] } }
+                                            : n
+                                    ));
+                                    setIsTraitModalOpen(false);
+                                    toast.success('Metadata updated successfully!');
+                                }}
+                                style={{ padding: '10px 24px', background: 'linear-gradient(135deg, #00c8ff 0%, #00f2ff 100%)', borderRadius: 12, fontWeight: 600, fontSize: 14, color: '#000', border: 'none', cursor: 'pointer', letterSpacing: '0.3px' }}
+                            >
+                                Save Changes
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Overlay Border */}
             <div className="fixed inset-0 pointer-events-none border-[1px] border-slate-100 dark:border-white/5 m-4 rounded-3xl z-[1000]"></div>
         </div>
     );
 }
+

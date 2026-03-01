@@ -43,7 +43,7 @@ class ApiService {
   constructor() {
     this.api = axios.create({
       baseURL: this.BASE_URL,
-      timeout: 10000,
+      timeout: 120000, // 2 min — AI image generation can take 30-60s
       headers: { 'Content-Type': 'application/json' },
     });
 
