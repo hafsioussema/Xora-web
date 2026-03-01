@@ -10,11 +10,12 @@ import {
   Search, Bug, Gauge, FileCheck, FileWarning, Sparkles, Wrench,
   Shield, Info, Clock, Code2, Hash, Pencil, Undo2, RotateCcw,
   Send, WandSparkles, RefreshCw, Save, Terminal, X,
-  GitCompare, ThumbsUp, ThumbsDown, ArrowRight,
+  GitCompare, ThumbsUp, ThumbsDown, ArrowRight, Rocket,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability, FixedVulnRef } from '@/lib/api/integration';
-import { aiEdit, compileCheck, CompileCheckResult, EditResult, updateContractCode } from '@/lib/api/editor';
+import { aiEdit, compileCheck, CompileCheckResult, EditResult, updateContractCode, compileFull, CompileFullResult } from '@/lib/api/editor';
+import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import styles from './audit.module.css';
 
 /* ═══════════════════════════════════════════════════
@@ -236,6 +237,19 @@ export default function AuditPage() {
     explanation: string;
   } | null>(null);
   const [fixedVulnIds, setFixedVulnIds] = useState<Set<string>>(new Set());
+
+  // ── Deployment state ──
+  const [showDeploySection, setShowDeploySection] = useState(false);
+  const [deployCompiling, setDeployCompiling] = useState(false);
+  const [deployArtifacts, setDeployArtifacts] = useState<{
+    abi: string;
+    bytecode: string;
+    contractName: string;
+  } | null>(null);
+  const [deployCompileErrors, setDeployCompileErrors] = useState<{
+    errors: { message: string; line?: number; severity: string }[];
+    warnings: string[];
+  } | null>(null);
 
   // Auto-resize textarea to full content height so editorBody handles scrolling
   // and line numbers (gutter) stay perfectly in sync.
@@ -580,6 +594,10 @@ export default function AuditPage() {
     setAuditError(null);
     setAuditStage(0);
     setSelectedContractId(null);
+    // Reset deploy state
+    setShowDeploySection(false);
+    setDeployArtifacts(null);
+    setDeployCompileErrors(null);
   };
 
   const handleCopyReport = () => {
@@ -827,6 +845,40 @@ export default function AuditPage() {
     }
   };
 
+  /** Compile for deployment — full compilation returning ABI + bytecode */
+  const handleCompileForDeploy = async () => {
+    const code = isEditMode ? editableCode : codeToAudit;
+    if (!code) return;
+    setDeployCompiling(true);
+    setDeployCompileErrors(null);
+    setDeployArtifacts(null);
+    try {
+      const result: CompileFullResult = await compileFull(code, contractName || undefined);
+      if (result.success) {
+        setDeployArtifacts({
+          abi: result.abi,
+          bytecode: result.bytecode,
+          contractName: result.contractName,
+        });
+        toast.success('Compilation successful — ready to deploy!');
+      } else {
+        setDeployCompileErrors({
+          errors: result.errors,
+          warnings: result.warnings,
+        });
+        toast.error(`Compilation failed — ${result.errors.length} error(s)`);
+      }
+    } catch (err: any) {
+      setDeployCompileErrors({
+        errors: [{ message: err.message || 'Unexpected compilation error', severity: 'error' }],
+        warnings: [],
+      });
+      toast.error('Compilation failed');
+    } finally {
+      setDeployCompiling(false);
+    }
+  };
+
   const handleReAudit = async () => {
     const code = isEditMode ? editableCode : codeToAudit;
     if (!code) return;
@@ -913,6 +965,9 @@ export default function AuditPage() {
       setPendingSuggestion(null);
       setShowDiff(false);          // Reset diff view so vulnerability strips render in editor mode
       setPostAcceptDiff(null);     // Clear stale diff highlights
+      // Reset deploy artifacts (code changed, need recompile)
+      setDeployArtifacts(null);
+      setDeployCompileErrors(null);
 
       // Persist the fixed code + audit result to DB
       if (selectedContractId) {
@@ -1061,14 +1116,113 @@ export default function AuditPage() {
         {/* ════════════════ MAIN CONTENT ════════════════ */}
         <div className={styles.main}>
 
-          {/* Loading state */}
-          {isAuditing && (
-            <motion.div className={styles.loadingOverlay} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              <div className={styles.loadingRing} />
-              <div className={styles.loadingText}>{stageMessages[auditStage]}</div>
-              <div className={styles.loadingHint}>This usually takes 15-30 seconds</div>
-            </motion.div>
-          )}
+          {/* ═══ Immersive Audit Loading Overlay ═══ */}
+          <AnimatePresence>
+            {isAuditing && (
+              <motion.div
+                className={styles.auditOverlayBackdrop}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                <div className={styles.auditOverlayCard}>
+                  {/* Grid background */}
+                  <div className={styles.auditGridBg} />
+
+                  {/* Floating security particles */}
+                  <div className={styles.auditParticles}>
+                    {['🔍', '🛡️', '⚡', '🔒', '⛽', '🧠', '✓', '⚠️'].map((ch, i) => (
+                      <span key={i} className={styles.auditParticle} style={{ animationDelay: `${i * 0.9}s`, left: `${6 + i * 11}%` }}>
+                        {ch}
+                      </span>
+                    ))}
+                  </div>
+
+                  {/* Shield orb */}
+                  <div className={styles.auditOrbWrap}>
+                    <div className={styles.auditOrbGlow} />
+                    <div className={styles.auditRing1} />
+                    <div className={styles.auditRing2} />
+                    <div className={styles.auditRing3} />
+                    <div className={styles.auditOrbCore}>
+                      <Shield size={30} className={styles.auditOrbIcon} />
+                    </div>
+                    <div className={styles.auditOrbitDot} style={{ animationDuration: '3s' }} />
+                    <div className={styles.auditOrbitDot} style={{ animationDuration: '5s', animationDelay: '-2s' }} />
+                  </div>
+
+                  {/* Stage text */}
+                  <div className={styles.auditStatusBlock}>
+                    <span className={styles.auditStatusText} key={auditStage}>
+                      {stageMessages[auditStage]}
+                    </span>
+                    <div className={styles.auditStatusLine} />
+                  </div>
+
+                  {/* Pipeline progress mini */}
+                  <div className={styles.auditProgressRow}>
+                    {stages.map((s, i) => (
+                      <div key={s.key} className={`${styles.auditProgressStep} ${i <= auditStage ? styles.auditProgressStepActive : ''}`}>
+                        <div className={styles.auditProgressDot}>
+                          {i < auditStage ? <Check size={9} /> : i === auditStage ? <Loader2 size={9} className={styles.spinner} /> : null}
+                        </div>
+                        <span className={styles.auditProgressLabel}>{s.label}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <span className={styles.auditSubText}>Deep scanning your contract for vulnerabilities...</span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* ═══ AI Fix Overlay ═══ */}
+          <AnimatePresence>
+            {aiFixLoading && (
+              <motion.div
+                className={styles.fixOverlayBackdrop}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+              >
+                <div className={styles.fixOverlayCard}>
+                  <div className={styles.fixGridBg} />
+
+                  {/* Wand orb */}
+                  <div className={styles.fixOrbWrap}>
+                    <div className={styles.fixOrbGlow} />
+                    <div className={styles.fixRing1} />
+                    <div className={styles.fixRing2} />
+                    <div className={styles.fixOrbCore}>
+                      <WandSparkles size={26} className={styles.fixOrbIcon} />
+                    </div>
+                    <div className={styles.fixOrbitDot} style={{ animationDuration: '2.5s' }} />
+                    <div className={styles.fixOrbitDot} style={{ animationDuration: '4s', animationDelay: '-1.5s' }} />
+                    <div className={styles.fixOrbitDot} style={{ animationDuration: '5.5s', animationDelay: '-3s' }} />
+                  </div>
+
+                  {/* Animated code lines */}
+                  <div className={styles.fixCodeLines}>
+                    {[1,2,3,4,5].map(n => (
+                      <div key={n} className={styles.fixCodeLine} style={{ animationDelay: `${n * 0.3}s`, width: `${40 + n * 10}%` }} />
+                    ))}
+                  </div>
+
+                  <div className={styles.fixStatusBlock}>
+                    <span className={styles.fixStatusText}>
+                      {aiFixLoading === 'all' ? '🔧 Fixing all vulnerabilities...' : aiFixLoading === 'custom' ? '✨ Applying custom AI fix...' : '🛠️ Patching vulnerability...'}
+                    </span>
+                    <div className={styles.fixStatusLine} />
+                  </div>
+
+                  <span className={styles.fixSubText}>
+                    {aiFixLoading === 'all' ? 'Iterating through each vulnerability one by one' : 'AI is rewriting the affected code section'}
+                  </span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* No audit yet — show importer */}
           {!isAuditing && !auditResult && (
@@ -1152,7 +1306,7 @@ export default function AuditPage() {
                   )}
 
                   <button
-                    className={styles.startBtn}
+                    className={styles.startBtnFull}
                     onClick={startAudit}
                     disabled={!pastedCode.trim() || isAuditing}
                   >
@@ -1882,13 +2036,119 @@ export default function AuditPage() {
                   </button>
                 )}
                 <button
+                  className={styles.deployToggleBtn}
+                  onClick={() => setShowDeploySection(!showDeploySection)}
+                >
+                  <Rocket size={18} /> {showDeploySection ? 'Hide Deploy' : 'Deploy Contract'}
+                </button>
+                <button
                   className={styles.startBtn}
-                  style={{ maxWidth: 300 }}
                   onClick={resetAudit}
                 >
                   <ShieldAlert size={18} /> New Audit
                 </button>
               </div>
+
+              {/* ═══ Deploy Section ═══ */}
+              <AnimatePresence>
+                {showDeploySection && (
+                  <motion.div
+                    className={styles.deploySection}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    <div className={styles.deploySectionHeader}>
+                      <Rocket size={18} />
+                      <h3>Re-Deploy Contract</h3>
+                      <span className={styles.deploySectionHint}>
+                        Deploy your {fixedCount > 0 ? 'fixed' : ''} contract to Hedera Testnet
+                      </span>
+                    </div>
+
+                    {!deployArtifacts ? (
+                      /* Step 1: Compile to get ABI + Bytecode */
+                      <div className={styles.deployCompileStep}>
+                        <p className={styles.deployCompileInfo}>
+                          <Info size={14} />
+                          The contract needs to be compiled before deployment to generate the ABI and bytecode artifacts.
+                        </p>
+
+                        {deployCompileErrors && (
+                          <div className={styles.deployCompileErrorPanel}>
+                            <div className={styles.deployCompileErrorHeader}>
+                              <XCircle size={16} />
+                              <span>Compilation Failed — {deployCompileErrors.errors.length} error{deployCompileErrors.errors.length > 1 ? 's' : ''}</span>
+                            </div>
+                            <div className={styles.deployCompileErrorList}>
+                              {deployCompileErrors.errors.map((err, i) => (
+                                <div key={i} className={styles.deployCompileErrorItem}>
+                                  <span className={styles.deployCompileErrorBullet}>
+                                    {err.severity === 'error' ? <XCircle size={12} /> : <AlertTriangle size={12} />}
+                                  </span>
+                                  {err.line && (
+                                    <span className={styles.deployCompileErrorLine}>L{err.line}</span>
+                                  )}
+                                  <span className={styles.deployCompileErrorMsg}>{err.message}</span>
+                                </div>
+                              ))}
+                            </div>
+                            {deployCompileErrors.warnings.length > 0 && (
+                              <div className={styles.deployCompileWarnings}>
+                                {deployCompileErrors.warnings.map((w, i) => (
+                                  <div key={i} className={styles.deployCompileWarningItem}>
+                                    <AlertTriangle size={12} />
+                                    <span>{w}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <p className={styles.deployCompileErrorTip}>
+                              <Sparkles size={12} />
+                              Fix the compilation errors above, then try again. You can use the <strong>AI Fix</strong> or <strong>Edit &amp; Fix</strong> tools to resolve these issues.
+                            </p>
+                          </div>
+                        )}
+
+                        <button
+                          className={styles.deployCompileBtn}
+                          onClick={handleCompileForDeploy}
+                          disabled={deployCompiling}
+                        >
+                          {deployCompiling ? (
+                            <><Loader2 size={16} className={styles.spinner} /> Compiling...</>
+                          ) : deployCompileErrors ? (
+                            <><RefreshCw size={16} /> Retry Compilation</>
+                          ) : (
+                            <><Terminal size={16} /> Compile for Deployment</>
+                          )}
+                        </button>
+                      </div>
+                    ) : (
+                      /* Step 2: Deployment Panel */
+                      <div className={styles.deployPanelWrap}>
+                        <div className={styles.deployCompileSuccess}>
+                          <CheckCircle2 size={14} />
+                          <span>Compilation successful — ABI and bytecode ready</span>
+                          <button
+                            className={styles.deployRecompileBtn}
+                            onClick={() => { setDeployArtifacts(null); setDeployCompileErrors(null); }}
+                          >
+                            <RefreshCw size={12} /> Recompile
+                          </button>
+                        </div>
+                        <DeploymentPanel
+                          code={isEditMode ? editableCode : codeToAudit || ''}
+                          abi={deployArtifacts.abi}
+                          bytecode={deployArtifacts.bytecode}
+                          contractName={deployArtifacts.contractName}
+                        />
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
 

@@ -561,19 +561,58 @@ Output ONLY valid JSON, NO additional text.`;
             </>
           )}
 
-          {/* AI Progress Overlay — Simple Mode */}
-          {isProcessing && !isExpertMode && currentStep > 0 && (
-            <div className={styles.panelSection}>
+          {/* AI Progress Overlay — Immersive Animation (both modes) */}
+          {isProcessing && currentStep > 0 && (
+            <div className={styles.aiOverlayBackdrop}>
               <div className={styles.aiProgressOverlay}>
-                <div className={styles.aiRingContainer}>
-                  <div className={styles.aiRingOuter} />
-                  <div className={styles.aiSpinner} />
-                  <Sparkles size={24} className={styles.aiIcon} />
+                {/* Animated grid background */}
+                <div className={styles.gridBg} />
+
+                {/* Floating code particles */}
+                <div className={styles.particlesField}>
+                  {['{', '}', '//', '0x', '=>', '();', 'fn', '[ ]', '&&', '::'].map((char, i) => (
+                    <span key={i} className={styles.codeParticle} style={{ animationDelay: `${i * 0.7}s`, left: `${8 + i * 9}%` }}>
+                      {char}
+                    </span>
+                  ))}
                 </div>
-                <span className={styles.aiStatusText} key={processingStage}>
-                  {processingStages[processingStage]}
-                </span>
-                <span className={styles.aiSubText}>This usually takes 15-30 seconds</span>
+
+                {/* Central orb with multi-ring animation */}
+                <div className={styles.orbContainer}>
+                  <div className={styles.orbGlow} />
+                  <div className={styles.orbRing1} />
+                  <div className={styles.orbRing2} />
+                  <div className={styles.orbRing3} />
+                  <div className={styles.orbCore}>
+                    <Sparkles size={28} className={styles.orbIcon} />
+                  </div>
+                  {/* Orbiting dots */}
+                  <div className={styles.orbitDot} style={{ animationDuration: '3s' }} />
+                  <div className={styles.orbitDot} style={{ animationDuration: '4.5s', animationDelay: '-1.5s' }} />
+                  <div className={styles.orbitDot} style={{ animationDuration: '6s', animationDelay: '-3s' }} />
+                </div>
+
+                {/* Status text with animated underline */}
+                <div className={styles.statusBlock}>
+                  <span className={styles.aiStatusText} key={processingStage}>
+                    {processingStages[processingStage]}
+                  </span>
+                  <div className={styles.statusUnderline} />
+                </div>
+
+                {/* Animated progress steps */}
+                <div className={styles.progressSteps}>
+                  {['Parsing', 'Analyzing', 'Generating', 'Compiling', 'Validating'].map((label, i) => (
+                    <div key={label} className={`${styles.progressStep} ${processingStage >= i ? styles.progressStepActive : ''}`}>
+                      <div className={styles.progressDot}>
+                        {processingStage > i && <Check size={10} />}
+                      </div>
+                      <span className={styles.progressLabel}>{label}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <span className={styles.aiSubText}>AI is crafting your smart contract...</span>
               </div>
             </div>
           )}

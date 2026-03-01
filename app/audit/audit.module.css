@@ -71,7 +71,7 @@
   display: grid;
   grid-template-columns: 1fr 380px;
   gap: 0;
-  min-height: calc(100vh - 80px);
+  height: calc(100vh - 80px);
 }
 
 @media (max-width: 1100px) {
@@ -83,17 +83,24 @@
 .main {
   padding: 28px 32px;
   overflow-y: auto;
+  position: relative;
 }
 
 .sidebar {
   padding: 24px;
-  border-left: 1px solid rgba(255, 255, 255, 0.04);
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(5, 5, 16, 0.55);
+  backdrop-filter: blur(12px);
   overflow-y: auto;
-  max-height: calc(100vh - 80px);
-  position: sticky;
-  top: 80px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.08) transparent;
 }
-.sidebar::-webkit-scrollbar { display: none; }
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-track { background: transparent; }
+.sidebar::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.1);
+  border-radius: 4px;
+}
 
 /* ─── Sections ─── */
 .section {
@@ -253,26 +260,33 @@
 }
 
 .startBtn {
-  width: 100%;
-  padding: 14px;
-  border-radius: 14px;
+  padding: 12px 28px;
+  border-radius: 10px;
   border: none;
   background: linear-gradient(135deg, var(--neon-cyan), #6D28D9);
   color: white;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.82rem;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 8px;
   transition: all 0.2s;
   position: relative;
   overflow: hidden;
+  font-family: 'Space Grotesk', sans-serif;
 }
 .startBtn:hover { filter: brightness(1.1); transform: translateY(-1px); }
 .startBtn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; filter: none; }
+.startBtnFull {
+  composes: startBtn;
+  width: 100%;
+  margin-top: 18px;
+  font-size: 0.88rem;
+  padding: 14px;
+  border-radius: 14px;
+}
 .startBtn::after {
   content: '';
   position: absolute;
@@ -1016,37 +1030,476 @@
   color: var(--text-tertiary);
 }
 
-/* ─── Loading ─── */
-.loadingOverlay {
+/* ═══════════════════════════════════════════
+   IMMERSIVE AUDIT OVERLAY
+   ═══════════════════════════════════════════ */
+.auditOverlayBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 5, 16, 0.85);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  animation: auditOverlayIn 0.4s ease-out;
+}
+.auditOverlayCard {
+  position: relative;
+  width: 92%;
+  max-width: 520px;
+  padding: 56px 28px 44px;
+  border-radius: 28px;
+  border: 1px solid rgba(0, 240, 255, 0.18);
+  background: radial-gradient(ellipse at 50% 25%, rgba(0, 240, 255, 0.07) 0%, rgba(139, 92, 246, 0.04) 40%, rgba(8, 8, 24, 0.98) 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 80px 0;
-  gap: 20px;
+  gap: 24px;
+  overflow: hidden;
+  animation: auditCardIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 0 80px rgba(0, 240, 255, 0.08), 0 32px 64px rgba(0,0,0,0.5), inset 0 0 60px rgba(0, 240, 255, 0.02);
 }
 
-.loadingRing {
-  width: 72px;
-  height: 72px;
+/* Grid */
+.auditGridBg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+  background-size: 36px 36px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  animation: auditGridPulse 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Floating particles */
+.auditParticles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.auditParticle {
+  position: absolute;
+  bottom: -20px;
+  font-size: 1rem;
+  animation: auditFloat 9s ease-in-out infinite;
+  opacity: 0;
+}
+.auditParticle:nth-child(even) { animation-duration: 12s; }
+.auditParticle:nth-child(3n) { animation-duration: 10s; }
+
+/* Shield orb */
+.auditOrbWrap {
+  position: relative;
+  width: 130px;
+  height: 130px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+.auditOrbGlow {
+  position: absolute;
+  width: 220%;
+  height: 220%;
   border-radius: 50%;
-  border: 3px solid rgba(0, 240, 255, 0.1);
+  background: radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(139, 92, 246, 0.06) 40%, transparent 70%);
+  animation: auditBreathe 3s ease-in-out infinite;
+  pointer-events: none;
+}
+.auditRing1 {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
   border-top-color: #00f0ff;
-  animation: spin 1s linear infinite;
+  border-bottom-color: rgba(0, 240, 255, 0.15);
+  animation: auditSpin 2.5s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.4));
+}
+.auditRing2 {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-left-color: #8b5cf6;
+  border-right-color: rgba(139, 92, 246, 0.15);
+  animation: auditSpin 3.5s linear infinite reverse;
+  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.4));
+}
+.auditRing3 {
+  position: absolute;
+  inset: 28px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(0, 255, 135, 0.2);
+  animation: auditSpin 6s linear infinite;
+}
+.auditOrbCore {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 28px rgba(0, 240, 255, 0.25), inset 0 0 14px rgba(0, 240, 255, 0.1);
+  animation: auditCorePulse 2s ease-in-out infinite;
+  z-index: 3;
+}
+.auditOrbIcon {
+  color: #00f0ff;
+  filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.5));
+  animation: auditIconWobble 4s ease-in-out infinite;
+}
+.auditOrbitDot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #00f0ff;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.6), 0 0 20px rgba(0, 240, 255, 0.3);
+  animation: auditOrbit 3s linear infinite;
+  offset-path: path('M65,0 A65,65 0 1,1 64.99,0');
+  offset-rotate: 0deg;
+  left: 50%;
+  top: 50%;
+  margin: -2.5px 0 0 -2.5px;
+}
+.auditOrbitDot:nth-child(6) {
+  background: #8b5cf6;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
+}
+
+/* Status */
+.auditStatusBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+.auditStatusText {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.3px;
+  animation: auditFadeSwitch 2.5s ease-in-out infinite;
+  text-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+}
+.auditStatusLine {
+  width: 100px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #00f0ff, #8b5cf6, transparent);
+  animation: auditShimmerLine 2s ease-in-out infinite;
+}
+
+/* Progress row */
+.auditProgressRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  z-index: 2;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.auditProgressStep {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 16px;
+  background: rgba(255,255,255,0.02);
+  border: 1px solid rgba(255,255,255,0.05);
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.auditProgressStepActive {
+  background: rgba(0, 240, 255, 0.08);
+  border-color: rgba(0, 240, 255, 0.25);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.1);
+}
+.auditProgressDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #00ff87;
+  font-size: 7px;
+  transition: all 0.4s ease;
+}
+.auditProgressStepActive .auditProgressDot {
+  border-color: #00f0ff;
+  background: rgba(0, 240, 255, 0.15);
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+}
+.auditProgressLabel {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  transition: color 0.4s ease;
+}
+.auditProgressStepActive .auditProgressLabel {
+  color: #00f0ff;
+}
+.auditSubText {
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+  z-index: 2;
+  animation: auditSubPulse 3s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════
+   AI FIX OVERLAY
+   ═══════════════════════════════════════════ */
+.fixOverlayBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 5, 16, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  animation: auditOverlayIn 0.35s ease-out;
+}
+.fixOverlayCard {
+  position: relative;
+  width: 88%;
+  max-width: 480px;
+  padding: 50px 28px 40px;
+  border-radius: 24px;
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  background: radial-gradient(ellipse at 50% 30%, rgba(139, 92, 246, 0.08) 0%, rgba(0, 240, 255, 0.03) 40%, rgba(8, 8, 24, 0.98) 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  overflow: hidden;
+  animation: auditCardIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 0 70px rgba(139, 92, 246, 0.1), 0 28px 56px rgba(0,0,0,0.45), inset 0 0 50px rgba(139, 92, 246, 0.02);
+}
+
+.fixGridBg {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(139, 92, 246, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(139, 92, 246, 0.03) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  animation: auditGridPulse 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Fix wand orb */
+.fixOrbWrap {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+.fixOrbGlow {
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.14) 0%, rgba(0, 240, 255, 0.05) 40%, transparent 70%);
+  animation: auditBreathe 2.5s ease-in-out infinite;
+  pointer-events: none;
+}
+.fixRing1 {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: #8b5cf6;
+  border-bottom-color: rgba(139, 92, 246, 0.2);
+  animation: auditSpin 2s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.5));
+}
+.fixRing2 {
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-left-color: #00f0ff;
+  border-right-color: rgba(0, 240, 255, 0.15);
+  animation: auditSpin 3s linear infinite reverse;
+  filter: drop-shadow(0 0 5px rgba(0, 240, 255, 0.4));
+}
+.fixOrbCore {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(0, 240, 255, 0.1));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 28px rgba(139, 92, 246, 0.3), inset 0 0 12px rgba(139, 92, 246, 0.1);
+  animation: fixCorePulse 1.8s ease-in-out infinite;
+  z-index: 3;
+}
+.fixOrbIcon {
+  color: #a78bfa;
+  filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.5));
+  animation: auditIconWobble 3s ease-in-out infinite;
+}
+.fixOrbitDot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #a78bfa;
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.6), 0 0 16px rgba(139, 92, 246, 0.3);
+  animation: auditOrbit 2.5s linear infinite;
+  offset-path: path('M55,0 A55,55 0 1,1 54.99,0');
+  offset-rotate: 0deg;
+  left: 50%;
+  top: 50%;
+  margin: -2.5px 0 0 -2.5px;
+}
+.fixOrbitDot:nth-child(5) {
+  background: #00f0ff;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+}
+.fixOrbitDot:nth-child(6) {
+  background: #00ff87;
+  box-shadow: 0 0 8px rgba(0, 255, 135, 0.5);
+  width: 4px;
+  height: 4px;
+}
+
+/* Animated code lines */
+.fixCodeLines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 70%;
+  z-index: 2;
+}
+.fixCodeLine {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.15), rgba(0, 240, 255, 0.1), rgba(139, 92, 246, 0.15));
+  background-size: 200% 100%;
+  animation: fixCodeShimmer 2s ease-in-out infinite;
+  opacity: 0;
+  animation: fixCodeAppear 0.4s ease-out forwards, fixCodeShimmer 2s ease-in-out infinite 0.4s;
+}
+
+.fixStatusBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 2;
+}
+.fixStatusText {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  text-shadow: 0 0 16px rgba(139, 92, 246, 0.25);
+}
+.fixStatusLine {
+  width: 100px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #8b5cf6, #00f0ff, transparent);
+  animation: auditShimmerLine 1.8s ease-in-out infinite;
+}
+.fixSubText {
+  font-size: 0.76rem;
+  color: var(--text-tertiary);
+  z-index: 2;
+  animation: auditSubPulse 3s ease-in-out infinite;
+}
+
+/* ═══ Overlay Keyframes ═══ */
+@keyframes auditOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes auditCardIn {
+  from { opacity: 0; transform: scale(0.88) translateY(24px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes auditSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes auditGridPulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.75; }
+}
+@keyframes auditFloat {
+  0% { transform: translateY(0); opacity: 0; }
+  8% { opacity: 0.65; }
+  88% { opacity: 0.65; }
+  100% { transform: translateY(-380px) rotate(15deg); opacity: 0; }
+}
+@keyframes auditBreathe {
+  0%, 100% { transform: scale(0.85); opacity: 0.5; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+@keyframes auditCorePulse {
+  0%, 100% { box-shadow: 0 0 28px rgba(0, 240, 255, 0.25), inset 0 0 14px rgba(0, 240, 255, 0.1); transform: scale(1); }
+  50% { box-shadow: 0 0 44px rgba(0, 240, 255, 0.4), inset 0 0 22px rgba(0, 240, 255, 0.2); transform: scale(1.07); }
+}
+@keyframes fixCorePulse {
+  0%, 100% { box-shadow: 0 0 28px rgba(139, 92, 246, 0.3), inset 0 0 12px rgba(139, 92, 246, 0.1); transform: scale(1); }
+  50% { box-shadow: 0 0 44px rgba(139, 92, 246, 0.5), inset 0 0 20px rgba(139, 92, 246, 0.2); transform: scale(1.08); }
+}
+@keyframes auditIconWobble {
+  0% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(6deg) scale(1.1); }
+  50% { transform: rotate(0deg) scale(1); }
+  75% { transform: rotate(-6deg) scale(1.1); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes auditOrbit {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+@keyframes auditFadeSwitch {
+  0%, 100% { opacity: 1; }
+  45%, 55% { opacity: 0.5; }
+}
+@keyframes auditShimmerLine {
+  0%, 100% { opacity: 0.35; transform: scaleX(0.55); }
+  50% { opacity: 1; transform: scaleX(1); }
+}
+@keyframes auditSubPulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0.85; }
+}
+@keyframes fixCodeShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes fixCodeAppear {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 0.6; transform: translateX(0); }
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-.loadingText {
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.loadingHint {
-  font-size: 0.74rem;
-  color: var(--text-tertiary);
 }
 
 /* ─── Empty State ─── */
@@ -1055,7 +1508,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 80px 0;
+  min-height: calc(100vh - 80px - 48px);
+  padding: 40px 0;
   gap: 16px;
 }
 .emptyIcon {
@@ -1234,8 +1688,8 @@
 .reAuditBtnLarge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 20px;
+  gap: 8px;
+  padding: 12px 24px;
   border: 1px solid rgba(0, 240, 255, 0.4);
   border-radius: 10px;
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(139, 92, 246, 0.12));
@@ -1245,6 +1699,7 @@
   cursor: pointer;
   transition: all 0.25s;
   font-family: 'Space Grotesk', sans-serif;
+  white-space: nowrap;
 }
 .reAuditBtnLarge:hover:not(:disabled) {
   background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(139, 92, 246, 0.2));
@@ -1612,16 +2067,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 20px 0;
+  gap: 14px;
+  padding: 24px 0;
   flex-wrap: wrap;
+}
+.bottomActions > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .applyBtn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 22px;
+  gap: 8px;
+  padding: 12px 24px;
   border: 1px solid rgba(34, 197, 94, 0.4);
   border-radius: 10px;
   background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(34, 197, 94, 0.05));
@@ -1631,11 +2090,252 @@
   cursor: pointer;
   transition: all 0.2s;
   font-family: 'Space Grotesk', sans-serif;
+  white-space: nowrap;
 }
 .applyBtn:hover {
   background: linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(34, 197, 94, 0.1));
   box-shadow: 0 0 16px rgba(34, 197, 94, 0.2);
   transform: translateY(-1px);
+}
+
+/* ═══════════════════════════════════════════
+   DEPLOY SECTION — Re-deploy after fixes
+   ═══════════════════════════════════════════ */
+.deployToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: 1px solid rgba(0, 255, 136, 0.4);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.15), rgba(0, 255, 136, 0.05));
+  color: #00ff88;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s;
+  font-family: 'Space Grotesk', sans-serif;
+  white-space: nowrap;
+}
+.deployToggleBtn:hover {
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.25), rgba(0, 255, 136, 0.1));
+  box-shadow: 0 0 20px rgba(0, 255, 136, 0.15);
+  transform: translateY(-1px);
+}
+
+.deploySection {
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.04), rgba(0, 240, 255, 0.03));
+  border: 1px solid rgba(0, 255, 136, 0.2);
+  border-radius: 14px;
+  padding: 20px;
+  margin-top: 4px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.deploySectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #00ff88;
+  margin-bottom: 16px;
+}
+.deploySectionHeader h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #00ff88;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.deploySectionHint {
+  font-size: 0.72rem;
+  color: var(--text-tertiary, #64748b);
+  margin-left: auto;
+}
+
+.deployCompileStep {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.deployCompileInfo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-secondary, #94a3b8);
+  background: rgba(0, 0, 0, 0.2);
+  padding: 12px 16px;
+  border-radius: 8px;
+  border-left: 3px solid rgba(0, 255, 136, 0.4);
+  width: 100%;
+  line-height: 1.5;
+}
+
+.deployCompileError {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  width: 100%;
+}
+
+/* Professional compile error panel */
+.deployCompileErrorPanel {
+  width: 100%;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.06), rgba(0, 0, 0, 0.3));
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
+}
+.deployCompileErrorHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(239, 68, 68, 0.1);
+  border-bottom: 1px solid rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.deployCompileErrorList {
+  padding: 8px 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.deployCompileErrorItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 16px;
+  font-size: 0.75rem;
+  color: var(--text-secondary, #94a3b8);
+  border-left: 3px solid transparent;
+  transition: background 0.15s;
+}
+.deployCompileErrorItem:hover {
+  background: rgba(239, 68, 68, 0.05);
+  border-left-color: rgba(239, 68, 68, 0.5);
+}
+.deployCompileErrorBullet {
+  flex-shrink: 0;
+  color: #ef4444;
+  margin-top: 1px;
+}
+.deployCompileErrorLine {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  font-size: 0.68rem;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+.deployCompileErrorMsg {
+  flex: 1;
+  line-height: 1.45;
+  word-break: break-word;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.72rem;
+}
+.deployCompileWarnings {
+  padding: 8px 16px;
+  border-top: 1px solid rgba(234, 179, 8, 0.15);
+}
+.deployCompileWarningItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 0.72rem;
+  color: #eab308;
+}
+.deployCompileErrorTip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--text-tertiary, #64748b);
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  background: rgba(0, 0, 0, 0.15);
+  line-height: 1.5;
+}
+.deployCompileErrorTip strong {
+  color: #00f0ff;
+}
+
+.deployCompileBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 28px;
+  border: 1px solid rgba(0, 255, 136, 0.5);
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.2), rgba(0, 240, 255, 0.1));
+  color: #00ff88;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.25s;
+  font-family: 'Space Grotesk', sans-serif;
+}
+.deployCompileBtn:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(0, 255, 136, 0.3), rgba(0, 240, 255, 0.15));
+  box-shadow: 0 0 24px rgba(0, 255, 136, 0.2);
+  transform: translateY(-1px);
+}
+.deployCompileBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.deployPanelWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.deployCompileSuccess {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #22c55e;
+  background: rgba(34, 197, 94, 0.08);
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(34, 197, 94, 0.25);
+}
+.deployRecompileBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  border-radius: 6px;
+  background: rgba(0, 240, 255, 0.08);
+  color: #00f0ff;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-left: auto;
+  transition: all 0.2s;
+}
+.deployRecompileBtn:hover {
+  background: rgba(0, 240, 255, 0.15);
 }
 
 /* ═══════════════════════════════════════════

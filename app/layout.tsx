@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "animate.css";
 import AnimatedBackground from "@/app/components/AnimatedBackground";
 import { Web3Provider } from "@/context/web3";
 import { HederaWeb3Provider } from "@/context/hedera-web3";
