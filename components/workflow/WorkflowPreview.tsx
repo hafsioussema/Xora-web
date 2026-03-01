@@ -50,10 +50,29 @@ function WorkflowFlow({ workflowJson }: WorkflowPreviewProps) {
         if (workflowJson.connections) {
             Object.keys(workflowJson.connections).forEach((sourceNodeName) => {
                 const sourceConnections = workflowJson.connections[sourceNodeName];
+                if (!sourceConnections || typeof sourceConnections !== 'object') return;
+
                 Object.keys(sourceConnections).forEach((outputType) => {
                     const connections = sourceConnections[outputType];
+                    if (!Array.isArray(connections)) return;
+
                     connections.forEach((conn: any, index: number) => {
-                        conn.forEach((destination: any) => {
+                        let destinations: any[];
+                        if (typeof conn === 'string') {
+                            // AI shorthand format: main: ["NodeName"]
+                            destinations = [{ node: conn, type: 'main', index: 0 }];
+                        } else if (Array.isArray(conn)) {
+                            // Standard n8n format: main: [[{node, type, index}]]
+                            destinations = conn;
+                        } else if (conn && typeof conn === 'object') {
+                            // Flat object format: main: [{node, type, index}]
+                            destinations = [conn];
+                        } else {
+                            return;
+                        }
+
+                        destinations.forEach((destination: any) => {
+                            if (!destination || !destination.node) return;
                             edges.push({
                                 id: `${sourceNodeName}-${destination.node}-${index}`,
                                 source: sourceNodeName,

@@ -13,6 +13,7 @@
 import { useMemo, useState } from 'react';
 import { BarChart3, Info, TrendingUp, Activity } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import type { Candle } from '@/hooks/trading/useCCXTData';
 import styles from './trading.module.css';
 
 // Dynamically import ChartRenderer (browser-only component)
@@ -36,16 +37,6 @@ const ChartRenderer = dynamic(() => import('./ChartRenderer'), {
     ),
 });
 
-interface Candle {
-    timestamp: string;
-    open: number;
-    high: number;
-    low: number;
-    close: number;
-    volume: number;
-    isLive?: boolean;
-}
-
 interface PriceChartImprovedProps {
     candles: Candle[];
     loading: boolean;
@@ -65,6 +56,16 @@ export default function PriceChartImproved({
 }: PriceChartImprovedProps) {
     const [hoveredPrice, setHoveredPrice] = useState<number | null>(null);
     const [hoveredTime, setHoveredTime] = useState<string | null>(null);
+
+    const toTimestampMs = (candle: Candle) => {
+        if (typeof candle.timestamp === 'number') return candle.timestamp;
+        if (typeof candle.timestamp === 'string') {
+            const parsed = Date.parse(candle.timestamp);
+            if (Number.isFinite(parsed)) return parsed;
+        }
+        if (typeof candle.time === 'number') return candle.time * 1000;
+        return 0;
+    };
 
     const formatPrice = (value: number) => {
         if (!Number.isFinite(value)) return '-';
@@ -122,8 +123,15 @@ export default function PriceChartImproved({
 
     const lastCandle = candles[candles.length - 1];
 
-    const lastTime = lastCandle ? new Date(lastCandle.timestamp).getTime() : 0;
-    const candles24h = useMemo(() => candles.filter(c => lastTime - new Date(c.timestamp).getTime() <= 24 * 60 * 60 * 1000), [candles, lastTime]);
+    const lastTime = lastCandle ? toTimestampMs(lastCandle) : 0;
+    const candles24h = useMemo(
+        () => candles.filter(c => {
+            const candleTime = toTimestampMs(c);
+            if (!candleTime || !lastTime) return false;
+            return lastTime - candleTime <= 24 * 60 * 60 * 1000;
+        }),
+        [candles, lastTime]
+    );
     const statsCandles = candles24h.length > 0 ? candles24h : (lastCandle ? [lastCandle] : []);
     const high24h = statsCandles.length > 0 ? Math.max(...statsCandles.map(c => c.high)) : 0;
     const low24h = statsCandles.length > 0 ? Math.min(...statsCandles.map(c => c.low)) : 0;

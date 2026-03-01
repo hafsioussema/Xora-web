@@ -22,6 +22,9 @@ export interface NFTGenerationRequest {
     styles: string[];
     steps?: number; // 2 steps option from UI
     singleImage?: boolean; // Single Image vs Multi-NFT Collection
+    provider?: string;
+    apiKey?: string;
+    referenceImage?: string; // Base64 image for Image-to-Image
 }
 
 export interface GeneratedNFT {
@@ -31,10 +34,21 @@ export interface GeneratedNFT {
     prompt: string;
     createdAt: string;
     transactionHash?: string;
+    ipfsImageUrl?: string;
+    tokenURI?: string;
+    hederaTokenId?: string;
+    hederaSerialNumber?: number;
+    isDeployed?: boolean;
+    hashscanUrl?: string;
     metadata?: {
+        name?: string;
+        description?: string;
         supply: number;
         styles: string[];
+        traits?: { trait_type: string, value: string }[];
     };
+    web3Minted?: boolean;
+    web3TxHash?: string;
 }
 
 export interface NFTGenerationResponse {

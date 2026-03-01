@@ -3,18 +3,19 @@
 import { ReactNode } from 'react';
 import { createWeb3Modal } from '@web3modal/wagmi/react';
 import { WagmiProvider, createConfig, http } from 'wagmi';
-import { mainnet } from 'wagmi/chains';
+import { mainnet, sepolia, polygon, base } from 'wagmi/chains';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAccount, useWalletClient } from 'wagmi';
 import { useWeb3Modal } from '@web3modal/wagmi/react';
 
 // Configuration Wagmi (exported for adapter use)
 export const wagmiConfig = createConfig({
-  chains: [mainnet],
+  chains: [mainnet, sepolia, polygon, base],
   transports: {
-    [mainnet.id]: http(
-      process.env.NEXT_PUBLIC_RPC_URL || 'https://eth.llamarpc.com'
-    ),
+    [mainnet.id]: http(process.env.NEXT_PUBLIC_RPC_URL || 'https://eth.llamarpc.com'),
+    [sepolia.id]: http('https://rpc.sepolia.org'),
+    [polygon.id]: http('https://polygon-rpc.com'),
+    [base.id]: http('https://mainnet.base.org'),
   },
   ssr: true,
 });

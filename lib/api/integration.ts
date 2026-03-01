@@ -58,6 +58,7 @@ export interface CodeGenerationResponse {
     compilation: {
       success: boolean;
       errors: Array<{ message: string; line: number }>;
+      abi?: string;
       bytecode?: string;
     };
     iterations: Array<{
@@ -71,7 +72,22 @@ export interface CodeGenerationResponse {
   success: boolean;
   totalTime: number;
   message: string;
+  savedContractId?: string;
   securityAudit?: SecurityAuditResult;
+}
+
+// ── SSE Streaming Types ──
+
+export type StreamEventType = 'progress' | 'complete' | 'error';
+export type StreamStep = 'analysis' | 'generation' | 'compilation' | 'saving';
+
+export interface StreamEvent {
+  type: StreamEventType;
+  step?: StreamStep;
+  message: string;
+  iteration?: number;
+  data?: CodeGenerationResponse;
+  timestamp: number;
 }
 
 /**
@@ -108,6 +124,73 @@ export async function generateSmartContract(
 }
 
 /**
+ * Generate smart contract with SSE streaming (real-time progress).
+ * Two-step:
+ *   1. POST /stream/init → jobId
+ *   2. GET /stream/:jobId → EventSource events
+ *
+ * @param prompt - User's natural language prompt
+ * @param maxIterations - Max feedback loop iterations (default 3)
+ * @param onEvent - Callback called for every SSE event
+ * @param signal - Optional AbortSignal to cancel the stream
+ */
+export async function generateSmartContractStream(
+  prompt: string,
+  maxIterations: number = 3,
+  onEvent: (event: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<CodeGenerationResponse> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  // Step 1: Create job
+  const initRes = await fetch(`${API_URL}/api/integration/stream/init`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ prompt, maxIterations }),
+    signal,
+  });
+  if (!initRes.ok) {
+    const err = await initRes.json().catch(() => ({}));
+    throw new Error(err.message || `Stream init failed: ${initRes.status}`);
+  }
+  const { jobId } = await initRes.json() as { jobId: string };
+
+  // Step 2: Connect to SSE stream
+  return new Promise((resolve, reject) => {
+    const es = new EventSource(`${API_URL}/api/integration/stream/${jobId}`);
+
+    signal?.addEventListener('abort', () => {
+      es.close();
+      reject(new Error('Aborted'));
+    });
+
+    es.onmessage = (e: MessageEvent) => {
+      try {
+        const event: StreamEvent = JSON.parse(e.data);
+        onEvent(event);
+
+        if (event.type === 'complete') {
+          es.close();
+          resolve(event.data as CodeGenerationResponse);
+        } else if (event.type === 'error') {
+          es.close();
+          reject(new Error(event.message));
+        }
+      } catch {
+        // ignore malformed events
+      }
+    };
+
+    es.onerror = () => {
+      es.close();
+      reject(new Error('SSE connection error'));
+    };
+  });
+}
+
+/**
  * Validate integration before generation
  */
 export async function validateIntegration(prompt: string): Promise<{
@@ -140,9 +223,17 @@ export async function validateIntegration(prompt: string): Promise<{
 /**
  * Run a standalone security audit on Solidity code
  */
+export interface FixedVulnRef {
+  category: string;
+  title: string;
+  description?: string;
+}
+
 export async function auditContract(
   code: string,
   contractName?: string,
+  forceRefresh = false,
+  fixedVulnerabilities?: FixedVulnRef[],
 ): Promise<SecurityAuditResult> {
   try {
     const token = localStorage.getItem('access_token');
@@ -151,6 +242,8 @@ export async function auditContract(
     const response = await axios.post(`${API_URL}/api/security-audit/audit`, {
       code,
       contractName,
+      forceRefresh,
+      fixedVulnerabilities,
     }, {
       headers,
       timeout: 120000

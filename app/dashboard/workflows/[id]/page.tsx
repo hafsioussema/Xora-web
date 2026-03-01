@@ -14,6 +14,7 @@ import WorkflowPreview from '@/components/workflow/WorkflowPreview';
 import StatsCard from '@/components/dashboard/StatsCard';
 import ExecutionChart from '@/components/dashboard/ExecutionChart';
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import { Database } from 'lucide-react';
 
 export default function WorkflowDetailsPage() {
     const { token } = useAuthStore();
@@ -155,6 +156,21 @@ export default function WorkflowDetailsPage() {
                         {workflow.isActive ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
                         {workflow.isActive ? 'Pause' : 'Activate'}
                     </button>
+
+                    {workflow.templateId?.includes('rag') && (
+                        <button
+                            onClick={() => router.push(`/dashboard/workflows/${id}/knowledge-base`)}
+                            disabled={processing}
+                            style={{
+                                background: 'rgba(34, 211, 238, 0.05)', border: '1px solid rgba(34, 211, 238, 0.2)', borderRadius: '10px', padding: '10px 20px',
+                                cursor: 'pointer', color: '#22d3ee', fontSize: '13px', fontWeight: 600,
+                                display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.2s'
+                            }}
+                        >
+                            <Database size={14} />
+                            Knowledge Base
+                        </button>
+                    )}
 
                     <button
                         onClick={() => setIsDeleteModalOpen(true)}

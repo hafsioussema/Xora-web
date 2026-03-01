@@ -7,16 +7,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-
-interface Candle {
-  timestamp: string;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  isLive?: boolean;
-}
+import type { Candle } from '@/hooks/trading/useCCXTData';
 
 interface ChartRendererProps {
   candles: Candle[];
@@ -47,6 +38,16 @@ export default function ChartRenderer({
   const lastDataKeyRef = useRef<string>('');
 
   const [chartReady, setChartReady] = useState(false);
+
+  const toUnixSeconds = (candle: Candle) => {
+    if (typeof candle.time === 'number') return candle.time;
+    if (typeof candle.timestamp === 'number') return Math.floor(candle.timestamp / 1000);
+    if (typeof candle.timestamp === 'string') {
+      const parsed = Date.parse(candle.timestamp);
+      if (Number.isFinite(parsed)) return Math.floor(parsed / 1000);
+    }
+    return 0;
+  };
 
   // Use refs for callbacks to avoid re-initializing the chart
   const onHoverPriceRef = useRef(onHoverPrice);
@@ -264,8 +265,8 @@ export default function ChartRenderer({
       return;
     }
 
-    const firstTs = candles[0]?.timestamp ?? '';
-    const lastTs = candles[candles.length - 1]?.timestamp ?? '';
+    const firstTs = candles[0] ? toUnixSeconds(candles[0]) : 0;
+    const lastTs = candles[candles.length - 1] ? toUnixSeconds(candles[candles.length - 1]) : 0;
     const dataKey = `${candles.length}:${firstTs}:${lastTs}`;
 
     if (dataKey === lastDataKeyRef.current) {
@@ -278,7 +279,7 @@ export default function ChartRenderer({
       // Map all data into a single unified array before sorting and deduplicating
       const unifiedData = candles
         .map((c, i) => ({
-          time: Math.floor(new Date(c.timestamp).getTime() / 1000) as number,
+          time: toUnixSeconds(c),
           open: c.open,
           high: c.high,
           low: c.low,
@@ -287,6 +288,7 @@ export default function ChartRenderer({
           ma20: movingAverages?.ma20?.[i],
           ma50: movingAverages?.ma50?.[i],
         }))
+        .filter((d) => Number.isFinite(d.time) && d.time > 0)
         .sort((a, b) => a.time - b.time)
         .filter((d) => {
           if (uniqueTimes.has(d.time)) return false;

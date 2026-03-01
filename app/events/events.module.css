@@ -1,0 +1,541 @@
+/* ═══════════════════════════════════════════════════════════
+   Events – ChainGPT-Inspired Events Page
+   ═══════════════════════════════════════════════════════════ */
+
+.events {
+    min-height: 100vh;
+    background: transparent;
+    position: relative;
+    overflow-x: hidden;
+    z-index: 1;
+}
+
+.bgOrb1,
+.bgOrb2,
+.bgGrid {
+    position: fixed;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bgOrb1 {
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 240, 255, 0.05), transparent 60%);
+    top: -200px;
+    left: -200px;
+}
+
+.bgOrb2 {
+    width: 500px;
+    height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.05), transparent 60%);
+    bottom: -200px;
+    right: -200px;
+}
+
+.bgGrid {
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+    background-size: 64px 64px;
+}
+
+/* ─── Main Content ─── */
+.main {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 32px 80px;
+}
+
+/* ─── Page Header ─── */
+.pageHeader {
+    text-align: center;
+    margin-bottom: 56px;
+}
+
+.pageTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+    letter-spacing: -0.02em;
+}
+
+.pageTitleAccent {
+    background: linear-gradient(135deg, #00f0ff, #8b5cf6);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    position: relative;
+    display: inline-block;
+}
+
+.pageTitleAccent::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, #00f0ff, #8b5cf6);
+    border-radius: 1px;
+}
+
+.pageSubtitle {
+    font-size: 1rem;
+    color: var(--text-tertiary);
+    max-width: 580px;
+    margin: 0 auto;
+    line-height: 1.7;
+}
+
+/* ─── Filter Bar ─── */
+.filterBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+}
+
+.filterBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    color: var(--text-tertiary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-family: 'Space Grotesk', sans-serif;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    letter-spacing: 0.02em;
+}
+
+.filterBtn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--text-secondary);
+}
+
+.filterActive {
+    background: rgba(0, 240, 255, 0.08);
+    border-color: rgba(0, 240, 255, 0.25);
+    color: #00f0ff;
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.06);
+}
+
+.filterActive:hover {
+    background: rgba(0, 240, 255, 0.12);
+    border-color: rgba(0, 240, 255, 0.35);
+    color: #00f0ff;
+}
+
+.filterCount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 0.7rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.filterActive .filterCount {
+    background: rgba(0, 240, 255, 0.15);
+    color: #00f0ff;
+}
+
+.eventCard {
+    display: flex;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 20px;
+    overflow: hidden;
+    margin-bottom: 40px;
+    transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.eventCard:hover {
+    border-color: rgba(0, 240, 255, 0.15);
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.4), 0 0 60px rgba(0, 240, 255, 0.04);
+    transform: translateY(-4px);
+}
+
+/* ─── Event Image ─── */
+.eventImageSide {
+    flex: 0 0 42%;
+    min-height: 380px;
+    position: relative;
+    overflow: hidden;
+}
+
+.eventImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.eventImagePlaceholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 6rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.eventImagePlaceholder::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--ph-from), var(--ph-to));
+    opacity: 0.15;
+}
+
+.eventImagePlaceholder::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 30% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 60%);
+}
+
+/* Floating 3D-ish shapes inside image placeholder */
+.placeholderShapes {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.placeholderShapes span {
+    position: absolute;
+    border-radius: 12px;
+    opacity: 0.12;
+    animation: floatShape 6s ease-in-out infinite;
+}
+
+.placeholderShapes span:nth-child(1) {
+    width: 80px;
+    height: 80px;
+    background: var(--ph-from);
+    top: 20%;
+    left: 15%;
+    animation-delay: 0s;
+}
+
+.placeholderShapes span:nth-child(2) {
+    width: 60px;
+    height: 60px;
+    background: var(--ph-to);
+    top: 55%;
+    left: 60%;
+    border-radius: 50%;
+    animation-delay: -2s;
+}
+
+.placeholderShapes span:nth-child(3) {
+    width: 100px;
+    height: 40px;
+    background: var(--ph-from);
+    top: 70%;
+    left: 25%;
+    border-radius: 20px;
+    animation-delay: -4s;
+}
+
+@keyframes floatShape {
+
+    0%,
+    100% {
+        transform: translateY(0) rotate(0deg);
+    }
+
+    50% {
+        transform: translateY(-12px) rotate(6deg);
+    }
+}
+
+.placeholderEmoji {
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.5));
+}
+
+/* ─── Event Content Side ─── */
+.eventContent {
+    flex: 1;
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+}
+
+.eventDateRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.85rem;
+    color: var(--text-tertiary);
+}
+
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.statusActive {
+    background: rgba(0, 255, 135, 0.12);
+    color: #00ff87;
+    border: 1px solid rgba(0, 255, 135, 0.2);
+}
+
+.statusCompleted {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-tertiary);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.statusUpcoming {
+    background: rgba(0, 240, 255, 0.1);
+    color: #00f0ff;
+    border: 1px solid rgba(0, 240, 255, 0.2);
+}
+
+.eventTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+}
+
+.eventDescription {
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    line-height: 1.65;
+    max-width: 520px;
+}
+
+/* ─── Stats Row ─── */
+.eventStatsRow {
+    display: flex;
+    gap: 32px;
+    margin-top: 8px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.eventStat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.eventStatLabel {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+}
+
+.eventStatValue {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+/* ─── Partners Row ─── */
+.eventFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+}
+
+.partnersRow {
+    display: flex;
+    gap: 8px;
+}
+
+.partnerChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: all 0.2s;
+}
+
+.partnerChip:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+.partnerLogo {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+}
+
+/* ─── View Event Button ─── */
+.viewEventBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 24px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    font-family: 'Space Grotesk', sans-serif;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    letter-spacing: 0.02em;
+}
+
+.viewEventBtn:hover {
+    background: rgba(0, 240, 255, 0.08);
+    border-color: rgba(0, 240, 255, 0.3);
+    color: #00f0ff;
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.08);
+}
+
+/* ─── Empty State ─── */
+.emptyState {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-tertiary);
+}
+
+.emptyIcon {
+    font-size: 3rem;
+    margin-bottom: 16px;
+}
+
+/* ─── Loading State ─── */
+.loadingState {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-tertiary);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+
+.loadingSpinner {
+    animation: spin 1s linear infinite;
+    color: #00f0ff;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ─── Partner Logo Img ─── */
+.partnerLogoImg {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    object-fit: contain;
+}
+
+/* ─── Responsive ─── */
+@media (max-width: 900px) {
+    .eventCard {
+        flex-direction: column;
+    }
+
+    .eventImageSide {
+        min-height: 240px;
+        flex: none;
+    }
+
+    .eventContent {
+        padding: 28px;
+    }
+
+    .eventStatsRow {
+        gap: 20px;
+        flex-wrap: wrap;
+    }
+
+    .eventFooter {
+        flex-direction: column;
+        gap: 16px;
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 600px) {
+    .main {
+        padding: 24px 16px 60px;
+    }
+
+    .eventContent {
+        padding: 20px;
+    }
+
+    .eventTitle {
+        font-size: 1.25rem;
+    }
+
+    .eventStatsRow {
+        gap: 16px;
+    }
+
+    .eventStatValue {
+        font-size: 1.1rem;
+    }
+}
