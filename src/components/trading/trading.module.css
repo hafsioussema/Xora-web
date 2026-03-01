@@ -270,6 +270,53 @@
     backdrop-filter: blur(10px);
 }
 
+.tabBarHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 30px;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.replayTourBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(0, 240, 255, 0.22);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(139, 92, 246, 0.08));
+    color: var(--neon-cyan);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    min-height: 32px;
+}
+
+.replayTourBtn:hover {
+    border-color: rgba(0, 240, 255, 0.45);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15));
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.14);
+}
+
+.replayTourBtnIcon {
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.replayTourBtnLabel {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1;
+}
+
 .tabBtn {
     padding: 10px 24px;
     border: none;

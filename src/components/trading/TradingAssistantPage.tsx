@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot, Wallet, Zap, HelpCircle, MessageCircle } from 'lucide-react';
+import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot, Wallet, Zap, MessageCircle, RotateCcw } from 'lucide-react';
 import { useTradingData } from '@/hooks/trading/useTradingData';
 import { useCCXTData } from '@/hooks/trading/useCCXTData';
 import TradingHeader from './TradingHeader';
@@ -127,7 +127,7 @@ export default function TradingAssistantPage() {
 
 
                 {/* Tab Bar Container */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 30 }}>
+                <div id="tour-tab-bar" className={styles.tabBarHeader}>
                     {/* Tab Bar */}
                     <div className={styles.tabBar} style={{ marginBottom: 0 }}>
                         {tabs.map(tab => (
@@ -144,31 +144,17 @@ export default function TradingAssistantPage() {
                         ))}
                     </div>
 
-                    {/* Replay Tour Button (only visible on Sandbox/Strategies) */}
-                    {(activeTab === 'sandbox' || activeTab === 'strategies') && (
-                        <button
-                            onClick={() => setForcePlayTrigger(Date.now())}
-                            style={{
-                                display: 'flex', alignItems: 'center', gap: 6,
-                                padding: '8px 16px', borderRadius: 8,
-                                background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.05), rgba(139, 92, 246, 0.05))',
-                                color: '#00f0ff', border: '1px solid rgba(0, 240, 255, 0.2)',
-                                fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer',
-                                transition: 'all 0.2s',
-                            }}
-                            onMouseEnter={(e) => {
-                                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15))';
-                                e.currentTarget.style.borderColor = 'rgba(0, 240, 255, 0.4)';
-                            }}
-                            onMouseLeave={(e) => {
-                                e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0, 240, 255, 0.05), rgba(139, 92, 246, 0.05))';
-                                e.currentTarget.style.borderColor = 'rgba(0, 240, 255, 0.2)';
-                            }}
-                        >
-                            <HelpCircle size={14} />
-                            Replay Tour
-                        </button>
-                    )}
+                    <button
+                        id="tour-replay-button"
+                        type="button"
+                        className={styles.replayTourBtn}
+                        onClick={() => setForcePlayTrigger(Date.now())}
+                        aria-label={`Replay ${activeTab} tour`}
+                        title={`Replay ${activeTab} tour`}
+                    >
+                        <span className={styles.replayTourBtnIcon}><RotateCcw size={12} /></span>
+                        <span className={styles.replayTourBtnLabel}>Replay Tour</span>
+                    </button>
                 </div>
 
                 <div
@@ -177,7 +163,7 @@ export default function TradingAssistantPage() {
                 >
                     {/* Left Sidebar: Watchlist */}
                     {activeTab === 'overview' && (
-                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskSidebar}`}>
+                        <div id="tour-overview-watchlist" className={`${styles.widgetWithAsk} ${styles.widgetWithAskSidebar}`}>
                             <div className={styles.widgetAskCorner}>
                                 <AskInChatButton
                                     label="Ask AI about watchlist"
@@ -191,7 +177,7 @@ export default function TradingAssistantPage() {
                     <div className={styles.layoutContent}>
                         {/* Chat Tab – always mounted, toggle visibility to
                             avoid full remount + boot cycle on every tab switch */}
-                        <div style={{ display: activeTab === 'chat' ? 'block' : 'none' }} className="h-full">
+                        <div id="tour-chat-main" style={{ display: activeTab === 'chat' ? 'block' : 'none' }} className="h-full">
                             <ChatInterface />
                         </div>
 
@@ -205,7 +191,7 @@ export default function TradingAssistantPage() {
                                 <div className={styles.gridMain}>
                                     {/* Left column: Chart + Feature Importance */}
                                     <div className={styles.gridLeft}>
-                                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskChart}`}>
+                                        <div id="tour-overview-chart" className={`${styles.widgetWithAsk} ${styles.widgetWithAskChart}`}>
                                             <div className={styles.widgetAskCorner}>
                                                 <AskInChatButton
                                                     label="Ask AI about chart"
@@ -238,7 +224,7 @@ export default function TradingAssistantPage() {
 
                                     {/* Right column: Prediction + Risk + Alerts */}
                                     <div className={styles.gridRight}>
-                                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskCard}`}>
+                                        <div id="tour-overview-prediction" className={`${styles.widgetWithAsk} ${styles.widgetWithAskCard}`}>
                                             <div className={styles.widgetAskCorner}>
                                                 <AskInChatButton
                                                     label="Ask AI about prediction"
@@ -288,7 +274,7 @@ export default function TradingAssistantPage() {
                                             </div>
                                             <CorrelationPanel symbol={symbol} />
                                         </div>
-                                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskCompact} ${styles.widgetWithAskAlerts}`}>
+                                        <div id="tour-overview-alerts" className={`${styles.widgetWithAsk} ${styles.widgetWithAskCompact} ${styles.widgetWithAskAlerts}`}>
                                             <div className={styles.widgetAskCorner}>
                                                 <AskInChatButton
                                                     label="Ask AI about alerts"
@@ -309,6 +295,7 @@ export default function TradingAssistantPage() {
                         {/* Backtest Tab */}
                         {activeTab === 'backtest' && (
                             <motion.div
+                                id="tour-backtest-main"
                                 initial={{ opacity: 0 }}
                                 animate={{ opacity: 1 }}
                                 transition={{ duration: 0.3 }}

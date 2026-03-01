@@ -22,6 +22,132 @@ const TipBox = ({ children }: { children: React.ReactNode }) => (
     </div>
 );
 
+const CHAT_STEPS: Step[] = [
+    {
+        target: '#tour-chat-main',
+        title: 'AI Assistant Chat 💬',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Ask questions about price action, risk, and strategy execution. This chat keeps context so follow-up questions become more useful.
+                </p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Ask one clear question at a time, then refine. Example: "Explain current trend" → "What invalidates this trend?"
+                </TipBox>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'top',
+    },
+    {
+        target: '#tour-tab-bar',
+        title: 'Switch Workflows 🔀',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Use tabs to move between analysis, backtesting, sandbox execution, and strategy automation.
+                </p>
+            </div>
+        ),
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-replay-button',
+        title: 'Replay Anytime ♻️',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Click Replay Tour to restart guidance for your current tab whenever you need a refresher.
+                </p>
+            </div>
+        ),
+        placement: 'left',
+    },
+];
+
+const OVERVIEW_STEPS: Step[] = [
+    {
+        target: '#tour-overview-chart',
+        title: 'Live Price Context 📈',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    The chart gives the market structure for your selected symbol and timeframe.
+                </p>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-overview-prediction',
+        title: 'Model Signal 🤖',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Read the prediction and confidence together. Confidence is context, not certainty.
+                </p>
+            </div>
+        ),
+        placement: 'left',
+    },
+    {
+        target: '#tour-overview-alerts',
+        title: 'Risk Alerts 🚨',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Alerts help prioritize what needs attention first when volatility increases.
+                </p>
+            </div>
+        ),
+        placement: 'left',
+    },
+    {
+        target: '#tour-overview-watchlist',
+        title: 'Watchlist Focus 🎯',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Keep a small watchlist of high-quality setups instead of tracking too many assets.
+                </p>
+            </div>
+        ),
+        placement: 'right',
+    },
+];
+
+const BACKTEST_STEPS: Step[] = [
+    {
+        target: '#tour-backtest-main',
+        title: 'Backtest Workspace 🧪',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Validate a strategy on historical data before using it in Sandbox or live execution.
+                </p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Compare multiple runs with different market regimes and avoid trusting one single result.
+                </TipBox>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'top',
+    },
+    {
+        target: '#tour-replay-button',
+        title: 'Need a Refresher?',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Replay the backtest tour at any time from this button.
+                </p>
+            </div>
+        ),
+        placement: 'left',
+    },
+];
+
 const SANDBOX_STEPS: Step[] = [
     {
         target: '#tour-sandbox-account',
@@ -134,41 +260,56 @@ const STRAT_STEPS: Step[] = [
     }
 ];
 
+const TOUR_STEPS_BY_TAB: Record<string, Step[]> = {
+    chat: CHAT_STEPS,
+    overview: OVERVIEW_STEPS,
+    backtest: BACKTEST_STEPS,
+    sandbox: SANDBOX_STEPS,
+    strategies: STRAT_STEPS,
+};
+
+const TOUR_SEEN_KEY_BY_TAB: Record<string, string> = {
+    chat: 'tour_seen_chat',
+    overview: 'tour_seen_overview',
+    backtest: 'tour_seen_backtest',
+    sandbox: 'tour_seen_sandbox',
+    strategies: 'tour_seen_strategies',
+};
+
 export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTourProps) {
     const [run, setRun] = useState(false);
     const [steps, setSteps] = useState<Step[]>([]);
+    const activeSteps = TOUR_STEPS_BY_TAB[activeTab] ?? [];
+    const seenKey = TOUR_SEEN_KEY_BY_TAB[activeTab];
 
     // Check local storage and tab to decide if we should auto-start
     useEffect(() => {
-        if (activeTab === 'sandbox') {
-            setSteps(SANDBOX_STEPS);
-            const hasSeen = localStorage.getItem('tour_seen_sandbox');
-            if (!hasSeen) {
-                localStorage.setItem('tour_seen_sandbox', 'true');
-                setTimeout(() => setRun(true), 500);
-            }
-        } else if (activeTab === 'strategies') {
-            setSteps(STRAT_STEPS);
-            const hasSeen = localStorage.getItem('tour_seen_strategies');
-            if (!hasSeen) {
-                localStorage.setItem('tour_seen_strategies', 'true');
-                setTimeout(() => setRun(true), 500);
-            }
-        } else {
+        if (!activeSteps.length || !seenKey) {
             setRun(false);
+            return;
         }
-    }, [activeTab]);
+
+        setSteps(activeSteps);
+        const hasSeen = localStorage.getItem(seenKey);
+        if (!hasSeen) {
+            localStorage.setItem(seenKey, 'true');
+            setTimeout(() => setRun(true), 500);
+            return;
+        }
+
+        setRun(false);
+    }, [activeTab, activeSteps, seenKey]);
 
     // Force play from external trigger
     useEffect(() => {
-        if (forcePlayTrigger > 0) {
-            if (activeTab === 'sandbox') setSteps(SANDBOX_STEPS);
-            else if (activeTab === 'strategies') setSteps(STRAT_STEPS);
+        if (forcePlayTrigger <= 0) return;
+        if (!activeSteps.length) return;
 
-            setRun(false);
-            setTimeout(() => setRun(true), 100);
-        }
-    }, [forcePlayTrigger, activeTab]);
+        setSteps(activeSteps);
+
+        setRun(false);
+        setTimeout(() => setRun(true), 100);
+    }, [forcePlayTrigger, activeSteps]);
 
     const handleJoyrideCallback = (data: CallBackProps) => {
         const { status } = data;
@@ -176,15 +317,13 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
 
         if (finishedStatuses.includes(status)) {
             setRun(false);
-            if (activeTab === 'sandbox') {
-                localStorage.setItem('tour_seen_sandbox', 'true');
-            } else if (activeTab === 'strategies') {
-                localStorage.setItem('tour_seen_strategies', 'true');
+            if (seenKey) {
+                localStorage.setItem(seenKey, 'true');
             }
         }
     };
 
-    if (activeTab !== 'sandbox' && activeTab !== 'strategies') {
+    if (!activeSteps.length) {
         return null;
     }
 
