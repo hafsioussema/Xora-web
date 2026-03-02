@@ -97,15 +97,16 @@ export interface StreamEvent {
 export async function generateSmartContract(
   prompt: string,
   maxIterations: number = 3,
+  analysisResult?: any,
 ): Promise<CodeGenerationResponse> {
   try {
     const token = localStorage.getItem('access_token');
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-    const response = await axios.post(`${API_URL}/api/integration/analyze-and-generate`, {
-      prompt,
-      maxIterations,
-    }, {
+    const body: any = { prompt, maxIterations };
+    if (analysisResult) body.analysisResult = analysisResult;
+
+    const response = await axios.post(`${API_URL}/api/integration/analyze-and-generate`, body, {
       headers,
       timeout: 300000
     });

@@ -274,7 +274,7 @@ Output ONLY valid JSON, NO additional text.`;
       toast.info('🤖 Generating smart contract with AI...');
 
       try {
-        const result = await generateSmartContract(generationPrompt, 3);
+        const result = await generateSmartContract(generationPrompt, 3, analysisData || undefined);
         setCodeGeneration(result);
         setAnalysisData(result.analysis);
         setGeneratedCode(result.codeGeneration.code);
