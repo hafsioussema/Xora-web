@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code, Globe } from 'lucide-react';
 import { toast } from 'sonner';
@@ -35,6 +35,7 @@ import { CodeGenerationResponse } from '@/lib/api/integration';
 import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
+  const mainPanelRef = useRef<HTMLDivElement>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [selectedModel, setSelectedModel] = useState('gpt-4o');
@@ -87,11 +88,11 @@ export default function SmartContractPage() {
 
   // Processing stages for AI progress overlay
   const processingStages = [
-    '🧠 Analyzing your requirements...',
-    '🔍 AI is thinking...',
-    '⚡ Generating Solidity code...',
-    '🔄 Compiling & validating...',
-    '✨ Almost there...'
+    'Analyzing your requirements...',
+    'AI is processing your intent...',
+    'Generating Solidity code...',
+    'Compiling & validating...',
+    'Finalizing contract...'
   ];
   const [processingStage, setProcessingStage] = useState(0);
 
@@ -156,11 +157,17 @@ export default function SmartContractPage() {
     };
   }, [useAIGeneration, selectedTemplate]);
 
+  const scrollToTop = () => {
+    mainPanelRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleAnalyze = async (prompt: string) => {
     setIsProcessing(true);
     setCurrentStep(1); // Analysis Step
     setAnalysisData(null);
     setOriginalPrompt(prompt);
+    scrollToTop();
 
     try {
       if (useAIGeneration) {
@@ -262,6 +269,8 @@ Output ONLY valid JSON, NO additional text.`;
         : prompt;
 
       setIsProcessing(true);
+      setCurrentStep(1);
+      scrollToTop();
       toast.info('🤖 Generating smart contract with AI...');
 
       try {
@@ -467,7 +476,7 @@ Output ONLY valid JSON, NO additional text.`;
         </div>
 
         {/* Main Panel - Interaction & Code */}
-        <div className={styles.mainPanel}>
+        <div ref={mainPanelRef} className={styles.mainPanel}>
           <div className={styles.panelSection}>
             <PromptInput
               onAnalyze={handleAnalyze}
@@ -561,55 +570,57 @@ Output ONLY valid JSON, NO additional text.`;
             </>
           )}
 
-          {/* AI Progress Overlay — Immersive Animation (both modes) */}
+          {/* AI Progress Overlay — Professional Pipeline Animation */}
           {isProcessing && currentStep > 0 && (
             <div className={styles.aiOverlayBackdrop}>
               <div className={styles.aiProgressOverlay}>
-                {/* Animated grid background */}
-                <div className={styles.gridBg} />
+                {/* Subtle scan-line background */}
+                <div className={styles.scanLineBg} />
 
-                {/* Floating code particles */}
-                <div className={styles.particlesField}>
-                  {['{', '}', '//', '0x', '=>', '();', 'fn', '[ ]', '&&', '::'].map((char, i) => (
-                    <span key={i} className={styles.codeParticle} style={{ animationDelay: `${i * 0.7}s`, left: `${8 + i * 9}%` }}>
-                      {char}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Central orb with multi-ring animation */}
-                <div className={styles.orbContainer}>
-                  <div className={styles.orbGlow} />
-                  <div className={styles.orbRing1} />
-                  <div className={styles.orbRing2} />
-                  <div className={styles.orbRing3} />
-                  <div className={styles.orbCore}>
-                    <Sparkles size={28} className={styles.orbIcon} />
+                {/* Terminal window simulation */}
+                <div className={styles.terminalWindow}>
+                  <div className={styles.terminalHeader}>
+                    <div className={styles.terminalDots}>
+                      <span className={styles.terminalDotRed} />
+                      <span className={styles.terminalDotYellow} />
+                      <span className={styles.terminalDotGreen} />
+                    </div>
+                    <span className={styles.terminalTitle}>PromptChain — Code Generation</span>
                   </div>
-                  {/* Orbiting dots */}
-                  <div className={styles.orbitDot} style={{ animationDuration: '3s' }} />
-                  <div className={styles.orbitDot} style={{ animationDuration: '4.5s', animationDelay: '-1.5s' }} />
-                  <div className={styles.orbitDot} style={{ animationDuration: '6s', animationDelay: '-3s' }} />
+                  <div className={styles.terminalBody}>
+                    {['pragma solidity ^0.8.20;', 'import "@openzeppelin/contracts/...";', 'contract Generated {', '    mapping(address => uint256) balances;', '    function execute() external {', '        // AI-generated logic...', '    }', '}'].map((line, i) => (
+                      <div key={i} className={styles.terminalLine} style={{ animationDelay: `${i * 0.35}s` }}>
+                        <span className={styles.terminalLineNum}>{i + 1}</span>
+                        <span className={styles.terminalCode}>{line}</span>
+                      </div>
+                    ))}
+                    <div className={styles.terminalCursor} />
+                  </div>
                 </div>
 
-                {/* Status text with animated underline */}
+                {/* Status text */}
                 <div className={styles.statusBlock}>
                   <span className={styles.aiStatusText} key={processingStage}>
                     {processingStages[processingStage]}
                   </span>
-                  <div className={styles.statusUnderline} />
                 </div>
 
-                {/* Animated progress steps */}
-                <div className={styles.progressSteps}>
+                {/* Connected pipeline stepper */}
+                <div className={styles.progressPipeline}>
                   {['Parsing', 'Analyzing', 'Generating', 'Compiling', 'Validating'].map((label, i) => (
-                    <div key={label} className={`${styles.progressStep} ${processingStage >= i ? styles.progressStepActive : ''}`}>
-                      <div className={styles.progressDot}>
-                        {processingStage > i && <Check size={10} />}
+                    <div key={label} className={styles.pipelineNode}>
+                      <div className={`${styles.pipelineDot} ${processingStage > i ? styles.pipelineDotDone : processingStage === i ? styles.pipelineDotActive : ''}`}>
+                        {processingStage > i ? <Check size={11} /> : processingStage === i ? <Sparkles size={11} /> : <span className={styles.pipelineDotInner} />}
                       </div>
-                      <span className={styles.progressLabel}>{label}</span>
+                      <span className={`${styles.pipelineLabel} ${processingStage >= i ? styles.pipelineLabelActive : ''}`}>{label}</span>
+                      {i < 4 && <div className={`${styles.pipelineConnector} ${processingStage > i ? styles.pipelineConnectorDone : ''}`} />}
                     </div>
                   ))}
+                </div>
+
+                {/* Progress bar */}
+                <div className={styles.progressBarTrack}>
+                  <div className={styles.progressBarFill} style={{ width: `${Math.min(((processingStage + 1) / 5) * 100, 100)}%` }} />
                 </div>
 
                 <span className={styles.aiSubText}>AI is crafting your smart contract...</span>
