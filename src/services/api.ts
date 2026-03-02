@@ -242,27 +242,6 @@ Issued At: ${new Date().toISOString()}`;
     return response.data;
   }
 
-  /**
-   * Create a SIWE (Sign-In With Ethereum) formatted message for wallet signing
-   */
-  private createSiweMessage({ address, nonce, statement }: { address: string; nonce: string; statement: string }): string {
-    const domain = typeof window !== 'undefined' ? window.location.host : 'localhost:3000';
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-    const issuedAt = new Date().toISOString();
-    return [
-      `${domain} wants you to sign in with your Ethereum account:`,
-      address,
-      '',
-      statement,
-      '',
-      `URI: ${origin}`,
-      `Version: 1`,
-      `Chain ID: 296`,
-      `Nonce: ${nonce}`,
-      `Issued At: ${issuedAt}`,
-    ].join('\n');
-  }
-
   // ====== NFT GENERATION ======
 
   /**

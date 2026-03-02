@@ -8,16 +8,21 @@ import {
   AlertTriangle, CheckCircle2, XCircle, Info, ChevronDown, ChevronRight,
   Code2, GitCompare, Zap, Shield, Settings, MessageSquare, FileCode2,
   Download, RotateCcw, ArrowRight, Eye, Flame, Bug, Lightbulb, FlaskConical,
+  Rocket, ExternalLink, Terminal, BookOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   migrateContract,
   detectChain,
+  getDeploymentInfo,
+  deployMigratedContract,
   type BlockchainEcosystem,
   type ChainInfo,
   type MigrationResponse,
   type CompatibilityReport,
   type ChainDetectionResult,
+  type MigrationDeploymentInfo,
+  type MigrationDeployResponse,
 } from '@/lib/api/migration';
 import styles from './migrate.module.css';
 
@@ -57,7 +62,7 @@ const getChain = (id: BlockchainEcosystem) => CHAINS.find((c) => c.id === id)!;
 type PipelineStatus = 'waiting' | 'running' | 'done' | 'error';
 interface PipelineStep { key: string; label: string; icon: React.ReactNode; status: PipelineStatus }
 
-type ResultTab = 'code' | 'compatibility' | 'notes' | 'tests';
+type ResultTab = 'code' | 'compatibility' | 'notes' | 'tests' | 'deploy';
 
 export default function MigratePage() {
   // ── State ──
@@ -77,6 +82,12 @@ export default function MigratePage() {
   const [optimizeForTarget, setOptimizeForTarget] = useState(true);
   const [includeTests, setIncludeTests] = useState(false);
   const [customInstructions, setCustomInstructions] = useState('');
+
+  // Deployment
+  const [deployInfo, setDeployInfo] = useState<MigrationDeploymentInfo | null>(null);
+  const [deployResult, setDeployResult] = useState<MigrationDeployResponse | null>(null);
+  const [isDeploying, setIsDeploying] = useState(false);
+  const [selectedNetwork, setSelectedNetwork] = useState<string>('');
 
   // Pipeline
   const [pipeline, setPipeline] = useState<PipelineStep[]>([
@@ -103,6 +114,19 @@ export default function MigratePage() {
       }
     } else {
       setDetection(null);
+    }
+  }, []);
+
+  // ── Fetch deployment info after migration ──
+  const fetchDeployInfo = useCallback(async (chain: BlockchainEcosystem) => {
+    try {
+      const info = await getDeploymentInfo(chain);
+      setDeployInfo(info);
+      if (info.availableTestnets?.length > 0) {
+        setSelectedNetwork(info.availableTestnets[0].id);
+      }
+    } catch {
+      setDeployInfo(null);
     }
   }, []);
 
@@ -157,6 +181,9 @@ export default function MigratePage() {
 
       setResult(migrationResult);
       toast.success(`Migration complete! ${migrationResult.stats.confidenceScore}% confidence`);
+
+      // Fetch deployment info for the target chain
+      fetchDeployInfo(targetChain);
     } catch (error: any) {
       const failedStep = pipeline.find((s) => s.status === 'running')?.key;
       if (failedStep) updatePipeline(failedStep, 'error');
@@ -165,7 +192,7 @@ export default function MigratePage() {
       setIsProcessing(false);
       setProcessingMessage('');
     }
-  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline]);
+  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline, fetchDeployInfo]);
 
   // ── Copy to clipboard ──
   const handleCopy = useCallback((text: string) => {
@@ -174,6 +201,33 @@ export default function MigratePage() {
     toast.success('Copied to clipboard');
     setTimeout(() => setCopied(false), 2000);
   }, []);
+
+  // ── Deploy migrated contract ──
+  const handleDeploy = useCallback(async () => {
+    if (!result || !targetChain) return;
+    setIsDeploying(true);
+    setDeployResult(null);
+    try {
+      const res = await deployMigratedContract({
+        migrationId: result.migrationId,
+        migratedCode: result.migratedCode,
+        targetChain,
+        network: selectedNetwork || undefined,
+      });
+      setDeployResult(res);
+      if (res.deployed && res.contractAddress) {
+        toast.success(`Deployed! Contract: ${res.contractAddress.slice(0, 10)}...`);
+      } else if (!res.deployed && res.deploymentGuide) {
+        toast.info('Non-EVM chain — deployment guide generated');
+      } else {
+        toast.error(res.error || 'Deployment failed');
+      }
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error.message || 'Deployment failed');
+    } finally {
+      setIsDeploying(false);
+    }
+  }, [result, targetChain, selectedNetwork]);
 
   // ── Derived ──
   const sourceChainDisplay = useMemo(() => {
@@ -530,6 +584,9 @@ export default function MigratePage() {
                     <FlaskConical size={13} /> Tests
                   </button>
                 )}
+                <button className={`${styles.tab} ${activeTab === 'deploy' ? styles.active : ''}`} onClick={() => setActiveTab('deploy')}>
+                  <Rocket size={13} /> Deploy
+                </button>
               </div>
 
               {/* Tab Content */}
@@ -670,6 +727,157 @@ export default function MigratePage() {
               {activeTab === 'code' && (
                 <div style={{ textAlign: 'center', padding: 16, color: 'rgba(255,255,255,0.3)', fontSize: '0.78rem' }}>
                   ↑ The migrated code is shown in the right panel above. Use the tabs to explore compatibility analysis and migration notes.
+                </div>
+              )}
+
+              {/* ─── Deploy Tab Content ─── */}
+              {activeTab === 'deploy' && (
+                <div className={styles.deploySection}>
+                  <div className={styles.deploySectionHeader}>
+                    <Rocket size={18} /> Post-Migration Deployment
+                  </div>
+
+                  {deployInfo ? (
+                    <>
+                      {/* Deployment Status Badge */}
+                      <div className={`${styles.deployBadge} ${deployInfo.canDeployDirectly ? styles.deployDirect : styles.deployGuided}`}>
+                        {deployInfo.canDeployDirectly ? (
+                          <><CheckCircle2 size={14} /> Direct Deployment Available (EVM)</>
+                        ) : (
+                          <><BookOpen size={14} /> Guided Deployment (Non-EVM)</>
+                        )}
+                      </div>
+
+                      <p className={styles.deployReason}>{deployInfo.reason}</p>
+
+                      {/* EVM: Direct deploy */}
+                      {deployInfo.canDeployDirectly && (
+                        <div className={styles.deployDirectPanel}>
+                          {deployInfo.availableTestnets.length > 0 && (
+                            <div className={styles.deployField}>
+                              <label className={styles.deployFieldLabel}>Network</label>
+                              <select
+                                className={styles.deploySelect}
+                                value={selectedNetwork}
+                                onChange={(e) => setSelectedNetwork(e.target.value)}
+                              >
+                                {deployInfo.availableTestnets.map((net) => (
+                                  <option key={net.id} value={net.id}>{net.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          <motion.button
+                            className={`${styles.deployBtn} ${isDeploying ? styles.loading : ''}`}
+                            onClick={handleDeploy}
+                            disabled={isDeploying}
+                            whileHover={!isDeploying ? { scale: 1.02 } : {}}
+                            whileTap={!isDeploying ? { scale: 0.98 } : {}}
+                          >
+                            {isDeploying ? (
+                              <><Loader2 size={16} className="animate-spin" /> Deploying...</>
+                            ) : (
+                              <><Rocket size={16} /> Deploy to {deployInfo?.availableTestnets.find(n => n.id === selectedNetwork)?.name || selectedNetwork || 'Testnet'}</>
+                            )}
+                          </motion.button>
+                        </div>
+                      )}
+
+                      {/* Non-EVM: Guided instructions */}
+                      {!deployInfo.canDeployDirectly && (
+                        <div className={styles.deployGuidedPanel}>
+                          {deployInfo.requiredTools.length > 0 && (
+                            <div className={styles.deployToolsSection}>
+                              <div className={styles.deploySectionSubtitle}><Terminal size={14} /> Required Tools</div>
+                              <div className={styles.deployToolsList}>
+                                {deployInfo.requiredTools.map((tool, i) => (
+                                  <span key={i} className={styles.deployToolBadge}>{tool}</span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {deployInfo.instructions.length > 0 && (
+                            <div className={styles.deployInstructions}>
+                              <div className={styles.deploySectionSubtitle}><BookOpen size={14} /> Deployment Steps</div>
+                              <ol className={styles.deployStepsList}>
+                                {deployInfo.instructions.map((step, i) => (
+                                  <li key={i}>{step}</li>
+                                ))}
+                              </ol>
+                            </div>
+                          )}
+
+                          {deployInfo.documentationUrl && (
+                            <a
+                              href={deployInfo.documentationUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.deployDocsLink}
+                            >
+                              <ExternalLink size={13} /> Official Documentation
+                            </a>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Deploy Result */}
+                      {deployResult && (
+                        <div className={`${styles.deployResult} ${deployResult.deployed ? styles.success : styles.info}`}>
+                          {deployResult.deployed ? (
+                            <>
+                              <div className={styles.deployResultTitle}>
+                                <CheckCircle2 size={16} /> Contract Deployed Successfully!
+                              </div>
+                              <div className={styles.deployResultGrid}>
+                                <div className={styles.deployResultItem}>
+                                  <span className={styles.deployResultLabel}>Address</span>
+                                  <span className={styles.deployResultValue}>{deployResult.contractAddress}</span>
+                                </div>
+                                {deployResult.transactionHash && (
+                                  <div className={styles.deployResultItem}>
+                                    <span className={styles.deployResultLabel}>Tx Hash</span>
+                                    <span className={styles.deployResultValue}>{deployResult.transactionHash}</span>
+                                  </div>
+                                )}
+                                {deployResult.network && (
+                                  <div className={styles.deployResultItem}>
+                                    <span className={styles.deployResultLabel}>Network</span>
+                                    <span className={styles.deployResultValue}>{deployResult.network}</span>
+                                  </div>
+                                )}
+                              </div>
+                              {deployResult.explorerUrl && (
+                                <a href={deployResult.explorerUrl} target="_blank" rel="noopener noreferrer" className={styles.deployDocsLink} style={{ marginTop: 12 }}>
+                                  <ExternalLink size={13} /> View on Explorer
+                                </a>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <div className={styles.deployResultTitle}>
+                                <Info size={16} /> Deployment Guide Generated
+                              </div>
+                              {deployResult.deploymentGuide && (
+                                <div className={styles.deployGuideContent}>
+                                  <pre>{deployResult.deploymentGuide}</pre>
+                                  <button className={styles.actionBtn} onClick={() => handleCopy(deployResult.deploymentGuide!)}>
+                                    <Copy size={12} /> Copy Guide
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className={styles.deployLoading}>
+                      <Loader2 size={20} className="animate-spin" />
+                      Loading deployment information...
+                    </div>
+                  )}
                 </div>
               )}
             </motion.div>
