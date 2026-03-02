@@ -998,3 +998,291 @@
   background: rgba(255, 255, 255, 0.08);
   border-radius: 2px;
 }
+
+/* ═══════════════════════════════════════════════════
+   Deploy Section
+   ═══════════════════════════════════════════════════ */
+
+.deploySection {
+  padding: 24px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  margin-bottom: 24px;
+}
+
+.deploySectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  margin-bottom: 16px;
+}
+
+.deployBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.deployBadge.deployDirect {
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  color: #22c55e;
+}
+
+.deployBadge.deployGuided {
+  background: rgba(139, 92, 246, 0.1);
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  color: #a78bfa;
+}
+
+.deployReason {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+.deployDirectPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.deployField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.deployFieldLabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.deploySelect {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.82rem;
+  font-family: 'Space Grotesk', sans-serif;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.deploySelect:focus {
+  border-color: rgba(139, 92, 246, 0.5);
+}
+
+.deploySelect option {
+  background: #1a1a2e;
+  color: white;
+}
+
+.deployBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 28px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #8b5cf6 0%, #06b6d4 100%);
+  border: none;
+  color: white;
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  width: 100%;
+}
+
+.deployBtn:hover:not(:disabled) {
+  box-shadow: 0 0 32px rgba(139, 92, 246, 0.3);
+}
+
+.deployBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.deployBtn.loading {
+  opacity: 0.7;
+}
+
+.deployGuidedPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.deploySectionSubtitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 8px;
+}
+
+.deployToolsSection {
+  /* container */
+}
+
+.deployToolsList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.deployToolBadge {
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: rgba(139, 92, 246, 0.08);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  color: #a78bfa;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.deployInstructions {
+  /* container */
+}
+
+.deployStepsList {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deployStepsList li {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.6);
+  line-height: 1.6;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.deployDocsLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(6, 182, 212, 0.08);
+  border: 1px solid rgba(6, 182, 212, 0.2);
+  color: #06b6d4;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  width: fit-content;
+}
+
+.deployDocsLink:hover {
+  background: rgba(6, 182, 212, 0.15);
+  border-color: rgba(6, 182, 212, 0.35);
+}
+
+.deployResult {
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: 14px;
+}
+
+.deployResult.success {
+  background: rgba(34, 197, 94, 0.06);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+}
+
+.deployResult.info {
+  background: rgba(139, 92, 246, 0.06);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+.deployResultTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-bottom: 16px;
+}
+
+.deployResult.success .deployResultTitle {
+  color: #22c55e;
+}
+
+.deployResult.info .deployResultTitle {
+  color: #a78bfa;
+}
+
+.deployResultGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.deployResultItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.deployResultLabel {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.4);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.deployResultValue {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.8);
+  font-family: 'JetBrains Mono', monospace;
+  word-break: break-all;
+}
+
+.deployGuideContent {
+  margin-top: 12px;
+}
+
+.deployGuideContent pre {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.7);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  margin-bottom: 12px;
+}
+
+.deployLoading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 0.82rem;
+}

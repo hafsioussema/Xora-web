@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability, FixedVulnRef } from '@/lib/api/integration';
-import { aiEdit, compileCheck, CompileCheckResult, EditResult, updateContractCode, compileFull, CompileFullResult } from '@/lib/api/editor';
+import { aiEdit, aiBatchFix, compileCheck, CompileCheckResult, EditResult, updateContractCode, compileFull, CompileFullResult } from '@/lib/api/editor';
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import styles from './audit.module.css';
 
@@ -1000,31 +1000,63 @@ export default function AuditPage() {
     }
 
     setAiFixLoading('all');
-    let fixed = 0;
     const originalLineCount = code.split('\n').length;
     const newFixedIds = new Set(fixedVulnIds);
-    for (const vuln of vulns) {
-      try {
-        const instruction = `Fix ONLY the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}. IMPORTANT: Do NOT fix any other issues — only this specific one.`;
-        const selection = vuln.lineNumbers?.length
-          ? { startLine: Math.min(...vuln.lineNumbers), endLine: Math.max(...vuln.lineNumbers) }
-          : undefined;
+    let fixed = 0;
 
-        const result = await aiEdit(code, instruction, selection);
+    // ── Strategy 1: Batch-fix ALL vulns in a single AI call (fast ~20-30s) ──
+    try {
+      const batchVulns = vulns.map(v => ({
+        title: v.title,
+        description: v.description,
+        recommendation: v.recommendation || '',
+        lineNumbers: v.lineNumbers,
+      }));
 
-        // Safety: reject truncated code
-        const fixedLineCount = result.editedCode.split('\n').length;
-        const origChars = code.replace(/\s/g, '').length;
-        const fixedChars = result.editedCode.replace(/\s/g, '').length;
-        if (fixedLineCount < originalLineCount * 0.5 || fixedChars < origChars * 0.5) {
-          continue; // Skip this fix, code would be truncated
-        }
+      const result = await aiBatchFix(code, batchVulns);
 
+      // Safety: reject truncated code
+      const fixedLineCount = result.editedCode.split('\n').length;
+      const origChars = code.replace(/\s/g, '').length;
+      const fixedChars = result.editedCode.replace(/\s/g, '').length;
+
+      if (
+        fixedLineCount >= originalLineCount * 0.5 &&
+        fixedChars >= origChars * 0.5 &&
+        result.editedCode !== code
+      ) {
         code = result.editedCode;
-        newFixedIds.add(vuln.id);
-        fixed++;
-      } catch {
-        // Continue with next vuln
+        vulns.forEach(v => newFixedIds.add(v.id));
+        fixed = vulns.length;
+      } else {
+        // Batch result was truncated or unchanged — fall through to sequential
+        throw new Error('Batch result truncated or unchanged');
+      }
+    } catch {
+      // ── Strategy 2: Fallback — fix vulns sequentially (slower but reliable) ──
+      for (const vuln of vulns) {
+        try {
+          const instruction = `Fix ONLY the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}. IMPORTANT: Do NOT fix any other issues — only this specific one.`;
+          const selection = vuln.lineNumbers?.length
+            ? { startLine: Math.min(...vuln.lineNumbers), endLine: Math.max(...vuln.lineNumbers) }
+            : undefined;
+
+          const result = await aiEdit(code, instruction, selection);
+
+          // Safety: reject truncated code
+          const fixedLineCount = result.editedCode.split('\n').length;
+          const origChars = code.replace(/\s/g, '').length;
+          const fixedChars = result.editedCode.replace(/\s/g, '').length;
+          if (fixedLineCount < originalLineCount * 0.5 || fixedChars < origChars * 0.5) {
+            continue;
+          }
+
+          code = result.editedCode;
+          newFixedIds.add(vuln.id);
+          fixed++;
+        } catch {
+          // Continue with next vuln
+        }
       }
     }
     // Trigger diff highlight between original code and fully-fixed code
