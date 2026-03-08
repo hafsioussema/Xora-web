@@ -13,7 +13,7 @@ export const wagmiConfig = createConfig({
   chains: [mainnet, sepolia, polygon, base],
   transports: {
     [mainnet.id]: http(process.env.NEXT_PUBLIC_RPC_URL || 'https://eth.llamarpc.com'),
-    [sepolia.id]: http('https://rpc.sepolia.org'),
+    [sepolia.id]: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://rpc.ankr.com/eth_sepolia'),
     [polygon.id]: http('https://polygon-rpc.com'),
     [base.id]: http('https://mainnet.base.org'),
   },

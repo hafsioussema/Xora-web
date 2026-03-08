@@ -30,6 +30,8 @@ interface HederaWeb3ContextType {
   wallet: HederaWalletState;
   connectWallet: (network?: string) => Promise<void>;
   disconnectWallet: () => void;
+  associateToken: (tokenId: string) => Promise<boolean>;
+  getCollectionTokenId: () => Promise<string | null>;
   deployContract: (abi: string, bytecode: string, constructorArgs?: any[]) => Promise<{
     success: boolean;
     contractAddress?: string;
@@ -75,7 +77,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
           // Initialize HashConnect with proper parameters
           hashConnect = new HashConnect(
-            LedgerId.TESTNET, // ledgerId
+            LedgerId.MAINNET, // ledgerId
             projectId, // projectId for WalletConnect
             metadata, // dApp metadata
             true // debug
@@ -205,7 +207,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       await hashConnect.openPairingModal('dark', '#1a1a1a', '#4f46e5', '#4f46e5', '8px');
 
       console.log('📝 [connectWallet] Pairing modal opened. Please scan QR code with your wallet.');
-      
+
       // Wait for connection
       await new Promise(resolve => setTimeout(resolve, 1000));
 
@@ -254,6 +256,66 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     } catch (error: any) {
       console.error('Disconnect error:', error);
       toast.error('Failed to disconnect');
+    }
+  }, []);
+
+  const associateToken = useCallback(async (tokenId: string): Promise<boolean> => {
+    if (!wallet.isConnected || !wallet.accountId) {
+      toast.error('HashPack wallet not connected');
+      return false;
+    }
+
+    if (!hashConnect) {
+      toast.error('HashConnect not initialized');
+      return false;
+    }
+
+    try {
+      console.log(`[HederaWeb3] Associating token ${tokenId} to ${wallet.accountId}...`);
+      toast.loading('Please approve Token Association in HashPack...', { id: 'hedera-associate' });
+
+      // Import Hedera SDK classes dynamically
+      const { TokenAssociateTransaction, AccountId, TokenId: HederaTokenId } = await import('@hashgraph/sdk');
+
+      const associateTx = new TokenAssociateTransaction()
+        .setAccountId(AccountId.fromString(wallet.accountId))
+        .setTokenIds([HederaTokenId.fromString(tokenId)]);
+
+      // Use HashConnect to send the transaction for the user to sign
+      const result = await hashConnect.sendTransaction(
+        AccountId.fromString(wallet.accountId),
+        associateTx,
+      );
+
+      console.log('[HederaWeb3] Association result:', result);
+      toast.success('✅ Token associated successfully!', { id: 'hedera-associate' });
+      return true;
+    } catch (error: any) {
+      const msg = error.message || 'Token association failed';
+      console.error('[HederaWeb3] Association error:', msg);
+
+      // If the token is already associated, that's fine — we can proceed
+      if (msg.includes('TOKEN_ALREADY_ASSOCIATED') || msg.includes('already associated')) {
+        console.log('[HederaWeb3] Token already associated — proceeding');
+        toast.success('Token already associated ✓', { id: 'hedera-associate' });
+        return true;
+      }
+
+      toast.error(`Association failed: ${msg}`, { id: 'hedera-associate' });
+      return false;
+    }
+  }, [wallet.isConnected, wallet.accountId]);
+
+  const getCollectionTokenId = useCallback(async (): Promise<string | null> => {
+    try {
+      // Try to get it from env first
+      const envTokenId = process.env.NEXT_PUBLIC_HEDERA_NFT_TOKEN_ID;
+      if (envTokenId) return envTokenId;
+
+      // Otherwise, fetch from backend (the mint endpoint creates the collection on first use)
+      return null;
+    } catch {
+      return null;
     }
   }, []);
 
@@ -322,7 +384,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
         return result;
       } catch (error: any) {
-        const errorMsg = error?.name === 'AbortError' 
+        const errorMsg = error?.name === 'AbortError'
           ? 'Deployment timeout (>90s). Backend may be slow or unreachable.'
           : error.message || 'Deployment failed';
         console.error('❌ [deployContract] Deployment error:', error);
@@ -340,6 +402,8 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     wallet,
     connectWallet,
     disconnectWallet,
+    associateToken,
+    getCollectionTokenId,
     deployContract,
     getHashConnectProvider,
   };
