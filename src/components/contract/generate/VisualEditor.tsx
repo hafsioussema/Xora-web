@@ -368,8 +368,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     const nodes: Record<string, StructureNode[]> = {};
 
     if (structure.functions.length > 0) {
-      nodes.functions = structure.functions.map(f => ({
-        id: `fn-${f.name}`,
+      nodes.functions = structure.functions.map((f, i) => ({
+        id: `fn-${f.name}-${i}`,
         type: (f.isConstructor ? 'constructor' : 'function') as StructureNodeType,
         name: f.name,
         detail: `${f.visibility}${f.mutability ? ' ' + f.mutability : ''} (${f.params.length} params)`,
@@ -379,8 +379,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     }
 
     if (structure.stateVariables.length > 0) {
-      nodes.variables = structure.stateVariables.map(v => ({
-        id: `var-${v.name}`,
+      nodes.variables = structure.stateVariables.map((v, i) => ({
+        id: `var-${v.name}-${i}`,
         type: 'variable' as StructureNodeType,
         name: v.name,
         detail: `${v.type} ${v.visibility}${v.mutability ? ' ' + v.mutability : ''}`,
@@ -389,8 +389,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     }
 
     if (structure.events.length > 0) {
-      nodes.events = structure.events.map(e => ({
-        id: `ev-${e.name}`,
+      nodes.events = structure.events.map((e, i) => ({
+        id: `ev-${e.name}-${i}`,
         type: 'event' as StructureNodeType,
         name: e.name,
         detail: `${e.params.length} params`,

@@ -201,188 +201,156 @@
     overflow: visible;
 }
 
-/* ─── AI Progress Overlay — Immersive ─── */
+/* ─── AI Progress Overlay — Professional Terminal ─── */
 .aiOverlayBackdrop {
-    position: absolute;
+    position: fixed;
     inset: 0;
-    z-index: 40;
+    z-index: 100;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(5, 5, 16, 0.82);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    animation: overlayFadeIn 0.4s ease-out;
+    background: rgba(5, 5, 16, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    animation: overlayFadeIn 0.35s ease-out;
 }
 
 .aiProgressOverlay {
     position: relative;
-    width: 90%;
-    max-width: 560px;
-    padding: 64px 32px 48px;
-    border-radius: 28px;
-    border: 1px solid rgba(0, 240, 255, 0.18);
-    background: radial-gradient(ellipse at 50% 30%, rgba(0, 240, 255, 0.08) 0%, rgba(139, 92, 246, 0.05) 40%, rgba(8, 8, 24, 0.98) 100%);
+    width: 92%;
+    max-width: 580px;
+    padding: 40px 32px 36px;
+    border-radius: 20px;
+    border: 1px solid rgba(0, 240, 255, 0.12);
+    background: linear-gradient(180deg, rgba(12, 12, 28, 0.98) 0%, rgba(8, 8, 20, 0.99) 100%);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 28px;
+    gap: 24px;
     overflow: hidden;
-    animation: overlayScaleIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: overlayScaleIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
     box-shadow:
-        0 0 80px rgba(0, 240, 255, 0.08),
-        0 0 160px rgba(139, 92, 246, 0.04),
-        inset 0 0 80px rgba(0, 240, 255, 0.02),
-        0 32px 64px rgba(0, 0, 0, 0.5);
+        0 0 60px rgba(0, 240, 255, 0.06),
+        0 24px 48px rgba(0, 0, 0, 0.6);
 }
 
-/* Subtle grid background */
-.gridBg {
+/* Horizontal scan-line effect */
+.scanLineBg {
     position: absolute;
     inset: 0;
-    background-image:
-        linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
-    background-size: 40px 40px;
-    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-    -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-    animation: gridPulse 4s ease-in-out infinite;
+    background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(0, 240, 255, 0.015) 3px,
+        rgba(0, 240, 255, 0.015) 4px
+    );
     pointer-events: none;
+    animation: scanLineScroll 8s linear infinite;
 }
 
-/* Floating code particles */
-.particlesField {
-    position: absolute;
-    inset: 0;
+/* Terminal window simulation */
+.terminalWindow {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(0, 0, 0, 0.4);
     overflow: hidden;
-    pointer-events: none;
-}
-
-.codeParticle {
-    position: absolute;
-    bottom: -24px;
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: rgba(0, 240, 255, 0.18);
-    animation: floatUp 8s ease-in-out infinite;
-    text-shadow: 0 0 6px rgba(0, 240, 255, 0.15);
-}
-
-.codeParticle:nth-child(even) {
-    color: rgba(139, 92, 246, 0.2);
-    text-shadow: 0 0 6px rgba(139, 92, 246, 0.15);
-    animation-duration: 10s;
-}
-
-.codeParticle:nth-child(3n) {
-    color: rgba(0, 255, 135, 0.15);
-    text-shadow: 0 0 6px rgba(0, 255, 135, 0.1);
-    animation-duration: 12s;
-}
-
-/* Central orb container */
-.orbContainer {
-    position: relative;
-    width: 140px;
-    height: 140px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     z-index: 2;
 }
 
-/* Ambient glow behind orb */
-.orbGlow {
-    position: absolute;
-    width: 200%;
-    height: 200%;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(139, 92, 246, 0.06) 40%, transparent 70%);
-    animation: breatheGlow 3s ease-in-out infinite;
-    pointer-events: none;
-}
-
-/* Three concentric rings */
-.orbRing1 {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 2px solid transparent;
-    border-top-color: var(--neon-cyan);
-    border-bottom-color: rgba(0, 240, 255, 0.2);
-    animation: spin 2.5s linear infinite;
-    filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.4));
-}
-
-.orbRing2 {
-    position: absolute;
-    inset: 14px;
-    border-radius: 50%;
-    border: 2px solid transparent;
-    border-left-color: #8b5cf6;
-    border-right-color: rgba(139, 92, 246, 0.2);
-    animation: spin 3.5s linear infinite reverse;
-    filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.4));
-}
-
-.orbRing3 {
-    position: absolute;
-    inset: 28px;
-    border-radius: 50%;
-    border: 1.5px dashed rgba(0, 255, 135, 0.25);
-    animation: spin 6s linear infinite;
-}
-
-/* Central core */
-.orbCore {
-    position: relative;
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15));
+.terminalHeader {
     display: flex;
     align-items: center;
-    justify-content: center;
-    box-shadow: 0 0 24px rgba(0, 240, 255, 0.2), inset 0 0 12px rgba(0, 240, 255, 0.1);
-    animation: corePulse 2s ease-in-out infinite;
-    z-index: 3;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.orbIcon {
-    color: var(--neon-cyan);
-    animation: iconSpin 4s ease-in-out infinite;
-    filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.5));
+.terminalDots {
+    display: flex;
+    gap: 6px;
 }
 
-/* Orbiting dots */
-.orbitDot {
-    position: absolute;
-    width: 6px;
-    height: 6px;
+.terminalDotRed {
+    width: 10px;
+    height: 10px;
     border-radius: 50%;
+    background: #ff5f57;
+}
+
+.terminalDotYellow {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #febc2e;
+}
+
+.terminalDotGreen {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #28c840;
+}
+
+.terminalTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    letter-spacing: 0.03em;
+}
+
+.terminalBody {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 180px;
+    position: relative;
+}
+
+.terminalLine {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    opacity: 0;
+    animation: typeIn 0.4s ease-out forwards;
+}
+
+.terminalLineNum {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.65rem;
+    color: rgba(255, 255, 255, 0.15);
+    min-width: 18px;
+    text-align: right;
+    user-select: none;
+}
+
+.terminalCode {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.72rem;
+    color: rgba(0, 240, 255, 0.7);
+    line-height: 1.7;
+    white-space: pre;
+}
+
+.terminalLine:nth-child(odd) .terminalCode {
+    color: rgba(139, 92, 246, 0.6);
+}
+
+.terminalLine:nth-child(3n) .terminalCode {
+    color: rgba(0, 255, 135, 0.55);
+}
+
+.terminalCursor {
+    width: 8px;
+    height: 16px;
     background: var(--neon-cyan);
-    box-shadow: 0 0 10px rgba(0, 240, 255, 0.6), 0 0 20px rgba(0, 240, 255, 0.3);
-    animation: orbitPath 3s linear infinite;
-    offset-path: path('M70,0 A70,70 0 1,1 69.99,0');
-    offset-rotate: 0deg;
-    left: 50%;
-    top: 50%;
-    margin: -3px 0 0 -3px;
-}
-
-.orbitDot:nth-child(6) {
-    background: #8b5cf6;
-    box-shadow: 0 0 10px rgba(139, 92, 246, 0.6), 0 0 20px rgba(139, 92, 246, 0.3);
-    width: 5px;
-    height: 5px;
-}
-
-.orbitDot:nth-child(7) {
-    background: #00ff87;
-    box-shadow: 0 0 10px rgba(0, 255, 135, 0.6);
-    width: 4px;
-    height: 4px;
+    border-radius: 1px;
+    margin-top: 4px;
+    animation: cursorBlink 1s step-end infinite;
 }
 
 /* Status text block */
@@ -390,197 +358,183 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
     z-index: 2;
 }
 
 .aiStatusText {
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 1.2rem;
+    font-size: 1rem;
     font-weight: 700;
     color: var(--text-primary);
-    letter-spacing: 0.3px;
-    animation: fadeSwitch 2.5s ease-in-out infinite;
-    text-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+    letter-spacing: 0.2px;
+    animation: statusFade 2.5s ease-in-out infinite;
 }
 
-.statusUnderline {
-    width: 120px;
-    height: 2px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, transparent, var(--neon-cyan), #8b5cf6, transparent);
-    animation: shimmerLine 2s ease-in-out infinite;
-}
-
-/* Progress steps row */
-.progressSteps {
+/* Connected pipeline stepper */
+.progressPipeline {
     display: flex;
+    align-items: flex-start;
+    gap: 0;
+    z-index: 2;
+    width: 100%;
+    justify-content: center;
+}
+
+.pipelineNode {
+    display: flex;
+    flex-direction: column;
     align-items: center;
     gap: 6px;
-    z-index: 2;
+    position: relative;
 }
 
-.progressStep {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 10px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.progressStepActive {
-    background: rgba(0, 240, 255, 0.08);
-    border-color: rgba(0, 240, 255, 0.25);
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.1);
-}
-
-.progressDot {
-    width: 16px;
-    height: 16px;
+.pipelineDot {
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
-    border: 1.5px solid rgba(255, 255, 255, 0.15);
+    border: 2px solid rgba(255, 255, 255, 0.1);
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.4s ease;
-    color: #00ff87;
-    font-size: 8px;
+    background: rgba(255, 255, 255, 0.02);
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    color: var(--text-tertiary);
+    z-index: 2;
 }
 
-.progressStepActive .progressDot {
+.pipelineDotInner {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.pipelineDotActive {
     border-color: var(--neon-cyan);
-    background: rgba(0, 240, 255, 0.15);
-    box-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+    background: rgba(0, 240, 255, 0.12);
+    color: var(--neon-cyan);
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.25);
+    animation: dotPulse 1.5s ease-in-out infinite;
 }
 
-.progressLabel {
+.pipelineDotDone {
+    border-color: #00ff87;
+    background: rgba(0, 255, 135, 0.15);
+    color: #00ff87;
+    box-shadow: 0 0 10px rgba(0, 255, 135, 0.2);
+}
+
+.pipelineConnector {
+    position: absolute;
+    top: 14px;
+    left: calc(50% + 14px);
+    width: 56px;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 1px;
+    z-index: 1;
+    transition: background 0.5s ease;
+}
+
+.pipelineConnectorDone {
+    background: linear-gradient(90deg, #00ff87, rgba(0, 255, 135, 0.3));
+    box-shadow: 0 0 6px rgba(0, 255, 135, 0.15);
+}
+
+.pipelineLabel {
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 0.68rem;
+    font-size: 0.62rem;
     font-weight: 600;
     color: var(--text-tertiary);
     transition: color 0.4s ease;
+    width: 80px;
+    text-align: center;
 }
 
-.progressStepActive .progressLabel {
+.pipelineLabelActive {
     color: var(--neon-cyan);
 }
 
+/* Progress bar */
+.progressBarTrack {
+    width: 100%;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    z-index: 2;
+    overflow: hidden;
+}
+
+.progressBarFill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--neon-cyan), #8b5cf6);
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.3);
+    position: relative;
+}
+
+.progressBarFill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: -2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+}
+
 .aiSubText {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     color: var(--text-tertiary);
     z-index: 2;
-    animation: subtlePulse 3s ease-in-out infinite;
+    opacity: 0.6;
 }
 
-/* ─── Keyframes for Immersive Overlay ─── */
-@keyframes floatUp {
-    0% {
-        transform: translateY(0) rotate(0deg);
-        opacity: 0;
-    }
-    10% {
-        opacity: 0.7;
-    }
-    90% {
-        opacity: 0.7;
-    }
-    100% {
-        transform: translateY(-420px) rotate(20deg);
-        opacity: 0;
-    }
-}
-
-@keyframes gridPulse {
-    0%, 100% {
-        opacity: 0.4;
-    }
-    50% {
-        opacity: 0.8;
-    }
-}
-
-@keyframes breatheGlow {
-    0%, 100% {
-        transform: scale(0.9);
-        opacity: 0.5;
-    }
-    50% {
-        transform: scale(1.1);
-        opacity: 1;
-    }
-}
-
-@keyframes corePulse {
-    0%, 100% {
-        box-shadow: 0 0 24px rgba(0, 240, 255, 0.2), inset 0 0 12px rgba(0, 240, 255, 0.1);
-        transform: scale(1);
-    }
-    50% {
-        box-shadow: 0 0 40px rgba(0, 240, 255, 0.35), inset 0 0 20px rgba(0, 240, 255, 0.2);
-        transform: scale(1.06);
-    }
-}
-
-@keyframes iconSpin {
-    0% {
-        transform: rotate(0deg) scale(1);
-    }
-    25% {
-        transform: rotate(5deg) scale(1.1);
-    }
-    50% {
-        transform: rotate(0deg) scale(1);
-    }
-    75% {
-        transform: rotate(-5deg) scale(1.1);
-    }
-    100% {
-        transform: rotate(0deg) scale(1);
-    }
-}
-
-@keyframes orbitPath {
-    from { offset-distance: 0%; }
-    to { offset-distance: 100%; }
-}
-
-@keyframes shimmerLine {
-    0%, 100% {
-        opacity: 0.4;
-        transform: scaleX(0.6);
-    }
-    50% {
-        opacity: 1;
-        transform: scaleX(1);
-    }
-}
-
-@keyframes fadeSwitch {
-    0%, 100% { opacity: 1; }
-    45%, 55% { opacity: 0.5; }
-}
-
-@keyframes subtlePulse {
-    0%, 100% { opacity: 0.5; }
-    50% { opacity: 0.8; }
-}
-
-@keyframes overlayFadeIn {
+/* ─── Keyframes for Professional Overlay ─── */
+@keyframes typeIn {
     from {
         opacity: 0;
+        transform: translateX(-8px);
     }
     to {
         opacity: 1;
+        transform: translateX(0);
     }
+}
+
+@keyframes cursorBlink {
+    0%, 50% { opacity: 1; }
+    50.01%, 100% { opacity: 0; }
+}
+
+@keyframes scanLineScroll {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 200px; }
+}
+
+@keyframes dotPulse {
+    0%, 100% { box-shadow: 0 0 16px rgba(0, 240, 255, 0.25); transform: scale(1); }
+    50% { box-shadow: 0 0 24px rgba(0, 240, 255, 0.4); transform: scale(1.08); }
+}
+
+@keyframes statusFade {
+    0%, 100% { opacity: 1; }
+    45%, 55% { opacity: 0.6; }
+}
+
+@keyframes overlayFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 @keyframes overlayScaleIn {
     from {
         opacity: 0;
-        transform: scale(0.9) translateY(20px);
+        transform: scale(0.95) translateY(12px);
     }
     to {
         opacity: 1;
