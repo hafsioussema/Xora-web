@@ -39,25 +39,28 @@ export default function MultiTimeframeHeatmap({ symbol }: MultiTimeframeHeatmapP
     const fetchSignals = useCallback(async () => {
         setSignals(prev => prev.map(s => ({ ...s, loading: true })));
 
-        const results = await Promise.allSettled(
-            TIMEFRAMES.map(tf =>
-                tradingApi.getLatestPrediction(symbol, tf).catch(() => null)
-            )
-        );
-
-        const updated: TimeframeSignal[] = TIMEFRAMES.map((tf, i) => {
-            const result = results[i];
-            if (result.status === 'fulfilled' && result.value) {
-                const pred = result.value;
-                return {
-                    timeframe: tf,
-                    direction: (pred.prediction || 'neutral') as SignalDirection,
-                    confidence: Math.round((pred.confidence || 0) * 100),
-                    loading: false,
-                };
+        // Fetch sequentially with short individual timeouts to avoid
+        // hammering the backend with 5 parallel ML requests on startup
+        const updated: TimeframeSignal[] = [];
+        for (const tf of TIMEFRAMES) {
+            try {
+                const pred = await tradingApi.getLatestPrediction(symbol, tf);
+                if (pred && pred.prediction) {
+                    updated.push({
+                        timeframe: tf,
+                        direction: (pred.prediction || 'neutral') as SignalDirection,
+                        confidence: Math.round((pred.confidence || 0) * 100),
+                        loading: false,
+                    });
+                } else {
+                    updated.push({ timeframe: tf, direction: 'neutral', confidence: 0, loading: false, error: true });
+                }
+            } catch {
+                updated.push({ timeframe: tf, direction: 'neutral', confidence: 0, loading: false, error: true });
             }
-            return { timeframe: tf, direction: 'neutral', confidence: 0, loading: false, error: true };
-        });
+            // Update UI progressively as each timeframe resolves
+            setSignals([...updated, ...TIMEFRAMES.slice(updated.length).map(t => ({ timeframe: t, direction: null as SignalDirection, confidence: 0, loading: true }))]);
+        }
 
         setSignals(updated);
         setLastUpdated(new Date());

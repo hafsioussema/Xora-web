@@ -137,7 +137,7 @@ class TradingApiService {
         try {
             const response = await this.api.get(`/api/v1/data/market/${this.encSym(symbol)}`, {
                 params: { timeframe, limit },
-                timeout: 60000, // Increased to 60s for slow backend responses
+                timeout: 20000, // Candles are stored data — should be fast
             });
             const { data } = response;
 
@@ -193,14 +193,17 @@ class TradingApiService {
         try {
             const response = await this.api.get(`/api/v1/ml/predictions/${this.encSym(symbol)}/latest`, {
                 params: { timeframe },
+                timeout: 15000, // predictions should be fast (stored-first)
             });
             const { data } = response;
-
-
             return data;
         } catch (error) {
-            console.error('[tradingApi.getLatestPrediction] Error fetching prediction:', error);
-            throw error;
+            if (axios.isAxiosError(error) && error.code === 'ECONNABORTED') {
+                console.warn('[tradingApi.getLatestPrediction] Timeout — returning null');
+                return null;
+            }
+            console.error('[tradingApi.getLatestPrediction] Error:', error);
+            return null; // graceful fallback so UI stays functional
         }
     }
 
@@ -233,10 +236,15 @@ class TradingApiService {
 
     /** GET /api/v1/explain/latest/{symbol} */
     async getLatestExplanation(symbol: string, timeframe: string = '1h') {
-        const { data } = await this.api.get(`/api/v1/explain/latest/${this.encSym(symbol)}`, {
-            params: { timeframe },
-        });
-        return data;
+        try {
+            const { data } = await this.api.get(`/api/v1/explain/latest/${this.encSym(symbol)}`, {
+                params: { timeframe },
+                timeout: 15000,
+            });
+            return data;
+        } catch {
+            return null;
+        }
     }
 
     // â”€â”€ Risk Management â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -270,20 +278,30 @@ class TradingApiService {
 
     /** GET /api/v1/risk/assessment/{symbol} */
     async getRiskAssessment(symbol: string, timeframe: string = '1h') {
-        const { data } = await this.api.get(`/api/v1/risk/assessment/${this.encSym(symbol)}`, {
-            params: { timeframe },
-        });
-        return data;
+        try {
+            const { data } = await this.api.get(`/api/v1/risk/assessment/${this.encSym(symbol)}`, {
+                params: { timeframe },
+                timeout: 15000,
+            });
+            return data;
+        } catch {
+            return null;
+        }
     }
 
     // â”€â”€ Alerts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** GET /api/v1/risk/alerts */
     async getAlerts(limit: number = 20) {
-        const { data } = await this.api.get('/api/v1/risk/alerts', {
-            params: { limit },
-        });
-        return data;
+        try {
+            const { data } = await this.api.get('/api/v1/risk/alerts', {
+                params: { limit },
+                timeout: 10000,
+            });
+            return data;
+        } catch {
+            return [];
+        }
     }
 
     /** PATCH /api/v1/risk/alerts/{alert_id}/acknowledge */
@@ -733,7 +751,7 @@ class TradingApiService {
 
     async healthCheck() {
         try {
-            const { data } = await this.api.get('/');
+            const { data } = await this.api.get('/', { timeout: 5000 });
             return data;
         } catch {
             return null;

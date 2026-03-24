@@ -31,6 +31,9 @@ export default function AskInChatButton({
         setSent(true);
     };
 
+    const compactLabel =
+        /^ask ai\s+(about|to)\b/i.test(label) ? 'Ask AI' : label;
+
     return (
         <span className={styles.askAiWrap}>
             <button
@@ -41,7 +44,7 @@ export default function AskInChatButton({
                 type="button"
             >
                 <MessageCircle size={13} />
-                <span>{sent ? 'Sent to AI' : 'Ask AI'}</span>
+                <span>{sent ? 'Sent to AI' : compactLabel}</span>
             </button>
         </span>
     );
