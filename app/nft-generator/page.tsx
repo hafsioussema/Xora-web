@@ -268,7 +268,7 @@ export default function NftGenerator() {
             toast.loading('Initializing Solana mint...', { id: `solana-mint-${nft.id}` });
 
             // Initialize Umi with Devnet and use the connected wallet
-            const umi = createUmi('https://api.devnet.solana.com')
+            const umi = createUmi('https://api.devnet.solana.com', 'confirmed')
                 .use(mplTokenMetadata())
                 .use(walletAdapterIdentity(wallet));
 
@@ -278,12 +278,20 @@ export default function NftGenerator() {
             // Using exactly the logic mapped out in our Metaplex plan (no royalties)
             toast.loading('Please approve the transaction in your wallet...', { id: `solana-mint-${nft.id}` });
 
-            const tx = await createNft(umi, {
+            let builder = createNft(umi, {
                 mint,
                 name: nft.metadata?.name || 'PromptChain NFT',
                 uri: resolveImageUrl(nft.tokenURI),
                 sellerFeeBasisPoints: percentAmount(0),
-            }).sendAndConfirm(umi);
+            });
+
+            // Fetch a fresh blockhash right before prompting the wallet to prevent expiration
+            builder = await builder.setLatestBlockhash(umi);
+
+            const tx = await builder.sendAndConfirm(umi, {
+                send: { skipPreflight: true },
+                confirm: { commitment: 'confirmed' }
+            });
 
             const signature = Buffer.from(tx.signature).toString('base64');
             // But base58 is more standard for solana, so let's log both or just use the tx signature structure
@@ -333,6 +341,31 @@ export default function NftGenerator() {
         }
     };
 
+    const pollJobs = async (jobIds: string[]) => {
+        let pending = [...jobIds];
+        while (pending.length > 0) {
+            await new Promise(r => setTimeout(r, 2500)); // Poll every 2.5s
+            
+            for (let i = pending.length - 1; i >= 0; i--) {
+                try {
+                    const status = await apiService.getJobStatus(pending[i]);
+                    if (status.isCompleted) {
+                        const newNft = status.result;
+                        if (newNft) {
+                            setGeneratedNFTs(prev => [newNft, ...prev]);
+                        }
+                        pending.splice(i, 1);
+                    } else if (status.isFailed) {
+                        toast.error(`NFT generation failed: ${status.failedReason}`);
+                        pending.splice(i, 1);
+                    }
+                } catch (e) {
+                    console.error('Polling error', e);
+                }
+            }
+        }
+    };
+
     const handleGenerate = async () => {
         if (!prompt.trim()) {
             toast.error('Please enter a prompt');
@@ -353,17 +386,14 @@ export default function NftGenerator() {
                 referenceImage: referenceImage || undefined
             });
 
-            if (response.success && response.nfts.length > 0) {
-                setGeneratedNFTs(prev => [...response.nfts, ...prev]);
+            if (response.success && response.jobIds) {
                 setUserCredits(response.remainingCredits);
                 if (user) {
                     setUser({ ...user, credits: response.remainingCredits });
                 }
-                toast.success(`Successfully generated ${response.nfts.length} NFTs! Credits used: ${response.creditsUsed}`);
-                // Auto-scroll to results
-                setTimeout(() => {
-                    document.getElementById('nft-results')?.scrollIntoView({ behavior: 'smooth' });
-                }, 300);
+                toast.success(`Queued ${response.jobIds.length} NFTs for generation! (Check back in a few seconds)`);
+                // Start tracking the jobs in background
+                pollJobs(response.jobIds);
             }
         } catch (error: unknown) {
             console.error('Generation error:', error);

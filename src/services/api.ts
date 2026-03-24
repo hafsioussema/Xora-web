@@ -266,8 +266,13 @@ class ApiService {
   /**
    * Générer des NFTs
    */
-  async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
-    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
+  async generateNFT(request: NFTGenerationRequest): Promise<any> {
+    const response = await this.api.post<any>('/nft/generate', request);
+    return response.data;
+  }
+
+  async getJobStatus(id: string): Promise<{ id: string, isCompleted: boolean, isFailed: boolean, failedReason?: string, result?: GeneratedNFT }> {
+    const response = await this.api.get(`/nft/jobs/${id}`);
     return response.data;
   }
 
