@@ -125,6 +125,10 @@ export default function TradingAssistantPage() {
                     </div>
                 )}
 
+                <div className={styles.educationalDisclaimerBanner}>
+                    Educational only / Not financial advice.
+                </div>
+
 
                 {/* Tab Bar Container */}
                 <div id="tour-tab-bar" className={styles.tabBarHeader}>

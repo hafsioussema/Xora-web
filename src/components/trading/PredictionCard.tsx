@@ -76,7 +76,11 @@ export default function PredictionCard({
                     <ConfidenceGauge value={confidence} direction={prediction || 'neutral'} />
 
                     <div className={styles.regimeBadge}>
-                        <strong>Market Regime:</strong> {narrative ? 'TRENDING' : 'ANALYZING'}
+                        <strong>Market State (trend context):</strong> {narrative ? 'TRENDING' : 'ANALYZING'}
+                    </div>
+
+                    <div className={styles.predictionCardDisclaimer}>
+                        Educational only. Not financial advice.
                     </div>
 
                     {modelType && (

@@ -34,6 +34,25 @@ export default function TradingHeader({
     volume24h,
 }: TradingHeaderProps) {
     const isPositive = change24h >= 0;
+    const nowMs = Date.now();
+    const updatedMs = lastUpdated ? lastUpdated.getTime() : 0;
+    const ageMs = updatedMs > 0 ? Math.max(0, nowMs - updatedMs) : Number.POSITIVE_INFINITY;
+    const isFresh = backendOnline && ageMs <= 90_000;
+    const freshnessLabel = !lastUpdated
+        ? 'no data'
+        : isFresh
+            ? 'fresh'
+            : 'stale';
+
+    const formatAge = (ms: number) => {
+        if (!Number.isFinite(ms)) return 'n/a';
+        const seconds = Math.floor(ms / 1000);
+        if (seconds < 60) return `${seconds}s ago`;
+        const minutes = Math.floor(seconds / 60);
+        if (minutes < 60) return `${minutes}m ago`;
+        const hours = Math.floor(minutes / 60);
+        return `${hours}h ago`;
+    };
 
     const formatPrice = (price: number) => {
         if (price < 1) return price.toFixed(4);
@@ -87,6 +106,14 @@ export default function TradingHeader({
 
             {/* Right Box: Status & Controls */}
             <div className={styles.headerRight}>
+                <div className={styles.dataFreshnessWrap}>
+                    <span className={`${styles.dataFreshnessBadge} ${isFresh ? styles.dataFreshnessFresh : styles.dataFreshnessStale}`}>
+                        Data: {freshnessLabel}
+                    </span>
+                    <span className={styles.dataFreshnessMeta}>
+                        Last update {formatAge(ageMs)}
+                    </span>
+                </div>
 
                 <button onClick={onRefresh} className={styles.refreshBtn} disabled={loading} title="Force Refresh">
                     <RefreshCw size={14} className={loading ? 'spinning' : ''} />

@@ -111,6 +111,17 @@
     font-weight: 600;
 }
 
+.educationalDisclaimerBanner {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--semantic-warning) 35%, transparent);
+    background: color-mix(in srgb, var(--semantic-warning) 8%, transparent);
+    color: var(--semantic-warning);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
 /* ─── Wallet Gate ─── */
 .walletGate {
     display: flex;
@@ -200,6 +211,40 @@
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+.dataFreshnessWrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.dataFreshnessBadge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    border: 1px solid transparent;
+}
+
+.dataFreshnessFresh {
+    color: var(--semantic-success);
+    border-color: color-mix(in srgb, var(--semantic-success) 35%, transparent);
+    background: color-mix(in srgb, var(--semantic-success) 10%, transparent);
+}
+
+.dataFreshnessStale {
+    color: var(--semantic-warning);
+    border-color: color-mix(in srgb, var(--semantic-warning) 35%, transparent);
+    background: color-mix(in srgb, var(--semantic-warning) 10%, transparent);
+}
+
+.dataFreshnessMeta {
+    color: var(--text-tertiary);
+    font-size: 0.68rem;
+    font-family: 'JetBrains Mono', monospace;
 }
 
 .statusDot {

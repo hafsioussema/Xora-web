@@ -12,7 +12,7 @@ export function middleware(request: NextRequest) {
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' localhost:* 127.0.0.1:* chrome-extension:* moz-extension:* safari-extension:*; " +
       "connect-src 'self' localhost:* 127.0.0.1:* wss:* https://docs.hedera.com; " +
       "img-src 'self' data: https:; " +
-      "font-src 'self' data: https://fonts.googleapis.com; " +
+      "font-src 'self' data: https://fonts.gstatic.com; " +
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
       "frame-src 'self' localhost:* 127.0.0.1:*; " +
       "object-src 'none';"
