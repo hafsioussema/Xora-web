@@ -7,8 +7,9 @@ import { useAuthStore } from '@/context/auth';
 import { useAccount } from 'wagmi';
 import { motion } from 'framer-motion';
 import {
-    Search, Loader2, Download, Plus, Box, Calendar
+    Search, Loader2, Download, Plus, Box, Calendar, Tag, Hexagon, ExternalLink
 } from 'lucide-react';
+import ListModal from './ListModal';
 import { toast } from 'sonner';
 import { apiService } from '@/services/api';
 import { GeneratedNFT } from '@/types/nft';
@@ -24,6 +25,8 @@ export default function MyNFTsPage() {
     const [userCredits, setUserCredits] = useState(0);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
+    const [listingNft, setListingNft] = useState<GeneratedNFT | null>(null);
+    const [mintingId, setMintingId] = useState<string | null>(null);
 
     useEffect(() => {
         loadData();
@@ -67,6 +70,23 @@ export default function MyNFTsPage() {
             toast.success('NFT downloaded successfully!');
         } catch {
             toast.error('Failed to download NFT');
+        }
+    };
+
+    const handleMint = async (nft: GeneratedNFT) => {
+        setMintingId(nft.id);
+        try {
+            const result = await apiService.mintNFT(nft.id);
+            if (result.success) {
+                toast.success(`Minted on Hedera! Serial #${result.serialNumber}`);
+                // Refresh the list to show the minted status
+                await loadData();
+            }
+        } catch (error: unknown) {
+            const e = error as any;
+            toast.error(e.response?.data?.message || 'Failed to mint NFT');
+        } finally {
+            setMintingId(null);
         }
     };
 
@@ -192,13 +212,36 @@ export default function MyNFTsPage() {
                                                 <Download size={18} />
                                             </button>
                                             {!nft.transactionHash ? (
-                                                <Link href={`/nft-generator?edit=${nft.id}`} className={styles.mintBtn}>
-                                                    MINT NOW
-                                                </Link>
-                                            ) : (
-                                                <button className={styles.viewChainBtn}>
-                                                    VIEW ON CHAIN
+                                                <button
+                                                    className={styles.mintBtn}
+                                                    onClick={() => handleMint(nft)}
+                                                    disabled={mintingId === nft.id}
+                                                >
+                                                    {mintingId === nft.id ? (
+                                                        <><Loader2 size={14} className="animate-spin" /> MINTING...</>
+                                                    ) : (
+                                                        <><Hexagon size={14} /> MINT NOW</>
+                                                    )}
                                                 </button>
+                                            ) : (
+                                                <>
+                                                    {nft.hashscanUrl ? (
+                                                        <a href={nft.hashscanUrl} target="_blank" rel="noopener noreferrer" className={styles.viewChainBtn}>
+                                                            VIEW ON CHAIN <ExternalLink size={12} />
+                                                        </a>
+                                                    ) : (
+                                                        <button className={styles.viewChainBtn}>
+                                                            VIEW ON CHAIN
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        className={styles.mintBtn}
+                                                        style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'linear-gradient(135deg,#8b5cf6,#00f0ff)', border: 'none', cursor: 'pointer' }}
+                                                        onClick={() => setListingNft(nft)}
+                                                    >
+                                                        <Tag size={14} /> LIST
+                                                    </button>
+                                                </>
                                             )}
                                         </div>
                                     </div>
@@ -265,6 +308,15 @@ export default function MyNFTsPage() {
                     </div>
                 </aside>
             </div>
+
+            {/* List for Sale Modal */}
+            {listingNft && (
+                <ListModal
+                    nft={listingNft}
+                    onClose={() => setListingNft(null)}
+                    onSuccess={() => setListingNft(null)}
+                />
+            )}
         </div>
     );
 }

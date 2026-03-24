@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot } from 'lucide-react';
+import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot, Wallet, Zap, MessageCircle, RotateCcw } from 'lucide-react';
 import { useTradingData } from '@/hooks/trading/useTradingData';
 import { useCCXTData } from '@/hooks/trading/useCCXTData';
 import TradingHeader from './TradingHeader';
@@ -13,18 +13,29 @@ import FeatureImportance from './FeatureImportance';
 import AlertsPanel from './AlertsPanel';
 import BacktestView from './BacktestView';
 import ChatInterface from '../chat/ChatInterface';
-import HealthMonitor from './HealthMonitor';
+import WatchlistSidebar from './WatchlistSidebar';
+import MultiTimeframeHeatmap from './MultiTimeframeHeatmap';
+import CorrelationPanel from './CorrelationPanel';
+import SandboxView from './SandboxView';
+import type { SandboxPendingOrder } from './SandboxView';
+import StrategyView from './StrategyView';
+import GuidedTour from './GuidedTour';
+import { useTradingStore, type Tab } from '@/store/useTradingStore';
+import AskInChatButton from './AskInChatButton';
 import styles from './trading.module.css';
 
-type Tab = 'chat' | 'overview' | 'backtest';
-
 export default function TradingAssistantPage() {
-    const [symbol, setSymbol] = useState('HBAR/USDT');
-    const [timeframe, setTimeframe] = useState('1h');
-    const [activeTab, setActiveTab] = useState<Tab>('overview');
+    const { symbol, timeframe, activeTab, setSymbol, setTimeframe, setActiveTab, setPendingPrompt } = useTradingStore();
+    const [pendingOrder, setPendingOrder] = useState<SandboxPendingOrder | null>(null);
+    const [forcePlayTrigger, setForcePlayTrigger] = useState(0);
+
+    const handleTestInSandbox = useCallback((order: SandboxPendingOrder) => {
+        setPendingOrder(order);
+        setActiveTab('sandbox');
+    }, [setActiveTab]);
 
     // Real-time market data from Binance via CCXT
-    const { candles, currentPrice, loading: chartLoading, wsConnected } = useCCXTData({
+    const { candles, currentPrice, loading: chartLoading, wsConnected, reconnectAttempts, error: wsError } = useCCXTData({
         symbol,
         timeframe,
         limit: 100,
@@ -34,23 +45,48 @@ export default function TradingAssistantPage() {
     // Traditional API data (predictions, risk, etc)
     const tradingData = useTradingData(symbol, timeframe);
 
-    // Log real-time status
+    // Keyboard shortcuts: Ctrl+1 = Chat, Ctrl+2 = Overview, Ctrl+3 = Backtest, Ctrl+4 = Sandbox, Ctrl+5 = Strategies
     useEffect(() => {
-        console.log(`[TradingAssistantPage] ${symbol} ${timeframe}: Candles=${candles.length}, Price=${currentPrice.toFixed(8)}, WS=${wsConnected}, Chart=${chartLoading ? 'Loading' : 'Ready'}`);
-    }, [candles, currentPrice, wsConnected, chartLoading, symbol, timeframe]);
+        const handleKey = (e: KeyboardEvent) => {
+            if (!e.ctrlKey && !e.metaKey) return;
+            switch (e.key) {
+                case '1': e.preventDefault(); setActiveTab('chat'); break;
+                case '2': e.preventDefault(); setActiveTab('overview'); break;
+                case '3': e.preventDefault(); setActiveTab('backtest'); break;
+                case '4': e.preventDefault(); setActiveTab('sandbox'); break;
+                case '5': e.preventDefault(); setActiveTab('strategies'); break;
+            }
+        };
+        window.addEventListener('keydown', handleKey);
+        return () => window.removeEventListener('keydown', handleKey);
+    }, [setActiveTab]);
 
     const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
         { id: 'chat', label: 'AI Assistant', icon: <Bot size={14} /> },
         { id: 'overview', label: 'Market Overview', icon: <BarChart3 size={14} /> },
         { id: 'backtest', label: 'Backtest', icon: <FlaskConical size={14} /> },
+        { id: 'sandbox', label: 'Sandbox', icon: <Wallet size={14} /> },
+        { id: 'strategies', label: 'Strategies', icon: <Zap size={14} /> },
     ];
+
+    const globalPromptByTab: Record<Tab, string> = {
+        chat: `Summarize the most important trading insights from this chat session for ${symbol} on ${timeframe}.`,
+        overview: `Educational question (not a buy/sell signal): Provide a clear market overview for ${symbol} on ${timeframe} using price (${currentPrice.toFixed(6)}), prediction (${tradingData.prediction || 'unknown'}), confidence (${(tradingData.confidence * 100).toFixed(1)}%), and risk (${tradingData.riskLevel}, score ${tradingData.riskScore.toFixed(1)}). Structure your answer with sections: 1) Market context, 2) Prediction interpretation, 3) Risk interpretation, 4) Combined scenario (bull/base/bear), 5) What to watch next, 6) Practical checklist before any live trade.`,
+        backtest: `Help me interpret backtest results for ${symbol} on ${timeframe}: what to trust, what to improve, and what to validate before going live.`,
+        sandbox: `Review my sandbox trading setup for ${symbol} on ${timeframe} at current price ${currentPrice.toFixed(6)} and suggest safer execution checks before placing orders.`,
+        strategies: `Compare strategy options for ${symbol} on ${timeframe} and suggest when each strategy should be used or avoided.`,
+    };
+
+    const handleGlobalAskAI = () => {
+        const prompt = globalPromptByTab[activeTab] || globalPromptByTab.overview;
+        setPendingPrompt(prompt);
+        setActiveTab('chat');
+    };
+
+    const alertCount = Array.isArray(tradingData.alerts) ? tradingData.alerts.length : 0;
 
     return (
         <div className={styles.tradingPage}>
-            {/* Ambient background */}
-            <div className={styles.bgOrb1} />
-            <div className={styles.bgOrb2} />
-
             {/* Top Bar */}
             <header className={styles.topBar}>
                 <div className={styles.topBarInner}>
@@ -63,13 +99,18 @@ export default function TradingAssistantPage() {
                         AI Trading Assistant
                     </div>
                 </div>
+
             </header>
 
             <main className={styles.main}>
+                <GuidedTour activeTab={activeTab} forcePlayTrigger={forcePlayTrigger} />
                 {/* Header: Symbol selector + status */}
                 <TradingHeader
                     symbol={symbol}
                     timeframe={timeframe}
+                    currentPrice={currentPrice}
+                    change24h={candles.length > 0 ? ((currentPrice - candles[0].open) / candles[0].open) * 100 : 0}
+                    volume24h={candles.reduce((acc, c) => acc + (c.volume || 0), 0)}
                     onSymbolChange={setSymbol}
                     onTimeframeChange={setTimeframe}
                     onRefresh={tradingData.refresh}
@@ -78,108 +119,235 @@ export default function TradingAssistantPage() {
                     loading={tradingData.loading}
                 />
 
-                {/* System Health Status */}
-                <HealthMonitor
-                    backendOnline={tradingData.backendOnline}
-                    wsConnected={wsConnected}
-                    chartLoading={chartLoading}
-                    prediction={tradingData.prediction}
-                    riskLevel={tradingData.riskLevel}
-                    lastUpdated={tradingData.lastUpdated}
-                />
+                {!wsConnected && !!wsError && (
+                    <div className={styles.liveWarningBanner}>
+                        Live stream disconnected. Reconnecting{reconnectAttempts > 0 ? ` (attempt ${reconnectAttempts})` : ''}...
+                    </div>
+                )}
 
-                {/* Tab Bar */}
-                <div className={styles.tabBar}>
-                    {tabs.map(tab => (
-                        <button
-                            key={tab.id}
-                            className={`${styles.tabBtn} ${activeTab === tab.id ? styles.tabBtnActive : ''}`}
-                            onClick={() => setActiveTab(tab.id)}
-                        >
-                            <span style={{ marginRight: 6, verticalAlign: 'middle', display: 'inline-flex' }}>
-                                {tab.icon}
-                            </span>
-                            {tab.label}
-                        </button>
-                    ))}
+
+                {/* Tab Bar Container */}
+                <div id="tour-tab-bar" className={styles.tabBarHeader}>
+                    {/* Tab Bar */}
+                    <div className={styles.tabBar} style={{ marginBottom: 0 }}>
+                        {tabs.map(tab => (
+                            <button
+                                key={tab.id}
+                                className={`${styles.tabBtn} ${activeTab === tab.id ? styles.tabBtnActive : ''}`}
+                                onClick={() => setActiveTab(tab.id)}
+                            >
+                                <span style={{ marginRight: 6, verticalAlign: 'middle', display: 'inline-flex' }}>
+                                    {tab.icon}
+                                </span>
+                                {tab.label}
+                            </button>
+                        ))}
+                    </div>
+
+                    <button
+                        id="tour-replay-button"
+                        type="button"
+                        className={styles.replayTourBtn}
+                        onClick={() => setForcePlayTrigger(Date.now())}
+                        aria-label={`Replay ${activeTab} tour`}
+                        title={`Replay ${activeTab} tour`}
+                    >
+                        <span className={styles.replayTourBtnIcon}><RotateCcw size={12} /></span>
+                        <span className={styles.replayTourBtnLabel}>Replay Tour</span>
+                    </button>
                 </div>
 
-                {/* Chat Tab */}
-                {activeTab === 'chat' && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.3 }}
-                        className="h-full"
-                    >
-                        <ChatInterface />
-                    </motion.div>
-                )}
-
-                {/* Overview Tab */}
-                {activeTab === 'overview' && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.3 }}
-                    >
-                        <div className={styles.gridMain}>
-                            {/* Left column: Chart + Feature Importance */}
-                            <div className={styles.gridLeft}>
-                                <PriceChartImproved
-                                    candles={candles as any}
-                                    loading={chartLoading}
-                                    symbol={symbol}
-                                    showVolume={true}
-                                    showMA={true}
-                                    showRSI={true}
-                                />
-                                <FeatureImportance
-                                    features={tradingData.featureImportances}
-                                    narrative={tradingData.narrative}
-                                    loading={tradingData.loading}
+                <div
+                    className={styles.layoutMain}
+                    style={activeTab !== 'overview' ? { gridTemplateColumns: '1fr' } : undefined}
+                >
+                    {/* Left Sidebar: Watchlist */}
+                    {activeTab === 'overview' && (
+                        <div id="tour-overview-watchlist" className={`${styles.widgetWithAsk} ${styles.widgetWithAskSidebar}`}>
+                            <div className={styles.widgetAskCorner}>
+                                <AskInChatButton
+                                    label="Ask AI about watchlist"
+                                    prompt={`Help me prioritize my watchlist for ${symbol}. Explain how to choose candidates by trend, volatility, and risk for timeframe ${timeframe}.`}
                                 />
                             </div>
-
-                            {/* Right column: Prediction + Risk + Alerts */}
-                            <div className={styles.gridRight}>
-                                <PredictionCard
-                                    prediction={tradingData.prediction}
-                                    confidence={tradingData.confidence}
-                                    modelType={tradingData.modelType}
-                                    loading={tradingData.loading}
-                                    indicators={tradingData.indicators}
-                                    reasons={tradingData.reasons}
-                                />
-                                <RiskPanel
-                                    riskScore={tradingData.riskScore}
-                                    riskLevel={tradingData.riskLevel}
-                                    positionSizing={tradingData.positionSizing}
-                                    stopLoss={tradingData.stopLoss}
-                                    drawdown={tradingData.drawdown}
-                                    loading={tradingData.loading}
-                                />
-                                <AlertsPanel
-                                    alerts={tradingData.alerts}
-                                    onAcknowledge={tradingData.acknowledgeAlert}
-                                    loading={tradingData.loading}
-                                />
-                            </div>
+                            <WatchlistSidebar currentSymbol={symbol} onSelectSymbol={setSymbol} />
                         </div>
-                    </motion.div>
-                )}
+                    )}
 
-                {/* Backtest Tab */}
-                {activeTab === 'backtest' && (
-                    <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        transition={{ duration: 0.3 }}
-                    >
-                        <BacktestView />
-                    </motion.div>
-                )}
+                    <div className={styles.layoutContent}>
+                        {/* Chat Tab – always mounted, toggle visibility to
+                            avoid full remount + boot cycle on every tab switch */}
+                        <div id="tour-chat-main" style={{ display: activeTab === 'chat' ? 'block' : 'none' }} className="h-full">
+                            <ChatInterface />
+                        </div>
+
+                        {/* Overview Tab */}
+                        {activeTab === 'overview' && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <div className={styles.gridMain}>
+                                    {/* Left column: Chart + Feature Importance */}
+                                    <div className={styles.gridLeft}>
+                                        <div id="tour-overview-chart" className={`${styles.widgetWithAsk} ${styles.widgetWithAskChart}`}>
+                                            <div className={styles.widgetAskCorner}>
+                                                <AskInChatButton
+                                                    label="Ask AI about chart"
+                                                    prompt={`Explain the chart context for ${symbol} on ${timeframe}. Current price is ${currentPrice.toFixed(6)} and 24h change is ${(candles.length > 0 ? ((currentPrice - candles[0].open) / candles[0].open) * 100 : 0).toFixed(2)}%. What should a beginner notice first?`}
+                                                />
+                                            </div>
+                                            <PriceChartImproved
+                                                candles={candles}
+                                                loading={chartLoading}
+                                                symbol={symbol}
+                                                showVolume={true}
+                                                showMA={true}
+                                                showRSI={true}
+                                            />
+                                        </div>
+                                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskCard}`}>
+                                            <div className={styles.widgetAskCorner}>
+                                                <AskInChatButton
+                                                    label="Ask AI about feature importance"
+                                                    prompt={`Explain feature importance for ${symbol} on ${timeframe} in beginner-friendly terms. Which factors matter most right now and why?`}
+                                                />
+                                            </div>
+                                            <FeatureImportance
+                                                features={tradingData.featureImportances}
+                                                narrative={tradingData.narrative}
+                                                loading={tradingData.loading}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Right column: Prediction + Risk + Alerts */}
+                                    <div className={styles.gridRight}>
+                                        <div id="tour-overview-prediction" className={`${styles.widgetWithAsk} ${styles.widgetWithAskCard}`}>
+                                            <div className={styles.widgetAskCorner}>
+                                                <AskInChatButton
+                                                    label="Ask AI about prediction"
+                                                    prompt={`Explain this prediction for ${symbol} on ${timeframe}: prediction=${tradingData.prediction || 'unknown'}, confidence=${(tradingData.confidence * 100).toFixed(1)}%. What could invalidate it?`}
+                                                />
+                                            </div>
+                                            <PredictionCard
+                                                prediction={tradingData.prediction}
+                                                confidence={tradingData.confidence}
+                                                modelType={tradingData.modelType}
+                                                loading={tradingData.loading}
+                                                reasons={tradingData.reasons}
+                                                narrative={tradingData.narrative}
+                                            />
+                                        </div>
+                                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskCard}`}>
+                                            <div className={styles.widgetAskCorner}>
+                                                <AskInChatButton
+                                                    label="Ask AI about risk"
+                                                    prompt={`Explain risk for ${symbol} on ${timeframe}. Current risk level is ${tradingData.riskLevel} with score ${tradingData.riskScore.toFixed(1)}. Give practical ways to reduce risk.`}
+                                                />
+                                            </div>
+                                            <RiskPanel
+                                                riskScore={tradingData.riskScore}
+                                                riskLevel={tradingData.riskLevel}
+                                                positionSizing={tradingData.positionSizing}
+                                                stopLoss={tradingData.stopLoss}
+                                                drawdown={tradingData.drawdown}
+                                                loading={tradingData.loading}
+                                            />
+                                        </div>
+                                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskCompact}`}>
+                                            <div className={styles.widgetAskCorner}>
+                                                <AskInChatButton
+                                                    label="Ask AI about heatmap"
+                                                    prompt={`Interpret the multi-timeframe heatmap for ${symbol}. What does alignment or conflict across timeframes imply for a ${timeframe} trader?`}
+                                                />
+                                            </div>
+                                            <MultiTimeframeHeatmap symbol={symbol} />
+                                        </div>
+                                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskCompact}`}>
+                                            <div className={styles.widgetAskCorner}>
+                                                <AskInChatButton
+                                                    label="Ask AI about correlation"
+                                                    prompt={`Explain correlation context for ${symbol}. How should I use correlation signals to avoid overexposure and improve diversification?`}
+                                                />
+                                            </div>
+                                            <CorrelationPanel symbol={symbol} />
+                                        </div>
+                                        <div id="tour-overview-alerts" className={`${styles.widgetWithAsk} ${styles.widgetWithAskCompact} ${styles.widgetWithAskAlerts}`}>
+                                            <div className={styles.widgetAskCorner}>
+                                                <AskInChatButton
+                                                    label="Ask AI about alerts"
+                                                    prompt={`Review my ${alertCount} active alerts for ${symbol} and suggest a simple action priority plan for timeframe ${timeframe}.`}
+                                                />
+                                            </div>
+                                            <AlertsPanel
+                                                alerts={tradingData.alerts}
+                                                onAcknowledge={tradingData.acknowledgeAlert}
+                                                loading={tradingData.loading}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {/* Backtest Tab */}
+                        {activeTab === 'backtest' && (
+                            <motion.div
+                                id="tour-backtest-main"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <BacktestView />
+                            </motion.div>
+                        )}
+
+                        {/* Sandbox Tab */}
+                        {activeTab === 'sandbox' && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <SandboxView
+                                    currentSymbol={symbol}
+                                    currentPrice={currentPrice}
+                                    pendingOrder={pendingOrder}
+                                    onClearPendingOrder={() => setPendingOrder(null)}
+                                />
+                            </motion.div>
+                        )}
+
+                        {/* Strategies Tab */}
+                        {activeTab === 'strategies' && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.3 }}
+                            >
+                                <StrategyView
+                                    currentSymbol={symbol}
+                                    currentPrice={currentPrice}
+                                    onTestInSandbox={handleTestInSandbox}
+                                />
+                            </motion.div>
+                        )}
+                    </div>
+                </div>
             </main>
+
+            <button
+                type="button"
+                className={styles.globalAskFab}
+                onClick={handleGlobalAskAI}
+                title="Ask AI"
+                aria-label="Ask AI"
+            >
+                <MessageCircle size={16} />
+                Ask AI
+            </button>
         </div>
     );
 }

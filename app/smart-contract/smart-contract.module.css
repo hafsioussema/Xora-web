@@ -201,67 +201,345 @@
     overflow: visible;
 }
 
-/* ─── AI Progress Overlay ─── */
+/* ─── AI Progress Overlay — Professional Terminal ─── */
+.aiOverlayBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 5, 16, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    animation: overlayFadeIn 0.35s ease-out;
+}
+
 .aiProgressOverlay {
-    width: 100%;
-    padding: 60px 24px;
+    position: relative;
+    width: 92%;
+    max-width: 580px;
+    padding: 40px 32px 36px;
     border-radius: 20px;
     border: 1px solid rgba(0, 240, 255, 0.12);
-    background: linear-gradient(135deg, rgba(0, 240, 255, 0.03), rgba(139, 92, 246, 0.03));
+    background: linear-gradient(180deg, rgba(12, 12, 28, 0.98) 0%, rgba(8, 8, 20, 0.99) 100%);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 24px;
-    animation: fadeSlideIn 0.5s ease-out;
+    overflow: hidden;
+    animation: overlayScaleIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow:
+        0 0 60px rgba(0, 240, 255, 0.06),
+        0 24px 48px rgba(0, 0, 0, 0.6);
 }
 
-.aiRingContainer {
-    position: relative;
-    width: 100px;
-    height: 100px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.aiRingOuter {
+/* Horizontal scan-line effect */
+.scanLineBg {
     position: absolute;
     inset: 0;
-    border-radius: 50%;
-    border: 2px solid rgba(0, 240, 255, 0.2);
-    animation: pulseRing 2s ease-in-out infinite;
-    box-shadow: 0 0 25px rgba(0, 240, 255, 0.15);
+    background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 3px,
+        rgba(0, 240, 255, 0.015) 3px,
+        rgba(0, 240, 255, 0.015) 4px
+    );
+    pointer-events: none;
+    animation: scanLineScroll 8s linear infinite;
 }
 
-.aiSpinner {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    border: 3px solid transparent;
-    border-top-color: var(--neon-cyan);
-    border-right-color: #8b5cf6;
-    animation: spin 1.2s linear infinite;
+/* Terminal window simulation */
+.terminalWindow {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+    z-index: 2;
 }
 
-.aiIcon {
-    position: absolute;
-    color: var(--neon-cyan);
-    opacity: 0.85;
-    animation: pulseIcon 2s ease-in-out infinite;
+.terminalHeader {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.terminalDots {
+    display: flex;
+    gap: 6px;
+}
+
+.terminalDotRed {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ff5f57;
+}
+
+.terminalDotYellow {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #febc2e;
+}
+
+.terminalDotGreen {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #28c840;
+}
+
+.terminalTitle {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    letter-spacing: 0.03em;
+}
+
+.terminalBody {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 180px;
+    position: relative;
+}
+
+.terminalLine {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    opacity: 0;
+    animation: typeIn 0.4s ease-out forwards;
+}
+
+.terminalLineNum {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.65rem;
+    color: rgba(255, 255, 255, 0.15);
+    min-width: 18px;
+    text-align: right;
+    user-select: none;
+}
+
+.terminalCode {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 0.72rem;
+    color: rgba(0, 240, 255, 0.7);
+    line-height: 1.7;
+    white-space: pre;
+}
+
+.terminalLine:nth-child(odd) .terminalCode {
+    color: rgba(139, 92, 246, 0.6);
+}
+
+.terminalLine:nth-child(3n) .terminalCode {
+    color: rgba(0, 255, 135, 0.55);
+}
+
+.terminalCursor {
+    width: 8px;
+    height: 16px;
+    background: var(--neon-cyan);
+    border-radius: 1px;
+    margin-top: 4px;
+    animation: cursorBlink 1s step-end infinite;
+}
+
+/* Status text block */
+.statusBlock {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    z-index: 2;
 }
 
 .aiStatusText {
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 1.1rem;
-    font-weight: 600;
+    font-size: 1rem;
+    font-weight: 700;
     color: var(--text-primary);
-    letter-spacing: 0.3px;
-    animation: fadeSwitch 2.5s ease-in-out infinite;
+    letter-spacing: 0.2px;
+    animation: statusFade 2.5s ease-in-out infinite;
+}
+
+/* Connected pipeline stepper */
+.progressPipeline {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    z-index: 2;
+    width: 100%;
+    justify-content: center;
+}
+
+.pipelineNode {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+}
+
+.pipelineDot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.02);
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    color: var(--text-tertiary);
+    z-index: 2;
+}
+
+.pipelineDotInner {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.pipelineDotActive {
+    border-color: var(--neon-cyan);
+    background: rgba(0, 240, 255, 0.12);
+    color: var(--neon-cyan);
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.25);
+    animation: dotPulse 1.5s ease-in-out infinite;
+}
+
+.pipelineDotDone {
+    border-color: #00ff87;
+    background: rgba(0, 255, 135, 0.15);
+    color: #00ff87;
+    box-shadow: 0 0 10px rgba(0, 255, 135, 0.2);
+}
+
+.pipelineConnector {
+    position: absolute;
+    top: 14px;
+    left: calc(50% + 14px);
+    width: 56px;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 1px;
+    z-index: 1;
+    transition: background 0.5s ease;
+}
+
+.pipelineConnectorDone {
+    background: linear-gradient(90deg, #00ff87, rgba(0, 255, 135, 0.3));
+    box-shadow: 0 0 6px rgba(0, 255, 135, 0.15);
+}
+
+.pipelineLabel {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.62rem;
+    font-weight: 600;
+    color: var(--text-tertiary);
+    transition: color 0.4s ease;
+    width: 80px;
+    text-align: center;
+}
+
+.pipelineLabelActive {
+    color: var(--neon-cyan);
+}
+
+/* Progress bar */
+.progressBarTrack {
+    width: 100%;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    z-index: 2;
+    overflow: hidden;
+}
+
+.progressBarFill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--neon-cyan), #8b5cf6);
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.3);
+    position: relative;
+}
+
+.progressBarFill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: -2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
 }
 
 .aiSubText {
-    font-size: 0.85rem;
+    font-size: 0.78rem;
     color: var(--text-tertiary);
+    z-index: 2;
+    opacity: 0.6;
+}
+
+/* ─── Keyframes for Professional Overlay ─── */
+@keyframes typeIn {
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes cursorBlink {
+    0%, 50% { opacity: 1; }
+    50.01%, 100% { opacity: 0; }
+}
+
+@keyframes scanLineScroll {
+    0% { background-position: 0 0; }
+    100% { background-position: 0 200px; }
+}
+
+@keyframes dotPulse {
+    0%, 100% { box-shadow: 0 0 16px rgba(0, 240, 255, 0.25); transform: scale(1); }
+    50% { box-shadow: 0 0 24px rgba(0, 240, 255, 0.4); transform: scale(1.08); }
+}
+
+@keyframes statusFade {
+    0%, 100% { opacity: 1; }
+    45%, 55% { opacity: 0.6; }
+}
+
+@keyframes overlayFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes overlayScaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.95) translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
 }
 
 /* ─── Success Celebration Card ─── */
@@ -449,32 +727,6 @@
     to {
         opacity: 1;
         transform: translateY(0);
-    }
-}
-
-@keyframes pulseRing {
-
-    0%,
-    100% {
-        transform: scale(1);
-        opacity: 0.4;
-    }
-
-    50% {
-        transform: scale(1.08);
-        opacity: 0.8;
-    }
-}
-
-@keyframes pulseIcon {
-
-    0%,
-    100% {
-        opacity: 0.7;
-    }
-
-    50% {
-        opacity: 1;
     }
 }
 

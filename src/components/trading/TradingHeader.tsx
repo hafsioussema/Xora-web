@@ -1,6 +1,6 @@
 'use client';
 
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, TrendingUp, TrendingDown, Activity } from 'lucide-react';
 import styles from './trading.module.css';
 
 interface TradingHeaderProps {
@@ -12,6 +12,9 @@ interface TradingHeaderProps {
     backendOnline: boolean;
     lastUpdated: Date | null;
     loading: boolean;
+    currentPrice: number;
+    change24h: number;
+    volume24h: number;
 }
 
 const SYMBOLS = ['HBAR/USDT', 'BTC/USDT', 'ETH/USDT', 'SOL/USDT'];
@@ -26,28 +29,67 @@ export default function TradingHeader({
     backendOnline,
     lastUpdated,
     loading,
+    currentPrice,
+    change24h,
+    volume24h,
 }: TradingHeaderProps) {
+    const isPositive = change24h >= 0;
+
+    const formatPrice = (price: number) => {
+        if (price < 1) return price.toFixed(4);
+        if (price < 100) return price.toFixed(2);
+        return price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+
+    const formatVolume = (vol: number) => {
+        if (vol >= 1e9) return (vol / 1e9).toFixed(1) + 'B';
+        if (vol >= 1e6) return (vol / 1e6).toFixed(1) + 'M';
+        if (vol >= 1e3) return (vol / 1e3).toFixed(1) + 'k';
+        return vol.toString();
+    };
+
     return (
         <div className={styles.tradingHeader}>
-            {/* Symbol & Timeframe dropdowns removed - now only in BacktestView form */}
+            {/* Left Box: Symbol & Timeframe Selectors */}
+            <div className={styles.symbolSelectGroup}>
+                <select
+                    value={symbol}
+                    onChange={(e) => onSymbolChange(e.target.value)}
+                    className={styles.tickerSymbolSelect}
+                >
+                    {SYMBOLS.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <select
+                    value={timeframe}
+                    onChange={(e) => onTimeframeChange(e.target.value)}
+                    className={styles.tickerTimeframeSelect}
+                >
+                    {TIMEFRAMES.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+            </div>
 
+            {/* Middle Strip: Financial Metrics */}
+            <div className={styles.tickerMetrics}>
+                <div className={styles.tickerPrice}>
+                    ${formatPrice(currentPrice)}
+                </div>
+
+                <div className={`${styles.tickerChange} ${isPositive ? styles.tickerChangePos : styles.tickerChangeNeg}`}>
+                    {isPositive ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                    {Math.abs(change24h).toFixed(2)}%
+                </div>
+
+                <div className={styles.tickerVolume}>
+                    <Activity size={14} style={{ opacity: 0.5 }} />
+                    Vol {formatVolume(volume24h)}
+                </div>
+            </div>
+
+            {/* Right Box: Status & Controls */}
             <div className={styles.headerRight}>
-                <div
-                    className={`${styles.statusDot} ${backendOnline ? styles.statusDotOnline : styles.statusDotOffline}`}
-                />
-                <span className={styles.statusText}>
-                    {backendOnline ? 'ENGINE ONLINE' : 'ENGINE OFFLINE'}
-                </span>
 
-                {lastUpdated && (
-                    <span className={styles.statusText}>
-                        {lastUpdated.toLocaleTimeString()}
-                    </span>
-                )}
-
-                <button onClick={onRefresh} className={styles.refreshBtn} disabled={loading}>
+                <button onClick={onRefresh} className={styles.refreshBtn} disabled={loading} title="Force Refresh">
                     <RefreshCw size={14} className={loading ? 'spinning' : ''} />
-                    Refresh
                 </button>
             </div>
         </div>

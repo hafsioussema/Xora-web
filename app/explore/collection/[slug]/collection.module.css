@@ -1,0 +1,441 @@
+/* ═══════════════════════════════════════════════════════════
+   Collection Detail Page — OpenSea-Inspired
+   ═══════════════════════════════════════════════════════════ */
+
+/* ─── Page Shell ─── */
+.collection {
+    min-height: 100vh;
+    background: transparent;
+    position: relative;
+    overflow-x: hidden;
+    z-index: 1;
+}
+
+.bgOrb1,
+.bgOrb2,
+.bgGrid {
+    position: fixed;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bgOrb1 {
+    width: 600px;
+    height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 240, 255, 0.05), transparent 60%);
+    top: -200px;
+    left: -200px;
+}
+
+.bgOrb2 {
+    width: 500px;
+    height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(139, 92, 246, 0.05), transparent 60%);
+    bottom: -200px;
+    right: -200px;
+}
+
+.bgGrid {
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.015) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.015) 1px, transparent 1px);
+    background-size: 64px 64px;
+}
+
+/* ─── Banner ─── */
+.banner {
+    position: relative;
+    width: 100%;
+    height: 280px;
+    overflow: hidden;
+    z-index: 1;
+}
+
+.bannerImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bannerGradient {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(135deg, #0d0d1a 0%, #1a0a2e 40%, #0d1a2e 100%);
+}
+
+.bannerOverlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(9, 9, 14, 1) 0%, rgba(9, 9, 14, 0.6) 40%, transparent 100%);
+}
+
+/* ─── Main Content ─── */
+.main {
+    position: relative;
+    z-index: 2;
+    max-width: 1440px;
+    margin: -80px auto 0;
+    padding: 0 32px 60px;
+}
+
+/* ─── Back Button ─── */
+.backBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    color: var(--text-secondary, #aaa);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    margin-bottom: 24px;
+}
+
+.backBtn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(0, 240, 255, 0.3);
+    color: #fff;
+}
+
+/* ─── Collection Header ─── */
+.header {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    margin-bottom: 32px;
+}
+
+.logo {
+    width: 88px;
+    height: 88px;
+    border-radius: 16px;
+    object-fit: cover;
+    border: 3px solid rgba(255, 255, 255, 0.1);
+    background: #111;
+    flex-shrink: 0;
+}
+
+.headerInfo {
+    flex: 1;
+    min-width: 0;
+}
+
+.collectionName {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    color: #fff;
+    margin: 0 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.verifiedBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: #00f0ff;
+    border-radius: 50%;
+    color: #000;
+    flex-shrink: 0;
+}
+
+.tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 20px;
+    color: var(--text-secondary, #aaa);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+}
+
+.tagIcon {
+    color: #00f0ff;
+}
+
+.description {
+    font-size: 0.9rem;
+    color: var(--text-secondary, #aaa);
+    line-height: 1.6;
+    max-width: 700px;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* ─── Stats Row ─── */
+.statsRow {
+    display: flex;
+    gap: 2px;
+    margin-bottom: 32px;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.statCard {
+    flex: 1;
+    padding: 20px 24px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.statCard:first-child {
+    border-radius: 14px 0 0 14px;
+}
+
+.statCard:last-child {
+    border-radius: 0 14px 14px 0;
+}
+
+.statLabel {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-tertiary, #666);
+}
+
+.statValue {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.statSuffix {
+    font-size: 0.85rem;
+    color: var(--text-secondary, #aaa);
+    margin-left: 4px;
+}
+
+/* ─── Tabs ─── */
+.tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 28px;
+}
+
+.tab {
+    padding: 12px 24px;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-tertiary, #666);
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.tab:hover {
+    color: var(--text-secondary, #aaa);
+}
+
+.tabActive {
+    color: #fff;
+    border-bottom-color: #00f0ff;
+}
+
+/* ─── Items Header ─── */
+.itemsHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.itemsCount {
+    font-size: 0.85rem;
+    color: var(--text-tertiary, #666);
+}
+
+.itemsCountNum {
+    color: #fff;
+    font-weight: 700;
+}
+
+/* ─── NFT Grid ─── */
+.nftGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px;
+}
+
+.nftCard {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: all 0.3s ease;
+    cursor: pointer;
+}
+
+.nftCard:hover {
+    border-color: rgba(139, 92, 246, 0.3);
+    transform: translateY(-4px);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.nftImageContainer {
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: #111;
+}
+
+.nftImage {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.5s ease;
+}
+
+.nftCard:hover .nftImage {
+    transform: scale(1.05);
+}
+
+.nftInfo {
+    padding: 14px 16px;
+}
+
+.nftName {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 4px;
+}
+
+.nftDesc {
+    font-size: 0.8rem;
+    color: var(--text-tertiary, #666);
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* ─── Loading ─── */
+.loadingContainer {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 60px;
+    min-height: 300px;
+}
+
+/* ─── Load More ─── */
+.loadMoreBtn {
+    display: block;
+    margin: 40px auto;
+    padding: 12px 32px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    color: var(--text-primary, #fff);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.loadMoreBtn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+.loadMoreBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ─── Responsive ─── */
+@media (max-width: 900px) {
+    .banner {
+        height: 180px;
+    }
+
+    .main {
+        padding: 0 16px 40px;
+        margin-top: -50px;
+    }
+
+    .header {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .collectionName {
+        font-size: 1.5rem;
+        justify-content: center;
+    }
+
+    .tags {
+        justify-content: center;
+    }
+
+    .description {
+        text-align: center;
+    }
+
+    .statsRow {
+        flex-wrap: wrap;
+    }
+
+    .statCard {
+        min-width: calc(50% - 1px);
+    }
+
+    .statCard:first-child {
+        border-radius: 14px 0 0 0;
+    }
+
+    .statCard:nth-child(2) {
+        border-radius: 0 14px 0 0;
+    }
+
+    .statCard:nth-child(3) {
+        border-radius: 0 0 0 14px;
+    }
+
+    .statCard:last-child {
+        border-radius: 0 0 14px 0;
+    }
+
+    .nftGrid {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 12px;
+    }
+}

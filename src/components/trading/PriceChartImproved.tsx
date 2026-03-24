@@ -13,38 +13,29 @@
 import { useMemo, useState } from 'react';
 import { BarChart3, Info, TrendingUp, Activity } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import type { Candle } from '@/hooks/trading/useCCXTData';
 import styles from './trading.module.css';
 
 // Dynamically import ChartRenderer (browser-only component)
 const ChartRenderer = dynamic(() => import('./ChartRenderer'), {
-  ssr: false,
-  loading: () => (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      height: '500px',
-      background: 'rgba(255,255,255,0.02)',
-      borderRadius: '12px',
-      border: '1px dashed rgba(255,255,255,0.1)'
-    }}>
-      <div style={{textAlign: 'center'}}>
-        <Activity size={32} style={{color: '#00ff87', animation: 'pulse 1.5s infinite'}} />
-        <p style={{marginTop: '12px', color: 'rgba(255,255,255,0.5)'}}>Loading Chart...</p>
-      </div>
-    </div>
-  ),
+    ssr: false,
+    loading: () => (
+        <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: '500px',
+            background: 'rgba(255,255,255,0.02)',
+            borderRadius: '12px',
+            border: '1px dashed rgba(255,255,255,0.1)'
+        }}>
+            <div style={{ textAlign: 'center' }}>
+                <Activity size={32} style={{ color: '#00ff87', animation: 'pulse 1.5s infinite' }} />
+                <p style={{ marginTop: '12px', color: 'rgba(255,255,255,0.5)' }}>Loading Chart...</p>
+            </div>
+        </div>
+    ),
 });
-
-interface Candle {
-    timestamp: string;
-    open: number;
-    high: number;
-    low: number;
-    close: number;
-    volume: number;
-    isLive?: boolean;
-}
 
 interface PriceChartImprovedProps {
     candles: Candle[];
@@ -65,6 +56,25 @@ export default function PriceChartImproved({
 }: PriceChartImprovedProps) {
     const [hoveredPrice, setHoveredPrice] = useState<number | null>(null);
     const [hoveredTime, setHoveredTime] = useState<string | null>(null);
+
+    const toTimestampMs = (candle: Candle) => {
+        if (typeof candle.timestamp === 'number') return candle.timestamp;
+        if (typeof candle.timestamp === 'string') {
+            const parsed = Date.parse(candle.timestamp);
+            if (Number.isFinite(parsed)) return parsed;
+        }
+        if (typeof candle.time === 'number') return candle.time * 1000;
+        return 0;
+    };
+
+    const formatPrice = (value: number) => {
+        if (!Number.isFinite(value)) return '-';
+        if (value >= 1000) return value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        if (value >= 100) return value.toFixed(3);
+        if (value >= 1) return value.toFixed(4);
+        if (value >= 0.01) return value.toFixed(6);
+        return value.toFixed(8);
+    };
 
     // Calculate MA20 and MA50
     const movingAverages = useMemo(() => {
@@ -112,12 +122,21 @@ export default function PriceChartImproved({
     }, [candles]);
 
     const lastCandle = candles[candles.length - 1];
-    const priceChange = lastCandle && candles.length > 1
-        ? lastCandle.close - candles[candles.length - 2].close
-        : 0;
-    const percentChange = lastCandle && candles.length > 1
-        ? ((priceChange / candles[candles.length - 2].close) * 100).toFixed(2)
-        : '0.00';
+
+    const lastTime = lastCandle ? toTimestampMs(lastCandle) : 0;
+    const candles24h = useMemo(
+        () => candles.filter(c => {
+            const candleTime = toTimestampMs(c);
+            if (!candleTime || !lastTime) return false;
+            return lastTime - candleTime <= 24 * 60 * 60 * 1000;
+        }),
+        [candles, lastTime]
+    );
+    const statsCandles = candles24h.length > 0 ? candles24h : (lastCandle ? [lastCandle] : []);
+    const high24h = statsCandles.length > 0 ? Math.max(...statsCandles.map(c => c.high)) : 0;
+    const low24h = statsCandles.length > 0 ? Math.min(...statsCandles.map(c => c.low)) : 0;
+    const avgVol24h = statsCandles.length > 0 ? statsCandles.reduce((a, c) => a + c.volume, 0) / statsCandles.length : 0;
+    const volatility24h = lastCandle && lastCandle.close > 0 ? ((high24h - low24h) / lastCandle.close) * 100 : 0;
 
     return (
         <div className={styles.card}>
@@ -131,29 +150,9 @@ export default function PriceChartImproved({
                         {candles[candles.length - 1]?.isLive ? 'LIVE' : 'CACHED'}
                     </div>
                 </div>
-                <div className={styles.priceDisplay}>
-                    <span className={styles.currentPrice}>
-                        {lastCandle?.close.toFixed(8) || '-'}
-                    </span>
-                    <span className={`${styles.priceChange} ${priceChange >= 0 ? styles.positive : styles.negative}`}>
-                        {priceChange >= 0 ? '📈' : '📉'} {Math.abs(parseFloat(percentChange))}%
-                    </span>
-                </div>
             </div>
 
-            {/* Educational Tooltip */}
-            <details className={styles.educationalTip} style={{ marginBottom: '12px' }}>
-                <summary style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', color: '#00d9ff', fontSize: '0.85rem', fontWeight: '600' }}>
-                    <Info size={14} />
-                    What am I looking at?
-                </summary>
-                <div style={{ marginTop: '8px', fontSize: '0.8rem', lineHeight: '1.5', opacity: 0.8 }}>
-                    <p><strong>🕯️ Candlesticks:</strong> Green = price up, Red = price down. Top/bottom = high/low of period.</p>
-                    <p><strong>📊 Volume:</strong> Bars below = trading volume. Bigger bars = more activity = stronger signal.</p>
-                    <p><strong>📈 MA20/MA50:</strong> Moving averages. Cyan (20-period) reacts faster. Magenta (50-period) shows longer trend.</p>
-                    <p><strong>⚡ RSI:</strong> Relative Strength Index. Above 70 = overbought (consider selling). Below 30 = oversold (consider buying).</p>
-                </div>
-            </details>
+
 
             {loading || candles.length === 0 ? (
                 <div className={styles.chartContainer}>
@@ -165,7 +164,7 @@ export default function PriceChartImproved({
             ) : (
                 <>
                     <div className={styles.chartContainer} style={{ minHeight: '500px', position: 'relative' }}>
-                        <ChartRenderer 
+                        <ChartRenderer
                             candles={candles}
                             symbol={symbol}
                             showVolume={showVolume}
@@ -174,9 +173,9 @@ export default function PriceChartImproved({
                             onHoverPrice={setHoveredPrice}
                             onHoverTime={setHoveredTime}
                         />
-                        
+
                         {/* Hover overlay */}
-                        {hoveredPrice && (
+                        {hoveredPrice != null && (
                             <div style={{
                                 position: 'absolute',
                                 top: '10px',
@@ -190,7 +189,7 @@ export default function PriceChartImproved({
                                 pointerEvents: 'none',
                             }}>
                                 <div style={{ color: '#00ff87', fontWeight: '600' }}>
-                                    ${hoveredPrice.toFixed(8)}
+                                    ${formatPrice(hoveredPrice)}
                                 </div>
                                 <div style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.75rem' }}>
                                     {hoveredTime}
@@ -198,37 +197,37 @@ export default function PriceChartImproved({
                             </div>
                         )}
                     </div>
-                    
+
                     {/* Quick Stats */}
-                    <div style={{ 
-                        display: 'grid', 
-                        gridTemplateColumns: 'repeat(4, 1fr)', 
-                        gap: '8px', 
+                    <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(4, 1fr)',
+                        gap: '8px',
                         padding: '12px 0',
                         borderTop: '1px solid rgba(255, 255, 255, 0.08)'
                     }}>
                         <div style={{ textAlign: 'center', fontSize: '0.8rem' }}>
                             <p style={{ opacity: 0.6, margin: 0 }}>24h High</p>
                             <p style={{ fontFamily: "'JetBrains Mono'", fontWeight: '600', margin: 0 }}>
-                                ${Math.max(...candles.slice(-24).map(c => c.high)).toFixed(8)}
+                                ${formatPrice(high24h)}
                             </p>
                         </div>
                         <div style={{ textAlign: 'center', fontSize: '0.8rem' }}>
                             <p style={{ opacity: 0.6, margin: 0 }}>24h Low</p>
                             <p style={{ fontFamily: "'JetBrains Mono'", fontWeight: '600', margin: 0 }}>
-                                ${Math.min(...candles.slice(-24).map(c => c.low)).toFixed(8)}
+                                ${formatPrice(low24h)}
                             </p>
                         </div>
                         <div style={{ textAlign: 'center', fontSize: '0.8rem' }}>
                             <p style={{ opacity: 0.6, margin: 0 }}>Avg Volume</p>
                             <p style={{ fontFamily: "'JetBrains Mono'", fontWeight: '600', margin: 0 }}>
-                                {(candles.slice(-24).reduce((a, c) => a + c.volume, 0) / 24 / 1e6).toFixed(1)}M
+                                {(avgVol24h / 1e6).toFixed(1)}M
                             </p>
                         </div>
                         <div style={{ textAlign: 'center', fontSize: '0.8rem' }}>
                             <p style={{ opacity: 0.6, margin: 0 }}>Volatility</p>
                             <p style={{ fontFamily: "'JetBrains Mono'", fontWeight: '600', margin: 0 }}>
-                                {(((Math.max(...candles.slice(-24).map(c => c.high)) - Math.min(...candles.slice(-24).map(c => c.low))) / candles[candles.length - 1].close) * 100).toFixed(2)}%
+                                {volatility24h.toFixed(2)}%
                             </p>
                         </div>
                     </div>

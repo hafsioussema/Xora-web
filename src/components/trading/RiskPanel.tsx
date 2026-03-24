@@ -21,7 +21,12 @@ export default function RiskPanel({
     drawdown,
     loading,
 }: RiskPanelProps) {
-    const hasData = riskScore > 0 || (riskLevel && riskLevel !== 'medium');
+    const hasData =
+        (!!riskLevel && riskLevel.trim().length > 0) ||
+        Number.isFinite(riskScore) ||
+        !!positionSizing ||
+        !!stopLoss ||
+        !!drawdown;
 
     const levelClass =
         riskLevel === 'low' ? styles.riskLow :
@@ -91,6 +96,7 @@ export default function RiskPanel({
                             />
                         </div>
                     </div>
+
 
                     {/* Position Sizing */}
                     {positionSizing && Number(positionSizing.position_size || 0) > 0 && (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   FileCode2, Edit3, Save, X, Copy, Download, Check,
@@ -65,8 +65,88 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
   const [compileResult, setCompileResult] = useState<CompileCheckResult | null>(null);
   const [compileLoading, setCompileLoading] = useState(false);
 
+  // Diff highlighting
+  const [preEditCode, setPreEditCode] = useState<string | null>(null);
+  const [savedDiffMap, setSavedDiffMap] = useState<Map<number, 'added' | 'changed' | 'removed'>>(new Map());
+  const [diffStats, setDiffStats] = useState<{ added: number; changed: number; removed: number } | null>(null);
+  const diffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const codeAreaRef = useRef<HTMLDivElement>(null);
+  const editGutterRef = useRef<HTMLDivElement>(null);
+
+  // ── Diff helpers ──
+  const computeDiff = useCallback((oldCode: string, newCode: string): Map<number, 'added' | 'changed' | 'removed'> => {
+    const oldLines = oldCode.split('\n').map(l => l.trimEnd());
+    const newLines = newCode.split('\n').map(l => l.trimEnd());
+    const map = new Map<number, 'added' | 'changed' | 'removed'>();
+    const n = oldLines.length;
+    const m = newLines.length;
+
+    // Fallback for very large files
+    if (n > 600 || m > 600) {
+      const maxLen = Math.max(n, m);
+      for (let i = 0; i < maxLen; i++) {
+        if (i >= n) map.set(i, 'added');
+        else if (i >= m) map.set(i, 'removed');
+        else if (newLines[i] !== oldLines[i]) map.set(i, 'changed');
+      }
+      return map;
+    }
+
+    // Build LCS table
+    const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= m; j++) {
+        dp[i][j] = oldLines[i - 1] === newLines[j - 1]
+          ? dp[i - 1][j - 1] + 1
+          : Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+
+    // Backtrack: reconstruct the edit sequence
+    type Edit = { type: 'match' | 'delete' | 'insert'; oldIdx?: number; newIdx?: number };
+    const edits: Edit[] = [];
+    let i = n, j = m;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && oldLines[i - 1] === newLines[j - 1] && dp[i][j] === dp[i - 1][j - 1] + 1) {
+        edits.unshift({ type: 'match', oldIdx: i - 1, newIdx: j - 1 });
+        i--; j--;
+      } else if (i > 0 && (j === 0 || dp[i - 1][j] >= dp[i][j - 1])) {
+        edits.unshift({ type: 'delete', oldIdx: i - 1 });
+        i--;
+      } else {
+        edits.unshift({ type: 'insert', newIdx: j - 1 });
+        j--;
+      }
+    }
+
+    // Group consecutive delete+insert blocks → pair them as 'changed', leftovers as 'added'
+    let k = 0;
+    while (k < edits.length) {
+      if (edits[k].type === 'match') { k++; continue; }
+      const dels: number[] = [];
+      const ins: number[] = [];
+      while (k < edits.length && edits[k].type !== 'match') {
+        if (edits[k].type === 'delete') dels.push(edits[k].oldIdx!);
+        else ins.push(edits[k].newIdx!);
+        k++;
+      }
+      // Pair each deletion with an insertion → 'changed'
+      const pairs = Math.min(dels.length, ins.length);
+      for (let p = 0; p < pairs; p++) map.set(ins[p], 'changed');
+      // Extra insertions without a paired deletion → 'added'
+      for (let p = pairs; p < ins.length; p++) map.set(ins[p], 'added');
+    }
+
+    return map;
+  }, []);
+
+  // Live diff while editing
+  const liveEditDiff = useMemo(() => {
+    if (!isEditing || !preEditCode) return new Map<number, 'added' | 'changed' | 'removed'>();
+    return computeDiff(preEditCode, editableCode);
+  }, [isEditing, preEditCode, editableCode, computeDiff]);
 
   const currentCode = isEditing ? editableCode : code;
   const lines = currentCode.split('\n');
@@ -123,8 +203,11 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
 
   const handleStartEdit = () => {
     setEditableCode(code);
+    setPreEditCode(code);
     setIsEditing(true);
     setIsModified(false);
+    setSavedDiffMap(new Map());
+    setDiffStats(null);
     setTimeout(() => textareaRef.current?.focus(), 50);
   };
 
@@ -132,13 +215,35 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     setIsEditing(false);
     setIsModified(false);
     onCodeChange(editableCode);
-    toast.success('Code saved');
+
+    // Compute & show diff
+    if (preEditCode && preEditCode !== editableCode) {
+      const map = computeDiff(preEditCode, editableCode);
+      const stats = { added: 0, changed: 0, removed: 0 };
+      map.forEach((v) => stats[v]++);
+      setSavedDiffMap(map);
+      setDiffStats(stats);
+      if (diffTimerRef.current) clearTimeout(diffTimerRef.current);
+      diffTimerRef.current = setTimeout(() => {
+        setSavedDiffMap(new Map());
+        setDiffStats(null);
+      }, 10000);
+      const parts: string[] = [];
+        if (stats.changed > 0) parts.push(`~${stats.changed} modifiée${stats.changed > 1 ? 's' : ''}`);
+        if (stats.added > 0) parts.push(`+${stats.added} ajoutée${stats.added > 1 ? 's' : ''}`);
+        if (stats.removed > 0) parts.push(`-${stats.removed} supprimée${stats.removed > 1 ? 's' : ''}`);
+        toast.success(`✅ Sauvegardé — ${parts.join(', ')}`);
+      
+    } else {
+      toast.success('Code saved');
+    }
   };
 
   const handleCancel = () => {
     setIsEditing(false);
     setEditableCode(code);
     setIsModified(false);
+    setPreEditCode(null);
   };
 
   const handleCodeInput = (value: string) => {
@@ -263,8 +368,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     const nodes: Record<string, StructureNode[]> = {};
 
     if (structure.functions.length > 0) {
-      nodes.functions = structure.functions.map(f => ({
-        id: `fn-${f.name}`,
+      nodes.functions = structure.functions.map((f, i) => ({
+        id: `fn-${f.name}-${i}`,
         type: (f.isConstructor ? 'constructor' : 'function') as StructureNodeType,
         name: f.name,
         detail: `${f.visibility}${f.mutability ? ' ' + f.mutability : ''} (${f.params.length} params)`,
@@ -274,8 +379,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     }
 
     if (structure.stateVariables.length > 0) {
-      nodes.variables = structure.stateVariables.map(v => ({
-        id: `var-${v.name}`,
+      nodes.variables = structure.stateVariables.map((v, i) => ({
+        id: `var-${v.name}-${i}`,
         type: 'variable' as StructureNodeType,
         name: v.name,
         detail: `${v.type} ${v.visibility}${v.mutability ? ' ' + v.mutability : ''}`,
@@ -284,8 +389,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     }
 
     if (structure.events.length > 0) {
-      nodes.events = structure.events.map(e => ({
-        id: `ev-${e.name}`,
+      nodes.events = structure.events.map((e, i) => ({
+        id: `ev-${e.name}-${i}`,
         type: 'event' as StructureNodeType,
         name: e.name,
         detail: `${e.params.length} params`,
@@ -405,6 +510,18 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     if (highlightedLine === lineNum) return true;
     if (highlightRange && lineNum >= highlightRange.start && lineNum <= highlightRange.end) return true;
     return false;
+  };
+
+  const getLineDiff = (lineIdx: number): 'added' | 'changed' | 'removed' | null => {
+    return savedDiffMap.get(lineIdx) ?? null;
+  };
+
+  const getEditGutterMarker = (lineIdx: number): string => {
+    const state = liveEditDiff.get(lineIdx);
+    if (state === 'added') return '+';
+    if (state === 'changed') return '~';
+    if (state === 'removed') return '-';
+    return '';
   };
 
   const isLineError = (lineNum: number) => {
@@ -677,17 +794,41 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
             </div>
           )}
           {isEditing ? (
-            <textarea
-              ref={textareaRef}
-              className={styles.editTextarea}
-              value={editableCode}
-              onChange={(e) => handleCodeInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              spellCheck={false}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-            />
+            <div className={styles.editWrapper}>
+              {/* Live diff gutter */}
+              <div className={styles.editGutter} ref={editGutterRef}>
+                {editableCode.split('\n').map((_, i) => {
+                  const marker = getEditGutterMarker(i);
+                  return (
+                    <span
+                      key={i}
+                      className={`${styles.editGutterLine} ${
+                        marker === '+' ? styles.editGutterAdded :
+                        marker === '~' ? styles.editGutterChanged :
+                        marker === '-' ? styles.editGutterRemoved : ''
+                      }`}
+                    >
+                      {marker || String(i + 1)}
+                    </span>
+                  );
+                })}
+              </div>
+              <textarea
+                ref={textareaRef}
+                className={styles.editTextarea}
+                value={editableCode}
+                onChange={(e) => handleCodeInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                onScroll={(e) => {
+                  if (editGutterRef.current)
+                    editGutterRef.current.scrollTop = (e.target as HTMLTextAreaElement).scrollTop;
+                }}
+              />
+            </div>
           ) : (
             <pre className={styles.code}>
               {lines.map((line, i) => {
@@ -697,7 +838,14 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
                 return (
                   <div
                     key={i}
-                    className={`${styles.codeLine} ${highlighted ? styles.codeLineHighlight : ''} ${hasError ? styles.codeLineError : ''}`}
+                    className={[
+                      styles.codeLine,
+                      highlighted ? styles.codeLineHighlight : '',
+                      hasError ? styles.codeLineError : '',
+                      getLineDiff(i) === 'added' ? styles.codeLineAdded : '',
+                      getLineDiff(i) === 'changed' ? styles.codeLineChanged : '',
+                      getLineDiff(i) === 'removed' ? styles.codeLineRemoved : '',
+                    ].filter(Boolean).join(' ')}
                   >
                     {highlightLine(line)}
                     {hasError && (
@@ -712,6 +860,35 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
           )}
         </div>
       </div>
+
+      {/* ── Diff Banner ── */}
+      {diffStats && (diffStats.added > 0 || diffStats.changed > 0 || diffStats.removed > 0) && (
+        <motion.div
+          className={styles.diffBanner}
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.2 }}
+        >
+          <span className={styles.diffBannerIcon}>⬡</span>
+          <span className={styles.diffBannerText}>Modifications enregistrées :</span>
+          {diffStats.added > 0 && (
+            <span className={styles.diffBadgeAdded}>+{diffStats.added} ligne{diffStats.added > 1 ? 's' : ''}</span>
+          )}
+          {diffStats.changed > 0 && (
+            <span className={styles.diffBadgeChanged}>~{diffStats.changed} modifiée{diffStats.changed > 1 ? 's' : ''}</span>
+          )}
+          {diffStats.removed > 0 && (
+            <span className={styles.diffBadgeRemoved}>-{diffStats.removed} supprimée{diffStats.removed > 1 ? 's' : ''}</span>
+          )}
+          <button
+            className={styles.diffBannerClose}
+            onClick={() => { setSavedDiffMap(new Map()); setDiffStats(null); }}
+          >
+            <X size={11} />
+          </button>
+        </motion.div>
+      )}
 
       {/* ── Compilation Status ── */}
       {compileResult && (

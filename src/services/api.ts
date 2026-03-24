@@ -4,9 +4,36 @@
  */
 
 import axios, { AxiosInstance } from 'axios';
+import { SiweMessage } from 'siwe';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
 import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
 import { NFTGenerationRequest, NFTGenerationResponse, GeneratedNFT } from '@/types/nft';
+import {
+  MarketplaceListing, MarketplaceOffer, CreateListingRequest,
+  CreateOfferRequest, FilterListingsParams, ListingsResponse,
+  LiveNFTListing, LiveListingsResponse,
+} from '@/types/marketplace';
+
+// Multiple IPFS gateways to try in order
+const IPFS_GATEWAYS = [
+  'https://nftstorage.link/ipfs/',
+  'https://cloudflare-ipfs.com/ipfs/',
+  'https://ipfs.io/ipfs/',
+  'https://dweb.link/ipfs/',
+];
+
+export function resolveImageUrl(url: string | null | undefined): string {
+  if (!url) return '';
+  if (url.startsWith('ipfs://')) {
+    return IPFS_GATEWAYS[0] + url.slice(7);
+  }
+  // Swap slow ipfs.io for faster nftstorage.link
+  if (url.includes('ipfs.io/ipfs/')) {
+    return url.replace('https://ipfs.io/ipfs/', IPFS_GATEWAYS[0]);
+  }
+  return url;
+}
+
 
 class ApiService {
   private api: AxiosInstance;
@@ -16,7 +43,7 @@ class ApiService {
   constructor() {
     this.api = axios.create({
       baseURL: this.BASE_URL,
-      timeout: 10000,
+      timeout: 120000, // 2 min — compilation & AI audit can take 30s+
       headers: { 'Content-Type': 'application/json' },
     });
 
@@ -171,6 +198,7 @@ class ApiService {
     return response.data;
   }
 
+  
   /**
    * Connecter un wallet au compte existant (flux complet nonce + verify)
    */
@@ -203,33 +231,6 @@ class ApiService {
       console.error('Wallet connection error:', error);
       throw error;
     }
-  }
-
-  /**
-   * Créer un message SIWE (Sign-In with Ethereum)
-   */
-  private createSiweMessage({
-    address,
-    nonce,
-    statement,
-  }: {
-    address: string;
-    nonce: string;
-    statement: string;
-  }): string {
-    const domain = typeof window !== 'undefined' ? window.location.host : 'localhost';
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-
-    return `${domain} wants you to sign in with your Ethereum account:
-${address}
-
-${statement}
-
-URI: ${origin}
-Version: 1
-Chain ID: 1
-Nonce: ${nonce}
-Issued At: ${new Date().toISOString()}`;
   }
 
   /**
@@ -276,7 +277,97 @@ Issued At: ${new Date().toISOString()}`;
     return response.data;
   }
 
-  // ====== TOKEN MANAGEMENT ======
+  /**
+   * Mint an NFT on Hedera
+   */
+  async mintNFT(id: string): Promise<{
+    success: boolean;
+    transactionHash: string;
+    hederaTokenId: string;
+    serialNumber: number;
+    hashscanUrl: string;
+  }> {
+    const response = await this.api.post(`/nft/${id}/mint`);
+    return response.data;
+  }
+
+  // ====== MARKETPLACE ======
+
+  async createListing(data: CreateListingRequest): Promise<MarketplaceListing> {
+    const response = await this.api.post<MarketplaceListing>('/marketplace/listings', data);
+    return response.data;
+  }
+
+  async getListings(params?: FilterListingsParams): Promise<ListingsResponse> {
+    const response = await this.api.get<ListingsResponse>('/marketplace/listings', { params });
+    return response.data;
+  }
+
+  async getListing(id: string): Promise<MarketplaceListing & { offers: MarketplaceOffer[] }> {
+    const response = await this.api.get<MarketplaceListing & { offers: MarketplaceOffer[] }>(`/marketplace/listings/${id}`);
+    return response.data;
+  }
+
+  async cancelListing(id: string): Promise<{ success: boolean }> {
+    const response = await this.api.patch<{ success: boolean }>(`/marketplace/listings/${id}/cancel`);
+    return response.data;
+  }
+
+  async getMyListings(): Promise<MarketplaceListing[]> {
+    const response = await this.api.get<MarketplaceListing[]>('/marketplace/my-listings');
+    return response.data;
+  }
+
+  async createOffer(data: CreateOfferRequest): Promise<MarketplaceOffer> {
+    const response = await this.api.post<MarketplaceOffer>('/marketplace/offers', data);
+    return response.data;
+  }
+
+  async acceptOffer(offerId: string): Promise<{ success: boolean; offer: MarketplaceOffer }> {
+    const response = await this.api.patch<{ success: boolean; offer: MarketplaceOffer }>(`/marketplace/offers/${offerId}/accept`);
+    return response.data;
+  }
+
+  async rejectOffer(offerId: string): Promise<{ success: boolean }> {
+    const response = await this.api.patch<{ success: boolean }>(`/marketplace/offers/${offerId}/reject`);
+    return response.data;
+  }
+
+  async getMyOffers(): Promise<MarketplaceOffer[]> {
+    const response = await this.api.get<MarketplaceOffer[]>('/marketplace/my-offers');
+    return response.data;
+  }
+
+  async getLiveListings(chain?: string, limit = 20, page = 1): Promise<LiveListingsResponse> {
+    const params: Record<string, string | number> = { limit, page };
+    if (chain) params.chain = chain;
+    const response = await this.api.get<LiveListingsResponse>('/marketplace/live-listings', { params });
+    return response.data;
+  }
+
+  // --- Real OpenSea Offers ---
+  async buildOpenSeaOffer(contractAddress: string, tokenId: string, offerer: string, priceEth: number): Promise<any> {
+    const response = await this.api.post('/marketplace/opensea/build-offer', {
+      contractAddress, tokenId, offerer, priceEth
+    });
+    return response.data;
+  }
+
+  async postOpenSeaOffer(parameters: any, signature: string): Promise<any> {
+    const response = await this.api.post('/marketplace/opensea/post-offer', {
+      parameters, signature
+    });
+    return response.data;
+  }
+
+  async getLiveDetail(source: string, contract?: string, tokenId?: string, chain?: string): Promise<any> {
+    const params: Record<string, string> = { source };
+    if (contract) params.contract = contract;
+    if (tokenId) params.tokenId = tokenId;
+    if (chain) params.chain = chain;
+    const response = await this.api.get<any>('/marketplace/live-detail', { params });
+    return response.data;
+  }
 
   /**
    * Stocker les tokens dans le localStorage

@@ -1,0 +1,396 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Joyride, { CallBackProps, STATUS, Step } from 'react-joyride';
+import { Lightbulb } from 'lucide-react';
+
+interface GuidedTourProps {
+    activeTab: string;
+    forcePlayTrigger?: number;
+}
+
+const TipBox = ({ children }: { children: React.ReactNode }) => (
+    <div style={{
+        marginTop: 14, padding: '12px 14px', background: 'rgba(0, 240, 255, 0.08)',
+        borderRadius: '8px', borderLeft: '3px solid #00f0ff', fontSize: '0.85rem',
+        display: 'flex', gap: 10, alignItems: 'flex-start'
+    }}>
+        <Lightbulb size={18} style={{ color: '#00f0ff', flexShrink: 0, marginTop: 1 }} />
+        <div style={{ color: '#e5e7eb', lineHeight: 1.5 }}>
+            {children}
+        </div>
+    </div>
+);
+
+const CHAT_STEPS: Step[] = [
+    {
+        target: '#tour-chat-main',
+        title: 'AI Assistant Chat 💬',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Ask questions about price action, risk, and strategy execution. This chat keeps context so follow-up questions become more useful.
+                </p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Ask one clear question at a time, then refine. Example: "Explain current trend" → "What invalidates this trend?"
+                </TipBox>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'top',
+    },
+    {
+        target: '#tour-tab-bar',
+        title: 'Switch Workflows 🔀',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Use tabs to move between analysis, backtesting, sandbox execution, and strategy automation.
+                </p>
+            </div>
+        ),
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-replay-button',
+        title: 'Replay Anytime ♻️',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Click Replay Tour to restart guidance for your current tab whenever you need a refresher.
+                </p>
+            </div>
+        ),
+        placement: 'left',
+    },
+];
+
+const OVERVIEW_STEPS: Step[] = [
+    {
+        target: '#tour-overview-chart',
+        title: 'Live Price Context 📈',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    The chart gives the market structure for your selected symbol and timeframe.
+                </p>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-overview-prediction',
+        title: 'Model Signal 🤖',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Read the prediction and confidence together. Confidence is context, not certainty.
+                </p>
+            </div>
+        ),
+        placement: 'left',
+    },
+    {
+        target: '#tour-overview-alerts',
+        title: 'Risk Alerts 🚨',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Alerts help prioritize what needs attention first when volatility increases.
+                </p>
+            </div>
+        ),
+        placement: 'left',
+    },
+    {
+        target: '#tour-overview-watchlist',
+        title: 'Watchlist Focus 🎯',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Keep a small watchlist of high-quality setups instead of tracking too many assets.
+                </p>
+            </div>
+        ),
+        placement: 'right',
+    },
+];
+
+const BACKTEST_STEPS: Step[] = [
+    {
+        target: '#tour-backtest-main',
+        title: 'Backtest Workspace 🧪',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Validate a strategy on historical data before using it in Sandbox or live execution.
+                </p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Compare multiple runs with different market regimes and avoid trusting one single result.
+                </TipBox>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'top',
+    },
+    {
+        target: '#tour-replay-button',
+        title: 'Need a Refresher?',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Replay the backtest tour at any time from this button.
+                </p>
+            </div>
+        ),
+        placement: 'left',
+    },
+];
+
+const SANDBOX_STEPS: Step[] = [
+    {
+        target: '#tour-sandbox-account',
+        title: 'Welcome to the Sandbox! 🎮',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>Here you can practice trading with <strong>$10,000 of virtual money</strong>. It is completely risk-free.</p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Treat this like a safe training ground. Buy a few tokens to learn how to open and close positions before you ever risk real capital.
+                </TipBox>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-sandbox-holdings',
+        title: 'Your Portfolio 💼',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>Any cryptocurrency you purchase will appear right here alongside its current value and profit/loss.</p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Don't put all your fake money into just one coin! Try "diversifying" by buying 3 or 4 different assets to see how their prices move differently.
+                </TipBox>
+            </div>
+        ),
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-sandbox-order',
+        title: 'Placing a Trade 📈',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>Use this form to specify how much you want to buy or sell. You can type an exact dollar amount or use the quick percentage buttons (e.g., 25%).</p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> A common strategy is to start small. Try buying just $100 of Bitcoin to get comfortable with the interface!
+                </TipBox>
+            </div>
+        ),
+        placement: 'left',
+    },
+    {
+        target: '#tour-sandbox-history',
+        title: 'Trade History 📜',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>Your past trades are recorded here so you can analyze your performance over time.</p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Reviewing past trades helps you learn from your mistakes and figure out which strategies are working best for you.
+                </TipBox>
+            </div>
+        ),
+        placement: 'top',
+    }
+];
+
+const STRAT_STEPS: Step[] = [
+    {
+        target: '#tour-strategy-templates',
+        title: 'Automated Strategies 🤖',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>Strategies allow the AI to monitor the market for you. Start by browsing our predefined templates created by experts.</p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> We recommend starting with the "Simple Moving Average (SMA)" template. It is the most beginner-friendly way to understand how trend-following works.
+                </TipBox>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-strategy-list',
+        title: 'My Strategies 📋',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>Strategies you deploy or create will appear here. You can toggle them ON or OFF securely.</p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Leave a strategy active in the Sandbox for a few days to see how it performs before ever trusting it with real funds.
+                </TipBox>
+            </div>
+        ),
+        placement: 'right',
+    },
+    {
+        target: '#tour-strategy-custom',
+        title: 'Build Your Own 🛠️',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>Feeling adventurous? You can build a completely custom strategy by setting your own entry and exit rules.</p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> You do not need to know how to code! Just tell the AI what you want (e.g., "Buy when Bitcoin drops 5% in an hour") and it will build the rules for you.
+                </TipBox>
+            </div>
+        ),
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-strategy-detail',
+        title: 'Strategy Evaluator 📊',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>Select any strategy to view its details. From here, click "Evaluate" to manually scan the current market, or "Test in Sandbox" to run a simulation.</p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> The Evaluator uses the AI to analyze the strategy's rules against current live data. It's a great way to "double-check" a strategy before enabling it!
+                </TipBox>
+            </div>
+        ),
+        placement: 'left',
+    }
+];
+
+const TOUR_STEPS_BY_TAB: Record<string, Step[]> = {
+    chat: CHAT_STEPS,
+    overview: OVERVIEW_STEPS,
+    backtest: BACKTEST_STEPS,
+    sandbox: SANDBOX_STEPS,
+    strategies: STRAT_STEPS,
+};
+
+const TOUR_SEEN_KEY_BY_TAB: Record<string, string> = {
+    chat: 'tour_seen_chat',
+    overview: 'tour_seen_overview',
+    backtest: 'tour_seen_backtest',
+    sandbox: 'tour_seen_sandbox',
+    strategies: 'tour_seen_strategies',
+};
+
+export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTourProps) {
+    const [run, setRun] = useState(false);
+    const [steps, setSteps] = useState<Step[]>([]);
+    const activeSteps = TOUR_STEPS_BY_TAB[activeTab] ?? [];
+    const seenKey = TOUR_SEEN_KEY_BY_TAB[activeTab];
+
+    // Check local storage and tab to decide if we should auto-start
+    useEffect(() => {
+        if (!activeSteps.length || !seenKey) {
+            setRun(false);
+            return;
+        }
+
+        setSteps(activeSteps);
+        const hasSeen = localStorage.getItem(seenKey);
+        if (!hasSeen) {
+            localStorage.setItem(seenKey, 'true');
+            setTimeout(() => setRun(true), 500);
+            return;
+        }
+
+        setRun(false);
+    }, [activeTab, activeSteps, seenKey]);
+
+    // Force play from external trigger
+    useEffect(() => {
+        if (forcePlayTrigger <= 0) return;
+        if (!activeSteps.length) return;
+
+        setSteps(activeSteps);
+
+        setRun(false);
+        setTimeout(() => setRun(true), 100);
+    }, [forcePlayTrigger, activeSteps]);
+
+    const handleJoyrideCallback = (data: CallBackProps) => {
+        const { status } = data;
+        const finishedStatuses: string[] = [STATUS.FINISHED, STATUS.SKIPPED];
+
+        if (finishedStatuses.includes(status)) {
+            setRun(false);
+            if (seenKey) {
+                localStorage.setItem(seenKey, 'true');
+            }
+        }
+    };
+
+    if (!activeSteps.length) {
+        return null;
+    }
+
+    return (
+        <Joyride
+            callback={handleJoyrideCallback}
+            continuous
+            hideCloseButton
+            run={run}
+            scrollToFirstStep
+            showProgress
+            showSkipButton
+            steps={steps}
+            styles={{
+                options: {
+                    zIndex: 10000,
+                    primaryColor: '#00f0ff', // matches app cyan
+                    backgroundColor: 'rgba(10, 11, 20, 0.95)',
+                    textColor: '#ffffff',
+                    arrowColor: 'rgba(10, 11, 20, 0.95)', // match tooltip bg
+                    overlayColor: 'rgba(0, 0, 0, 0.75)',
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(10, 11, 20, 0.95)',
+                    border: '1px solid rgba(0, 240, 255, 0.3)', // cyan border
+                    borderRadius: '16px', // match app card radius
+                    boxShadow: '0 8px 32px rgba(0, 240, 255, 0.15)', // cyan glow
+                    padding: '24px',
+                    backdropFilter: 'blur(20px)',
+                    fontFamily: '"Inter", sans-serif',
+                },
+                buttonNext: {
+                    background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(139, 92, 246, 0.2))',
+                    border: '1px solid rgba(0, 240, 255, 0.4)',
+                    color: '#00f0ff',
+                    fontSize: '0.85rem',
+                    fontWeight: 600,
+                    padding: '8px 16px',
+                    borderRadius: '8px',
+                    outline: 'none',
+                    boxShadow: '0 0 10px rgba(0, 240, 255, 0.1)',
+                },
+                buttonBack: {
+                    color: '#9ca3af',
+                    fontSize: '0.85rem',
+                    marginRight: '12px',
+                },
+                buttonSkip: {
+                    color: '#6b7280',
+                    fontSize: '0.85rem',
+                },
+                tooltipContainer: {
+                    textAlign: 'left' as const,
+                },
+                tooltipTitle: {
+                    fontFamily: '"Space Grotesk", sans-serif',
+                    fontSize: '1.25rem',
+                    fontWeight: 800,
+                    color: '#ffffff',
+                    marginBottom: '16px',
+                    letterSpacing: '-0.02em',
+                },
+                tooltipContent: {
+                    padding: '0',
+                    textAlign: 'left',
+                }
+            }}
+        />
+    );
+}

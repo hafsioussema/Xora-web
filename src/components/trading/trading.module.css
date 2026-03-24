@@ -1,12 +1,16 @@
 /* ═══════════════════════════════════════════════════════════
    Trading Assistant — Scoped CSS Module
-   Uses existing CSS variables from globals.css
    ═══════════════════════════════════════════════════════════ */
 
-/* ─── Page Shell ─── */
 .tradingPage {
+    --semantic-success: var(--semantic-success);
+    --semantic-warning: var(--semantic-warning);
+    --semantic-error: var(--semantic-error);
+    --semantic-info: var(--semantic-info);
+    --semantic-neutral: var(--semantic-neutral);
+
     min-height: 100vh;
-    background: var(--bg-primary);
+    background: transparent;
     position: relative;
     overflow-x: hidden;
 }
@@ -94,6 +98,17 @@
     max-width: 1440px;
     margin: 0 auto;
     padding: 32px 40px;
+}
+
+.liveWarningBanner {
+    margin: -8px 0 16px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--semantic-warning) 40%, transparent);
+    background: color-mix(in srgb, var(--semantic-warning) 8%, transparent);
+    color: var(--semantic-warning);
+    font-size: 0.82rem;
+    font-weight: 600;
 }
 
 /* ─── Wallet Gate ─── */
@@ -255,6 +270,53 @@
     backdrop-filter: blur(10px);
 }
 
+.tabBarHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 30px;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.replayTourBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    border: 1px solid rgba(0, 240, 255, 0.22);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(139, 92, 246, 0.08));
+    color: var(--neon-cyan);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    min-height: 32px;
+}
+
+.replayTourBtn:hover {
+    border-color: rgba(0, 240, 255, 0.45);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15));
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.14);
+}
+
+.replayTourBtnIcon {
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.replayTourBtnLabel {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1;
+}
+
 .tabBtn {
     padding: 10px 24px;
     border: none;
@@ -284,7 +346,238 @@
     box-shadow: 0 0 16px rgba(0, 240, 255, 0.15);
 }
 
+/* ─── Watchlist Sidebar ─── */
+.watchlistSidebar {
+    display: flex;
+    flex-direction: column;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    height: 100%;
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+}
+
+.watchlistHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.watchlistIcon {
+    color: var(--neon-cyan);
+}
+
+.watchlistTitle {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.watchlistContainer {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.watchlistItem {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.watchlistItem:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.watchlistItemActive {
+    background: linear-gradient(90deg, rgba(0, 240, 255, 0.1), transparent);
+    border-left: 2px solid var(--neon-cyan);
+}
+
+.wlLeft {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wlSymbol {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text-primary);
+}
+
+.wlVol {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.wlRight {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.wlPrice {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.wlChange {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.wlChangePos {
+    color: var(--neon-green);
+}
+
+.wlChangeNeg {
+    color: var(--neon-magenta);
+}
+
+.watchlistFooter {
+    padding: 16px;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.1);
+    border-top: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.watchlistRefreshBtn {
+    margin-left: auto;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    transition: color 0.2s;
+}
+
+.watchlistRefreshBtn:hover {
+    color: var(--neon-cyan);
+}
+
+
+/* ─── Ticker Strip (Header) ─── */
+.symbolSelectGroup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.tickerSymbolSelect {
+    font-weight: 800;
+    font-size: 1.25rem;
+    border: none;
+    background: transparent;
+    color: var(--text-primary);
+    outline: none;
+    cursor: pointer;
+}
+
+.tickerSymbolSelect:focus {
+    outline: none;
+}
+
+.tickerTimeframeSelect {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-primary);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tickerSymbolSelect option,
+.tickerTimeframeSelect option {
+    background: var(--bg-primary, #0a0b14);
+    color: var(--text-primary, #ffffff);
+}
+
+.tickerMetrics {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    background: rgba(255, 255, 255, 0.02);
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.tickerPrice {
+    font-size: 1.15rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-primary);
+}
+
+.tickerChange {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.tickerChangePos {
+    color: var(--neon-green);
+}
+
+.tickerChangeNeg {
+    color: var(--neon-magenta);
+}
+
+.tickerVolume {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.engineStatusWrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    padding: 6px 12px;
+    border-radius: 6px;
+}
+
 /* ─── Grid Layout ─── */
+.layoutMain {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 24px;
+    margin-top: 24px;
+    animation: fadeInGrid 0.5s ease-out;
+}
+
 .gridMain {
     display: grid;
     grid-template-columns: 1fr 380px;
@@ -297,6 +590,7 @@
         opacity: 0;
         transform: translateY(10px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -346,6 +640,24 @@
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-family: 'JetBrains Mono', monospace;
+}
+
+.regimeBadge {
+    display: inline-block;
+    padding: 6px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-top: 12px;
+    width: 100%;
+    text-align: center;
+}
+
+.regimeBadge strong {
+    color: var(--text-tertiary);
+    margin-right: 4px;
 }
 
 .cardIcon {
@@ -406,6 +718,227 @@
     font-size: 0.7rem;
     color: var(--text-tertiary);
     font-family: 'JetBrains Mono', monospace;
+}
+
+.predictionCardDisclaimer {
+    margin-top: 8px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 0.68rem;
+    color: var(--semantic-warning);
+    border: 1px solid color-mix(in srgb, var(--semantic-warning) 35%, transparent);
+    background: color-mix(in srgb, var(--semantic-warning) 8%, transparent);
+}
+
+/* ─── Prediction Card Indicators ─── */
+.predictionCardEmpty {
+    text-align: center;
+    padding: 20px 0;
+}
+
+.predictionCardEmptyIcon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: rgba(139, 92, 246, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 12px;
+    color: #8b5cf6;
+}
+
+.predictionCardEmptyText {
+    color: var(--semantic-neutral);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+
+.predictionCardEmptySubtext {
+    color: var(--text-tertiary);
+    font-size: 0.7rem;
+    margin-top: 6px;
+}
+
+.predictionCardIndicators {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(139, 92, 246, 0.04);
+    border: 1px solid rgba(139, 92, 246, 0.08);
+    font-size: 0.75rem;
+}
+
+.predictionCardIndicatorsGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+}
+
+.predictionCardIndicatorItem {
+    display: flex;
+    justify-content: space-between;
+}
+
+.predictionCardIndicatorLabel {
+    color: var(--semantic-neutral);
+}
+
+.predictionCardIndicatorValue {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.predictionCardMacdHistContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    grid-column: 1 / -1;
+    margin-top: 4px;
+}
+
+.predictionCardMacdHistHeader {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.68rem;
+    color: var(--semantic-neutral);
+}
+
+.predictionCardMacdHistTrack {
+    height: 4px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+}
+
+.predictionCardMacdHistBar {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+}
+
+.predictionCardMacdHistCenter {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.predictionCardReasons {
+    margin-top: 8px;
+    font-size: 0.68rem;
+    color: var(--text-tertiary);
+    line-height: 1.6;
+}
+
+.predictionCardReasonItem {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+}
+
+.predictionCardReasonBullet {
+    color: #8b5cf6;
+    flex-shrink: 0;
+}
+
+.predictionCardReasonToggle {
+    margin-top: 8px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(139, 92, 246, 0.25);
+    background: rgba(139, 92, 246, 0.08);
+    color: #8b5cf6;
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.predictionCardReasonToggle:hover {
+    background: rgba(139, 92, 246, 0.14);
+    border-color: rgba(139, 92, 246, 0.4);
+}
+
+/* ─── Health Monitor ─── */
+
+.healthMonitor {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 0.75rem;
+    color: var(--semantic-neutral);
+}
+
+.healthMonitorHeader {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.healthMonitorStatusOnline {
+    font-weight: 600;
+    color: var(--semantic-success);
+}
+
+.healthMonitorStatusOffline {
+    font-weight: 600;
+    color: var(--semantic-error);
+}
+
+.healthMonitorLatencyGood {
+    color: var(--semantic-success);
+    font-variant-numeric: tabular-nums;
+    margin-left: 8px;
+    opacity: 0.8;
+}
+
+.healthMonitorLatencyWarn {
+    color: var(--semantic-warning);
+    font-variant-numeric: tabular-nums;
+    margin-left: 8px;
+    opacity: 0.8;
+}
+
+.healthMonitorLatencyBad {
+    color: var(--semantic-error);
+    font-variant-numeric: tabular-nums;
+    margin-left: 8px;
+    opacity: 0.8;
+}
+
+.healthMonitorToggleText {
+    margin-left: auto;
+    opacity: 0.6;
+    font-size: 0.625rem;
+}
+
+.healthMonitorDetails {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding-top: 8px;
+    margin-top: 4px;
+}
+
+.healthMonitorItem {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.healthMonitorItemLatency {
+    margin-left: auto;
 }
 
 /* ─── Confidence Gauge ─── */
@@ -517,7 +1050,7 @@
 .riskMedium {
     background: rgba(255, 149, 0, 0.1);
     border: 1px solid rgba(255, 149, 0, 0.25);
-    color: #ff9500;
+    color: var(--semantic-warning);
 }
 
 .riskHigh {
@@ -688,6 +1221,123 @@
     overflow: hidden;
 }
 
+.askAiWrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.widgetWithAsk {
+    position: relative;
+}
+
+.widgetAskCorner {
+    position: absolute;
+    z-index: 6;
+}
+
+.widgetWithAskCard .widgetAskCorner {
+    top: 16px;
+    right: 20px;
+}
+
+.widgetWithAskChart .widgetAskCorner {
+    top: 16px;
+    right: 20px;
+}
+
+.widgetWithAskCompact .widgetAskCorner {
+    top: 10px;
+    right: 34px;
+}
+
+.widgetWithAskAlerts .widgetAskCorner {
+    top: 10px;
+    right: 100px;
+}
+
+.widgetWithAskSidebar .widgetAskCorner {
+    top: 12px;
+    right: 14px;
+}
+
+/* Replace existing widget header icons/refresh controls with Ask AI */
+.widgetWithAskCard .cardIcon {
+    display: none;
+}
+
+.widgetWithAskCompact .mthRefreshBtn,
+.widgetWithAskCompact .watchlistRefreshBtn,
+.widgetWithAskSidebar .watchlistRefreshBtn {
+    display: none;
+}
+
+.askAiActionButton {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(139, 92, 246, 0.45);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(99, 102, 241, 0.18));
+    color: #c4b5fd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.askAiActionButton:hover,
+.askAiActionButton:focus-visible {
+    border-color: rgba(139, 92, 246, 0.72);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.3), rgba(99, 102, 241, 0.26));
+    color: #ddd6fe;
+    transform: translateY(-1px);
+    outline: none;
+}
+
+.sectionAskRow {
+    display: flex;
+    justify-content: flex-end;
+    margin: 2px 0 6px;
+}
+
+.globalAskFab {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 140;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(139, 92, 246, 0.45);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.18), rgba(99, 102, 241, 0.22));
+    color: #c4b5fd;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(8px);
+    transition: all 0.18s ease;
+}
+
+.globalAskFab:hover,
+.globalAskFab:focus-visible {
+    color: #ddd6fe;
+    border-color: rgba(139, 92, 246, 0.72);
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(99, 102, 241, 0.3));
+    transform: translateY(-1px);
+    outline: none;
+}
+
 /* ─── Backtest View ─── */
 .backtestGrid {
     display: grid;
@@ -702,6 +1352,50 @@
     gap: 16px;
 }
 
+.formSectionLabel {
+    font-size: 0.68rem;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    margin-top: 2px;
+}
+
+.formHint {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    margin-top: -8px;
+}
+
+.marketGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.paramGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.paramGrid .formGroup {
+    justify-content: flex-start;
+}
+
+.paramGrid .formLabel {
+    min-height: 20px;
+    white-space: nowrap;
+}
+
+.actionGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
 .formGroup {
     display: flex;
     flex-direction: column;
@@ -713,12 +1407,13 @@
     font-weight: 700;
     color: var(--text-tertiary);
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     font-family: 'JetBrains Mono', monospace;
+    line-height: 1.25;
 }
 
 .formInput {
-    padding: 8px 12px;
+    padding: 6px 12px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
@@ -728,9 +1423,11 @@
     transition: all 0.2s;
     width: 100%;
     height: 36px;
+    line-height: 1.2;
     box-sizing: border-box;
-    display: flex;
-    align-items: center;
+    appearance: none;
+    -moz-appearance: none;
+    -webkit-appearance: none;
 }
 
 .formInput:focus {
@@ -743,8 +1440,6 @@
 /* Better styling for select elements */
 select.formInput {
     appearance: none;
-    width: 100%;
-    height: 36px;
     background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
     background-repeat: no-repeat;
     background-position: right 8px center;
@@ -752,8 +1447,6 @@ select.formInput {
     padding-right: 32px;
     cursor: pointer;
     color: rgba(255, 255, 255, 0.9);
-    box-sizing: border-box;
-    line-height: 20px;
 }
 
 select.formInput option {
@@ -951,6 +1644,25 @@ select.formInput option {
     }
 }
 
+@media (max-width: 1024px) {
+    .layoutMain {
+        grid-template-columns: 1fr;
+        /* Collapse watchlist sidebar */
+    }
+
+    .watchlistSidebar {
+        /* Cap height and allow horizontal scrolling or grid layout for mobile */
+        height: auto;
+        min-height: 120px;
+        max-height: 250px;
+    }
+
+    .tickerMetrics {
+        display: none;
+        /* Hide middle ticker strip on smaller screens to save space */
+    }
+}
+
 @media (max-width: 768px) {
     .main {
         padding: 16px;
@@ -976,11 +1688,37 @@ select.formInput option {
     .chartContainer {
         height: 280px;
     }
+
+    .marketGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .paramGrid {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 480px) {
     .chartContainer {
         height: 220px;
+    }
+
+    .paramGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .formLabel {
+        font-size: 0.7rem;
+        letter-spacing: 0.05em;
+    }
+
+    .formInput {
+        height: 38px;
+        font-size: 0.9rem;
+    }
+
+    .actionGrid {
+        grid-template-columns: 1fr;
     }
 }
 
@@ -1024,10 +1762,13 @@ select.formInput option {
 }
 
 @keyframes pulse-live-dot {
-    0%, 100% {
+
+    0%,
+    100% {
         opacity: 1;
         box-shadow: 0 0 0 0 rgba(0, 255, 135, 0.7);
     }
+
     50% {
         opacity: 0.8;
         box-shadow: 0 0 0 4px rgba(0, 255, 135, 0.4);
@@ -1127,4 +1868,477 @@ select.formInput option {
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--text-primary);
+}
+
+/* ─── Multi-Timeframe Heatmap ─── */
+.mthCard {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.mthHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+}
+
+.mthHeader:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.mthHeaderLeft {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.mthHeaderRight {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mthIcon {
+    color: var(--neon-cyan);
+}
+
+.mthTitle {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+}
+
+.mthConfluenceBadge {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+}
+
+.mthRefreshBtn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    transition: color 0.2s;
+}
+
+.mthRefreshBtn:hover {
+    color: var(--neon-cyan);
+}
+
+.mthChevron {
+    font-size: 0.65rem;
+    color: var(--text-secondary);
+}
+
+.mthGrid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    padding: 12px 16px;
+}
+
+.mthCell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 6px;
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+
+.mthCellTf {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+}
+
+.mthCellDir {
+    display: flex;
+    align-items: center;
+}
+
+.mthCellConf {
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.mthCellLoading {
+    height: 24px;
+    width: 100%;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.07);
+    animation: pulse-opacity 1.5s ease-in-out infinite;
+}
+
+.mthFooter {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 10px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+/* ─── Correlation Panel ─── */
+.corrCard {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.corrHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.corrHeader:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.corrHeaderLeft {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.corrIcon {
+    color: var(--neon-cyan);
+}
+
+.corrTitle {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+}
+
+.corrChevron {
+    font-size: 0.65rem;
+    color: var(--text-secondary);
+}
+
+.corrGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px;
+}
+
+.corrItem {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.corrItemHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.corrSymbol {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.corrValue {
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.corrBar {
+    height: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.corrBarFill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.5s ease;
+}
+
+.corrFooter {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 10px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+@keyframes pulse-opacity {
+
+    0%,
+    100% {
+        opacity: 0.4;
+    }
+
+    50% {
+        opacity: 0.9;
+    }
+}
+
+/* ─── Alerts Panel ─── */
+.alertsRail {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.alertsRailTitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 16px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.alertsRailTitleLeft {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.alertsRailContainer {
+    display: flex;
+    flex-direction: column;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.alertsRailEmpty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 24px;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+}
+
+.alertsRailGroup {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    gap: 6px;
+}
+
+.alertsRailGroup:last-child {
+    border-bottom: none;
+}
+
+.alertsRailGroupCritical {
+    border-left: 3px solid #ff006e;
+    background: rgba(255, 0, 110, 0.03);
+}
+
+.alertsRailGroupWarning {
+    border-left: 3px solid #f59e0b;
+    background: rgba(245, 158, 11, 0.03);
+}
+
+.alertsRailGroupInfo {
+    border-left: 3px solid #3b82f6;
+    background: rgba(59, 130, 246, 0.03);
+}
+
+.alertsRailHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.alertsRailMessage {
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    line-height: 1.4;
+    font-weight: 500;
+}
+
+.alertsRailCount {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-primary);
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin-left: 8px;
+}
+
+.alertsRailFooter {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 4px;
+}
+
+.alertsRailMeta {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.alertsRailAckBtn {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.alertsRailAckBtn:hover {
+    color: var(--neon-green);
+    background: rgba(0, 255, 135, 0.1);
+}
+
+/* ═══════ MODAL ═════════════════════════════════════════════ */
+
+.modalOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+    backdrop-filter: blur(4px);
+}
+
+.modalCard {
+    width: 380px;
+    max-width: 92vw;
+    background: #0f1115;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.modalTitle {
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.modalDesc {
+    color: #9ca3af;
+    font-size: 13px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+}
+
+.modalInput {
+    width: 100%;
+    margin-bottom: 16px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border-radius: 10px;
+    padding: 10px 12px;
+    outline: none;
+    font-size: 14px;
+    transition: border-color 0.2s;
+}
+
+.modalInput:focus {
+    border-color: rgba(99, 102, 241, 0.4);
+}
+
+.modalFooter {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.modalBtnCancel {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: transparent;
+    color: #d1d5db;
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background 0.15s;
+}
+
+.modalBtnCancel:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.modalBtnConfirm {
+    border-radius: 8px;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    transition: all 0.15s;
+}
+
+.modalBtnPrimary {
+    border: 1px solid rgba(99, 102, 241, 0.35);
+    background: rgba(99, 102, 241, 0.15);
+    color: #a5b4fc;
+}
+
+.modalBtnPrimary:hover {
+    background: rgba(99, 102, 241, 0.25);
+}
+
+.modalBtnDanger {
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.12);
+    color: #f87171;
+}
+
+.modalBtnDanger:hover {
+    background: rgba(239, 68, 68, 0.2);
 }

@@ -6,8 +6,15 @@
 
 import axios, { AxiosInstance } from 'axios';
 
+const runtimeHost =
+    typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : '127.0.0.1';
+
 const TRADING_API_BASE =
-    process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8001';
+    process.env.NEXT_PUBLIC_TRADING_API_URL || `http://${runtimeHost}:8001`;
+const AUTH_API_BASE =
+    (process.env.NEXT_PUBLIC_API_URL || `http://${runtimeHost}:3001`) + '/api';
 
 class TradingApiService {
     private api: AxiosInstance;
@@ -17,28 +24,111 @@ class TradingApiService {
         this.api = axios.create({
             baseURL: TRADING_API_BASE,
             timeout: 30000,
-            headers: { 
+            headers: {
                 'Content-Type': 'application/json',
-                'X-API-URL': TRADING_API_BASE,
             },
             withCredentials: false,
         });
-        
-        console.log('[TradingApiService] Initialized with baseURL:', TRADING_API_BASE);
+
+        this.api.interceptors.request.use((config) => {
+            const token = this.getAccessToken();
+            if (token) {
+                config.headers.Authorization = `Bearer ${token}`;
+            }
+            return config;
+        });
+
+        this.api.interceptors.response.use(
+            (response) => response,
+            async (error) => {
+                const status = error?.response?.status;
+                const originalRequest = error?.config as (typeof error.config & { _retry?: boolean });
+
+                if (status !== 401 || !originalRequest || originalRequest._retry) {
+                    return Promise.reject(error);
+                }
+
+                originalRequest._retry = true;
+                const refreshed = await this.refreshAuthToken();
+                if (!refreshed) {
+                    return Promise.reject(error);
+                }
+
+                const newToken = this.getAccessToken();
+                if (newToken && originalRequest.headers) {
+                    originalRequest.headers.Authorization = `Bearer ${newToken}`;
+                }
+                return this.api(originalRequest);
+            }
+        );
+
+    }
+
+    private clearTokens(): void {
+        if (typeof window === 'undefined') return;
+        sessionStorage.removeItem('access_token');
+        sessionStorage.removeItem('refresh_token');
+    }
+
+    private getAccessToken(): string | null {
+        if (typeof window === 'undefined') return null;
+        const localToken = localStorage.getItem('access_token');
+        if (localToken) return localToken;
+        return sessionStorage.getItem('access_token');
+    }
+
+    private shouldSendUserId(userId?: string): boolean {
+        return !!userId && userId.trim().length > 0 && userId !== 'default';
+    }
+
+    private userScopeParams(userId: string = 'default'): Record<string, string> {
+        return this.shouldSendUserId(userId) ? { user_id: userId } : {};
+    }
+
+    private getRefreshToken(): string | null {
+        if (typeof window === 'undefined') return null;
+        const localToken = localStorage.getItem('refresh_token');
+        if (localToken) return localToken;
+        return sessionStorage.getItem('refresh_token');
+    }
+
+    private setTokens(accessToken: string, refreshToken: string): void {
+        if (typeof window === 'undefined') return;
+        localStorage.setItem('access_token', accessToken);
+        localStorage.setItem('refresh_token', refreshToken);
+        sessionStorage.setItem('access_token', accessToken);
+        sessionStorage.setItem('refresh_token', refreshToken);
+    }
+
+    private async refreshAuthToken(): Promise<boolean> {
+        const refreshToken = this.getRefreshToken();
+        if (!refreshToken) return false;
+        try {
+            const response = await axios.post(`${AUTH_API_BASE}/auth/refresh`, {
+                refresh_token: refreshToken,
+            });
+            const accessToken = response?.data?.access_token;
+            const nextRefreshToken = response?.data?.refresh_token || refreshToken;
+            if (!accessToken) return false;
+            this.setTokens(accessToken, nextRefreshToken);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     /**
      * Encode symbol for path params.
-     * "HBAR/USDT" → "HBAR-USDT" to avoid slash issues in URL paths.
-     * Backend routes accept {symbol} as path param — we URL-encode it.
+     * "HBAR/USDT" â†’ "HBAR-USDT" to avoid slash issues in URL paths.
+     * Backend routes accept {symbol} as path param â€” we URL-encode it.
      */
     private encSym(symbol: string): string {
         return encodeURIComponent(symbol);
     }
 
-    // ── Market Data ───────────────────────────────────────────
+    // â”€â”€ Market Data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-    /** GET /api/v1/data/market/{symbol} — stored OHLCV candles */
+    /** GET /api/v1/data/market/{symbol} â€” stored OHLCV candles */
     async getCandles(
         symbol: string = 'HBAR/USDT',
         timeframe: string = '1h',
@@ -52,12 +142,6 @@ class TradingApiService {
             const { data } = response;
 
             // Log raw response for debugging
-            console.log(`[tradingApi.getCandles] Raw response for ${symbol}:`, {
-                status: response.status,
-                dataType: typeof data,
-                isArray: Array.isArray(data),
-                length: Array.isArray(data) ? data.length : 'N/A',
-            });
 
             // Ensure we return an array
             if (!Array.isArray(data)) {
@@ -82,7 +166,7 @@ class TradingApiService {
         }
     }
 
-    /** POST /api/v1/data/collect/market — trigger market data collection */
+    /** POST /api/v1/data/collect/market â€” trigger market data collection */
     async collectMarketData(
         symbol: string = 'HBAR/USDT',
         timeframe: string = '1h',
@@ -94,7 +178,7 @@ class TradingApiService {
         return data;
     }
 
-    /** POST /api/v1/data/collect — trigger full data collection */
+    /** POST /api/v1/data/collect â€” trigger full data collection */
     async collectAllData(symbol: string = 'HBAR/USDT') {
         const { data } = await this.api.post('/api/v1/data/collect', null, {
             params: { symbol },
@@ -102,7 +186,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Predictions ───────────────────────────────────────────
+    // â”€â”€ Predictions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** GET /api/v1/ml/predictions/{symbol}/latest */
     async getLatestPrediction(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
@@ -112,12 +196,6 @@ class TradingApiService {
             });
             const { data } = response;
 
-            console.log(`[tradingApi.getLatestPrediction] Response for ${symbol}:`, {
-                status: response.status,
-                dataType: typeof data,
-                prediction: data?.prediction,
-                confidence: data?.confidence,
-            });
 
             return data;
         } catch (error) {
@@ -134,7 +212,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Explanation ───────────────────────────────────────────
+    // â”€â”€ Explanation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** POST /api/v1/explain/generate */
     async generateExplanation(
@@ -161,7 +239,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Risk Management ───────────────────────────────────────
+    // â”€â”€ Risk Management â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** POST /api/v1/risk/evaluate */
     async evaluateRisk(params: {
@@ -198,7 +276,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Alerts ────────────────────────────────────────────────
+    // â”€â”€ Alerts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** GET /api/v1/risk/alerts */
     async getAlerts(limit: number = 20) {
@@ -214,7 +292,7 @@ class TradingApiService {
         return data;
     }
 
-    // ── Backtesting ───────────────────────────────────────────
+    // â”€â”€ Backtesting â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** POST /api/v1/backtest/run */
     async runBacktest(params: {
@@ -251,13 +329,9 @@ class TradingApiService {
     /** DELETE /api/v1/backtest/results/{id} */
     async deleteBacktest(backtestId: string) {
         try {
-            console.log('[tradingApi.deleteBacktest] Deleting:', backtestId);
-            console.log('[tradingApi.deleteBacktest] Base URL:', TRADING_API_BASE);
             const url = `/api/v1/backtest/results/${backtestId}`;
-            console.log('[tradingApi.deleteBacktest] Full URL:', TRADING_API_BASE + url);
-            
+
             const { data } = await this.api.delete(url);
-            console.log('[tradingApi.deleteBacktest] Success:', data);
             return data;
         } catch (error: any) {
             console.error('[tradingApi.deleteBacktest] Error details:', {
@@ -274,13 +348,9 @@ class TradingApiService {
     /** DELETE /api/v1/backtest/results */
     async deleteBacktestHistory() {
         try {
-            console.log('[tradingApi.deleteBacktestHistory] Clearing all backtests');
-            console.log('[tradingApi.deleteBacktestHistory] Base URL:', TRADING_API_BASE);
             const url = '/api/v1/backtest/results';
-            console.log('[tradingApi.deleteBacktestHistory] Full URL:', TRADING_API_BASE + url);
-            
+
             const { data } = await this.api.delete(url);
-            console.log('[tradingApi.deleteBacktestHistory] Success:', data);
             return data;
         } catch (error: any) {
             console.error('[tradingApi.deleteBacktestHistory] Error details:', {
@@ -291,56 +361,375 @@ class TradingApiService {
         }
     }
 
-    /** POST /api/v1/data/refresh - Refresh market data */
+    /** POST /api/v1/data/collect/market - Refresh market data */
     async refreshMarketData(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
-        try {
-            // Try the refresh endpoint first
-            const { data } = await this.api.post('/api/v1/data/refresh', {}, {
-                params: { symbol, timeframe, limit: 100 }
+        const runCollect = async (limit: number) => {
+            const { data } = await this.api.post('/api/v1/data/collect/market', {}, {
+                params: { symbol, timeframe, limit },
+                timeout: 120000,
             });
             return data;
+        };
+
+        try {
+            return await runCollect(200);
         } catch (error: any) {
-            // If refresh endpoint doesn't exist, fallback to collect/market
-            if (error?.response?.status === 404) {
-                console.warn('Refresh endpoint not available, using collect/market...');
-                const { data } = await this.api.post('/api/v1/data/collect/market', {}, {
-                    params: { symbol, timeframe, limit: 100 }
-                });
-                return data;
+            const isTimeout = error?.code === 'ECONNABORTED' || String(error?.message || '').includes('timeout');
+            if (!isTimeout) throw error;
+
+            try {
+                return await runCollect(100);
+            } catch (retryError: any) {
+                const retryIsTimeout = retryError?.code === 'ECONNABORTED' || String(retryError?.message || '').includes('timeout');
+                if (!retryIsTimeout) throw retryError;
+                return await runCollect(50);
             }
-            throw error;
         }
     }
 
-    // ── Chat & Sandbox ────────────────────────────────────────
+    // â”€â”€ Chat â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
     /** POST /api/v1/chat/message */
-    async sendMessage(message: string, history: Array<{ role: string; content: string }> = [], userId: string = 'default') {
-        const { data } = await this.api.post('/api/v1/chat/message', {
+    async sendMessage(
+        message: string,
+        history: Array<{ role: string; content: string }> | null = [],
+        userId: string = 'default',
+        sessionId?: string,
+        options?: { signal?: AbortSignal }
+    ) {
+        const payload: any = {
             message,
-            history,
-            user_id: userId,
-        });
+        };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        if (history !== null) {
+            payload.history = history;
+        }
+        if (sessionId) {
+            payload.session_id = sessionId;
+        }
+        const { data } = await this.api.post(
+            '/api/v1/chat/message',
+            payload,
+            {
+                // Chat can take longer (LLM/tool calls). Avoid false "network error" on 30s timeout.
+                timeout: 120000,
+                signal: options?.signal,
+            }
+        );
         return data; // { response, tool, tool_output, thought }
     }
 
-    /** POST /api/v1/sandbox/reset */
-    async resetSandbox(userId: string = 'default') {
-        const { data } = await this.api.post('/api/v1/sandbox/reset', {
-            user_id: userId,
+    /** POST /api/v1/chat/stream (NDJSON streaming) */
+    async streamMessage(
+        message: string,
+        history: Array<{ role: string; content: string }> | null = [],
+        userId: string = 'default',
+        sessionId: string | undefined,
+        handlers: {
+            onEvent?: (event: any) => void;
+            signal?: AbortSignal;
+        } = {},
+        hasRetried: boolean = false
+    ): Promise<void> {
+        const payload: any = {
+            message,
+        };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        if (history !== null) payload.history = history;
+        if (sessionId) payload.session_id = sessionId;
+
+        const token = this.getAccessToken();
+        const response = await fetch(`${TRADING_API_BASE}/api/v1/chat/stream`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(token ? {
+                    Authorization: `Bearer ${token}`,
+                } : {}),
+            },
+            body: JSON.stringify(payload),
+            signal: handlers.signal,
+        });
+
+        if (!response.ok || !response.body) {
+            const text = await response.text().catch(() => '');
+            if (!hasRetried && /Invalid or expired token/i.test(text || '')) {
+                const refreshed = await this.refreshAuthToken();
+                if (refreshed) {
+                    return this.streamMessage(
+                        message,
+                        history,
+                        userId,
+                        sessionId,
+                        handlers,
+                        true
+                    );
+                }
+            }
+            try {
+                const parsed = JSON.parse(text);
+                if (parsed?.detail) throw new Error(typeof parsed.detail === 'string' ? parsed.detail : JSON.stringify(parsed.detail));
+            } catch {
+                // ignore parse errors and fallback below
+            }
+            throw new Error(text || `HTTP ${response.status}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed) continue;
+                let event: any;
+                try {
+                    event = JSON.parse(trimmed);
+                } catch {
+                    // Ignore malformed chunks to keep stream resilient.
+                    continue;
+                }
+                handlers.onEvent?.(event);
+            }
+        }
+
+        const tail = buffer.trim();
+        if (tail) {
+            try {
+                const tailEvent = JSON.parse(tail);
+                handlers.onEvent?.(tailEvent);
+            } catch {
+                // ignore
+            }
+        }
+    }
+
+    /** GET /api/v1/chat/history */
+    async getChatHistory(userId: string = 'default', limit: number = 50) {
+        const params: any = { limit };
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
+        const { data } = await this.api.get('/api/v1/chat/history', {
+            params,
+        });
+        return data; // { user_id, count, items }
+    }
+
+    async listChatSessions(userId: string = 'default') {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
+        const { data } = await this.api.get('/api/v1/chat/sessions', {
+            params,
         });
         return data;
     }
 
-    /** GET /api/v1/sandbox/portfolio */
-    async getSandboxPortfolio(userId: string = 'default') {
-        const { data } = await this.api.get('/api/v1/sandbox/portfolio', {
-            params: { user_id: userId },
+    async createChatSession(userId: string = 'default', title?: string) {
+        const payload: any = { title };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.post('/api/v1/chat/sessions', payload);
+        return data;
+    }
+
+    async getChatSession(
+        sessionId: string,
+        userId: string = 'default',
+        options?: { limit?: number; before?: string }
+    ) {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
+        if (typeof options?.limit === 'number') params.limit = options.limit;
+        if (options?.before) params.before = options.before;
+        const { data } = await this.api.get(`/api/v1/chat/sessions/${sessionId}`, {
+            params,
         });
         return data;
     }
 
-    // ── Health ────────────────────────────────────────────────
+    async renameChatSession(sessionId: string, title: string, userId: string = 'default') {
+        const payload: any = { title };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}`, payload);
+        return data;
+    }
+
+    async setChatSessionPinned(sessionId: string, pinned: boolean, userId: string = 'default') {
+        const payload: any = { pinned };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}/pin`, payload);
+        return data;
+    }
+
+    async deleteChatSession(sessionId: string, userId: string = 'default') {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
+        const { data } = await this.api.delete(`/api/v1/chat/sessions/${sessionId}`, {
+            params,
+        });
+        return data;
+    }
+
+    async deleteChatMessage(sessionId: string, messageId: string, userId: string = 'default') {
+        const params: any = {};
+        if (this.shouldSendUserId(userId)) params.user_id = userId;
+        const { data } = await this.api.delete(`/api/v1/chat/sessions/${sessionId}/messages/${messageId}`, {
+            params,
+        });
+        return data;
+    }
+
+    async updateChatMessage(sessionId: string, messageId: string, content: string, userId: string = 'default') {
+        const payload: any = { content };
+        if (this.shouldSendUserId(userId)) payload.user_id = userId;
+        const { data } = await this.api.patch(`/api/v1/chat/sessions/${sessionId}/messages/${messageId}`, payload);
+        return data;
+    }
+
+    // ── Sandbox ─────────────────────────────────────────────────
+
+    /** GET /api/v1/sandbox/account */
+    async getSandboxAccount(userId: string = 'default') {
+        const { data } = await this.api.get('/api/v1/sandbox/account', {
+            params: this.userScopeParams(userId),
+        });
+        return data;
+    }
+
+    /** POST /api/v1/sandbox/order */
+    async placeSandboxOrder(params: {
+        symbol?: string;
+        side: string;
+        quantity: number;
+        currentPrice?: number;
+    }, userId: string = 'default') {
+        const { data } = await this.api.post('/api/v1/sandbox/order', {
+            symbol: params.symbol || 'HBAR/USDT',
+            side: params.side,
+            quantity: params.quantity,
+            current_price: params.currentPrice,
+        }, { params: this.userScopeParams(userId) });
+        return data;
+    }
+
+    /** POST /api/v1/sandbox/account/reset */
+    async resetSandboxAccount(userId: string = 'default') {
+        const { data } = await this.api.post('/api/v1/sandbox/account/reset', {}, {
+            params: this.userScopeParams(userId),
+        });
+        return data;
+    }
+
+    // ── Strategies ──────────────────────────────────────────────
+
+    /** GET /api/v1/strategies */
+    async listStrategies(userId: string = 'default') {
+        const { data } = await this.api.get('/api/v1/strategies', {
+            params: this.userScopeParams(userId),
+        });
+        return data;
+    }
+
+    /** POST /api/v1/strategies */
+    async createStrategy(strategy: {
+        name: string;
+        symbol?: string;
+        description?: string;
+        entry_rules?: Record<string, unknown>;
+        exit_rules?: Record<string, unknown>;
+        position_sizing?: Record<string, unknown>;
+        max_trades_per_day?: number;
+    }, userId: string = 'default') {
+        const { data } = await this.api.post('/api/v1/strategies', strategy, {
+            params: this.userScopeParams(userId),
+        });
+        return data;
+    }
+
+    /** GET /api/v1/strategies/:id */
+    async getStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.get(`/api/v1/strategies/${strategyId}`, {
+            params: this.userScopeParams(userId),
+        });
+        return data;
+    }
+
+    /** PUT /api/v1/strategies/:id */
+    async updateStrategy(strategyId: string, updates: Record<string, unknown>, userId: string = 'default') {
+        const { data } = await this.api.put(`/api/v1/strategies/${strategyId}`, updates, {
+            params: this.userScopeParams(userId),
+        });
+        return data;
+    }
+
+    /** POST /api/v1/strategies/:id/enable */
+    async enableStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.post(
+            `/api/v1/strategies/${strategyId}/enable`,
+            {},
+            { params: this.userScopeParams(userId) },
+        );
+        return data;
+    }
+
+    /** POST /api/v1/strategies/:id/disable */
+    async disableStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.post(
+            `/api/v1/strategies/${strategyId}/disable`,
+            {},
+            { params: this.userScopeParams(userId) },
+        );
+        return data;
+    }
+
+    /** DELETE /api/v1/strategies/:id */
+    async deleteStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.delete(`/api/v1/strategies/${strategyId}`, {
+            params: this.userScopeParams(userId),
+        });
+        return data;
+    }
+
+    /** POST /api/v1/strategies/:id/clone */
+    async cloneStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.post(`/api/v1/strategies/${strategyId}/clone`, {}, {
+            params: this.userScopeParams(userId),
+        });
+        return data;
+    }
+
+    /** POST /api/v1/strategies/:id/evaluate */
+    async evaluateStrategy(strategyId: string, userId: string = 'default') {
+        const { data } = await this.api.post(
+            `/api/v1/strategies/${strategyId}/evaluate`,
+            {},
+            { params: this.userScopeParams(userId) },
+        );
+        return data;
+    }
+
+    /** GET /api/v1/strategies/:id/signals */
+    async getStrategySignals(strategyId: string, limit: number = 50, userId: string = 'default') {
+        const { data } = await this.api.get(`/api/v1/strategies/${strategyId}/signals`, {
+            params: { limit, ...this.userScopeParams(userId) },
+        });
+        return data;
+    }
+
+    /** POST /api/v1/strategies/signals/:id/confirm */
+    async confirmSignal(signalId: string, confirm: boolean = true, userId: string = 'default') {
+        const { data } = await this.api.post(`/api/v1/strategies/signals/${signalId}/confirm`, {}, {
+            params: { confirm, ...this.userScopeParams(userId) },
+        });
+        return data;
+    }
+
+    // ── Health ────────────────────────────────────────────────────
 
     async healthCheck() {
         try {

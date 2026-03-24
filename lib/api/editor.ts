@@ -117,7 +117,22 @@ export async function aiEdit(
     code,
     instruction,
     selection,
-  }, { headers: getAuthHeaders() });
+  }, { headers: getAuthHeaders(), timeout: 300_000 });
+  return res.data;
+}
+
+/**
+ * Batch-fix ALL vulnerabilities in a single backend call.
+ * Uses one Gemini call + one compile instead of N sequential ai-edit calls.
+ */
+export async function aiBatchFix(
+  code: string,
+  vulnerabilities: { title: string; description: string; recommendation: string; lineNumbers?: number[] }[],
+): Promise<EditResult> {
+  const res = await axios.post(`${API_URL}/codegen/editor/batch-fix`, {
+    code,
+    vulnerabilities,
+  }, { headers: getAuthHeaders(), timeout: 300_000 });
   return res.data;
 }
 
@@ -128,4 +143,41 @@ export async function compileCheck(code: string): Promise<CompileCheckResult> {
     { headers: getAuthHeaders() }
   );
   return res.data;
+}
+
+export interface CompileFullResult {
+  success: boolean;
+  abi: string;
+  bytecode: string;
+  contractName: string;
+  errors: { message: string; line?: number; severity: string }[];
+  warnings: string[];
+}
+
+/**
+ * Full compilation — returns ABI + bytecode needed for deployment.
+ */
+export async function compileFull(code: string, contractName?: string): Promise<CompileFullResult> {
+  const res = await axios.post(
+    `${API_URL}/codegen/editor/compile-full`,
+    { code, contractName },
+    { headers: getAuthHeaders() }
+  );
+  return res.data;
+}
+
+/**
+ * Persist the edited Solidity code back to the database.
+ * Called after the user saves changes in the VisualEditor.
+ */
+export async function updateContractCode(
+  contractId: string,
+  solidityCode: string,
+  contractName?: string,
+): Promise<void> {
+  await axios.post(
+    `${API_URL}/contracts/${contractId}/code`,
+    { solidityCode, contractName },
+    { headers: getAuthHeaders() },
+  );
 }

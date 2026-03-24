@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code, Globe } from 'lucide-react';
 import { toast } from 'sonner';
@@ -23,8 +23,10 @@ import TemplatePreview from '@/components/contract/template/TemplatePreview';
 import DynamicForm from '@/components/contract/template/DynamicForm';
 import AdvancedCustomizer from '@/components/contract/template/AdvancedCustomizer';
 import AnalysisResult from './components/AnalysisResult';
+import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import { generateSmartContract } from '@/lib/api/integration';
 import { SecurityAuditResult } from '@/lib/api/integration';
+import { updateContractCode } from '@/lib/api/editor';
 import { analyzeIntent } from '@/lib/api/analysis';
 import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, getTemplates } from '@/lib/api/templates';
 import { AnalysisResponse } from '@/types/analysis';
@@ -33,6 +35,7 @@ import { CodeGenerationResponse } from '@/lib/api/integration';
 import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
+  const mainPanelRef = useRef<HTMLDivElement>(null);
   const [currentStep, setCurrentStep] = useState(0);
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [selectedModel, setSelectedModel] = useState('gpt-4o');
@@ -63,6 +66,7 @@ export default function SmartContractPage() {
   const [selectedTemplateData, setSelectedTemplateData] = useState<SmartContractTemplate | null>(null);
   const [templateSelectionResult, setTemplateSelectionResult] = useState<TemplateSelectionResult | null>(null);
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+  const [savedContractId, setSavedContractId] = useState<string | null>(null);
 
   const [templates, setTemplates] = useState<SmartContractTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
@@ -84,11 +88,11 @@ export default function SmartContractPage() {
 
   // Processing stages for AI progress overlay
   const processingStages = [
-    '🧠 Analyzing your requirements...',
-    '🔍 AI is thinking...',
-    '⚡ Generating Solidity code...',
-    '🔄 Compiling & validating...',
-    '✨ Almost there...'
+    'Analyzing your requirements...',
+    'AI is processing your intent...',
+    'Generating Solidity code...',
+    'Compiling & validating...',
+    'Finalizing contract...'
   ];
   const [processingStage, setProcessingStage] = useState(0);
 
@@ -108,6 +112,7 @@ export default function SmartContractPage() {
     setCurrentStep(0);
     setAnalysisData(null);
     setGeneratedCode(null);
+    setSavedContractId(null);
     setCodeGeneration(null);
     setSelectedTemplateData(null);
     setTemplateSelectionResult(null);
@@ -152,17 +157,24 @@ export default function SmartContractPage() {
     };
   }, [useAIGeneration, selectedTemplate]);
 
+  const scrollToTop = () => {
+    mainPanelRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleAnalyze = async (prompt: string) => {
     setIsProcessing(true);
     setCurrentStep(1); // Analysis Step
     setAnalysisData(null);
     setOriginalPrompt(prompt);
+    scrollToTop();
 
     try {
       if (useAIGeneration) {
         setSelectedTemplateData(null);
         setTemplateSelectionResult(null);
         setGeneratedCode(null);
+        setSavedContractId(null);
         setCodeGeneration(null);
 
         // Phase 3: AI mode — analysis only (code generation happens on "Confirm & Generate")
@@ -257,13 +269,16 @@ Output ONLY valid JSON, NO additional text.`;
         : prompt;
 
       setIsProcessing(true);
+      setCurrentStep(1);
+      scrollToTop();
       toast.info('🤖 Generating smart contract with AI...');
 
       try {
-        const result = await generateSmartContract(generationPrompt, 3);
+        const result = await generateSmartContract(generationPrompt, 3, analysisData || undefined);
         setCodeGeneration(result);
         setAnalysisData(result.analysis);
         setGeneratedCode(result.codeGeneration.code);
+        setSavedContractId(result.savedContractId || null);
 
         // Extract security audit from integrated pipeline
         if (result.securityAudit) {
@@ -461,7 +476,7 @@ Output ONLY valid JSON, NO additional text.`;
         </div>
 
         {/* Main Panel - Interaction & Code */}
-        <div className={styles.mainPanel}>
+        <div ref={mainPanelRef} className={styles.mainPanel}>
           <div className={styles.panelSection}>
             <PromptInput
               onAnalyze={handleAnalyze}
@@ -524,7 +539,22 @@ Output ONLY valid JSON, NO additional text.`;
               <div className={styles.panelSection}>
                 <VisualEditor
                   code={generatedCode}
-                  onCodeChange={(c: string) => setGeneratedCode(c)}
+                  onCodeChange={async (c: string) => {
+                    setGeneratedCode(c);
+                    // Extract contract name from updated Solidity code
+                    const nameMatch = c.match(/^\s*(?:abstract\s+)?(?:contract|interface|library)\s+(\w+)/m);
+                    const parsedName = nameMatch ? nameMatch[1] : null;
+                    if (parsedName && selectedTemplateData && parsedName !== selectedTemplateData.name) {
+                      setSelectedTemplateData(prev => prev ? { ...prev, name: parsedName } : prev);
+                    }
+                    if (savedContractId) {
+                      try {
+                        await updateContractCode(savedContractId, c, parsedName ?? undefined);
+                      } catch (err) {
+                        console.error('Failed to persist contract code:', err);
+                      }
+                    }
+                  }}
                   contractName={selectedTemplateData?.name}
                 />
               </div>
@@ -540,19 +570,60 @@ Output ONLY valid JSON, NO additional text.`;
             </>
           )}
 
-          {/* AI Progress Overlay — Simple Mode */}
-          {isProcessing && !isExpertMode && currentStep > 0 && (
-            <div className={styles.panelSection}>
+          {/* AI Progress Overlay — Professional Pipeline Animation */}
+          {isProcessing && currentStep > 0 && (
+            <div className={styles.aiOverlayBackdrop}>
               <div className={styles.aiProgressOverlay}>
-                <div className={styles.aiRingContainer}>
-                  <div className={styles.aiRingOuter} />
-                  <div className={styles.aiSpinner} />
-                  <Sparkles size={24} className={styles.aiIcon} />
+                {/* Subtle scan-line background */}
+                <div className={styles.scanLineBg} />
+
+                {/* Terminal window simulation */}
+                <div className={styles.terminalWindow}>
+                  <div className={styles.terminalHeader}>
+                    <div className={styles.terminalDots}>
+                      <span className={styles.terminalDotRed} />
+                      <span className={styles.terminalDotYellow} />
+                      <span className={styles.terminalDotGreen} />
+                    </div>
+                    <span className={styles.terminalTitle}>PromptChain — Code Generation</span>
+                  </div>
+                  <div className={styles.terminalBody}>
+                    {['pragma solidity ^0.8.20;', 'import "@openzeppelin/contracts/...";', 'contract Generated {', '    mapping(address => uint256) balances;', '    function execute() external {', '        // AI-generated logic...', '    }', '}'].map((line, i) => (
+                      <div key={i} className={styles.terminalLine} style={{ animationDelay: `${i * 0.35}s` }}>
+                        <span className={styles.terminalLineNum}>{i + 1}</span>
+                        <span className={styles.terminalCode}>{line}</span>
+                      </div>
+                    ))}
+                    <div className={styles.terminalCursor} />
+                  </div>
                 </div>
-                <span className={styles.aiStatusText} key={processingStage}>
-                  {processingStages[processingStage]}
-                </span>
-                <span className={styles.aiSubText}>This usually takes 15-30 seconds</span>
+
+                {/* Status text */}
+                <div className={styles.statusBlock}>
+                  <span className={styles.aiStatusText} key={processingStage}>
+                    {processingStages[processingStage]}
+                  </span>
+                </div>
+
+                {/* Connected pipeline stepper */}
+                <div className={styles.progressPipeline}>
+                  {['Parsing', 'Analyzing', 'Generating', 'Compiling', 'Validating'].map((label, i) => (
+                    <div key={label} className={styles.pipelineNode}>
+                      <div className={`${styles.pipelineDot} ${processingStage > i ? styles.pipelineDotDone : processingStage === i ? styles.pipelineDotActive : ''}`}>
+                        {processingStage > i ? <Check size={11} /> : processingStage === i ? <Sparkles size={11} /> : <span className={styles.pipelineDotInner} />}
+                      </div>
+                      <span className={`${styles.pipelineLabel} ${processingStage >= i ? styles.pipelineLabelActive : ''}`}>{label}</span>
+                      {i < 4 && <div className={`${styles.pipelineConnector} ${processingStage > i ? styles.pipelineConnectorDone : ''}`} />}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Progress bar */}
+                <div className={styles.progressBarTrack}>
+                  <div className={styles.progressBarFill} style={{ width: `${Math.min(((processingStage + 1) / 5) * 100, 100)}%` }} />
+                </div>
+
+                <span className={styles.aiSubText}>AI is crafting your smart contract...</span>
               </div>
             </div>
           )}
@@ -625,12 +696,14 @@ Output ONLY valid JSON, NO additional text.`;
           )}
 
           {/* Phase 4: Testnet Deployment */}
-          {currentStep === 5 && generatedCode && (
+          {currentStep === 5 && generatedCode && codeGeneration && (
             <div className={styles.panelSection}>
-              <div className={styles.deployPlaceholder}>
-                <p>Testnet deployment requires wallet connection (currently disabled).</p>
-                <p>Copy your contract code and deploy manually.</p>
-              </div>
+              <DeploymentPanel
+                code={generatedCode}
+                abi={codeGeneration.codeGeneration?.compilation?.abi || '[]'}
+                bytecode={codeGeneration.codeGeneration?.compilation?.bytecode || '0x'}
+                contractName={codeGeneration.codeGeneration?.blueprint?.contractName || 'GeneratedContract'}
+              />
             </div>
           )}
 

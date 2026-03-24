@@ -10,7 +10,7 @@ import {
   Code2, BrainCircuit, Dumbbell, GitBranch, Layers,
   Server, Database, Bot, Globe,
   Rocket, Coins, CalendarClock, Tag,
-  ArrowUpRight, Sparkles, Bell, Settings,
+  ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft,
 } from 'lucide-react';
 import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
@@ -30,7 +30,8 @@ const solutionCategories = [
       { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live' },
       { icon: <MessageSquare size={22} />, label: 'Web3 AI Chatbot', desc: 'Your personal crypto & blockchain expert', status: 'live' },
       { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
-      { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live' },
+      { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live', href: '/audit' },
+      { icon: <ArrowRightLeft size={22} />, label: 'Cross-Chain Migration', desc: 'Migrate contracts between 16 blockchains', status: 'new', href: '/migrate' },
     ],
   },
   {
@@ -39,7 +40,7 @@ const solutionCategories = [
     color: '#8b5cf6',
     items: [
       { icon: <Code2 size={22} />, label: 'API/SDK Access', desc: 'REST & WebSocket APIs for integration', status: 'live' },
-      { icon: <BrainCircuit size={22} />, label: 'On-Chain LLM Deployment', desc: 'Deploy AI models on-chain', status: 'beta' },
+      { icon: <BrainCircuit size={22} />, label: 'Teachable AI Agent', desc: 'Train custom vision AI models in browser', status: 'live', href: '/teachable' },
       { icon: <Dumbbell size={22} />, label: 'On-Chain LLM Training', desc: 'Train models with on-chain data', status: 'soon' },
       { icon: <GitBranch size={22} />, label: 'Cross-Chain Bridge', desc: 'Seamless cross-chain operations', status: 'beta' },
       { icon: <Layers size={22} />, label: 'Multi-Chain Support', desc: 'Deploy across 5+ blockchains', status: 'live' },

@@ -1,109 +1,46 @@
 /**
  * useTradingData Hook
  * Fetches all trading data from the FastAPI backend.
- * All state is local — no global providers or stores.
+ * Refactored to use @tanstack/react-query for efficient caching and polling.
  */
 
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useCallback, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { tradingApi } from '@/services/tradingApi';
 import { TradingLogger } from '@/lib/tradingLogger';
 
 export interface TradingData {
-    // Prediction
     prediction: string | null;
     confidence: number;
     modelType: string;
-    indicators: {
-        rsi?: number | null;
-        macd_line?: number | null;
-        macd_signal?: number | null;
-        macd_histogram?: number | null;
-        bb_percent_b?: number | null;
-        bb_width?: number | null;
-        volume_ratio?: number | null;
-    } | null;
+    indicators: any;
     reasons: string[];
-
-    // Risk
     riskScore: number;
     riskLevel: string;
     positionSizing: Record<string, unknown> | null;
     stopLoss: Record<string, unknown> | null;
     allocation: Record<string, unknown> | null;
     drawdown: Record<string, unknown> | null;
-
-    // Explanation
-    featureImportances: Array<{
-        feature_name: string;
-        importance: number;
-        direction: string;
-        interpretation: string;
-    }>;
-    factors: Array<{ name: string; value: number; interpretation: string }>;
+    featureImportances: any[];
+    factors: any[];
     narrative: string;
-
-    // Market
-    candles: Array<{
-        timestamp: string;
-        open: number;
-        high: number;
-        low: number;
-        close: number;
-        volume: number;
-    }>;
-
-    // Alerts
-    alerts: Array<{
-        alert_id: string;
-        type: string;
-        severity: string;
-        symbol: string;
-        message: string;
-        acknowledged: boolean;
-        created_at: string;
-    }>;
-
-    // Status
-    loading: boolean;
-    error: string | null;
+    candles: any[];
+    alerts: any[];
     lastUpdated: Date | null;
     backendOnline: boolean;
 }
 
-const POLL_INTERVAL = 60_000; // 60 seconds
+const POLL_INTERVAL = 60_000;
 
 export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
-    const [data, setData] = useState<TradingData>({
-        prediction: null,
-        confidence: 0,
-        modelType: '',
-        indicators: null,
-        reasons: [],
-        riskScore: 0,
-        riskLevel: 'unknown',
-        positionSizing: null,
-        stopLoss: null,
-        allocation: null,
-        drawdown: null,
-        featureImportances: [],
-        factors: [],
-        narrative: '',
-        candles: [],
-        alerts: [],
-        loading: true,
-        error: null,
-        lastUpdated: null,
-        backendOnline: false,
-    });
-
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
+    const queryClient = useQueryClient();
     const lastPredictionRef = useRef<string>('');
 
-    const fetchAll = useCallback(async () => {
-        try {
-            // Parallel fetching — all endpoints at once
+    const { data, isLoading, error, refetch } = useQuery<TradingData>({
+        queryKey: ['tradingData', symbol, timeframe],
+        queryFn: async () => {
             const [health, predResult, riskResult, explainResult, candlesResult, alertsResult] =
                 await Promise.allSettled([
                     tradingApi.healthCheck(),
@@ -115,28 +52,14 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 ]);
 
             const backendOnline = health.status === 'fulfilled' && health.value !== null;
-
             const pred = predResult.status === 'fulfilled' ? predResult.value : null;
             const risk = riskResult.status === 'fulfilled' ? riskResult.value : null;
             const explain = explainResult.status === 'fulfilled' ? explainResult.value : null;
             let candles = candlesResult.status === 'fulfilled' ? candlesResult.value : [];
             const alerts = alertsResult.status === 'fulfilled' ? alertsResult.value : [];
 
-            // Ensure candles is an array
-            if (!Array.isArray(candles)) {
-                console.warn('[tradingData] Candles not an array:', candles);
-                candles = [];
-            }
+            if (!Array.isArray(candles)) candles = [];
 
-            // Debug logging
-            if (candlesResult.status === 'rejected') {
-                console.error('[tradingData] Candles fetch failed:', candlesResult.reason);
-            }
-            if (predResult.status === 'rejected') {
-                console.error('[tradingData] Prediction fetch failed:', predResult.reason);
-            }
-
-            // Ensure proper data structure for chart
             const chartCandles = candles.map((c: any) => ({
                 timestamp: c.timestamp || '',
                 open: typeof c.open === 'number' ? c.open : 0,
@@ -146,8 +69,6 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 volume: typeof c.volume === 'number' ? c.volume : 0,
             }));
 
-            console.log(`[tradingData] Fetched ${chartCandles.length} candles, pred=${pred?.prediction}, conf=${pred?.confidence}`);
-
             if (pred?.prediction) {
                 const key = `${pred.prediction}:${pred.confidence}:${pred.model_type || ''}`;
                 if (key !== lastPredictionRef.current) {
@@ -156,7 +77,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 }
             }
 
-            setData({
+            return {
                 prediction: pred?.prediction || null,
                 confidence: pred?.confidence || 0,
                 modelType: pred?.model_type || '',
@@ -173,51 +94,37 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 narrative: explain?.narrative || '',
                 candles: chartCandles,
                 alerts: Array.isArray(alerts) ? alerts : [],
-                loading: false,
-                error: null,
                 lastUpdated: new Date(),
                 backendOnline,
-            });
-        } catch (err: unknown) {
-            const message = err instanceof Error ? err.message : 'Failed to fetch trading data';
-            console.error('[tradingData] Fetch error:', message, err);
-            TradingLogger.logError('useTradingData.fetchAll', message);
-            setData((prev) => ({
-                ...prev,
-                loading: false,
-                error: message,
-                backendOnline: false,
-            }));
-        }
-    }, [symbol, timeframe]);
-
-    // Initial fetch + polling
-    useEffect(() => {
-        fetchAll();
-        intervalRef.current = setInterval(fetchAll, POLL_INTERVAL);
-        return () => {
-            if (intervalRef.current) clearInterval(intervalRef.current);
-        };
-    }, [fetchAll]);
-
-    const refresh = useCallback(() => {
-        setData((prev) => ({ ...prev, loading: true }));
-        fetchAll();
-    }, [fetchAll]);
+            };
+        },
+        refetchInterval: POLL_INTERVAL,
+        staleTime: 30_000,
+    });
 
     const acknowledgeAlert = useCallback(async (alertId: string) => {
         try {
             await tradingApi.acknowledgeAlert(alertId);
-            setData((prev) => ({
-                ...prev,
-                alerts: prev.alerts.map((a) =>
-                    a.alert_id === alertId ? { ...a, acknowledged: true } : a
-                ),
-            }));
+            queryClient.setQueryData(['tradingData', symbol, timeframe], (old: any) => {
+                if (!old) return old;
+                return {
+                    ...old,
+                    alerts: old.alerts.map((a: any) =>
+                        a.alert_id === alertId ? { ...a, acknowledged: true } : a
+                    ),
+                };
+            });
         } catch (err) {
             console.error('Failed to acknowledge alert:', err);
         }
-    }, []);
+    }, [queryClient, symbol, timeframe]);
 
-    return { ...data, refresh, acknowledgeAlert };
+    const safeData = data || {
+        prediction: null, confidence: 0, modelType: '', indicators: null, reasons: [],
+        riskScore: 0, riskLevel: 'unknown', positionSizing: null, stopLoss: null,
+        allocation: null, drawdown: null, featureImportances: [], factors: [],
+        narrative: '', candles: [], alerts: [], backendOnline: false, lastUpdated: null
+    };
+
+    return { ...safeData, loading: isLoading, error: error ? (error as Error).message : null, refresh: refetch, acknowledgeAlert };
 }
