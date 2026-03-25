@@ -11,6 +11,7 @@ import {
 import styles from './workflows-detail.module.css';
 import { toast } from 'sonner';
 import WorkflowPreview from '@/components/workflow/WorkflowPreview';
+import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 import StatsCard from '@/components/dashboard/StatsCard';
 import ExecutionChart from '@/components/dashboard/ExecutionChart';
 import ConfirmModal from '@/components/ui/ConfirmModal';
@@ -349,20 +350,23 @@ export default function WorkflowDetailsPage() {
                         </div>
 
                         <div style={{
-                            border: '1px solid rgba(255, 255, 255, 0.05)',
+                            border: '1px solid #3e4348',
                             borderRadius: '12px',
                             overflow: 'hidden',
-                            background: '#0B0E14',
-                            backgroundImage: 'radial-gradient(#1f2937 1px, transparent 1px)',
-                            backgroundSize: '20px 20px',
-                            minHeight: '320px',
+                            background: '#1a1a1a',
+                            minHeight: '380px',
                             display: 'flex',
                             flexDirection: 'column'
                         }}>
                             {workflow.n8nWorkflowJson ? (
-                                <WorkflowPreview workflowJson={workflow.n8nWorkflowJson} />
+                                <N8nCanvasPreview
+                                    workflowId={id}
+                                    n8nWorkflowId={workflow.n8nWorkflowId}
+                                    workflowJson={workflow.n8nWorkflowJson}
+                                    height={380}
+                                />
                             ) : (
-                                <div style={{ height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#52525b', fontSize: '13px' }}>
+                                <div style={{ height: '380px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#52525b', fontSize: '13px' }}>
                                     No preview available
                                 </div>
                             )}
@@ -378,11 +382,11 @@ export default function WorkflowDetailsPage() {
                             textTransform: 'uppercase',
                             transition: 'all 0.3s ease'
                         }}
-                            onClick={() => window.open(`${process.env.NEXT_PUBLIC_N8N_URL || 'http://localhost:5678'}/workflow/${workflow.n8nWorkflowId}`, '_blank')}
+                            onClick={() => router.push(`/dashboard/workflows/${id}/edit`)}
                             onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 0 20px rgba(34, 211, 238, 0.6)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
                             onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 4px 15px rgba(14, 165, 233, 0.4)'; e.currentTarget.style.transform = 'translateY(0)'; }}
                         >
-                            OPEN WORKFLOW ENGINE <ExternalLink size={16} />
+                            EDIT IN VISUAL EDITOR <ExternalLink size={16} />
                         </button>
                     </div>
                 </div>

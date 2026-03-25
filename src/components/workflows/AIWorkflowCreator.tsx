@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Sparkles, Wand2, Loader2, Check, AlertCircle, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { workflowsApi } from '@/lib/api/workflows';
-import WorkflowPreview from '@/components/workflow/WorkflowPreview';
+import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 import styles from '../../../app/dashboard/workflows/workflows.module.css';
 
 interface AIWorkflowCreatorProps {
@@ -30,7 +30,11 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
                 platform: platform === 'all' ? undefined : platform,
             }, token);
 
-            setResult(data);
+            if (data.success) {
+                setResult(data);
+            } else {
+                setError((data as any).error || 'Generation failed');
+            }
         } catch (err: any) {
             setError(err.response?.data?.message || err.message || 'Failed to generate workflow');
         } finally {
@@ -92,7 +96,7 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
                     </motion.div>
                 )}
 
-                {result && !generating && (
+                {result && result.success && !generating && (
                     <motion.div
                         initial={{ opacity: 0, scale: 0.95 }}
                         animate={{ opacity: 1, scale: 1 }}
@@ -113,7 +117,7 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
 
                             <div className={styles.aiWorkflowPreview}>
                                 <div className={styles.previewLabel}>Workflow Preview</div>
-                                <WorkflowPreview workflowJson={result.workflow} />
+                                <N8nCanvasPreview workflowJson={result.workflow} height={300} />
                             </div>
                         </div>
 

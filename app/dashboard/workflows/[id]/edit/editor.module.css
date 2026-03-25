@@ -1,0 +1,61 @@
+.container {
+    padding: 32px;
+    min-height: 100vh;
+    color: #fff;
+    font-family: 'Inter', sans-serif;
+    background: #09090b;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.backButton {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 10px;
+    cursor: pointer;
+    color: #94a3b8;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.backButton:hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: #fff;
+}
+
+.breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.breadcrumbLink {
+    color: #64748b;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.breadcrumbDivider {
+    color: #334155;
+}
+
+.breadcrumbCurrent {
+    font-weight: 600;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+    color: #fff;
+}
+
+.editorContainer {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 120px);
+}

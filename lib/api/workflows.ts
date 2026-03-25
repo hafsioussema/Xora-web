@@ -166,10 +166,32 @@ export const workflowsApi = {
         prompt: string;
         platform?: string;
         integrations?: string[];
-    }, token: string): Promise<{ workflow: any; explanation: string; suggestedName: string }> => {
+    }, token: string): Promise<{ success: boolean; workflow: any; explanation: string; suggestedName: string }> => {
         const response = await axios.post(`${API_URL}/ai/generate`, data, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
+    },
+
+    // --- Editor Session Methods ---
+
+    createEditorSession: async (workflowId: string, token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string }> => {
+        const response = await axios.post(`${API_URL}/editor/session`, { workflowId }, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    createAllWorkflowsSession: async (token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; workflowCount: number }> => {
+        const response = await axios.post(`${API_URL}/editor/session/all`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    revokeEditorSession: async (sessionToken: string, token: string): Promise<void> => {
+        await axios.post(`${API_URL}/editor/session/revoke`, { sessionToken }, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
     },
 };
