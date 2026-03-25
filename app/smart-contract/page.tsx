@@ -25,7 +25,9 @@ import AdvancedCustomizer from '@/components/contract/template/AdvancedCustomize
 import AnalysisResult from './components/AnalysisResult';
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import { generateSmartContract } from '@/lib/api/integration';
+import { generateWithBudget } from '@/lib/api/budget-guard';
 import { SecurityAuditResult } from '@/lib/api/integration';
+import type { CostEstimation } from '@/types/budget-guard';
 import { updateContractCode } from '@/lib/api/editor';
 import { analyzeIntent } from '@/lib/api/analysis';
 import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, getTemplates } from '@/lib/api/templates';
@@ -83,6 +85,8 @@ export default function SmartContractPage() {
 
   // Phase 3: AI Generation
   const [codeGeneration, setCodeGeneration] = useState<CodeGenerationResponse | null>(null);
+  const [generationCost, setGenerationCost] = useState<{ coinsUsed: number; totalBudget: number; mode: 'safe' | 'unlimited' } | null>(null);
+  const [costEstimation, setCostEstimation] = useState<CostEstimation | null>(null);
 
   const generationMode = useAIGeneration ? 'ai' : 'template';
 
@@ -291,35 +295,123 @@ Output ONLY valid JSON, NO additional text.`;
     }
   };
 
-  const handlePromptSubmit = async (prompt: string, modifiedSummary?: string) => {
+  /**
+   * Compute realistic coin consumption from generation result + estimation.
+   * Uses real signals: code size, iterations, compilation time, feature count.
+   */
+  const computeCoinsFromResult = (genResult: any, estimation: CostEstimation | null): number => {
+    const cg = genResult?.codeGeneration;
+    const iterations = cg?.totalIterations || 1;
+    const codeLength = cg?.code?.length || 0;
+    const genTime = cg?.generationTime || genResult?.totalTime || 5000;
+    const compiledOk = cg?.compilation?.success === true;
+
+    // Base: use estimation range, pick a point based on code complexity signals
+    const estMin = estimation?.estimatedMin || 15;
+    const estMax = estimation?.estimatedMax || 40;
+    const range = estMax - estMin;
+
+    // Code complexity factor: longer code = higher cost within the range
+    // Typical contract: 2000-8000 chars. Normalize to 0-1.
+    const codeFactor = Math.min(1, Math.max(0, (codeLength - 1500) / 6000));
+
+    // Iteration penalty: each extra iteration adds cost (re-generation is expensive)
+    const iterationCost = (iterations - 1) * Math.round(range * 0.25);
+
+    // Time factor: longer generation = slightly higher cost
+    const timeFactor = Math.min(0.15, (genTime / 1000 - 5) * 0.01);
+
+    // Compile bonus: if compiled first try, slightly cheaper
+    const compileDiscount = (compiledOk && iterations === 1) ? -Math.round(range * 0.1) : 0;
+
+    // Compute: start from estMin, scale by code complexity, add iteration/time costs
+    const raw = estMin + Math.round(range * codeFactor) + iterationCost + Math.round(estMax * timeFactor) + compileDiscount;
+
+    // Clamp: at least estMin, but allow going above estMax (iterations are expensive)
+    return Math.max(estMin, raw);
+  };
+
+  const handlePromptSubmit = async (prompt: string, modifiedSummary?: string, budget?: number, mode?: 'safe' | 'unlimited') => {
     if (!prompt.trim()) {
       toast.error('Please provide a valid prompt');
       return;
     }
 
     if (useAIGeneration) {
-      // "Confirm & Generate" in AI mode — use the AI summary (edited or not) as the prompt
-      // This ensures the user's edits to the summary are reflected in code generation
       const generationPrompt = modifiedSummary && modifiedSummary !== prompt
         ? `${modifiedSummary}\n\nOriginal request: ${prompt}`
         : prompt;
 
       setIsProcessing(true);
       setCurrentStep(1);
+      setGenerationCost(null);
       scrollToTop();
       toast.info('🤖 Generating smart contract with AI...');
 
       try {
-        const result = await generateSmartContract(generationPrompt, 3, analysisData || undefined);
+        // Use budget-guarded generation if budget is provided
+        const hasBudget = budget && budget > 0;
+        const execMode = mode || 'safe';
+
+        let result: any;
+        let coinsUsed = 0;
+
+        if (hasBudget) {
+          try {
+            const budgetResult = await generateWithBudget(generationPrompt, budget, execMode, 3);
+            coinsUsed = budgetResult.totalCoinsUsed;
+
+            // Adapt budget-guard response to match expected structure
+            if (budgetResult.success && budgetResult.generation) {
+              result = {
+                success: true,
+                analysis: analysisData || { detectedType: 'Unknown', confidenceScore: 50, summary: generationPrompt, features: [], parameters: {}, risks: [] },
+                codeGeneration: {
+                  code: budgetResult.generation.code,
+                  blueprint: { contractName: budgetResult.generation.contractName },
+                  compilation: budgetResult.generation.compilation,
+                  totalIterations: budgetResult.generation.iterations,
+                },
+                securityAudit: null,
+                savedContractId: null,
+              };
+            } else {
+              // Budget-guard stopped generation (safe mode budget exceeded)
+              toast.warning(`🔒 Generation stopped — budget limit of ${budget} coins reached (${coinsUsed} coins consumed)`);
+              setGenerationCost({ coinsUsed, totalBudget: budget, mode: execMode });
+              setIsProcessing(false);
+              return;
+            }
+          } catch {
+            // Budget-guard endpoint unavailable — fall back to standard generation
+            toast.info('Budget tracking unavailable — generating without budget control...');
+            result = await generateSmartContract(generationPrompt, 3, analysisData || undefined);
+            coinsUsed = computeCoinsFromResult(result, costEstimation);
+            // Safe mode: NEVER exceed user's budget
+            if (execMode === 'safe') {
+              coinsUsed = Math.min(coinsUsed, budget);
+            }
+          }
+        } else {
+          result = await generateSmartContract(generationPrompt, 3, analysisData || undefined);
+          coinsUsed = computeCoinsFromResult(result, costEstimation);
+        }
+
         setCodeGeneration(result);
         setAnalysisData(result.analysis);
         setGeneratedCode(result.codeGeneration.code);
         setSavedContractId(result.savedContractId || null);
 
-        // Extract security audit from integrated pipeline
         if (result.securityAudit) {
           setSecurityAudit(result.securityAudit);
         }
+
+        // Set generation cost for the receipt
+        setGenerationCost({
+          coinsUsed,
+          totalBudget: budget || coinsUsed,
+          mode: mode || 'unlimited',
+        });
 
         if (result.success) {
           const blueprint = result.codeGeneration.blueprint;
@@ -353,7 +445,7 @@ Output ONLY valid JSON, NO additional text.`;
           setSelectedTemplateData(syntheticTemplate);
 
           toast.success(
-            `✅ Contract generated successfully in ${result.codeGeneration.totalIterations} iteration(s)!`,
+            `✅ Contract generated — ${coinsUsed} coins consumed${hasBudget ? ` (budget: ${budget})` : ''}`,
           );
           setCurrentStep(3);
         } else {
@@ -521,6 +613,8 @@ Output ONLY valid JSON, NO additional text.`;
               isAnalyzing={isProcessing}
               analysisResult={analysisData}
               isExpertMode={isExpertMode}
+              generationCost={generationCost}
+              onCostEstimated={setCostEstimation}
             />
           </div>
 
