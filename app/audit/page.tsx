@@ -274,6 +274,29 @@ export default function AuditPage() {
     return () => cancelAnimationFrame(frame);
   }, [editableCode, isEditMode, auditResult, showDiff]);
 
+  // ── Intercept teleportation from Chatbot ──
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const pendingAudit = sessionStorage.getItem('pendingAuditResult');
+      if (pendingAudit) {
+        try {
+          const parsedData = JSON.parse(pendingAudit);
+          if (parsedData.originalCode) {
+            setPastedCode(parsedData.originalCode);
+            setCodeToAudit(parsedData.originalCode);
+            setContractName(parsedData.contractName || 'Agent Analysis');
+            setAuditResult(parsedData);
+            setAuditStage(4); // Immediately show full report
+            toast.success('Agent audit loaded into workspace!');
+          }
+        } catch (e) {
+          console.error('Failed to parse pending audit', e);
+        }
+        sessionStorage.removeItem('pendingAuditResult');
+      }
+    }
+  }, []);
+
   // ── Load audit history on component mount ──
   useEffect(() => {
     const loadAuditHistory = async () => {
