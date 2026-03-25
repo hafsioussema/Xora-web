@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Send, Cpu, Network, Loader2 } from 'lucide-react';
+import { Send, Cpu, Network, Loader2, Sparkles, Shield, Code, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 // Force Next.js Fast Refresh
 import AgentMessage from './AgentMessage';
@@ -9,6 +9,33 @@ import styles from './AgentInterface.module.css';
 import { apiService } from '@/services/api';
 
 import { ChatMessage } from './types';
+
+const EXAMPLE_PROMPTS = [
+  {
+    icon: Code,
+    title: 'Generate Smart Contract',
+    description: 'Create a new Solidity contract for your use case',
+    prompt: 'Generate a staking contract with the following features: users can stake tokens and earn rewards'
+  },
+  {
+    icon: Shield,
+    title: 'Audit Contract Code',
+    description: 'Analyze and find vulnerabilities in your code',
+    prompt: 'Please audit my contract and identify any security vulnerabilities or optimization opportunities'
+  },
+  {
+    icon: Sparkles,
+    title: 'Web3 Concepts',
+    description: 'Learn about blockchain and smart contracts',
+    prompt: 'Explain the differences between ERC-20, ERC-721, and ERC-1155 tokens'
+  },
+  {
+    icon: Zap,
+    title: 'Deploy & Configure',
+    description: 'Get help deploying to blockchain networks',
+    prompt: 'How do I deploy my contract to the Hedera testnet and configure it properly?'
+  }
+];
 
 export default function AgentInterface() {
   const [messages, setMessages] = useState<ChatMessage[]>([{
@@ -128,6 +155,10 @@ export default function AgentInterface() {
     setShowCommands(false);
   };
 
+  const handleSelectExample = (prompt: string) => {
+    setInput(prompt);
+  };
+
   // Deduplicate by name, filter out garbage names, limit to 6
   const filteredContracts = (() => {
     const GARBAGE = new Set(['is', 'for', 'to', 'a', 'the', 'and', 'or', 'in', 'on', 'at', 'of', 'owner', 'adheres', 'facilitates']);
@@ -159,6 +190,43 @@ export default function AgentInterface() {
               <AgentMessage message={msg} />
             </motion.div>
           ))}
+          
+          {messages.length === 1 && !isTyping && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className={styles.suggestionsGrid}
+            >
+              <div className={styles.suggestionsHeader}>
+                <Sparkles size={20} className={styles.suggestionsIcon} />
+                <span>Quick Examples</span>
+              </div>
+              <div className={styles.suggestionsList}>
+                {EXAMPLE_PROMPTS.map((example, idx) => {
+                  const IconComponent = example.icon;
+                  return (
+                    <motion.button
+                      key={idx}
+                      className={styles.suggestionCard}
+                      onClick={() => handleSelectExample(example.prompt)}
+                      whileHover={{ scale: 1.02, y: -2 }}
+                      whileTap={{ scale: 0.98 }}
+                    >
+                      <div className={styles.suggestionCardIcon}>
+                        <IconComponent size={24} />
+                      </div>
+                      <div className={styles.suggestionCardContent}>
+                        <div className={styles.suggestionCardTitle}>{example.title}</div>
+                        <div className={styles.suggestionCardDescription}>{example.description}</div>
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+
           {isTyping && (
             <motion.div
               initial={{ opacity: 0 }}

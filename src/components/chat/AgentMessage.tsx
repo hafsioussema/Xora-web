@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import { Bot, User, Code, ShieldAlert, Zap } from 'lucide-react';
+import ReactDOM from 'react-dom';
 import styles from './AgentMessage.module.css';
 import type { ChatMessage } from './types';
 import AuditWidget from './widgets/AuditWidget';
@@ -40,6 +41,32 @@ export default function AgentMessage({ message }: Props) {
       }, 1500);
     }
   };
+
+  // Cyberpunk Warp Redirection Animation Overlay (portail)
+  const warpOverlayPortal = isWarping ? ReactDOM.createPortal(
+    <AnimatePresence>
+      <motion.div
+        className={styles.warpOverlay}
+        initial={{ opacity: 0, backdropFilter: 'blur(0px)' }}
+        animate={{ opacity: 1, backdropFilter: 'blur(20px)' }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.5, ease: 'easeOut' }}
+      >
+        <motion.div 
+          className={styles.warpCore}
+          initial={{ scale: 0.5, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ delay: 0.2, type: 'spring' }}
+        >
+          <div className={styles.warpSpinner}></div>
+          <h2>INITIALIZING WORKSPACE...</h2>
+          <p>Transferring Omni-Chain parameters to visual editor</p>
+        </motion.div>
+        <div className={styles.warpLines}></div>
+      </motion.div>
+    </AnimatePresence>,
+    typeof window !== 'undefined' ? document.body : null
+  ) : null;
 
   return (
     <div className={`${styles.messageWrapper} ${isUser ? styles.userRow : styles.modelRow}`}>
@@ -125,30 +152,7 @@ export default function AgentMessage({ message }: Props) {
         </div>
       )}
 
-      {/* Cyberpunk Warp Redirection Animation Overlay */}
-      <AnimatePresence>
-        {isWarping && (
-          <motion.div
-            className={styles.warpOverlay}
-            initial={{ opacity: 0, backdropFilter: 'blur(0px)' }}
-            animate={{ opacity: 1, backdropFilter: 'blur(20px)' }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
-          >
-            <motion.div 
-              className={styles.warpCore}
-              initial={{ scale: 0.5, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: 0.2, type: 'spring' }}
-            >
-              <div className={styles.warpSpinner}></div>
-              <h2>INITIALIZING WORKSPACE...</h2>
-              <p>Transferring Omni-Chain parameters to visual editor</p>
-            </motion.div>
-            <div className={styles.warpLines}></div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {warpOverlayPortal}
     </div>
   );
 }
