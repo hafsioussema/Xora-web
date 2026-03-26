@@ -4,8 +4,10 @@ import { useEffect, useState, useRef } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
-import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square } from 'lucide-react';
+import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Wand2, Brain } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
+import { WorkflowAnalysisModal } from './components/WorkflowAnalysisModal';
+import { generateWorkflowAnalysisPDF } from '@/lib/utils/pdf-generator';
 import styles from './editor.module.css';
 
 export default function EditWorkflowPage() {
@@ -30,6 +32,12 @@ export default function EditWorkflowPage() {
   const [transcribingVoice, setTranscribingVoice] = useState(false);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+
+  // Analysis modal state
+  const [showAnalysisModal, setShowAnalysisModal] = useState(false);
+  const [analysisLoading, setAnalysisLoading] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState<any | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   const handleExit = async (path: string) => {
     if (!token || !id) {
@@ -88,6 +96,64 @@ export default function EditWorkflowPage() {
     }
   };
 
+  // Analysis Handlers
+  const handleAnalyzeWorkflow = async () => {
+    if (!token || !id) return;
+    setAnalysisLoading(true);
+    setAnalysisError(null);
+    try {
+      const result = await workflowsApi.analyzeWorkflow(id, token);
+      setAnalysisResult(result);
+      setShowAnalysisModal(true);
+    } catch (error: any) {
+      setAnalysisError(error?.response?.data?.message || error?.message || 'Analysis failed');
+      setShowAnalysisModal(true);
+    } finally {
+      setAnalysisLoading(false);
+    }
+  };
+
+  const handleApplyAllRecommendations = async () => {
+    if (!token || !id || !analysisResult) return;
+    setAnalysisLoading(true);
+    try {
+      await workflowsApi.applyAllRecommendations(id, analysisResult.recommendations, token);
+      setAssistantStatus('All recommendations applied!');
+      await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
+      setEditorRefreshKey((k) => k + 1);
+      setShowAnalysisModal(false);
+      setAnalysisResult(null);
+    } catch (error: any) {
+      setAnalysisError(error?.response?.data?.message || 'Failed to apply recommendations');
+    } finally {
+      setAnalysisLoading(false);
+    }
+  };
+
+  const handleApplySingleRecommendation = async (recommendation: any) => {
+    if (!token || !id) return;
+    setAnalysisLoading(true);
+    try {
+      await workflowsApi.applySingleRecommendation(id, recommendation, token);
+      setAssistantStatus('Recommendation applied!');
+      await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
+      setEditorRefreshKey((k) => k + 1);
+    } catch (error: any) {
+      setAnalysisError(error?.response?.data?.message || 'Failed to apply recommendation');
+    } finally {
+      setAnalysisLoading(false);
+    }
+  };
+
+  const handleGeneratePDF = async () => {
+    if (!analysisResult) return;
+    try {
+      await generateWorkflowAnalysisPDF(analysisResult, workflow?.name || 'Workflow');
+    } catch (error) {
+      setAnalysisError('Failed to generate PDF');
+    }
+  };
+
   useEffect(() => {
     const fetchWorkflow = async () => {
       if (!token || !id) return;
@@ -142,6 +208,24 @@ export default function EditWorkflowPage() {
           <span className={styles.breadcrumbDivider}>/</span>
           <span className={styles.breadcrumbCurrent}>{isSyncing ? 'Syncing...' : 'Edit'}</span>
         </div>
+        <button
+          className={styles.analyzeButton}
+          onClick={handleAnalyzeWorkflow}
+          disabled={analysisLoading || !workflow}
+          title="Analyze Workflow for Optimization"
+        >
+          {analysisLoading ? (
+            <>
+              <Loader2 size={14} className="animate-spin" />
+              Optimizing...
+            </>
+          ) : (
+            <>
+              <Brain size={14} />
+              Optimize Workflow
+            </>
+          )}
+        </button>
       </div>
 
       <div className={styles.editorContainer}>
@@ -150,6 +234,21 @@ export default function EditWorkflowPage() {
           refreshKey={editorRefreshKey}
           isLoading={editorLoadingState}
           onRefreshComplete={() => setEditorLoadingState(false)}
+        />
+
+        {/* Analysis Modal */}
+        <WorkflowAnalysisModal
+          isOpen={showAnalysisModal}
+          isLoading={analysisLoading}
+          result={analysisResult}
+          error={analysisError}
+          onClose={() => {
+            setShowAnalysisModal(false);
+            setAnalysisError(null);
+          }}
+          onApplyAll={handleApplyAllRecommendations}
+          onApplySingle={handleApplySingleRecommendation}
+          onGeneratePDF={handleGeneratePDF}
         />
 
         {/* Loading Overlay */}

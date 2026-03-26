@@ -215,6 +215,41 @@ export const workflowsApi = {
         return response.data;
     },
 
+    // --- Workflow Optimization & Analysis ---
+
+    analyzeWorkflow: async (workflowId: string, token: string): Promise<any> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/analyze`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data.data;
+    },
+
+    applyAllRecommendations: async (
+        workflowId: string,
+        recommendations: any[],
+        token: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/optimizer/apply-all`,
+            { recommendations },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data.data;
+    },
+
+    applySingleRecommendation: async (
+        workflowId: string,
+        recommendation: any,
+        token: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/optimizer/apply-single`,
+            { recommendation },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data.data;
+    },
+
     // --- Editor Session Methods ---
 
     createEditorSession: async (workflowId: string, token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; n8nAuthCookie?: string }> => {
