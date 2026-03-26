@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
-import { ArrowLeft, Activity } from 'lucide-react';
+import { ArrowLeft, Activity, Loader2 } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
 import styles from './editor.module.css';
 
@@ -16,6 +16,24 @@ export default function EditWorkflowPage() {
 
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
+
+  const handleExit = async (path: string) => {
+    if (!token || !id) {
+      router.push(path);
+      return;
+    }
+    
+    setIsSyncing(true);
+    try {
+      await workflowsApi.syncWorkflowFromN8n(id, token);
+    } catch (error) {
+      console.error('Failed to sync workflow before exit:', error);
+    } finally {
+      setIsSyncing(false);
+      router.push(path);
+    }
+  };
 
   useEffect(() => {
     const fetchWorkflow = async () => {
@@ -58,17 +76,18 @@ export default function EditWorkflowPage() {
       <div className={styles.header}>
         <button
           className={styles.backButton}
-          onClick={() => router.push(`/dashboard/workflows/${id}`)}
+          onClick={() => handleExit(`/dashboard/workflows/${id}`)}
           title="Return to Details"
+          disabled={isSyncing}
         >
-          <ArrowLeft size={18} />
+          {isSyncing ? <Loader2 size={18} className="animate-spin" /> : <ArrowLeft size={18} />}
         </button>
         <div className={styles.breadcrumb}>
-          <span className={styles.breadcrumbLink} onClick={() => router.push('/dashboard/workflows')} style={{cursor: 'pointer'}}>Workflows</span>
+          <span className={styles.breadcrumbLink} onClick={() => handleExit('/dashboard/workflows')} style={{cursor: 'pointer'}}>Workflows</span>
           <span className={styles.breadcrumbDivider}>/</span>
-          <span className={styles.breadcrumbLink} onClick={() => router.push(`/dashboard/workflows/${id}`)} style={{cursor: 'pointer'}}>{workflow.name}</span>
+          <span className={styles.breadcrumbLink} onClick={() => handleExit(`/dashboard/workflows/${id}`)} style={{cursor: 'pointer'}}>{workflow.name}</span>
           <span className={styles.breadcrumbDivider}>/</span>
-          <span className={styles.breadcrumbCurrent}>Edit</span>
+          <span className={styles.breadcrumbCurrent}>{isSyncing ? 'Syncing...' : 'Edit'}</span>
         </div>
       </div>
 

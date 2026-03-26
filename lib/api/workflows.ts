@@ -149,6 +149,13 @@ export const workflowsApi = {
         return response.data;
     },
 
+    syncWorkflowFromN8n: async (id: string, token: string): Promise<any> => {
+        const response = await axios.post(`${API_URL}/workflows/${id}/sync/n8n`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
     getCredentials: async (token: string): Promise<any[]> => {
         const response = await axios.get(`${API_URL}/workflows/n8n/credentials`, {
             headers: { Authorization: `Bearer ${token}` },
