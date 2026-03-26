@@ -9,13 +9,14 @@ import styles from '../../../app/dashboard/workflows/workflows.module.css';
 
 interface AIWorkflowCreatorProps {
     token: string;
-    onGenerated: (data: { workflow: any; explanation: string; suggestedName: string; prompt: string }) => void;
+    onGenerated: (data: { workflow: any; explanation: string; suggestedName: string; prompt: string }) => Promise<void> | void;
     platform: string;
 }
 
 export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWorkflowCreatorProps) {
     const [prompt, setPrompt] = useState('');
     const [generating, setGenerating] = useState(false);
+    const [usingWorkflow, setUsingWorkflow] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<any>(null);
 
@@ -123,10 +124,27 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
 
                         <button
                             className={styles.aiBtnUse}
-                            onClick={() => onGenerated({ ...result, prompt })}
+                            onClick={async () => {
+                                setUsingWorkflow(true);
+                                try {
+                                    await onGenerated({ ...result, prompt });
+                                } finally {
+                                    setUsingWorkflow(false);
+                                }
+                            }}
+                            disabled={usingWorkflow}
                         >
-                            USE THIS WORKFLOW
-                            <ArrowRight size={18} />
+                            {usingWorkflow ? (
+                                <>
+                                    <Loader2 size={18} className={styles.spinner} />
+                                    CREATING WORKFLOW...
+                                </>
+                            ) : (
+                                <>
+                                    USE THIS WORKFLOW
+                                    <ArrowRight size={18} />
+                                </>
+                            )}
                         </button>
                     </motion.div>
                 )}

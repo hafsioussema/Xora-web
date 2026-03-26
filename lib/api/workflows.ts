@@ -26,6 +26,14 @@ export interface Workflow {
     webhookConfigStatus?: string;
 }
 
+export interface WorkflowAiEditResponse {
+    success: boolean;
+    requiresConfirmation: boolean;
+    message: string;
+    suggestion?: string;
+    workflow?: Record<string, unknown>;
+}
+
 export interface TemplateVariable {
     [key: string]: string; // e.g. "BOT_NAME": "required"
 }
@@ -176,6 +184,33 @@ export const workflowsApi = {
     }, token: string): Promise<{ success: boolean; workflow: any; explanation: string; suggestedName: string }> => {
         const response = await axios.post(`${API_URL}/ai/generate`, data, {
             headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    aiEditWorkflow: async (
+        workflowId: string,
+        data: { instruction: string; forceApply?: boolean },
+        token: string,
+    ): Promise<WorkflowAiEditResponse> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/ai-edit`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    /**
+     * Transcribe voice command to text
+     */
+    transcribeVoiceCommand: async (audioBlob: Blob, token: string): Promise<{ success: boolean; text: string }> => {
+        const formData = new FormData();
+        formData.append('audio', audioBlob, 'audio.wav');
+
+        const response = await axios.post(`${API_URL}/workflows/voice/transcribe`, formData, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
         });
         return response.data;
     },

@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
-import { ArrowLeft, Activity, Loader2 } from 'lucide-react';
+import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
 import styles from './editor.module.css';
 
@@ -17,6 +17,19 @@ export default function EditWorkflowPage() {
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
   const [loading, setLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [editorRefreshKey, setEditorRefreshKey] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [instruction, setInstruction] = useState('');
+  const [assistantLoading, setAssistantLoading] = useState(false);
+  const [assistantPendingSuggestion, setAssistantPendingSuggestion] = useState<string | null>(null);
+  const [assistantStatus, setAssistantStatus] = useState<string | null>(null);
+  const [editorLoadingState, setEditorLoadingState] = useState(false);
+
+  // Voice recording state
+  const [isRecording, setIsRecording] = useState(false);
+  const [transcribingVoice, setTranscribingVoice] = useState(false);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
 
   const handleExit = async (path: string) => {
     if (!token || !id) {
@@ -32,6 +45,46 @@ export default function EditWorkflowPage() {
     } finally {
       setIsSyncing(false);
       router.push(path);
+    }
+  };
+
+  // Voice Recording Functions
+  const startVoiceRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        audioChunksRef.current.push(event.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        setTranscribingVoice(true);
+        try {
+          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
+          const result = await workflowsApi.transcribeVoiceCommand(audioBlob, token!);
+          setInstruction(result.text);
+        } catch (error: any) {
+          setAssistantStatus(error?.response?.data?.message || 'Transcription failed');
+        } finally {
+          setTranscribingVoice(false);
+        }
+        stream.getTracks().forEach(track => track.stop());
+      };
+
+      mediaRecorder.start();
+      mediaRecorderRef.current = mediaRecorder;
+      setIsRecording(true);
+    } catch (error) {
+      setAssistantStatus('Microphone access denied');
+    }
+  };
+
+  const stopVoiceRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
     }
   };
 
@@ -92,7 +145,193 @@ export default function EditWorkflowPage() {
       </div>
 
       <div className={styles.editorContainer}>
-        <WorkflowEditor workflowId={id} />
+        <WorkflowEditor
+          workflowId={id}
+          refreshKey={editorRefreshKey}
+          isLoading={editorLoadingState}
+          onRefreshComplete={() => setEditorLoadingState(false)}
+        />
+
+        {/* Loading Overlay */}
+        {editorLoadingState && (
+          <div className={styles.editorLoadingOverlay}>
+            <div className={styles.editorLoadingContent}>
+              <div className={styles.editorLoadingSpinner}></div>
+              <div className={styles.editorLoadingText}>Processing your workflow...</div>
+              <div className={styles.editorLoadingSubtext}>Applying AI-generated changes</div>
+            </div>
+          </div>
+        )}
+
+        {/* Floating AI Chat Bubble */}
+        <div className={styles.floatingBubbleWrapper}>
+          {!chatOpen ? (
+            <button
+              className={styles.floatingBubble}
+              onClick={() => setChatOpen(true)}
+              title="Natural Language Edit"
+            >
+              <Sparkles size={20} />
+            </button>
+          ) : (
+            <div className={styles.floatingPanel}>
+              <div className={styles.floatingPanelHeader}>
+                <div className={styles.floatingPanelTitle}>
+                  <Zap size={16} /> AI Workflow Edit
+                </div>
+                <button
+                  className={styles.floatingPanelClose}
+                  onClick={() => {
+                    setChatOpen(false);
+                    setInstruction('');
+                    setAssistantStatus(null);
+                    setAssistantPendingSuggestion(null);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className={styles.floatingPanelContent}>
+                <div className={styles.voiceInputContainer}>
+                  <textarea
+                    className={styles.floatingInput}
+                    value={instruction}
+                    onChange={(e) => setInstruction(e.target.value)}
+                    placeholder="Type or say your desired workflow changes..."
+                    disabled={assistantLoading || isRecording || transcribingVoice}
+                    rows={5}
+                  />
+                  <button
+                    className={`${styles.voiceButton} ${isRecording ? styles.recording : ''}`}
+                    onClick={isRecording ? stopVoiceRecording : startVoiceRecording}
+                    disabled={assistantLoading || transcribingVoice}
+                    title={isRecording ? 'Stop Recording' : 'Start Recording'}
+                  >
+                    {isRecording ? (
+                      <>
+                        <Square size={12} /> Stop
+                      </>
+                    ) : (
+                      <>
+                        <Mic size={12} /> Voice
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {transcribingVoice && (
+                  <div className={styles.voiceTranscribingText}>
+                    <Loader2 size={12} className="inline-block animate-spin mr-1" />
+                    Transcribing audio...
+                  </div>
+                )}
+
+                {isRecording && !transcribingVoice && (
+                  <div className={styles.voiceTranscribingText}>
+                    <span className="inline-block w-2 h-2 bg-red-500 rounded-full mr-2 animate-pulse"></span>
+                    Recording...
+                  </div>
+                )}
+
+                {assistantPendingSuggestion && (
+                  <div className={styles.floatingSuggestion}>
+                    <div className={styles.floatingSuggestionLabel}>AI Suggestion:</div>
+                    <div className={styles.floatingSuggestionText}>{assistantPendingSuggestion}</div>
+                  </div>
+                )}
+
+                {assistantStatus && (
+                  <div className={styles.floatingStatusMessage}>{assistantStatus}</div>
+                )}
+
+                <div className={styles.floatingPanelActions}>
+                   {!assistantPendingSuggestion ? (
+                    <button
+                      className={styles.floatingApplyBtn}
+                      disabled={!instruction.trim() || assistantLoading || !token}
+                      onClick={async () => {
+                        if (!token || !instruction.trim()) return;
+                        setAssistantLoading(true);
+                        setEditorLoadingState(true);
+                        setAssistantStatus(null);
+                        setAssistantPendingSuggestion(null);
+                        try {
+                          const res = await workflowsApi.aiEditWorkflow(id, { instruction: instruction.trim() }, token);
+                          if (res.requiresConfirmation) {
+                            setAssistantPendingSuggestion(res.suggestion || instruction.trim());
+                            setAssistantStatus(res.message || 'Review suggestion below');
+                            setEditorLoadingState(false);
+                          } else {
+                            setAssistantStatus('Applying changes...');
+                            await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
+                            setInstruction('');
+                            setEditorRefreshKey((k) => k + 1);
+                            setEditorLoadingState(false);
+                          }
+                        } catch (error: any) {
+                          setAssistantStatus(error?.response?.data?.message || error?.message || 'Failed');
+                          setEditorLoadingState(false);
+                        } finally {
+                          setAssistantLoading(false);
+                        }
+                      }}
+                    >
+                      {assistantLoading ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" /> Processing...
+                        </>
+                      ) : (
+                        <>
+                          <Zap size={14} /> Apply
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <div className={styles.floatingConfirmActions}>
+                      <button
+                        className={styles.floatingYesBtn}
+                        disabled={assistantLoading}
+                        onClick={async () => {
+                          if (!token) return;
+                          setAssistantLoading(true);
+                          setEditorLoadingState(true);
+                          try {
+                            await workflowsApi.aiEditWorkflow(id, { instruction: assistantPendingSuggestion, forceApply: true }, token);
+                            setAssistantStatus('Applying changes...');
+                            setAssistantPendingSuggestion(null);
+                            setInstruction('');
+                            await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
+                            setEditorRefreshKey((k) => k + 1);
+                            setEditorLoadingState(false);
+                          } catch (error: any) {
+                            setAssistantStatus(error?.response?.data?.message || 'Failed');
+                            setEditorLoadingState(false);
+                          } finally {
+                            setAssistantLoading(false);
+                          }
+                        }}
+                      >
+                        <CheckCircle2 size={14} /> Yes
+                      </button>
+                      <button
+                        className={styles.floatingNoBtn}
+                        disabled={assistantLoading}
+                        onClick={() => {
+                          setAssistantPendingSuggestion(null);
+                          setAssistantStatus(null);
+                          setEditorLoadingState(false);
+                        }}
+                      >
+                        <XCircle size={14} /> No
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

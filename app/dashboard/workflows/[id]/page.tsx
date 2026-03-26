@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import styles from './workflows-detail.module.css';
 import { toast } from 'sonner';
-import WorkflowPreview from '@/components/workflow/WorkflowPreview';
+// import WorkflowPreview from '@/components/workflow/WorkflowPreview';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 import StatsCard from '@/components/dashboard/StatsCard';
 import ExecutionChart from '@/components/dashboard/ExecutionChart';

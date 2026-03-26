@@ -8,9 +8,12 @@ import { Loader2, AlertCircle, ExternalLink, RefreshCw } from 'lucide-react';
 interface WorkflowEditorProps {
   workflowId: string;
   onError?: (error: string) => void;
+  refreshKey?: number;
+  isLoading?: boolean;
+  onRefreshComplete?: () => void;
 }
 
-export function WorkflowEditor({ workflowId, onError }: WorkflowEditorProps) {
+export function WorkflowEditor({ workflowId, onError, refreshKey, isLoading, onRefreshComplete }: WorkflowEditorProps) {
   const { token } = useAuthStore();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +59,14 @@ export function WorkflowEditor({ workflowId, onError }: WorkflowEditorProps) {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workflowId, token]);
+  }, [workflowId, token, refreshKey]);
+
+  // Notify parent when editor has refreshed
+  useEffect(() => {
+    if (!loading && isLoading === false && onRefreshComplete) {
+      onRefreshComplete();
+    }
+  }, [loading, isLoading, onRefreshComplete]);
 
   const openInNewTab = () => {
     if (iframeUrl) {
@@ -104,36 +114,8 @@ export function WorkflowEditor({ workflowId, onError }: WorkflowEditorProps) {
 
   // Same styles as the official editor container you requested
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%' }}>
-      {/* Editor Controls Bar */}
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        background: '#151921', padding: '16px 20px', borderRadius: '12px',
-        border: '1px solid rgba(255, 255, 255, 0.05)'
-      }}>
-        <div>
-          <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#e2e8f0', margin: 0 }}>Éditeur Visuel (n8n)</h3>
-          <p style={{ fontSize: '12px', color: '#64748b', margin: '4px 0 0 0' }}>Modifiez votre workflow directement depuis l'interface</p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button
-            onClick={openInNewTab}
-            style={{
-              background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.1)',
-              borderRadius: '8px', padding: '8px 16px', cursor: 'pointer', color: '#e2e8f0',
-              fontSize: '13px', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '8px',
-              transition: 'all 0.2s'
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.1)'}
-            onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'}
-          >
-            <ExternalLink size={14} /> Fullscreen (Nouvel Onglet)
-          </button>
-        </div>
-      </div>
-
-      {/* Embedded Iframe Wrapper */}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', height: '100%', position: 'relative' }}>
+      {/* Embedded Iframe Wrapper with Loading Overlay */}
       <div style={{
         flex: 1,
         minHeight: '750px',
@@ -155,6 +137,33 @@ export function WorkflowEditor({ workflowId, onError }: WorkflowEditorProps) {
             }}
             title="n8n Visual Editor"
           />
+        )}
+
+        {/* Loading Overlay */}
+        {isLoading && (
+          <div style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0, 0, 0, 0.7)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: '16px',
+            zIndex: 50,
+            backdropFilter: 'blur(2px)'
+          }}>
+            <Loader2 size={40} className="animate-spin text-cyan-400 mb-4" />
+            <p style={{ color: '#e2e8f0', fontSize: '16px', fontWeight: 600, marginBottom: '8px' }}>
+              Applying AI Changes
+            </p>
+            <p style={{ color: '#94a3b8', fontSize: '13px' }}>
+              Updating workflow...
+            </p>
+          </div>
         )}
       </div>
     </div>
