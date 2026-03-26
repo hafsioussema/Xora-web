@@ -27,8 +27,12 @@ export function WorkflowEditor({ workflowId, onError }: WorkflowEditorProps) {
     try {
       const data = await workflowsApi.createEditorSession(workflowId, token);
       
-      // Set session token in a cookie so n8n's AJAX requests passing through Nginx can be authenticated
-      document.cookie = `pc_session=${data.sessionToken}; Path=/; SameSite=Lax`;
+      if (data.n8nAuthCookie) {
+        // Since we are running on localhost:3000 and n8n is on localhost:5678,
+        // they are identical top-level sites (localhost), so SameSite=Lax will be sent in cross-port iframe
+        document.cookie = `n8n-auth=${data.n8nAuthCookie}; path=/; max-age=86400; SameSite=Lax`;
+        console.log('n8n auth cookie injected locally');
+      }
 
       setIframeUrl(data.iframeUrl);
       setSessionToken(data.sessionToken);
@@ -149,7 +153,6 @@ export function WorkflowEditor({ workflowId, onError }: WorkflowEditorProps) {
               border: 'none',
               background: 'transparent'
             }}
-            sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-downloads"
             title="n8n Visual Editor"
           />
         )}
