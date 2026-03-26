@@ -10,10 +10,12 @@ import {
   Code2, BrainCircuit, Dumbbell, GitBranch, Layers,
   Server, Database, Bot, Globe,
   Rocket, Coins, CalendarClock, Tag,
-  ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft,
+  ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft, Wallet,
 } from 'lucide-react';
+import { useHederaWeb3 } from '@/context/hedera-web3';
 import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
+import BuyCoinsModal from './BuyCoinsModal';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -83,9 +85,12 @@ const quickStats = [
 export default function DashboardPage() {
   const router = useRouter();
   const { user, logout, token } = useAuthStore();
+  const { wallet, connectWallet, disconnectWallet, getAccountBalance } = useHederaWeb3();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
+  const [pctBalance, setPctBalance] = useState<string | null>(null);
   const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
   const [loadingStats, setLoadingStats] = useState(true);
@@ -95,6 +100,26 @@ export default function DashboardPage() {
       .then(setContractStats)
       .catch(() => setContractStats({ total: 0, successful: 0, deployed: 0 }));
   }, []);
+
+  // Fetch PCT balance when wallet connects
+  const refreshPctBalance = async () => {
+    if (wallet.isConnected) {
+      try {
+        const bal = await getAccountBalance();
+        setPctBalance(bal.pctBalance);
+      } catch {
+        setPctBalance('0');
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (wallet.isConnected) {
+      refreshPctBalance();
+    } else {
+      setPctBalance(null);
+    }
+  }, [wallet.isConnected, wallet.accountId]);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -166,6 +191,47 @@ export default function DashboardPage() {
           </div>
 
           <div className={styles.topBarRight}>
+            {/* Wallet Connection */}
+            {wallet.isConnected ? (
+              <div className={styles.walletConnected}>
+                <Wallet size={16} className={styles.walletIcon} />
+                <span className={styles.walletAccountId}>{wallet.accountId}</span>
+                <span className={styles.walletNetwork}>{wallet.network}</span>
+                <button
+                  className={styles.buyCoinsBtn}
+                  onClick={() => setBuyCoinsOpen(true)}
+                  title="Buy PCT Tokens"
+                >
+                  <Coins size={14} /> Buy
+                </button>
+                {pctBalance !== null && (
+                  <span className={styles.pctBalanceBadge}>
+                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} PCT
+                  </span>
+                )}
+                <button
+                  className={styles.walletDisconnectBtn}
+                  onClick={disconnectWallet}
+                  title="Disconnect wallet"
+                >
+                  <LogOut size={14} />
+                </button>
+              </div>
+            ) : (
+              <button
+                className={styles.walletConnectBtn}
+                onClick={() => connectWallet('testnet')}
+                disabled={wallet.isConnecting}
+              >
+                {wallet.isConnecting ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Wallet size={16} />
+                )}
+                {wallet.isConnecting ? 'Connecting...' : 'Connect Wallet'}
+              </button>
+            )}
+
             <button className={styles.iconBtn} aria-label="Notifications">
               <Bell size={18} />
             </button>
@@ -333,6 +399,9 @@ export default function DashboardPage() {
           ))}
         </section>
       </main>
+
+      {/* Buy Coins Modal */}
+      <BuyCoinsModal isOpen={buyCoinsOpen} onClose={() => setBuyCoinsOpen(false)} onPurchaseComplete={refreshPctBalance} />
     </div>
   );
 }

@@ -65,7 +65,7 @@ export default function AgentMessage({ message }: Props) {
         <div className={styles.warpLines}></div>
       </motion.div>
     </AnimatePresence>,
-    typeof window !== 'undefined' ? document.body : null
+    typeof window !== 'undefined' ? document.body! : document.createDocumentFragment()
   ) : null;
 
   return (
