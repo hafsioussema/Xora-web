@@ -211,11 +211,16 @@ class ApiService {
       const nonceResponse = await this.getWalletLinkNonce(walletAddress);
 
       // 2. Créer le message SIWE
-      const message = this.createSiweMessage({
+      const siweMessage = new SiweMessage({
+        domain: window.location.host,
         address: walletAddress,
-        nonce: nonceResponse.nonce,
         statement: 'Link your wallet to PromptChain',
+        uri: window.location.origin,
+        version: '1',
+        chainId: 1, // Ethereum mainnet by default
+        nonce: nonceResponse.nonce,
       });
+      const message = siweMessage.prepareMessage();
 
       // 3. Demander la signature au wallet
       const signature = await signMessage(message);
