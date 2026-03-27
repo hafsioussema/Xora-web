@@ -271,4 +271,60 @@ export const workflowsApi = {
             headers: { Authorization: `Bearer ${token}` },
         });
     },
+
+    // --- Screenshot/Sketch to Workflow Methods ---
+
+    validateImageQuality: async (file: File, token: string): Promise<{ quality: 'good' | 'fair' | 'poor'; warnings?: string[]; estimatedUsability: number }> => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const response = await axios.post(`${API_URL}/ai/screenshot/validate-quality`, formData, {
+            headers: { 
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    analyzeScreenshot: async (file: File, notes?: string, token?: string): Promise<any> => {
+        const formData = new FormData();
+        formData.append('file', file);
+        if (notes) {
+            formData.append('notes', notes);
+        }
+        const response = await axios.post(`${API_URL}/ai/screenshot/analyze`, formData, {
+            headers: { 
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    analyzeSketch: async (sketchData: string, notes?: string, token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/sketch/analyze`,
+            { sketchData, notes },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    applyScreenshotCorrections: async (analysis: any, corrections: any[], token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/screenshot/apply-corrections`,
+            { analysis, userCorrections: corrections },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    applyScreenshotWorkflow: async (name: string, analysis: any, corrections?: any[], token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/screenshot/apply`,
+            { name, analysis, corrections },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
 };
