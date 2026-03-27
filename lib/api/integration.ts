@@ -37,6 +37,8 @@ export interface SecurityAuditResult {
   auditedAt: string;
   contractName?: string;
   linesOfCode: number;
+  pctCost?: number;
+  pctNewBalance?: number;
 }
 
 export interface CodeGenerationResponse {

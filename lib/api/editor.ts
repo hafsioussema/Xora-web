@@ -84,6 +84,8 @@ export interface EditResult {
     success: boolean;
     errors: string[];
   };
+  pctCost?: number;
+  pctNewBalance?: number;
 }
 
 export interface CompileCheckResult {
