@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>n8n Demo Component Test</title>
+    <!-- Web Components Polyfills -->
+    <script src="https://cdn.jsdelivr.net/npm/@webcomponents/webcomponentsjs@2.0.0/webcomponents-loader.js"></script>
+    <script src="https://www.unpkg.com/lit@2.0.0-rc.2/polyfill-support.js"></script>
+    
+    <!-- n8n-demo Bundled Component -->
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@n8n_io/n8n-demo-component/n8n-demo.bundled.js"></script>
+    
+    <style>
+        body { background: #1a1a1a; margin: 0; padding: 20px; color: white; display: flex; justify-content: center; height: 100vh; align-items: center; }
+        .workflow-preview-container {
+            width: 100%;
+            height: 600px;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 0;
+            --n8n-workflow-min-height: 600px;
+        }
+        n8n-demo {
+            display: block;
+            width: 100%;
+            height: 100%;
+            min-height: 600px;
+        }
+    </style>
+</head>
+<body>
+    <div class="workflow-preview-container">
+        <n8n-demo 
+            workflow='{"nodes":[{"parameters":{},"id":"1","name":"Start","type":"n8n-nodes-base.start","typeVersion":1,"position":[250,300]},{"parameters":{},"id":"2","name":"End","type":"n8n-nodes-base.noOp","typeVersion":1,"position":[500,300]}],"connections":{"Start":{"main":[[{"node":"End","type":"main","index":0}]]}}}' 
+            theme="dark" 
+            frame="false" 
+            clicktointeract="true" 
+            disableinteractivity="false">
+        </n8n-demo>
+    </div>
+</body>
+</html>

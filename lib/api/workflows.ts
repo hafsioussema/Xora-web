@@ -26,6 +26,14 @@ export interface Workflow {
     webhookConfigStatus?: string;
 }
 
+export interface WorkflowAiEditResponse {
+    success: boolean;
+    requiresConfirmation: boolean;
+    message: string;
+    suggestion?: string;
+    workflow?: Record<string, unknown>;
+}
+
 export interface TemplateVariable {
     [key: string]: string; // e.g. "BOT_NAME": "required"
 }
@@ -149,6 +157,13 @@ export const workflowsApi = {
         return response.data;
     },
 
+    syncWorkflowFromN8n: async (id: string, token: string): Promise<any> => {
+        const response = await axios.post(`${API_URL}/workflows/${id}/sync/n8n`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
     getCredentials: async (token: string): Promise<any[]> => {
         const response = await axios.get(`${API_URL}/workflows/n8n/credentials`, {
             headers: { Authorization: `Bearer ${token}` },
@@ -166,10 +181,94 @@ export const workflowsApi = {
         prompt: string;
         platform?: string;
         integrations?: string[];
-    }, token: string): Promise<{ workflow: any; explanation: string; suggestedName: string }> => {
+    }, token: string): Promise<{ success: boolean; workflow: any; explanation: string; suggestedName: string }> => {
         const response = await axios.post(`${API_URL}/ai/generate`, data, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
+    },
+
+    aiEditWorkflow: async (
+        workflowId: string,
+        data: { instruction: string; forceApply?: boolean },
+        token: string,
+    ): Promise<WorkflowAiEditResponse> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/ai-edit`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    /**
+     * Transcribe voice command to text
+     */
+    transcribeVoiceCommand: async (audioBlob: Blob, token: string): Promise<{ success: boolean; text: string }> => {
+        const formData = new FormData();
+        formData.append('audio', audioBlob, 'audio.wav');
+
+        const response = await axios.post(`${API_URL}/workflows/voice/transcribe`, formData, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    // --- Workflow Optimization & Analysis ---
+
+    analyzeWorkflow: async (workflowId: string, token: string): Promise<any> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/analyze`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data.data;
+    },
+
+    applyAllRecommendations: async (
+        workflowId: string,
+        recommendations: any[],
+        token: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/optimizer/apply-all`,
+            { recommendations },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data.data;
+    },
+
+    applySingleRecommendation: async (
+        workflowId: string,
+        recommendation: any,
+        token: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/optimizer/apply-single`,
+            { recommendation },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data.data;
+    },
+
+    // --- Editor Session Methods ---
+
+    createEditorSession: async (workflowId: string, token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; n8nAuthCookie?: string }> => {
+        const response = await axios.post(`${API_URL}/editor/session`, { workflowId }, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    createAllWorkflowsSession: async (token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; workflowCount: number; n8nAuthCookie?: string }> => {
+        const response = await axios.post(`${API_URL}/editor/session/all`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    revokeEditorSession: async (sessionToken: string, token: string): Promise<void> => {
+        await axios.post(`${API_URL}/editor/session/revoke`, { sessionToken }, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
     },
 };

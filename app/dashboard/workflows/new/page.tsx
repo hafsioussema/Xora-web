@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiService } from '@/services/api';
 import { useAuthStore } from '@/context/auth';
@@ -8,12 +8,10 @@ import { workflowsApi, Template } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Bot, MessageSquare, Sparkles, ArrowRight,
-    Check, Loader2, Rocket, FileJson, Layout,
-    Upload, FileText, X, AlertCircle
+    Check, Loader2, Rocket, Layout,
+    Upload, FileText, X
 } from 'lucide-react';
 import styles from '../workflows.module.css';
-import AIWorkflowCreator from '@/components/workflows/AIWorkflowCreator';
-import { KnowledgeBaseUpload } from '@/components/KnowledgeBaseUpload';
 
 /**
  * New Workflow Wizard — 3-step setup
@@ -28,7 +26,6 @@ export default function NewWorkflowPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [createdWorkflowDetails, setCreatedWorkflowDetails] = useState<any>(null);
-    const [useAiMode, setUseAiMode] = useState(false);
 
     /** RAG: files collected at Step 2, uploaded after workflow creation */
     const [ragFiles, setRagFiles] = useState<File[]>([]);
@@ -139,23 +136,6 @@ export default function NewWorkflowPage() {
             setGmailConnected(hasGmail);
         }
     }, [user]);
-
-    // AI Generation Handler
-    const handleAiGenerated = (data: { workflow: any; explanation: string; suggestedName: string; prompt: string }) => {
-        setFormData(prev => ({
-            ...prev,
-            name: data.suggestedName || prev.name,
-            prompt: data.explanation || prev.prompt,
-            metadata: {
-                ...prev.metadata,
-                aiGeneratedWorkflow: data.workflow,
-                aiExplanation: data.explanation,
-                isAiGenerated: true
-            }
-        }));
-        setUseAiMode(false);
-        setStep(2); // Proceed to review configuration
-    };
 
     useEffect(() => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -566,75 +546,35 @@ export default function NewWorkflowPage() {
                                         </p>
                                     </div>
 
-                                    {/* ─── AI Magic Mode Toggle ─── */}
-                                    <div className={styles.aiToggleWrapper} style={{ marginBottom: '24px' }}>
-                                        <button
-                                            className={`${styles.aiToggleBtn} ${useAiMode ? styles.aiToggleBtnActive : ''}`}
-                                            onClick={() => setUseAiMode(!useAiMode)}
-                                            style={{
-                                                width: '100%',
-                                                padding: '16px',
-                                                borderRadius: '16px',
-                                                border: useAiMode ? '2px solid #8b5cf6' : '1px solid rgba(255,255,255,0.1)',
-                                                background: useAiMode ? 'rgba(139, 92, 246, 0.1)' : 'rgba(255,255,255,0.03)',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                gap: '12px',
-                                                cursor: 'pointer',
-                                                transition: 'all 0.3s',
-                                                color: 'inherit'
-                                            }}
-                                        >
-                                            <Sparkles size={20} className={useAiMode ? 'pulse' : ''} style={{ color: useAiMode ? '#a78bfa' : '#666' }} />
-                                            <div style={{ textAlign: 'left' }}>
-                                                <div style={{ fontWeight: 700, fontSize: '0.95rem', color: useAiMode ? '#fff' : '#aaa' }}>
-                                                    {useAiMode ? 'Switch to Manual Templates' : 'Generate with AI (Magic Mode)'}
-                                                </div>
-                                                <div style={{ fontSize: '0.75rem', color: useAiMode ? '#a78bfa' : '#666' }}>
-                                                    {useAiMode ? 'Classic template selection' : 'Describe your bot, we build the workflow'}
-                                                </div>
-                                            </div>
-                                        </button>
-                                    </div>
+                                    {/* ─── Success Message ─── */}
+                                    {successMessage && (
+                                        <div style={{
+                                            padding: '12px 16px',
+                                            background: 'rgba(0, 255, 150, 0.1)',
+                                            border: '1px solid rgba(0, 255, 150, 0.3)',
+                                            borderRadius: '12px',
+                                            marginBottom: '24px',
+                                            color: '#00ff96',
+                                            fontSize: '0.85rem',
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px'
+                                        }}>
+                                            <Check size={16} />
+                                            {successMessage}
+                                        </div>
+                                    )}
 
-                                    {useAiMode ? (
-                                        <AIWorkflowCreator
-                                            token={token || ''}
-                                            platform={formData.triggerType}
-                                            onGenerated={handleAiGenerated}
+                                    <div className={styles.formGroup}>
+                                        <label className={styles.formLabel}>Bot Name</label>
+                                        <input
+                                            type="text"
+                                            value={formData.name}
+                                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                            className={styles.formInput}
+                                            placeholder="e.g., Customer Support Architect"
                                         />
-                                    ) : (
-                                        <>
-                                            {/* ─── Success Message ─── */}
-                                            {successMessage && (
-                                                <div style={{
-                                                    padding: '12px 16px',
-                                                    background: 'rgba(0, 255, 150, 0.1)',
-                                                    border: '1px solid rgba(0, 255, 150, 0.3)',
-                                                    borderRadius: '12px',
-                                                    marginBottom: '24px',
-                                                    color: '#00ff96',
-                                                    fontSize: '0.85rem',
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '8px'
-                                                }}>
-                                                    <Check size={16} />
-                                                    {successMessage}
-                                                </div>
-                                            )}
-
-                                            <div className={styles.formGroup}>
-                                                <label className={styles.formLabel}>Bot Name</label>
-                                                <input
-                                                    type="text"
-                                                    value={formData.name}
-                                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                                    className={styles.formInput}
-                                                    placeholder="e.g., Customer Support Architect"
-                                                />
-                                            </div>
+                                    </div>
 
                                             <div className={styles.formGroup}>
                                                 <label className={styles.formLabel}>Select Platform</label>
@@ -739,16 +679,14 @@ export default function NewWorkflowPage() {
                                                 )}
                                             </div>
 
-                                            <button
-                                                disabled={!formData.name.trim() || !formData.templateId}
-                                                onClick={() => setStep(2)}
-                                                className={`${styles.btnNext} ${styles.btnFull}`}
-                                            >
-                                                CONTINUE TO CONFIGURATION
-                                                <ArrowRight size={16} />
-                                            </button>
-                                        </>
-                                    )}
+                                    <button
+                                        disabled={!formData.name.trim() || !formData.templateId}
+                                        onClick={() => setStep(2)}
+                                        className={`${styles.btnNext} ${styles.btnFull}`}
+                                    >
+                                        CONTINUE TO CONFIGURATION
+                                        <ArrowRight size={16} />
+                                    </button>
                                 </>
                             )}
 
