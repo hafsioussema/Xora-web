@@ -2,8 +2,10 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code, Globe } from 'lucide-react';
+import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code, Globe, Coins, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import PipelineStepper from '@/components/contract/generate/PipelineStepper';
 import PromptInput from '@/components/contract/generate/PromptInput';
 import AgentOrchestrator from '@/components/contract/generate/AgentOrchestrator';
@@ -38,6 +40,7 @@ import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
   const mainPanelRef = useRef<HTMLDivElement>(null);
+  const { wallet, deductCoins, getAccountBalance } = useHederaWeb3();
   const [currentStep, setCurrentStep] = useState(0);
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [selectedModel, setSelectedModel] = useState('gpt-4o');
@@ -46,6 +49,11 @@ export default function SmartContractPage() {
   const [originalPrompt, setOriginalPrompt] = useState('');
   const [useAIGeneration, setUseAIGeneration] = useState(true);
   const [securityAudit, setSecurityAudit] = useState<SecurityAuditResult | null>(null); // Phase 3: AI-based
+
+  // PCT balance & buy coins modal
+  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [showBuyCoins, setShowBuyCoins] = useState(false);
+  const [insufficientBalanceInfo, setInsufficientBalanceInfo] = useState<{ required: number; available: number } | null>(null);
 
   // Dual Mode State
   const [isExpertMode, setIsExpertMode] = useState(() => {
@@ -89,6 +97,22 @@ export default function SmartContractPage() {
   const [costEstimation, setCostEstimation] = useState<CostEstimation | null>(null);
 
   const generationMode = useAIGeneration ? 'ai' : 'template';
+
+  // Fetch PCT balance when wallet connects or after purchases
+  const refreshPctBalance = useCallback(async () => {
+    if (wallet.isConnected && wallet.accountId) {
+      try {
+        const bal = await getAccountBalance();
+        setPctBalance(Number(bal.pctBalance) || 0);
+      } catch {
+        setPctBalance(0);
+      }
+    }
+  }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
+
+  useEffect(() => {
+    refreshPctBalance();
+  }, [refreshPctBalance]);
 
   // Processing stages for AI progress overlay
   const processingStages = [
@@ -342,6 +366,22 @@ Output ONLY valid JSON, NO additional text.`;
         ? `${modifiedSummary}\n\nOriginal request: ${prompt}`
         : prompt;
 
+      // ── Pre-generation balance check ──
+      const requiredCoins = budget && budget > 0 ? budget : costEstimation?.suggestedBudget || 20;
+      if (wallet.isConnected && wallet.accountId) {
+        await refreshPctBalance();
+        if (pctBalance < requiredCoins) {
+          setInsufficientBalanceInfo({ required: requiredCoins, available: pctBalance });
+          toast.error(
+            `Solde insuffisant : ${pctBalance} PCT disponibles, ${requiredCoins} PCT requis. Veuillez acheter des coins.`,
+            { duration: 6000 }
+          );
+          setShowBuyCoins(true);
+          return;
+        }
+      }
+      setInsufficientBalanceInfo(null);
+
       setIsProcessing(true);
       setCurrentStep(1);
       setGenerationCost(null);
@@ -379,6 +419,14 @@ Output ONLY valid JSON, NO additional text.`;
               // Budget-guard stopped generation (safe mode budget exceeded)
               toast.warning(`🔒 Generation stopped — budget limit of ${budget} coins reached (${coinsUsed} coins consumed)`);
               setGenerationCost({ coinsUsed, totalBudget: budget, mode: execMode });
+              // Still deduct the partial coins consumed
+              if (coinsUsed > 0 && wallet.isConnected && wallet.accountId) {
+                const deductResult = await deductCoins(coinsUsed, 'contract-generation-partial');
+                if (deductResult.success) {
+                  setPctBalance(deductResult.newBalance);
+                  toast.info(`💰 ${coinsUsed} PCT déduits — Nouveau solde : ${deductResult.newBalance} PCT`);
+                }
+              }
               setIsProcessing(false);
               return;
             }
@@ -414,6 +462,28 @@ Output ONLY valid JSON, NO additional text.`;
         });
 
         if (result.success) {
+          // ── Deduct coins from user's PCT balance ──
+          if (coinsUsed > 0 && wallet.isConnected && wallet.accountId) {
+            const deductResult = await deductCoins(coinsUsed, 'contract-generation');
+            if (deductResult.success) {
+              setPctBalance(deductResult.newBalance);
+              toast.success(
+                `💰 ${coinsUsed} PCT déduits de votre solde — Nouveau solde : ${deductResult.newBalance} PCT`,
+                { duration: 5000 }
+              );
+            } else if (deductResult.error?.includes('Insufficient')) {
+              // Should not happen since we checked before, but handle gracefully
+              toast.error(
+                `Solde insuffisant pour la déduction. Veuillez acheter des coins.`,
+                { duration: 6000 }
+              );
+              setInsufficientBalanceInfo({ required: coinsUsed, available: deductResult.newBalance });
+              setShowBuyCoins(true);
+            } else {
+              toast.warning(`⚠️ La déduction a échoué : ${deductResult.error}. Le contrat a été généré.`);
+            }
+          }
+
           const blueprint = result.codeGeneration.blueprint;
           const analysis = result.analysis;
           const syntheticTemplate: SmartContractTemplate = {
@@ -523,6 +593,93 @@ Output ONLY valid JSON, NO additional text.`;
 
   return (
     <div className={styles.dashboard}>
+      {/* Buy Coins Modal */}
+      <BuyCoinsModal
+        isOpen={showBuyCoins}
+        onClose={() => { setShowBuyCoins(false); setInsufficientBalanceInfo(null); }}
+        onPurchaseComplete={() => {
+          refreshPctBalance();
+          setInsufficientBalanceInfo(null);
+          toast.success('Solde mis à jour ! Vous pouvez maintenant générer votre contrat.');
+        }}
+      />
+
+      {/* Insufficient Balance Banner */}
+      {insufficientBalanceInfo && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+          padding: '12px 20px',
+          background: 'linear-gradient(90deg, rgba(239,68,68,0.12), rgba(245,158,11,0.08))',
+          borderBottom: '1px solid rgba(239,68,68,0.25)',
+          fontSize: '13px',
+          color: 'rgba(255,255,255,0.85)',
+        }}>
+          <AlertTriangle size={18} style={{ color: '#ef4444', flexShrink: 0 }} />
+          <span>
+            <strong>Solde insuffisant :</strong> {insufficientBalanceInfo.available} PCT disponibles, {insufficientBalanceInfo.required} PCT requis.
+          </span>
+          <button
+            onClick={() => setShowBuyCoins(true)}
+            style={{
+              marginLeft: 'auto',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '6px 16px',
+              borderRadius: '8px',
+              border: '1px solid rgba(0,240,255,0.3)',
+              background: 'rgba(0,240,255,0.1)',
+              color: '#00f0ff',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Coins size={14} />
+            Acheter des coins
+          </button>
+        </div>
+      )}
+
+      {/* PCT Balance Indicator */}
+      {wallet.isConnected && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          gap: '8px',
+          padding: '6px 20px',
+          background: 'rgba(0,0,0,0.15)',
+          borderBottom: '1px solid rgba(255,255,255,0.04)',
+          fontSize: '12px',
+        }}>
+          <Coins size={14} style={{ color: '#a78bfa' }} />
+          <span style={{ color: 'rgba(255,255,255,0.5)' }}>Solde :</span>
+          <span style={{ color: '#a78bfa', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
+            {pctBalance.toLocaleString()} PCT
+          </span>
+          <button
+            onClick={() => setShowBuyCoins(true)}
+            style={{
+              padding: '2px 10px',
+              borderRadius: '6px',
+              border: '1px solid rgba(0,240,255,0.2)',
+              background: 'rgba(0,240,255,0.06)',
+              color: 'rgba(0,240,255,0.8)',
+              fontSize: '10px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              marginLeft: '4px',
+            }}
+          >
+            + Acheter
+          </button>
+        </div>
+      )}
+
       {/* Top Bar - Home & Pipeline Stepper */}
       <div className={styles.topBar}>
         <Link href="/dashboard" className={styles.homeBtn}>
@@ -787,6 +944,20 @@ Output ONLY valid JSON, NO additional text.`;
                     <span className={styles.statValue}>{generatedCode.split('\n').length}</span>
                     <span className={styles.statLabel}>Lines</span>
                   </div>
+                  {generationCost && (
+                    <div className={`${styles.statChip} ${styles.purple}`}>
+                      <Coins size={16} />
+                      <span className={styles.statValue}>{generationCost.coinsUsed}</span>
+                      <span className={styles.statLabel}>Coins déduits</span>
+                    </div>
+                  )}
+                  {wallet.isConnected && (
+                    <div className={`${styles.statChip} ${styles.cyan}`}>
+                      <Coins size={16} />
+                      <span className={styles.statValue}>{pctBalance.toLocaleString()}</span>
+                      <span className={styles.statLabel}>Solde PCT</span>
+                    </div>
+                  )}
                 </div>
                 <div className={styles.quickActions}>
                   <button
