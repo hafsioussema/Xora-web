@@ -10,10 +10,12 @@ import {
   Code2, BrainCircuit, Dumbbell, GitBranch, Layers,
   Server, Database, Bot, Globe,
   Rocket, Coins, CalendarClock, Tag,
-  ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft,
+  ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft, Wallet,
 } from 'lucide-react';
+import { useHederaWeb3 } from '@/context/hedera-web3';
 import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
+import BuyCoinsModal from './BuyCoinsModal';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -24,11 +26,12 @@ const solutionCategories = [
     color: '#00f0ff',
     items: [
       { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live', href: '/smart-contract' },
+      { icon: <ShieldCheck size={22} />, label: 'Smart Budget Guard', desc: 'AI contract gen with budget control', status: 'new', href: '/budget-guard' },
       { icon: <TrendingUp size={22} />, label: 'AI Trading Assistant', desc: 'AI-powered trading signals & bots', status: 'live', href: '/trading-assistant' },
       { icon: <CalendarClock size={22} />, label: 'Contract History', desc: 'Browse & manage generated contracts', status: 'live', href: '/history' },
       { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta', href: '/nft-generator' },
       { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live' },
-      { icon: <MessageSquare size={22} />, label: 'Web3 AI Chatbot', desc: 'Your personal crypto & blockchain expert', status: 'live' },
+      { icon: <MessageSquare size={22} />, label: 'Web3 AI Chatbot', desc: 'Your personal crypto & blockchain expert', status: 'live', href: '/chat' },
       { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
       { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live', href: '/audit' },
       { icon: <ArrowRightLeft size={22} />, label: 'Cross-Chain Migration', desc: 'Migrate contracts between 16 blockchains', status: 'new', href: '/migrate' },
@@ -82,9 +85,12 @@ const quickStats = [
 export default function DashboardPage() {
   const router = useRouter();
   const { user, logout, token } = useAuthStore();
+  const { wallet, connectWallet, disconnectWallet, getAccountBalance } = useHederaWeb3();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
+  const [pctBalance, setPctBalance] = useState<string | null>(null);
   const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
   const [loadingStats, setLoadingStats] = useState(true);
@@ -94,6 +100,26 @@ export default function DashboardPage() {
       .then(setContractStats)
       .catch(() => setContractStats({ total: 0, successful: 0, deployed: 0 }));
   }, []);
+
+  // Fetch PCT balance when wallet connects
+  const refreshPctBalance = async () => {
+    if (wallet.isConnected) {
+      try {
+        const bal = await getAccountBalance();
+        setPctBalance(bal.pctBalance);
+      } catch {
+        setPctBalance('0');
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (wallet.isConnected) {
+      refreshPctBalance();
+    } else {
+      setPctBalance(null);
+    }
+  }, [wallet.isConnected, wallet.accountId]);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -165,6 +191,47 @@ export default function DashboardPage() {
           </div>
 
           <div className={styles.topBarRight}>
+            {/* Wallet Connection */}
+            {wallet.isConnected ? (
+              <div className={styles.walletConnected}>
+                <Wallet size={16} className={styles.walletIcon} />
+                <span className={styles.walletAccountId}>{wallet.accountId}</span>
+                <span className={styles.walletNetwork}>{wallet.network}</span>
+                <button
+                  className={styles.buyCoinsBtn}
+                  onClick={() => setBuyCoinsOpen(true)}
+                  title="Buy PCT Tokens"
+                >
+                  <Coins size={14} /> Buy
+                </button>
+                {pctBalance !== null && (
+                  <span className={styles.pctBalanceBadge}>
+                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} PCT
+                  </span>
+                )}
+                <button
+                  className={styles.walletDisconnectBtn}
+                  onClick={disconnectWallet}
+                  title="Disconnect wallet"
+                >
+                  <LogOut size={14} />
+                </button>
+              </div>
+            ) : (
+              <button
+                className={styles.walletConnectBtn}
+                onClick={() => connectWallet('testnet')}
+                disabled={wallet.isConnecting}
+              >
+                {wallet.isConnecting ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Wallet size={16} />
+                )}
+                {wallet.isConnecting ? 'Connecting...' : 'Connect Wallet'}
+              </button>
+            )}
+
             <button className={styles.iconBtn} aria-label="Notifications">
               <Bell size={18} />
             </button>
@@ -332,6 +399,9 @@ export default function DashboardPage() {
           ))}
         </section>
       </main>
+
+      {/* Buy Coins Modal */}
+      <BuyCoinsModal isOpen={buyCoinsOpen} onClose={() => setBuyCoinsOpen(false)} onPurchaseComplete={refreshPctBalance} />
     </div>
   );
 }
