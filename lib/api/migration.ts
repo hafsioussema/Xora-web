@@ -119,6 +119,11 @@ export interface MigrationResponse {
   codeMapping: CodeMapping[];
   stats: MigrationStats;
   timestamp: string;
+  
+  // PCT Consumption
+  pctCost?: number;
+  pctNewBalance?: number;
+  costBreakdown?: { base: string; options: string[] };
 }
 
 export interface MigrationRequest {
@@ -129,6 +134,30 @@ export interface MigrationRequest {
   optimizeForTarget?: boolean;
   includeTests?: boolean;
   customInstructions?: string;
+}
+
+export interface EstimateMigrationCostRequest {
+  sourceCode: string;
+  sourceChain?: BlockchainEcosystem;
+  targetChain: BlockchainEcosystem;
+  optimizeForTarget?: boolean;
+  includeTests?: boolean;
+  customInstructions?: string;
+}
+
+export interface EstimateMigrationCostResponse {
+  estimatedCost: number;
+  linesOfCode: number;
+  costPerLine: number;
+  difficulty: string;
+  difficultyLabel: string;
+  minimumCost: number;
+  baseCost: number;
+  optionsSurcharge: number;
+  breakdown: {
+    base: string;
+    options: string[];
+  };
 }
 
 // ── Chain List Response ──
@@ -197,8 +226,17 @@ export interface MigrationDeployResponse {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 function getAuthHeaders() {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/** Pre-estimate migration cost */
+export async function estimateMigrationCost(request: EstimateMigrationCostRequest): Promise<EstimateMigrationCostResponse> {
+  const response = await axios.post(`${API_URL}/api/migration/estimate-cost`, request, {
+    // Auth not strictly required for estimation, but sending it anyway
+    headers: { ...getAuthHeaders() }
+  });
+  return response.data;
 }
 
 /** Full migration pipeline */

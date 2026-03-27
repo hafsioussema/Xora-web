@@ -7,10 +7,13 @@ import {
     TrendingUp, ShieldAlert,
     Zap, MessageCircle, BarChart3, DollarSign,
     Copy, Pencil, Trash2, Plus, FolderOpen, Star,
-    Search, ChevronDown, AlertTriangle, Check
+    Search, ChevronDown, AlertTriangle, Check, Coins
 } from 'lucide-react';
 import { tradingApi } from '@/services/tradingApi';
 import { useTradingStore } from '@/store/useTradingStore';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import { toast } from 'sonner';
 import styles from './ChatInterface.module.css';
 
 /* â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -307,8 +310,37 @@ function getUserIdFromStoredToken(): string {
 /* â”€â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export default function ChatInterface() {
+    const { wallet, getAccountBalance } = useHederaWeb3();
     const USER_ID = useMemo(() => getUserIdFromStoredToken(), []);
     const { pendingPrompt, setPendingPrompt } = useTradingStore();
+    
+    // PCT Tracking
+    const [pctBalance, setPctBalance] = useState<number>(0);
+    const [showBuyModal, setShowBuyModal] = useState(false);
+
+    const refreshPctBalance = useCallback(async () => {
+        try {
+            if (wallet?.isConnected) {
+                const bal = await getAccountBalance();
+                setPctBalance(Number(bal.pctBalance) || 0);
+            } else {
+                const token = sessionStorage.getItem('access_token') || localStorage.getItem('access_token');
+                if (token) {
+                    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/auth/profile`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
+                    const data = await res.json();
+                    setPctBalance(Number(data.pctBalance) || 0);
+                }
+            }
+        } catch {
+            setPctBalance(0);
+        }
+    }, [wallet?.isConnected, getAccountBalance]);
+
+    useEffect(() => {
+        refreshPctBalance();
+    }, [refreshPctBalance, showBuyModal]);
     const [input, setInput] = useState('');
     const [messages, setMessages] = useState<Message[]>([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -507,6 +539,14 @@ export default function ChatInterface() {
         const trimmed = text.trim().slice(0, 1000);
         if (!trimmed || isLoading) return;
 
+        // Check flat 2 PCT fee
+        const AI_CHAT_FEE = 2;
+        if (pctBalance < AI_CHAT_FEE) {
+            toast.error(`Insufficient balance. You need ${AI_CHAT_FEE} PCT to chat with AI.`);
+            setShowBuyModal(true);
+            return;
+        }
+
         if (sendAbortRef.current) {
             sendAbortRef.current.abort();
         }
@@ -641,6 +681,7 @@ export default function ChatInterface() {
 
             if (!isMountedRef.current) return;
             loadSessions();
+            refreshPctBalance();
         } catch (err) {
             if ((err as any)?.code === 'ERR_CANCELED') {
                 return;
@@ -905,6 +946,7 @@ export default function ChatInterface() {
     /* â”€â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     return (
         <div className={styles.root}>
+            <BuyCoinsModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
             {/* â•â•â•â•â•â•â•â• SIDEBAR â•â•â•â•â•â•â•â• */}
             <div className={styles.sidebar}>
                 <div className={styles.sidebarHeader}>
@@ -1197,9 +1239,14 @@ export default function ChatInterface() {
                     </form>
                     <div className={styles.inputHints}>
                         <span>Shift+Enter new line Â· Ctrl+K focus Â· Ctrl+N new chat</span>
-                        <span className={`${styles.charCount} ${input.length > 900 ? styles.charCountWarn : ''}`}>
-                            {input.length > 0 && `${input.length} / 1000`}
-                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--text-tertiary)' }}>
+                                <Coins size={12} /> 2 PCT / msg
+                            </span>
+                            <span className={`${styles.charCount} ${input.length > 900 ? styles.charCountWarn : ''}`}>
+                                {input.length > 0 && `${input.length} / 1000`}
+                            </span>
+                        </div>
                     </div>
                 </div>
             </div>

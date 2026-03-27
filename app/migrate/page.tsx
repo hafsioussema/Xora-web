@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,14 +8,18 @@ import {
   AlertTriangle, CheckCircle2, XCircle, Info, ChevronDown, ChevronRight,
   Code2, GitCompare, Zap, Shield, Settings, MessageSquare, FileCode2,
   Download, RotateCcw, ArrowRight, Eye, Flame, Bug, Lightbulb, FlaskConical,
-  Rocket, ExternalLink, Terminal, BookOpen,
+  Rocket, ExternalLink, Terminal, BookOpen, Coins,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import {
   migrateContract,
   detectChain,
   getDeploymentInfo,
   deployMigratedContract,
+  estimateMigrationCost,
+  type EstimateMigrationCostResponse,
   type BlockchainEcosystem,
   type ChainInfo,
   type MigrationResponse,
@@ -77,6 +81,31 @@ export default function MigratePage() {
   const [activeTab, setActiveTab] = useState<ResultTab>('code');
   const [showSourceChains, setShowSourceChains] = useState(false);
 
+  // PCT Integration
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [showBuyCoins, setShowBuyCoins] = useState(false);
+  const [insufficientBalanceInfo, setInsufficientBalanceInfo] = useState<{ required: number; available: number } | null>(null);
+
+  const [estimation, setEstimation] = useState<EstimateMigrationCostResponse | null>(null);
+  const [isEstimating, setIsEstimating] = useState(false);
+
+  // Fetch PCT balance
+  const refreshPctBalance = useCallback(async () => {
+    if (wallet.isConnected && wallet.accountId) {
+      try {
+        const bal = await getAccountBalance();
+        setPctBalance(Number(bal.pctBalance) || 0);
+      } catch {
+        setPctBalance(0);
+      }
+    }
+  }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
+
+  useEffect(() => {
+    refreshPctBalance();
+  }, [refreshPctBalance, showBuyCoins]);
+
   // Options
   const [preserveComments, setPreserveComments] = useState(true);
   const [optimizeForTarget, setOptimizeForTarget] = useState(true);
@@ -117,6 +146,34 @@ export default function MigratePage() {
     }
   }, []);
 
+  // ── Auto-estimate cost ──
+  useEffect(() => {
+    if (!sourceCode.trim() || !targetChain) {
+      setEstimation(null);
+      return;
+    }
+    
+    const timer = setTimeout(async () => {
+      try {
+        setIsEstimating(true);
+        const res = await estimateMigrationCost({
+          sourceCode,
+          sourceChain: sourceChainOverride || detection?.detectedChain,
+          targetChain,
+          optimizeForTarget,
+          includeTests,
+          customInstructions
+        });
+        setEstimation(res);
+      } catch (e) {
+        console.error("Failed to estimate cost", e);
+      } finally {
+        setIsEstimating(false);
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [sourceCode, targetChain, sourceChainOverride, detection?.detectedChain, optimizeForTarget, includeTests, customInstructions]);
+
   // ── Fetch deployment info after migration ──
   const fetchDeployInfo = useCallback(async (chain: BlockchainEcosystem) => {
     try {
@@ -134,6 +191,12 @@ export default function MigratePage() {
   const handleMigrate = useCallback(async () => {
     if (!sourceCode.trim() || !targetChain) {
       toast.error('Please paste your source code and select a target chain');
+      return;
+    }
+
+    if (estimation && pctBalance < estimation.estimatedCost) {
+      setInsufficientBalanceInfo({ required: estimation.estimatedCost, available: pctBalance });
+      setShowBuyCoins(true);
       return;
     }
 
@@ -180,7 +243,12 @@ export default function MigratePage() {
       updatePipeline('review', 'done');
 
       setResult(migrationResult);
-      toast.success(`Migration complete! ${migrationResult.stats.confidenceScore}% confidence`);
+      if (migrationResult.pctCost !== undefined && migrationResult.pctNewBalance !== undefined) {
+        toast.success(`Migration complete! -${migrationResult.pctCost} PCT`);
+        setPctBalance(migrationResult.pctNewBalance);
+      } else {
+        toast.success(`Migration complete! ${migrationResult.stats.confidenceScore}% confidence`);
+      }
 
       // Fetch deployment info for the target chain
       fetchDeployInfo(targetChain);
@@ -192,7 +260,7 @@ export default function MigratePage() {
       setIsProcessing(false);
       setProcessingMessage('');
     }
-  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline, fetchDeployInfo]);
+  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline, fetchDeployInfo, estimation, pctBalance]);
 
   // ── Copy to clipboard ──
   const handleCopy = useCallback((text: string) => {
@@ -254,6 +322,14 @@ export default function MigratePage() {
         </Link>
         <span className={styles.title}>⚡ Cross-Chain Migration Engine</span>
         <span className={styles.badge}>16 CHAINS</span>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+          {wallet.isConnected && (
+            <div className={styles.balancePill} onClick={() => setShowBuyCoins(true)}>
+              <Coins size={14} className={styles.coinIcon} />
+              <span>{pctBalance.toLocaleString()} PCT</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ─── Processing Overlay ─── */}
@@ -470,18 +546,37 @@ export default function MigratePage() {
 
           {/* Middle: Migrate Button */}
           <div className={styles.editorMiddle}>
-            <motion.button
-              className={`${styles.migrateBtn} ${isProcessing ? styles.loading : ''}`}
-              onClick={handleMigrate}
-              disabled={!canMigrate}
-              whileHover={canMigrate ? { scale: 1.1 } : {}}
-              whileTap={canMigrate ? { scale: 0.95 } : {}}
-              title="Migrate contract"
-            >
-              {isProcessing ? <Loader2 size={20} /> : <ArrowRightLeft size={20} />}
-            </motion.button>
+            <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+              <motion.button
+                className={`${styles.migrateBtn} ${isProcessing ? styles.loading : ''}`}
+                onClick={handleMigrate}
+                disabled={!canMigrate}
+                whileHover={canMigrate ? { scale: 1.1 } : {}}
+                whileTap={canMigrate ? { scale: 0.95 } : {}}
+                title="Migrate contract"
+              >
+                {isProcessing ? <Loader2 size={20} /> : <ArrowRightLeft size={20} />}
+              </motion.button>
+              
+              <AnimatePresence>
+                {canMigrate && (estimation || isEstimating) && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }}
+                    className={styles.costBadge}
+                  >
+                    {isEstimating ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <>
+                        <Coins size={12} /> {estimation?.estimatedCost} PCT
+                      </>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
             <span style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.25)', fontWeight: 600, textAlign: 'center' }}>
-              {isProcessing ? 'Migrating...' : 'MIGRATE'}
+              {isProcessing ? 'MIGRATING...' : 'MIGRATE'}
             </span>
           </div>
 
@@ -884,6 +979,16 @@ export default function MigratePage() {
           )}
         </AnimatePresence>
       </div>
+
+      {/* ─── Buy Coins Modal ─── */}
+      <BuyCoinsModal 
+        isOpen={showBuyCoins} 
+        onClose={() => {
+          setShowBuyCoins(false);
+          setInsufficientBalanceInfo(null);
+        }}
+        onPurchaseComplete={() => refreshPctBalance()}
+      />
     </div>
   );
 }

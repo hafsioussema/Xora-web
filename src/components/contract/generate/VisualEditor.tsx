@@ -7,9 +7,11 @@ import {
   Wand2, ChevronRight, ChevronDown, RotateCcw,
   AlertTriangle, CheckCircle2, Loader2, Send,
   Variable, Braces, Zap, Shield, Box,
-  Code2, Layers, Hash,
+  Code2, Layers, Hash, Coins
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import {
   parseStructure,
   aiEdit,
@@ -39,6 +41,34 @@ interface StructureNode {
 }
 
 export default function VisualEditor({ code, onCodeChange, contractName }: VisualEditorProps) {
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const [showBuyModal, setShowBuyModal] = useState(false);
+  const [pctBalance, setPctBalance] = useState<number>(0);
+
+  const refreshPctBalance = useCallback(async () => {
+    try {
+      if (wallet?.isConnected) {
+        const bal = await getAccountBalance();
+        setPctBalance(Number(bal.pctBalance) || 0);
+      } else {
+        const token = localStorage.getItem('access_token');
+        if (token) {
+           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/auth/profile`, {
+             headers: { Authorization: `Bearer ${token}` }
+           });
+           const data = await res.json();
+           setPctBalance(Number(data.pctBalance) || 0);
+        }
+      }
+    } catch {
+      setPctBalance(0);
+    }
+  }, [wallet?.isConnected, getAccountBalance]);
+
+  useEffect(() => {
+    refreshPctBalance();
+  }, [refreshPctBalance, showBuyModal]);
+
   // ── State ──
   const [editableCode, setEditableCode] = useState(code);
   const [isEditing, setIsEditing] = useState(false);
@@ -274,12 +304,24 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
   // ── AI Edit ──
   const handleAiEdit = async () => {
     if (!aiInstruction.trim()) return;
+
+    const lines = currentCode.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(5, Math.ceil(lines * 0.05));
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use AI Edit.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     setAiLoading(true);
     setPreviousCode(currentCode);
 
     try {
       const result = await aiEdit(currentCode, aiInstruction);
       setLastEditResult(result);
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
 
       if (result.editedCode && result.editedCode.trim()) {
         setEditableCode(result.editedCode);
@@ -301,6 +343,9 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
         toast.error('AI returned empty code');
       }
     } catch (error: any) {
+      if (error.message && error.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
       toast.error(`AI edit failed: ${error.message}`);
     } finally {
       setAiLoading(false);
@@ -532,6 +577,7 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
 
   return (
     <div className={styles.editor}>
+      <BuyCoinsModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
       {/* ── AI Edit Bar ── */}
       <AnimatePresence>
         {showAiBar && (
@@ -559,6 +605,9 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
                 disabled={aiLoading}
                 autoFocus
               />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', color: 'var(--text-tertiary)', paddingRight: 8 }}>
+                <Coins size={12} /> {Math.max(5, Math.ceil((currentCode.split('\n').filter(l => l.trim()).length) * 0.05))} PCT
+              </div>
               <motion.button
                 className={styles.aiSendBtn}
                 onClick={handleAiEdit}
