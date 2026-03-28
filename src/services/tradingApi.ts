@@ -11,13 +11,46 @@ const runtimeHost =
         ? window.location.hostname
         : '127.0.0.1';
 
-const TRADING_API_BASE =
-    process.env.NEXT_PUBLIC_TRADING_API_URL || `http://${runtimeHost}:8001`;
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0']);
+
+function isLoopbackHost(hostname: string): boolean {
+    return LOOPBACK_HOSTS.has(hostname.toLowerCase());
+}
+
+function resolveTradingApiBase(): string {
+    const configured = process.env.NEXT_PUBLIC_TRADING_API_URL;
+    const runtimeDefault = `http://${runtimeHost}:8001`;
+
+    if (typeof window === 'undefined') {
+        return configured || runtimeDefault;
+    }
+
+    if (!configured) {
+        return `${window.location.protocol}//${window.location.hostname}:8001`;
+    }
+
+    try {
+        const parsed = new URL(configured);
+        const currentHost = window.location.hostname;
+        if (isLoopbackHost(parsed.hostname) && !isLoopbackHost(currentHost)) {
+            // If frontend is opened on LAN/machine hostname, loopback API host is unreachable from that context.
+            const nextProtocol = window.location.protocol === 'https:' ? 'https:' : parsed.protocol;
+            const nextPort = parsed.port || '8001';
+            return `${nextProtocol}//${currentHost}:${nextPort}`;
+        }
+        return configured;
+    } catch {
+        return configured;
+    }
+}
+
+const TRADING_API_BASE = resolveTradingApiBase();
 const AUTH_API_BASE =
     (process.env.NEXT_PUBLIC_API_URL || `http://${runtimeHost}:3001`) + '/api';
 
 class TradingApiService {
     private api: AxiosInstance;
+    private readonly baseCandidates: string[];
 
     constructor() {
         // Ensure we use absolute URLs and don't let Next.js interfere
@@ -29,6 +62,7 @@ class TradingApiService {
             },
             withCredentials: false,
         });
+        this.baseCandidates = this.computeBaseCandidates(TRADING_API_BASE);
 
         this.api.interceptors.request.use((config) => {
             const token = this.getAccessToken();
@@ -62,6 +96,64 @@ class TradingApiService {
             }
         );
 
+    }
+
+    private computeBaseCandidates(primaryBase: string): string[] {
+        const unique = new Set<string>();
+        const push = (value: string) => {
+            const normalized = value.replace(/\/+$/, '');
+            if (normalized) unique.add(normalized);
+        };
+
+        push(primaryBase);
+        push('http://127.0.0.1:8001');
+        push('http://localhost:8001');
+
+        if (typeof window !== 'undefined') {
+            push(`${window.location.protocol}//${window.location.hostname}:8001`);
+        }
+
+        return Array.from(unique);
+    }
+
+    private isNetworkError(error: unknown): boolean {
+        return axios.isAxiosError(error) && !error.response;
+    }
+
+    private async getWithFallback<T>(
+        path: string,
+        config?: Record<string, unknown>,
+    ): Promise<T> {
+        const primary = await this.api.get<T>(path, config);
+        return primary.data;
+    }
+
+    private async getWithNetworkRetry<T>(
+        path: string,
+        config?: Record<string, unknown>,
+    ): Promise<T> {
+        try {
+            return await this.getWithFallback<T>(path, config);
+        } catch (error) {
+            if (!this.isNetworkError(error)) throw error;
+
+            for (const baseURL of this.baseCandidates) {
+                if (baseURL === TRADING_API_BASE) continue;
+                try {
+                    const { data } = await axios.get<T>(`${baseURL}${path}`, {
+                        ...config,
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: this.getAccessToken() ? `Bearer ${this.getAccessToken()}` : undefined,
+                        },
+                    });
+                    return data;
+                } catch (retryError) {
+                    if (!this.isNetworkError(retryError)) throw retryError;
+                }
+            }
+            throw error;
+        }
     }
 
     private clearTokens(): void {
@@ -135,11 +227,10 @@ class TradingApiService {
         limit: number = 200
     ) {
         try {
-            const response = await this.api.get(`/api/v1/data/market/${this.encSym(symbol)}`, {
+            const data = await this.getWithNetworkRetry<any[]>(`/api/v1/data/market/${this.encSym(symbol)}`, {
                 params: { timeframe, limit },
                 timeout: 20000, // Candles are stored data — should be fast
             });
-            const { data } = response;
 
             // Log raw response for debugging
 
@@ -191,11 +282,10 @@ class TradingApiService {
     /** GET /api/v1/ml/predictions/{symbol}/latest */
     async getLatestPrediction(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
         try {
-            const response = await this.api.get(`/api/v1/ml/predictions/${this.encSym(symbol)}/latest`, {
+            const data = await this.getWithNetworkRetry<any>(`/api/v1/ml/predictions/${this.encSym(symbol)}/latest`, {
                 params: { timeframe },
                 timeout: 15000, // predictions should be fast (stored-first)
             });
-            const { data } = response;
             return data;
         } catch (error) {
             if (axios.isAxiosError(error) && error.code === 'ECONNABORTED') {
@@ -625,12 +715,16 @@ class TradingApiService {
         side: string;
         quantity: number;
         currentPrice?: number;
+        strategyId?: string;
+        signalId?: string;
     }, userId: string = 'default') {
         const { data } = await this.api.post('/api/v1/sandbox/order', {
             symbol: params.symbol || 'HBAR/USDT',
             side: params.side,
             quantity: params.quantity,
             current_price: params.currentPrice,
+            strategy_id: params.strategyId,
+            signal_id: params.signalId,
         }, { params: this.userScopeParams(userId) });
         return data;
     }
@@ -657,6 +751,7 @@ class TradingApiService {
     async createStrategy(strategy: {
         name: string;
         symbol?: string;
+        timeframe?: string;
         description?: string;
         entry_rules?: Record<string, unknown>;
         exit_rules?: Record<string, unknown>;
