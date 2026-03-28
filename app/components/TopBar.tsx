@@ -4,7 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
+import { useHederaWeb3 } from '@/context/hedera-web3';
 import { useDisconnect, useAccount, useBalance } from 'wagmi';
+import { useWeb3Modal } from '@web3modal/wagmi/react';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutGrid, ChevronDown, Wallet, User, Settings,
@@ -18,6 +22,9 @@ export default function TopBar() {
     const { user, logout } = useAuthStore();
     const { disconnect } = useDisconnect();
     const { address } = useAccount();
+    const { open: openWeb3Modal } = useWeb3Modal();
+    const { publicKey, disconnect: disconnectSolana } = useWallet();
+    const { wallet: hederaWallet, connectWallet: connectHedera, disconnectWallet: disconnectHedera } = useHederaWeb3();
     const { data: balance } = useBalance({
         address: (user?.walletAddress as `0x${string}`) || address,
     });
@@ -121,20 +128,6 @@ export default function TopBar() {
                         </>
                     )}
 
-                    {user?.walletAddress || address ? (
-                        <div className={styles.walletChip}>
-                            <div className={styles.walletDot} />
-                            <span className={styles.walletAddress}>
-                                {shortenAddress(user?.walletAddress || address || '')}
-                            </span>
-                        </div>
-                    ) : (
-                        <div className={styles.walletEmpty}>
-                            <Wallet size={18} />
-                            <span>No Wallet</span>
-                        </div>
-                    )}
-
                     <div style={{ position: 'relative' }}>
                         <button className={styles.profileBtn} onClick={() => setProfileOpen(!profileOpen)}>
                             <User size={18} />
@@ -154,12 +147,110 @@ export default function TopBar() {
                                         <div className={styles.profileEmail}>{user?.email}</div>
                                         <span className={styles.profileRole}>{user?.role || 'User'}</span>
                                     </div>
+
+                                    {/* Unified Wallets Section */}
+                                    <div className={styles.dropdownSection}>
+                                        <div className={styles.dropdownSectionTitle}>Connected Wallets</div>
+
+                                        {/* EVM Wallet */}
+                                        {user?.walletAddress || address ? (
+                                            <div className={styles.walletListItem}>
+                                                <div className={styles.walletListLeft}>
+                                                    <div className={styles.walletDot} />
+                                                    <span className={styles.walletListAddress}>
+                                                        {shortenAddress(user?.walletAddress || address || '')}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    className={styles.walletListDisconnect}
+                                                    onClick={() => disconnect()}
+                                                    title="Disconnect EVM"
+                                                >
+                                                    <LogOut size={14} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <button className={styles.walletConnectRow} onClick={() => openWeb3Modal()}>
+                                                <Wallet size={14} />
+                                                <span>Connect EVM</span>
+                                            </button>
+                                        )}
+
+                                        {/* Solana Wallet */}
+                                        {publicKey ? (
+                                            <div className={styles.walletListItem}>
+                                                <div className={styles.walletListLeft}>
+                                                    <div className={styles.walletDot} style={{ background: '#9945FF', boxShadow: '0 0 8px rgba(153, 69, 255, 0.5)' }} />
+                                                    <span className={styles.walletListAddress}>
+                                                        {shortenAddress(publicKey.toBase58())}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    className={styles.walletListDisconnect}
+                                                    onClick={() => disconnectSolana()}
+                                                    title="Disconnect Solana"
+                                                >
+                                                    <LogOut size={14} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div style={{ marginTop: '6px' }}>
+                                                <WalletMultiButton style={{
+                                                    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                                                    height: '34px',
+                                                    fontSize: '12px',
+                                                    padding: '0 8px',
+                                                    border: '1px dashed rgba(255,255,255,0.1)',
+                                                    borderRadius: '8px',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    gap: '8px',
+                                                    width: '100%',
+                                                    color: '#94a3b8',
+                                                    fontWeight: 500
+                                                }}>
+                                                    Connect Solana
+                                                </WalletMultiButton>
+                                            </div>
+                                        )}
+
+                                        {/* Hedera Wallet */}
+                                        {hederaWallet?.isConnected && hederaWallet?.accountId ? (
+                                            <div className={styles.walletListItem} style={{ marginTop: '6px' }}>
+                                                <div className={styles.walletListLeft}>
+                                                    <div className={styles.walletDot} style={{ background: '#1c93f4', boxShadow: '0 0 8px rgba(28, 147, 244, 0.5)' }} />
+                                                    <span className={styles.walletListAddress}>
+                                                        {hederaWallet.accountId}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    className={styles.walletListDisconnect}
+                                                    onClick={() => disconnectHedera()}
+                                                    title="Disconnect Hashpack (Hedera)"
+                                                >
+                                                    <LogOut size={14} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <button
+                                                className={styles.walletConnectRow}
+                                                style={{ marginTop: '6px' }}
+                                                onClick={() => connectHedera()}
+                                                disabled={hederaWallet?.isConnecting}
+                                            >
+                                                <Wallet size={14} />
+                                                <span>{hederaWallet?.isConnecting ? 'Connecting...' : 'Connect HashPack'}</span>
+                                            </button>
+                                        )}
+                                    </div>
+
                                     <div className={styles.profileActions}>
                                         <button className={styles.profileAction}>
                                             <Settings size={16} /> Settings
                                         </button>
                                         <button className={styles.profileActionDanger} onClick={handleLogout}>
-                                            <LogOut size={16} /> Logout
+                                            <LogOut size={16} /> Logout / Disconnect All
                                         </button>
                                     </div>
                                 </motion.div>

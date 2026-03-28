@@ -45,10 +45,12 @@ export interface GeneratedNFT {
         description?: string;
         supply: number;
         styles: string[];
-        traits?: { trait_type: string, value: string }[];
+        attributes?: { trait_type: string, value: string }[];
     };
     web3Minted?: boolean;
     web3TxHash?: string;
+    solanaMinted?: boolean;
+    solanaTxHash?: string;
 }
 
 export interface NFTGenerationResponse {

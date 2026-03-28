@@ -198,7 +198,25 @@ class ApiService {
     return response.data;
   }
 
-  
+
+  /**
+   * Créer le message SIWE (Sign-In with Ethereum)
+   */
+  private createSiweMessage({ address, nonce, statement }: { address: string; nonce: string; statement: string }): string {
+    const domain = typeof window !== 'undefined' ? window.location.host : 'localhost:3000';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    const message = new SiweMessage({
+      domain,
+      address,
+      statement,
+      uri: origin,
+      version: '1',
+      chainId: 1, // Ethereum mainnet by default
+      nonce,
+    });
+    return message.prepareMessage();
+  }
+
   /**
    * Connecter un wallet au compte existant (flux complet nonce + verify)
    */
@@ -253,8 +271,13 @@ class ApiService {
   /**
    * Générer des NFTs
    */
-  async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
-    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
+  async generateNFT(request: NFTGenerationRequest): Promise<any> {
+    const response = await this.api.post<any>('/nft/generate', request);
+    return response.data;
+  }
+
+  async getJobStatus(id: string): Promise<{ id: string, isCompleted: boolean, isFailed: boolean, failedReason?: string, result?: GeneratedNFT }> {
+    const response = await this.api.get(`/nft/jobs/${id}`);
     return response.data;
   }
 
@@ -285,14 +308,35 @@ class ApiService {
   /**
    * Mint an NFT on Hedera
    */
-  async mintNFT(id: string): Promise<{
+  async mintNFT(id: string, accountId?: string): Promise<{
     success: boolean;
     transactionHash: string;
     hederaTokenId: string;
     serialNumber: number;
     hashscanUrl: string;
+    transferredTo?: string | null;
   }> {
-    const response = await this.api.post(`/nft/${id}/mint`);
+    const response = await this.api.post(`/nft/${id}/mint`, accountId ? { accountId } : {});
+    return response.data;
+  }
+
+  /**
+   * Update NFT metadata and traits
+   */
+  async updateNFTMetadata(id: string, metadata: {
+    name?: string;
+    description?: string;
+    attributes?: Array<{ trait_type: string; value: string }>;
+  }): Promise<any> {
+    const response = await this.api.patch(`/nft/${id}/metadata`, metadata);
+    return response.data;
+  }
+
+  /**
+   * Mark an NFT as minted on Solana
+   */
+  async markSolanaMinted(id: string, txHash: string): Promise<any> {
+    const response = await this.api.patch(`/nft/${id}/solana-mint`, { txHash });
     return response.data;
   }
 
