@@ -39,6 +39,19 @@ export default function MultiTimeframeHeatmap({ symbol }: MultiTimeframeHeatmapP
     const fetchSignals = useCallback(async () => {
         setSignals(prev => prev.map(s => ({ ...s, loading: true })));
 
+        const health = await tradingApi.healthCheck();
+        if (!health) {
+            setSignals(TIMEFRAMES.map(tf => ({
+                timeframe: tf,
+                direction: 'neutral',
+                confidence: 0,
+                loading: false,
+                error: true,
+            })));
+            setConfluence('neutral');
+            return;
+        }
+
         // Fetch sequentially with short individual timeouts to avoid
         // hammering the backend with 5 parallel ML requests on startup
         const updated: TimeframeSignal[] = [];

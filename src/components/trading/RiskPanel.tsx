@@ -11,6 +11,19 @@ interface RiskPanelProps {
     stopLoss: Record<string, unknown> | null;
     drawdown: Record<string, unknown> | null;
     loading: boolean;
+    computedAt?: Date | null;
+}
+
+function formatComputedAt(value?: Date | null): string | null {
+    if (!value) return null;
+    const ageMs = Date.now() - value.getTime();
+    if (!Number.isFinite(ageMs) || ageMs < 0) return null;
+    const minutes = Math.floor(ageMs / 60_000);
+    if (minutes < 1) return 'Computed just now';
+    if (minutes < 60) return `Computed ${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Computed ${hours}h ago`;
+    return `Computed ${value.toLocaleDateString()} ${value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 export default function RiskPanel({
@@ -20,6 +33,7 @@ export default function RiskPanel({
     stopLoss,
     drawdown,
     loading,
+    computedAt,
 }: RiskPanelProps) {
     const normalizedRiskScore = Number.isFinite(riskScore)
         ? Math.max(0, Math.min(100, riskScore))
@@ -48,6 +62,7 @@ export default function RiskPanel({
         riskLevel === 'low' ? '#00ff87' :
             riskLevel === 'high' || riskLevel === 'critical' ? '#ff006e' :
                 '#ff9500';
+    const computedAtLabel = formatComputedAt(computedAt);
 
     return (
         <div className={styles.card}>
@@ -142,6 +157,12 @@ export default function RiskPanel({
                                 </span>
                             </div>
                         </>
+                    )}
+
+                    {computedAtLabel && (
+                        <div style={{ marginTop: 4, fontSize: '0.72rem', color: '#9ca3af' }}>
+                            {computedAtLabel}
+                        </div>
                     )}
                 </div>
             )}

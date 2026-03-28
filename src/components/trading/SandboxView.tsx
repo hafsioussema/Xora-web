@@ -39,6 +39,8 @@ export interface SandboxPendingOrder {
     side: 'buy' | 'sell';
     quantity?: number;
     reason?: string;
+    strategyId?: string;
+    signalId?: string;
 }
 
 // ── Tooltip component ───────────────────────────────────────
@@ -137,6 +139,8 @@ export default function SandboxView({
                 side: orderSide,
                 quantity: Number(orderQty),
                 currentPrice: currentPrice,
+                strategyId: activeStrategySource?.strategyId,
+                signalId: activeStrategySource?.signalId,
             });
             setMessage(`✅ ${orderSide.toUpperCase()} ${orderQty} ${currentSymbol.split('/')[0]} @ $${result.price?.toFixed(6) || '—'}`);
             await loadPortfolio();
@@ -229,6 +233,11 @@ export default function SandboxView({
 
     // Estimated cost/revenue for current order
     const estimatedCost = currentPrice ? Number(orderQty) * currentPrice : 0;
+    const activeStrategySource = pendingOrder
+        && pendingOrder.symbol === currentSymbol
+        && pendingOrder.side === orderSide
+        ? pendingOrder
+        : null;
 
     return (
         <div className={styles.backtestGrid} style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>

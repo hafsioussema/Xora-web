@@ -12,6 +12,19 @@ interface PredictionCardProps {
     loading: boolean;
     reasons?: string[] | null;
     narrative?: string | null;
+    computedAt?: Date | null;
+}
+
+function formatComputedAt(value?: Date | null): string | null {
+    if (!value) return null;
+    const ageMs = Date.now() - value.getTime();
+    if (!Number.isFinite(ageMs) || ageMs < 0) return null;
+    const minutes = Math.floor(ageMs / 60_000);
+    if (minutes < 1) return 'Computed just now';
+    if (minutes < 60) return `Computed ${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Computed ${hours}h ago`;
+    return `Computed ${value.toLocaleDateString()} ${value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 export default function PredictionCard({
@@ -19,9 +32,15 @@ export default function PredictionCard({
     confidence,
     modelType,
     loading,
+    reasons,
     narrative,
+    computedAt,
 }: PredictionCardProps) {
     const hasData = prediction && confidence > 0;
+    const computedAtLabel = formatComputedAt(computedAt);
+    const visibleReasons = Array.isArray(reasons)
+        ? reasons.filter((reason): reason is string => typeof reason === 'string' && reason.trim().length > 0).slice(0, 3)
+        : [];
 
     const directionClass =
         prediction === 'bullish' ? styles.bullish :
@@ -79,10 +98,6 @@ export default function PredictionCard({
                         <strong>Market State (trend context):</strong> {narrative ? 'TRENDING' : 'ANALYZING'}
                     </div>
 
-                    <div className={styles.predictionCardDisclaimer}>
-                        Educational only. Not financial advice.
-                    </div>
-
                     {modelType && (
                         <span className={styles.modelLabel}>
                             {modelType === 'indicators' ? (
@@ -91,6 +106,40 @@ export default function PredictionCard({
                                 <>Model: {modelType.toUpperCase()}</>
                             )}
                         </span>
+                    )}
+
+                    {visibleReasons.length > 0 && (
+                        <div style={{
+                            marginTop: 12,
+                            padding: '10px 12px',
+                            borderRadius: 8,
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid rgba(255,255,255,0.05)',
+                        }}>
+                            <div style={{
+                                marginBottom: 6,
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                letterSpacing: '0.05em',
+                                textTransform: 'uppercase',
+                                color: '#c4b5fd',
+                            }}>
+                                Why this signal
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                                {visibleReasons.map((reason, index) => (
+                                    <div key={`${reason}-${index}`} style={{ fontSize: '0.78rem', color: '#d1d5db', lineHeight: 1.45 }}>
+                                        {reason}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {computedAtLabel && (
+                        <div style={{ marginTop: 10, fontSize: '0.72rem', color: '#9ca3af' }}>
+                            {computedAtLabel}
+                        </div>
                     )}
                 </motion.div>
             )}
