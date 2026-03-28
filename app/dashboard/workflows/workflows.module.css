@@ -1598,6 +1598,12 @@
     gap: 8px;
 }
 
+@media (max-width: 900px) {
+    .aiSuggestionsGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
 .aiSuggestionChip {
     text-align: left;
     border: 1px solid rgba(255, 255, 255, 0.1);

@@ -14,6 +14,7 @@ import { useCallback, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { useAuthStore } from '@/context/auth';
 
 import {
   ArrowLeft,
@@ -45,12 +46,14 @@ interface WorkflowNode {
 
 interface AnalysisData {
   detectedSteps: Array<{
-    stepNumber: number;
+    id?: string;
+    order?: number;
+    stepNumber?: number;
     description: string;
     suggestedNodeType: string;
     detectedServices?: string[];
   }>;
-  overallStructureConfidence: string;
+  overallStructureConfidence: 'clear' | 'unclear' | 'corrupted' | string;
   qualityIssues?: string[];
   rawDescription?: string;
   sourceType?: 'screenshot' | 'sketch';
@@ -66,10 +69,34 @@ interface WorkflowPreviewDto {
   analysis: AnalysisData;
   correctionsMade: boolean;
   suggestedIntegrations: string[];
+  analysisTier?: 'gemini' | 'moondream' | 'degraded' | string;
 }
+
+const MOCK_SIGNATURE_PAIRS = [
+  ['n8n-nodes-base.twilio', 'Send WhatsApp message'],
+  ['n8n-nodes-base.mongodb', 'Save to database'],
+] as const;
+
+const isLikelyMockResponse = (preview?: WorkflowPreviewDto): boolean => {
+  const nodes = preview?.workflow?.nodes || [];
+  if (nodes.length !== 2) return false;
+
+  return MOCK_SIGNATURE_PAIRS.every(([type, fragment], idx) => {
+    const node = nodes[idx];
+    if (!node) return false;
+    return node.type === type && (node.name || '').includes(fragment);
+  });
+};
 
 interface AnalysisResult {
   steps: Step[];
+  previewPayload?: WorkflowPreviewDto;
+  workflow?: {
+    nodes: WorkflowNode[];
+    connections?: Record<string, any>;
+  };
+  sourceType?: 'screenshot' | 'sketch';
+  analysisTier?: 'gemini' | 'moondream' | 'degraded' | string;
   detectedServices: string[];
   qualityScore: number;
   ambiguities?: string[];
@@ -121,6 +148,10 @@ const sketchUiComponents: TLUiComponents = {
   QuickActions: SketchQuickActions,
 };
 
+const DIRECT_API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001')
+  .replace(/\/$/, '')
+  .replace(/\/api$/, '');
+
 
 function SketchEditor({ onMount }: { onMount: any }) {
   return (
@@ -140,6 +171,7 @@ function SketchEditor({ onMount }: { onMount: any }) {
 
 function ScreenshotSketchPage() {
   const router = useRouter();
+  const { token } = useAuthStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<TabType>('screenshot');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -288,6 +320,71 @@ function ScreenshotSketchPage() {
     ((activeTab === 'screenshot' && Boolean(uploadedFile)) ||
       (activeTab === 'sketch' && Boolean(editor)));
 
+  const analyzeWithFallback = async (endpoint: string, formData: FormData): Promise<Response> => {
+    const proxyEndpoint = endpoint;
+    const directEndpoint = `${DIRECT_API_BASE}${endpoint}`;
+    const targets = [proxyEndpoint, directEndpoint];
+    let lastError: Error | null = null;
+
+    for (let index = 0; index < targets.length; index += 1) {
+      const target = targets[index];
+
+      try {
+        const response = await fetch(target, {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (response.ok) {
+          return response;
+        }
+
+        const errorText = await response.text();
+        let errorDetail = errorText;
+
+        try {
+          const errorJson = JSON.parse(errorText);
+          errorDetail = errorJson.detail || errorJson.message || errorText;
+        } catch {
+          // Keep raw text when response is not JSON
+        }
+
+        if (response.status === 429) {
+          throw new Error('API quota exceeded. Please try again later.');
+        }
+
+        const shouldRetryWithDirectBackend =
+          index < targets.length - 1 && response.status >= 500;
+
+        if (shouldRetryWithDirectBackend) {
+          console.warn(`⚠️ Proxy request failed (${response.status}). Retrying direct backend...`);
+          continue;
+        }
+
+        throw new Error(`Analysis failed: ${errorDetail}`);
+      } catch (error) {
+        const normalizedError =
+          error instanceof Error ? error : new Error(typeof error === 'string' ? error : 'Unknown error');
+
+        lastError = normalizedError;
+
+        const isNetworkFailure = /socket hang up|econnreset|failed to fetch|networkerror/i.test(
+          normalizedError.message,
+        );
+        const canRetry = index < targets.length - 1;
+
+        if (canRetry && isNetworkFailure) {
+          console.warn('⚠️ Network/proxy failure. Retrying direct backend...', normalizedError.message);
+          continue;
+        }
+
+        throw normalizedError;
+      }
+    }
+
+    throw lastError || new Error('Analysis failed');
+  };
+
   const handleAnalyze = async () => {
     if (activeTab === 'screenshot' && !uploadedFile) {
       alert('Please upload a screenshot first');
@@ -310,43 +407,37 @@ function ScreenshotSketchPage() {
 
       console.log('📤 Request sent, waiting for response...');
 
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ API Error:', response.status, errorText);
-
-        let errorDetail = errorText;
-        try {
-          const errorJson = JSON.parse(errorText);
-          errorDetail = errorJson.detail || errorJson.message || errorText;
-        } catch (e) {
-          //
-        }
-
-        if (response.status === 429) {
-          throw new Error(`API quota exceeded. Please try again tomorrow or use a paid API key.`);
-        } else {
-          throw new Error(`Analysis failed: ${errorDetail}`);
-        }
-      }
-
-      const responseText = await response.text();
-      const data = JSON.parse(responseText) as WorkflowPreviewDto;
+      const response = await analyzeWithFallback(endpoint, formData);
+      const data = (await response.json()) as WorkflowPreviewDto;
 
       const transformedResult: AnalysisResult = {
-        steps: data.analysis.detectedSteps.map((step) => ({
-          id: `step-${step.stepNumber}`,
+        steps: data.analysis.detectedSteps.map((step, index) => ({
+          id: step.id || `step-${step.order || step.stepNumber || index + 1}`,
           description: step.description,
           nodeType: step.suggestedNodeType,
         })),
+        previewPayload: data,
+        workflow: {
+          nodes: data.workflow?.nodes || [],
+          connections: data.workflow?.connections || {},
+        },
+        sourceType: (data.analysis?.sourceType as 'screenshot' | 'sketch') || activeTab,
+        analysisTier: data.analysisTier,
         detectedServices: data.suggestedIntegrations || [],
-        qualityScore: data.analysis.overallStructureConfidence === 'high' ? 0.9 : data.analysis.overallStructureConfidence === 'medium' ? 0.6 : 0.3,
+        qualityScore:
+          data.analysis.overallStructureConfidence === 'clear'
+            ? 0.9
+            : data.analysis.overallStructureConfidence === 'unclear'
+              ? 0.6
+              : 0.3,
         ambiguities: data.analysis.qualityIssues,
       };
+
+      if (isLikelyMockResponse(data)) {
+        const mockWarning =
+          'You are currently on mock Moondream output. Different inputs will return the same preview until real Moondream/Gemini is enabled.';
+        transformedResult.ambiguities = [...(transformedResult.ambiguities || []), mockWarning];
+      }
 
       setAnalysisResult(transformedResult);
     } catch (error) {
@@ -365,6 +456,74 @@ function ScreenshotSketchPage() {
     setDragActive(false);
     if (editor && typeof editor.clear === 'function') {
       editor.clear();
+    }
+  };
+
+  const handleCreateWorkflow = async () => {
+    if (!analysisResult) return;
+
+    try {
+      if (!token) {
+        alert('You must be logged in to create a workflow.');
+        return;
+      }
+
+      const source = analysisResult.sourceType || activeTab;
+      const inferredTier = analysisResult.analysisTier || 'degraded';
+      const workflowName = `${source === 'sketch' ? 'Sketch' : 'Screenshot'} Workflow (${inferredTier})`;
+      const payload = analysisResult.previewPayload;
+      const applyResponse = await fetch('/api/ai/screenshot/apply', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: workflowName,
+          analysis: payload?.analysis || {
+            detectedSteps: analysisResult.steps.map((step, idx) => ({
+              id: step.id,
+              order: idx + 1,
+              description: step.description,
+              suggestedNodeType: step.nodeType,
+              confidence: 'medium',
+              detectedServices: analysisResult.detectedServices,
+              ambiguities: [],
+            })),
+            overallStructureConfidence:
+              analysisResult.qualityScore > 0.8
+                ? 'clear'
+                : analysisResult.qualityScore > 0.5
+                  ? 'unclear'
+                  : 'corrupted',
+            qualityIssues: analysisResult.ambiguities || [],
+            rawDescription: `${source} analysis preview`,
+            sourceType: source,
+          },
+          workflow: payload?.workflow || analysisResult.workflow,
+        }),
+      });
+
+      if (!applyResponse.ok) {
+        const errText = await applyResponse.text();
+        let errMessage = errText || 'Failed to create workflow';
+        try {
+          const errJson = JSON.parse(errText);
+          errMessage = errJson?.message || errJson?.detail || errMessage;
+        } catch {
+          // Keep raw text
+        }
+        throw new Error(errMessage);
+      }
+
+      const created = await applyResponse.json();
+      if (!created?.id && !created?.workflowId) {
+        throw new Error('Workflow was not persisted');
+      }
+
+      setShowSuccess(true);
+    } catch (error) {
+      alert(`Failed to create workflow: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
@@ -488,7 +647,7 @@ function ScreenshotSketchPage() {
             >
               <h2 className={styles.wizardTitle} style={{ marginBottom: 4 }}>Analysis Results</h2>
               <p className={styles.wizardSubtitle} style={{ marginBottom: 24 }}>
-                Review the detected workflow structure and make adjustments if needed.
+                Review the generated workflow preview before creating it.
               </p>
 
               <div
@@ -511,12 +670,25 @@ function ScreenshotSketchPage() {
                   </div>
                 </div>
 
+                <div style={{ marginBottom: 16 }}>
+                  <div className={styles.reviewLabel} style={{ marginBottom: 6 }}>Analysis Tier</div>
+                  <div className={styles.reviewValue}>
+                    {analysisResult.analysisTier === 'gemini'
+                      ? 'Gemini'
+                      : analysisResult.analysisTier === 'moondream'
+                        ? 'Moondream Fallback'
+                        : 'Degraded Fallback'}
+                  </div>
+                </div>
+
                 <div>
-                  <div className={styles.reviewLabel} style={{ marginBottom: 8 }}>Detected Steps ({analysisResult.steps.length})</div>
+                  <div className={styles.reviewLabel} style={{ marginBottom: 8 }}>
+                    Workflow Preview ({analysisResult.workflow?.nodes?.length || 0} nodes)
+                  </div>
                   <div style={{ display: 'grid', gap: 8 }}>
-                    {analysisResult.steps.map((step, idx) => (
+                    {(analysisResult.workflow?.nodes || []).map((node, idx) => (
                       <div
-                        key={step.id}
+                        key={node.id}
                         style={{
                           background: 'rgba(255, 255, 255, 0.04)',
                           border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -544,8 +716,8 @@ function ScreenshotSketchPage() {
                           {idx + 1}
                         </div>
                         <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 3 }}>{step.nodeType}</div>
-                          <div style={{ color: 'var(--text-primary)' }}>{step.description}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 3 }}>{node.type}</div>
+                          <div style={{ color: 'var(--text-primary)' }}>{node.name}</div>
                         </div>
                       </div>
                     ))}
@@ -566,7 +738,7 @@ function ScreenshotSketchPage() {
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   className={styles.btnNext}
-                  onClick={() => setShowSuccess(true)}
+                  onClick={handleCreateWorkflow}
                 >
                   Create Workflow
                 </motion.button>
@@ -591,7 +763,7 @@ function ScreenshotSketchPage() {
             <motion.button
               whileHover={{ x: -4 }}
               className={styles.aiBackBtn}
-              onClick={() => router.back()}
+              onClick={() => router.push('/dashboard/workflows')}
               style={{
                 display: 'flex',
                 alignItems: 'center',
