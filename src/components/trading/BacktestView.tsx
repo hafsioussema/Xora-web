@@ -20,6 +20,11 @@ export interface BacktestResult {
     symbol?: string;
     timeframe?: string;
     status?: string;
+    backtest_mode?: string;
+    fallback_used?: string[];
+    signal_source?: string;
+    data_points_used?: number;
+    predictions_used?: number;
     results?: {
         total_trades?: number;
         win_rate?: number;
@@ -151,7 +156,7 @@ export default function BacktestView() {
                 },
             });
             // Check for 0-result backtest
-            if (res && res.metrics?.total_trades === 0) {
+            if (res && res.results?.total_trades === 0) {
                 setError(
                     '📭 The backtest completed but found 0 trades. This can happen when:\n' +
                     '• The market data is too short — click "Update Data" first to fetch more candles\n' +
@@ -357,10 +362,59 @@ export default function BacktestView() {
                             animate={{ opacity: 1 }}
                             style={{ padding: 12 }}
                         >
-                            <div style={{ fontSize: '0.75rem', color: '#9ca3af', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ fontSize: '0.75rem', color: '#9ca3af', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                                 <span>📅 {new Date(result.created_at).toLocaleDateString()} at {new Date(result.created_at).toLocaleTimeString()}</span>
-                                <span style={{ opacity: 0.6 }}>#{result.backtest_id?.substring(0, 8)}</span>
+                                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                    {/* Backtest Mode Badge */}
+                                    {result.backtest_mode && (
+                                        <span style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 12,
+                                            fontSize: '0.65rem',
+                                            fontWeight: 600,
+                                            letterSpacing: '0.04em',
+                                            background: result.backtest_mode === 'strict'
+                                                ? 'rgba(34, 197, 94, 0.15)'
+                                                : 'rgba(251, 191, 36, 0.15)',
+                                            color: result.backtest_mode === 'strict' ? '#22c55e' : '#fbbf24',
+                                            border: `1px solid ${result.backtest_mode === 'strict' ? 'rgba(34, 197, 94, 0.3)' : 'rgba(251, 191, 36, 0.3)'}`,
+                                        }}>
+                                            {(result as any).backtest_mode === 'strict' ? '🔒 STRICT' : '🤖 ASSISTED'}
+                                        </span>
+                                    )}
+                                    {/* Fallback indicator */}
+                                    {result.fallback_used && result.fallback_used.length > 0 && (
+                                        <span style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 12,
+                                            fontSize: '0.65rem',
+                                            fontWeight: 500,
+                                            background: 'rgba(251, 146, 60, 0.12)',
+                                            color: '#fb923c',
+                                            border: '1px solid rgba(251, 146, 60, 0.25)',
+                                        }}
+                                        title={`Fallbacks used: ${result.fallback_used.join(', ')}`}
+                                        >
+                                            ⚠ {(result as any).fallback_used.length} fallback{(result as any).fallback_used.length > 1 ? 's' : ''}
+                                        </span>
+                                    )}
+                                    <span style={{ opacity: 0.6 }}>#{result.backtest_id?.substring(0, 8)}</span>
+                                </div>
                             </div>
+                            <div style={{ marginTop: 8, fontSize: '0.78rem', color: '#9ca3af', display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+                                <span>Signal source: {result.signal_source || 'unknown'}</span>
+                                {typeof result.predictions_used === 'number' && (
+                                    <span>Predictions used: {result.predictions_used}</span>
+                                )}
+                                {typeof result.data_points_used === 'number' && (
+                                    <span>Data points: {result.data_points_used}</span>
+                                )}
+                            </div>
+                            {result.fallback_used && result.fallback_used.length > 0 && (
+                                <div style={{ marginTop: 6, fontSize: '0.76rem', color: '#fbbf24' }}>
+                                    Fallback path: {result.fallback_used.join(' -> ')}
+                                </div>
+                            )}
                         </motion.div>
                     )}
 
@@ -486,6 +540,44 @@ export default function BacktestView() {
                                                 </div>
                                             </div>
 
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: -8, marginBottom: 16 }}>
+                                                {bt.backtest_mode && (
+                                                    <span style={{
+                                                        padding: '2px 8px',
+                                                        borderRadius: 999,
+                                                        fontSize: '0.65rem',
+                                                        fontWeight: 700,
+                                                        background: bt.backtest_mode === 'strict' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(251, 191, 36, 0.15)',
+                                                        color: bt.backtest_mode === 'strict' ? '#22c55e' : '#fbbf24',
+                                                    }}>
+                                                        {bt.backtest_mode === 'strict' ? 'STRICT ML' : 'ASSISTED'}
+                                                    </span>
+                                                )}
+                                                {(bt.fallback_used?.length || 0) > 0 && (
+                                                    <span style={{
+                                                        padding: '2px 8px',
+                                                        borderRadius: 999,
+                                                        fontSize: '0.65rem',
+                                                        fontWeight: 600,
+                                                        background: 'rgba(251, 146, 60, 0.12)',
+                                                        color: '#fb923c',
+                                                    }}>
+                                                        {bt.fallback_used?.length} fallback{bt.fallback_used?.length === 1 ? '' : 's'}
+                                                    </span>
+                                                )}
+                                                {bt.signal_source && (
+                                                    <span style={{
+                                                        padding: '2px 8px',
+                                                        borderRadius: 999,
+                                                        fontSize: '0.65rem',
+                                                        fontWeight: 600,
+                                                        background: 'rgba(59, 130, 246, 0.12)',
+                                                        color: '#93c5fd',
+                                                    }}>
+                                                        {bt.signal_source}
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                                                 <div>
                                                     <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: 2 }}>Win Rate</div>
