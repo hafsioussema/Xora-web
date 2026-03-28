@@ -79,7 +79,10 @@ export default function TradingAssistantPage() {
 
     const handleGlobalAskAI = () => {
         const prompt = globalPromptByTab[activeTab] || globalPromptByTab.overview;
-        setPendingPrompt(prompt);
+        setPendingPrompt({
+            prompt,
+            mode: activeTab === 'chat' ? 'continue' : 'dedicated',
+        });
         setActiveTab('chat');
     };
 
@@ -124,11 +127,6 @@ export default function TradingAssistantPage() {
                         Live stream disconnected. Reconnecting{reconnectAttempts > 0 ? ` (attempt ${reconnectAttempts})` : ''}...
                     </div>
                 )}
-
-                <div className={styles.educationalDisclaimerBanner}>
-                    Educational only / Not financial advice.
-                </div>
-
 
                 {/* Tab Bar Container */}
                 <div id="tour-tab-bar" className={styles.tabBarHeader}>
@@ -221,6 +219,7 @@ export default function TradingAssistantPage() {
                                             <FeatureImportance
                                                 features={tradingData.featureImportances}
                                                 narrative={tradingData.narrative}
+                                                computedAt={tradingData.explanationGeneratedAt}
                                                 loading={tradingData.loading}
                                             />
                                         </div>
@@ -242,6 +241,7 @@ export default function TradingAssistantPage() {
                                                 loading={tradingData.loading}
                                                 reasons={tradingData.reasons}
                                                 narrative={tradingData.narrative}
+                                                computedAt={tradingData.predictionGeneratedAt}
                                             />
                                         </div>
                                         <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskCard}`}>
@@ -257,6 +257,7 @@ export default function TradingAssistantPage() {
                                                 positionSizing={tradingData.positionSizing}
                                                 stopLoss={tradingData.stopLoss}
                                                 drawdown={tradingData.drawdown}
+                                                computedAt={tradingData.riskGeneratedAt}
                                                 loading={tradingData.loading}
                                             />
                                         </div>
@@ -333,6 +334,7 @@ export default function TradingAssistantPage() {
                             >
                                 <StrategyView
                                     currentSymbol={symbol}
+                                    currentTimeframe={timeframe}
                                     currentPrice={currentPrice}
                                     onTestInSandbox={handleTestInSandbox}
                                 />

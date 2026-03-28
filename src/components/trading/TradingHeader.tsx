@@ -108,10 +108,10 @@ export default function TradingHeader({
             <div className={styles.headerRight}>
                 <div className={styles.dataFreshnessWrap}>
                     <span className={`${styles.dataFreshnessBadge} ${isFresh ? styles.dataFreshnessFresh : styles.dataFreshnessStale}`}>
-                        Data: {freshnessLabel}
+                        AI signals: {freshnessLabel}
                     </span>
                     <span className={styles.dataFreshnessMeta}>
-                        Last update {formatAge(ageMs)}
+                        Oldest loaded signal {formatAge(ageMs)}
                     </span>
                 </div>
 

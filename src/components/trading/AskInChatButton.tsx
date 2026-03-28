@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { useTradingStore } from '@/store/useTradingStore';
+import type { PendingPromptMode } from '@/store/useTradingStore';
 import styles from './trading.module.css';
 
 interface AskInChatButtonProps {
@@ -10,11 +11,13 @@ interface AskInChatButtonProps {
     prompt: string;
     /** Accessibility label */
     label?: string;
+    mode?: PendingPromptMode;
 }
 
 export default function AskInChatButton({
     prompt,
     label = 'Ask AI',
+    mode = 'continue',
 }: AskInChatButtonProps) {
     const { setActiveTab, setPendingPrompt } = useTradingStore();
     const [sent, setSent] = useState(false);
@@ -26,7 +29,7 @@ export default function AskInChatButton({
     }, [sent]);
 
     const handleClick = () => {
-        setPendingPrompt(prompt);
+        setPendingPrompt({ prompt, mode });
         setActiveTab('chat');
         setSent(true);
     };

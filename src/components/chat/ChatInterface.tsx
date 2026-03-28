@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Send, Bot, User, Terminal, Sparkles,
     TrendingUp, ShieldAlert,
-    Zap, MessageCircle, BarChart3, DollarSign,
+    MessageCircle, BarChart3, DollarSign,
     Copy, Pencil, Trash2, Plus, FolderOpen, Star,
     Search, ChevronDown, AlertTriangle, Check
 } from 'lucide-react';
@@ -26,6 +26,11 @@ interface Message {
     toolOutput?: any;
     thought?: string;
     timestamp: Date;
+}
+
+interface PendingSuggestion {
+    id: string;
+    text: string;
 }
 
 interface ChatSession {
@@ -57,18 +62,16 @@ const SOURCE_LABELS: Record<string, string> = {
 const QUICK_PROMPTS = [
     { icon: <DollarSign className="w-4 h-4" />, label: 'Check HBAR Price', prompt: 'What is the current price of HBAR?' },
     { icon: <BarChart3 className="w-4 h-4" />, label: 'AI Prediction', prompt: 'What is the AI prediction for HBAR?' },
-    { icon: <Zap className="w-4 h-4" />, label: 'Buy 500 HBAR', prompt: 'Buy 500 HBAR' },
     { icon: <TrendingUp className="w-4 h-4" />, label: 'My Portfolio', prompt: 'Show my portfolio' },
     { icon: <ShieldAlert className="w-4 h-4" />, label: 'Risk Analysis', prompt: 'What is the risk level for HBAR?' },
     { icon: <MessageCircle className="w-4 h-4" />, label: 'Explain Market', prompt: 'Explain the current HBAR market conditions' },
+    { icon: <MessageCircle className="w-4 h-4" />, label: 'Should I Buy?', prompt: 'Should I buy HBAR now? Explain the setup, risk, and what would invalidate it.' },
 ];
 
 /* â”€â”€â”€ Tool Badge Labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const TOOL_LABELS: Record<string, string> = {
     get_price: 'Price Lookup',
-    buy: 'Buy Order',
-    sell: 'Sell Order',
     portfolio: 'Portfolio',
     predict: 'AI Prediction',
     risk: 'Risk Analysis',
@@ -307,7 +310,6 @@ function getUserIdFromStoredToken(): string {
 /* â”€â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export default function ChatInterface() {
-    const USER_ID = useMemo(() => getUserIdFromStoredToken(), []);
     const { pendingPrompt, setPendingPrompt } = useTradingStore();
     const [input, setInput] = useState('');
     const [messages, setMessages] = useState<Message[]>([]);
@@ -321,6 +323,7 @@ export default function ChatInterface() {
     const [showScrollFab, setShowScrollFab] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
     const [copiedToast, setCopiedToast] = useState(false);
+    const [suggestedPrompts, setSuggestedPrompts] = useState<PendingSuggestion[]>([]);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messageListRef = useRef<HTMLDivElement>(null);
@@ -383,6 +386,19 @@ export default function ChatInterface() {
         return trimmed;
     };
 
+    const safeString = (value: unknown): string => {
+        if (typeof value === 'string') return value;
+        if (value === null || value === undefined) return '';
+        return String(value);
+    };
+
+    const safeDate = (value: unknown): Date => {
+        const d = value instanceof Date ? value : new Date(value as any);
+        return Number.isNaN(d.getTime()) ? new Date() : d;
+    };
+
+    const resolveUserId = useCallback(() => getUserIdFromStoredToken(), []);
+
     /* â”€ Scroll Logic â”€ */
     const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
         messagesEndRef.current?.scrollIntoView({ behavior });
@@ -436,18 +452,20 @@ export default function ChatInterface() {
                 tool: m.tool && m.tool !== 'none' ? m.tool : undefined,
                 toolOutput: m.tool_output || m.toolOutput,
                 thought: m.thought,
-                timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
+                timestamp: safeDate(m.timestamp),
             }));
         setMessages(hydrated);
+        setSuggestedPrompts([]);
         // Scroll to bottom after hydration
         setTimeout(() => scrollToBottom('auto'), 50);
     }, [scrollToBottom]);
 
     const loadSessions = useCallback(async () => {
+        const userId = resolveUserId();
         const requestId = ++sessionsRequestIdRef.current;
         setSessionsLoading(true);
         try {
-            const res = await tradingApi.listChatSessions(USER_ID);
+            const res = await tradingApi.listChatSessions(userId);
             const items: ChatSession[] = Array.isArray(res?.items) ? res.items : [];
             if (!isMountedRef.current || requestId !== sessionsRequestIdRef.current) {
                 return items;
@@ -456,22 +474,20 @@ export default function ChatInterface() {
             return items;
         } catch (err) {
             console.warn('[ChatInterface] Failed to load sessions:', err);
-            if (isMountedRef.current && requestId === sessionsRequestIdRef.current) {
-                setSessions([]);
-            }
-            return [] as ChatSession[];
+            return sessions;
         } finally {
             if (isMountedRef.current && requestId === sessionsRequestIdRef.current) {
                 setSessionsLoading(false);
             }
         }
-    }, [USER_ID]);
+    }, [resolveUserId, sessions]);
 
     const openSession = useCallback(async (nextSessionId: string) => {
         if (!nextSessionId) return;
+        const userId = resolveUserId();
         const requestId = ++sessionDetailRequestIdRef.current;
         try {
-            const session = await tradingApi.getChatSession(nextSessionId, USER_ID);
+            const session = await tradingApi.getChatSession(nextSessionId, userId);
             if (!isMountedRef.current || requestId !== sessionDetailRequestIdRef.current) {
                 return;
             }
@@ -480,16 +496,18 @@ export default function ChatInterface() {
         } catch (err) {
             console.warn('[ChatInterface] Failed to open session:', err);
         }
-    }, [USER_ID, hydrateFromSession]);
+    }, [resolveUserId, hydrateFromSession]);
 
     const createNewChat = useCallback(async (): Promise<string | undefined> => {
+        const userId = resolveUserId();
         try {
-            const created = await tradingApi.createChatSession(USER_ID);
+            const created = await tradingApi.createChatSession(userId);
             const nextSessionId = created?.session_id;
             if (nextSessionId && isMountedRef.current) {
                 setSessionId(nextSessionId);
                 setMessages([]);
                 messagesRef.current = [];
+                setSuggestedPrompts([]);
                 await loadSessions();
             }
             return nextSessionId;
@@ -497,7 +515,7 @@ export default function ChatInterface() {
             console.warn('[ChatInterface] Failed to create session:', err);
             return undefined;
         }
-    }, [USER_ID, loadSessions]);
+    }, [resolveUserId, loadSessions]);
 
     /* â”€ Handlers â”€ */
     const sendMessage = async (
@@ -512,6 +530,7 @@ export default function ChatInterface() {
         }
         const controller = new AbortController();
         sendAbortRef.current = controller;
+        setSuggestedPrompts([]);
 
         const userMsg: Message = {
             id: `u-${Date.now()}`,
@@ -548,6 +567,7 @@ export default function ChatInterface() {
         let seededFromToolResult = false;
 
         try {
+            const userId = resolveUserId();
             const history = options?.historyOverride ?? messagesRef.current.slice(-12).map(m => ({ role: m.role, content: m.content }));
             const targetSessionId = options?.sessionIdOverride ?? sessionId;
 
@@ -555,7 +575,7 @@ export default function ChatInterface() {
                 setMessages(prev => prev.map(m => (m.id === assistantId ? { ...m, ...patch } : m)));
             };
 
-            await tradingApi.streamMessage(trimmed, history, USER_ID, targetSessionId, {
+            await tradingApi.streamMessage(trimmed, history, userId, targetSessionId, {
                 signal: controller.signal,
                 onEvent: (event) => {
                     if (!isMountedRef.current || !event || typeof event !== 'object') return;
@@ -608,6 +628,20 @@ export default function ChatInterface() {
                             sources: streamedSources,
                             engine: streamEngine,
                         });
+                        return;
+                    }
+
+                    if (eventType === 'suggestions') {
+                        const nextSuggestions = Array.isArray(event.suggestions)
+                            ? event.suggestions
+                                .filter((item: unknown): item is string => typeof item === 'string' && item.trim().length > 0)
+                                .slice(0, 3)
+                                .map((item: string, index: number) => ({
+                                    id: `${assistantId}-suggestion-${index}`,
+                                    text: item.trim(),
+                                }))
+                            : [];
+                        setSuggestedPrompts(nextSuggestions);
                         return;
                     }
 
@@ -725,8 +759,9 @@ export default function ChatInterface() {
         const edited = input.trim();
         if (!edited) return;
         if (sessionId) {
+            const userId = resolveUserId();
             try {
-                await tradingApi.updateChatMessage(sessionId, editingMessageId, edited, USER_ID);
+                await tradingApi.updateChatMessage(sessionId, editingMessageId, edited, userId);
             } catch (err) {
                 console.warn('[ChatInterface] Failed to edit message:', err);
             }
@@ -752,10 +787,11 @@ export default function ChatInterface() {
 
         if (chatModal.type === 'delete_message') {
             if (!sessionId) return;
+            const userId = resolveUserId();
             const messageId = chatModal.messageId;
             setChatModal(null);
             try {
-                await tradingApi.deleteChatMessage(sessionId, messageId, USER_ID);
+                await tradingApi.deleteChatMessage(sessionId, messageId, userId);
                 setMessages(prev => prev.filter(m => m.id !== messageId));
                 await loadSessions();
             } catch (err) {
@@ -766,9 +802,10 @@ export default function ChatInterface() {
 
         if (chatModal.type === 'delete_chat') {
             if (!sessionId) return;
+            const userId = resolveUserId();
             setChatModal(null);
             try {
-                await tradingApi.deleteChatSession(sessionId, USER_ID);
+                await tradingApi.deleteChatSession(sessionId, userId);
                 setMessages([]);
                 setSessionId(undefined);
                 const items = await loadSessions();
@@ -785,21 +822,25 @@ export default function ChatInterface() {
 
         if (chatModal.type === 'rename_chat') {
             if (!sessionId) return;
+            const userId = resolveUserId();
             const next = chatModal.value.trim();
             setChatModal(null);
             if (!next) return;
             try {
-                await tradingApi.renameChatSession(sessionId, next, USER_ID);
+                await tradingApi.renameChatSession(sessionId, next, userId);
                 await loadSessions();
             } catch (err) {
                 console.warn('[ChatInterface] Failed to rename chat:', err);
             }
+            return;
         }
+
     };
 
     const togglePinSession = async (targetSessionId: string, pinned: boolean) => {
+        const userId = resolveUserId();
         try {
-            await tradingApi.setChatSessionPinned(targetSessionId, pinned, USER_ID);
+            await tradingApi.setChatSessionPinned(targetSessionId, pinned, userId);
             await loadSessions();
         } catch (err) {
             console.warn('[ChatInterface] Failed to toggle pin:', err);
@@ -828,18 +869,30 @@ export default function ChatInterface() {
     /* ─ Consume pending prompt from other views (Ask AI button) ─ */
     useEffect(() => {
         if (!pendingPrompt || isLoading) return;
-        const prompt = pendingPrompt;
+        const promptRequest = pendingPrompt;
+        const prompt = promptRequest.prompt;
         setPendingPrompt(null);   // Clear FIRST to prevent double-send
 
-        // Create a fresh chat session, then send the question
         void (async () => {
-            const nextSessionId = await createNewChat();
+            let nextSessionId = promptRequest.mode === 'dedicated' ? undefined : sessionId;
+            if (promptRequest.mode !== 'dedicated' && !nextSessionId) {
+                const existingSessions = await loadSessions();
+                if (existingSessions.length > 0) {
+                    nextSessionId = existingSessions[0].session_id;
+                    await openSession(nextSessionId);
+                } else {
+                    nextSessionId = await createNewChat();
+                }
+            }
+            if (promptRequest.mode === 'dedicated') {
+                nextSessionId = await createNewChat();
+            }
             await sendMessageRef.current(prompt, {
-                historyOverride: [],
+                historyOverride: promptRequest.mode === 'dedicated' ? [] : (nextSessionId ? undefined : []),
                 sessionIdOverride: nextSessionId,
             });
         })();
-    }, [pendingPrompt, isLoading, setPendingPrompt, createNewChat]);
+    }, [pendingPrompt, isLoading, setPendingPrompt, createNewChat, loadSessions, openSession, sessionId]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -898,7 +951,7 @@ export default function ChatInterface() {
         const next = messages[idx + 1];
         if (!next) return true;
         if (next.role !== msg.role) return true;
-        const diff = next.timestamp.getTime() - msg.timestamp.getTime();
+        const diff = safeDate(next.timestamp).getTime() - safeDate(msg.timestamp).getTime();
         return diff > 2 * 60 * 1000; // 2 min gap
     };
 
@@ -1028,7 +1081,7 @@ export default function ChatInterface() {
                                 <h2 className={styles.welcomeTitle}>Welcome to MarketMind</h2>
                                 <p className={styles.welcomeSubtitle}>
                                     Your AI trading companion. Ask about prices, get predictions,
-                                    analyze risk, or practice trading with virtual money.
+                                    analyze risk, and explore setups, timing, and market structure.
                                 </p>
                             </div>
                             <div className={styles.quickGrid}>
@@ -1048,9 +1101,9 @@ export default function ChatInterface() {
 
                     {/* Message Bubbles */}
                     {messages.map((msg, idx) => {
-                        const isPendingAssistant = msg.role === 'assistant' && !msg.content.trim();
-                        if (isPendingAssistant) return null;
-
+                        const safeContent = safeString(msg.content);
+                        const safeTimestamp = safeDate(msg.timestamp);
+                        const isPendingAssistant = msg.role === 'assistant' && !safeContent.trim();
                         const showEngineBadge = msg.engine === 'ollama' || msg.engine === 'fallback';
 
                         return (
@@ -1066,7 +1119,7 @@ export default function ChatInterface() {
 
                             <div className={styles.messageContent}>
                                 {/* Metadata badges */}
-                                {msg.role === 'assistant' && (showEngineBadge || msg.tool || typeof msg.confidence === 'number' || (msg.sources && msg.sources.length > 0)) && (
+                                {msg.role === 'assistant' && !isPendingAssistant && (showEngineBadge || msg.tool || typeof msg.confidence === 'number' || (msg.sources && msg.sources.length > 0)) && (
                                     <div className={styles.badgeRow}>
                                         {showEngineBadge && (
                                             <span className={`${styles.engineBadge} ${msg.engine === 'ollama' ? styles.engineOllama : styles.engineFallback}`}>
@@ -1094,28 +1147,39 @@ export default function ChatInterface() {
 
                                 {/* Bubble */}
                                 <div className={`${styles.bubble} ${msg.role === 'user' ? styles.bubbleUser : styles.bubbleAssistant}`}>
-                                    {msg.role === 'assistant' ? renderMarkdown(msg.content) : msg.content}
+                                    {isPendingAssistant ? (
+                                        <div className={styles.loadingBubble}>
+                                            <span className={styles.loadingText}>Preparing response</span>
+                                            <span className={styles.loadingDots} aria-hidden="true">
+                                                <span />
+                                                <span />
+                                                <span />
+                                            </span>
+                                        </div>
+                                    ) : msg.role === 'assistant' ? renderMarkdown(safeContent) : safeContent}
                                 </div>
 
                                 {/* Hover actions */}
-                                <div className={styles.messageActions} style={{ justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
-                                    <button title="Copy" onClick={() => copyMessage(msg.content)} className={styles.actionBtn}>
-                                        <Copy style={{ width: 12, height: 12 }} />
-                                    </button>
-                                    {msg.role === 'user' && (
-                                        <button title="Edit & resend" onClick={() => editAndResend(msg)} className={styles.actionBtn}>
-                                            <Pencil style={{ width: 12, height: 12 }} />
+                                {!isPendingAssistant && (
+                                    <div className={styles.messageActions} style={{ justifyContent: msg.role === 'user' ? 'flex-end' : 'flex-start' }}>
+                                        <button title="Copy" onClick={() => copyMessage(safeContent)} className={styles.actionBtn}>
+                                            <Copy style={{ width: 12, height: 12 }} />
                                         </button>
-                                    )}
-                                    <button title="Delete" onClick={() => deleteMessage(msg.id)} className={styles.actionBtnDanger}>
-                                        <Trash2 style={{ width: 12, height: 12 }} />
-                                    </button>
-                                </div>
+                                        {msg.role === 'user' && (
+                                            <button title="Edit & resend" onClick={() => editAndResend(msg)} className={styles.actionBtn}>
+                                                <Pencil style={{ width: 12, height: 12 }} />
+                                            </button>
+                                        )}
+                                        <button title="Delete" onClick={() => deleteMessage(msg.id)} className={styles.actionBtnDanger}>
+                                            <Trash2 style={{ width: 12, height: 12 }} />
+                                        </button>
+                                    </div>
+                                )}
 
                                 {/* Timestamp (grouped) */}
-                                {shouldShowTimestamp(msg, idx) && (
+                                {!isPendingAssistant && shouldShowTimestamp(msg, idx) && (
                                     <div className={`${styles.timestamp} ${msg.role === 'user' ? styles.timestampRight : styles.timestampLeft}`}>
-                                        {msg.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                        {safeTimestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                     </div>
                                 )}
                             </div>
@@ -1129,30 +1193,6 @@ export default function ChatInterface() {
                         );
                     })}
 
-                    {/* Loading bubble */}
-                    {isLoading && (
-                        <div className={`${styles.messageRow} ${styles.messageRowAssistant} ${styles.typingRow}`}>
-                            <div className={`${styles.avatarSmall} ${styles.avatarAssistant}`}>
-                                <Bot style={{ width: 15, height: 15, color: '#fff' }} />
-                            </div>
-                            <div className={styles.messageContent}>
-                                <div className={styles.badgeRow}>
-                                    <span className={`${styles.engineBadge} ${styles.engineOllama}`}>AI</span>
-                                    <span className={styles.loadingStatusBadge}>Analyzing</span>
-                                </div>
-                                <div className={`${styles.bubble} ${styles.bubbleAssistant} ${styles.loadingBubble}`}>
-                                    <span className={styles.loadingBull} aria-hidden="true">🐂</span>
-                                    <span className={styles.loadingText}>Reading market data and preparing your response</span>
-                                    <span className={styles.loadingDots} aria-hidden="true">
-                                        <span />
-                                        <span />
-                                        <span />
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-                    )}
-
                     <div ref={messagesEndRef} />
 
                     {/* Scroll-to-bottom FAB */}
@@ -1165,8 +1205,24 @@ export default function ChatInterface() {
                     )}
                 </div>
 
-                {/* â”€â”€â”€ Input â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
                 <div className={styles.inputBar}>
+                    {suggestedPrompts.length > 0 && !isLoading && (
+                        <div className={styles.suggestionTray}>
+                            <div className={styles.suggestionLabel}>Continue with</div>
+                            <div className={styles.suggestionList}>
+                                {suggestedPrompts.map((suggestion) => (
+                                    <button
+                                        key={suggestion.id}
+                                        type="button"
+                                        onClick={() => sendMessage(suggestion.text)}
+                                        className={styles.suggestionChip}
+                                    >
+                                        {suggestion.text}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                     {editingMessageId && (
                         <div className={styles.editBanner}>
                             <Pencil style={{ width: 12, height: 12 }} />
