@@ -111,6 +111,17 @@
     font-weight: 600;
 }
 
+.educationalDisclaimerBanner {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--semantic-warning) 35%, transparent);
+    background: color-mix(in srgb, var(--semantic-warning) 8%, transparent);
+    color: var(--semantic-warning);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
 /* ─── Wallet Gate ─── */
 .walletGate {
     display: flex;
@@ -200,6 +211,40 @@
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+.dataFreshnessWrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+}
+
+.dataFreshnessBadge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    border: 1px solid transparent;
+}
+
+.dataFreshnessFresh {
+    color: var(--semantic-success);
+    border-color: color-mix(in srgb, var(--semantic-success) 35%, transparent);
+    background: color-mix(in srgb, var(--semantic-success) 10%, transparent);
+}
+
+.dataFreshnessStale {
+    color: var(--semantic-warning);
+    border-color: color-mix(in srgb, var(--semantic-warning) 35%, transparent);
+    background: color-mix(in srgb, var(--semantic-warning) 10%, transparent);
+}
+
+.dataFreshnessMeta {
+    color: var(--text-tertiary);
+    font-size: 0.68rem;
+    font-family: 'JetBrains Mono', monospace;
 }
 
 .statusDot {
@@ -1696,6 +1741,10 @@ select.formInput option {
     .paramGrid {
         grid-template-columns: 1fr;
     }
+
+    .p0KpiGrid {
+        grid-template-columns: 1fr 1fr;
+    }
 }
 
 @media (max-width: 480px) {
@@ -1718,6 +1767,10 @@ select.formInput option {
     }
 
     .actionGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .p0KpiGrid {
         grid-template-columns: 1fr;
     }
 }
@@ -2341,4 +2394,51 @@ select.formInput option {
 
 .modalBtnDanger:hover {
     background: rgba(239, 68, 68, 0.2);
+}
+
+.p0KpiGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.p0KpiSource {
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+}
+
+.liveStatusPillConnected,
+.liveStatusPillDisconnected {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.liveStatusPillConnected {
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    background: rgba(34, 197, 94, 0.12);
+}
+
+.liveStatusPillDisconnected {
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.12);
+}
+
+.liveStatusDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse-live-dot 1.2s ease-in-out infinite;
 }

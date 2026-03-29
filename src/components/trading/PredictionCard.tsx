@@ -12,6 +12,19 @@ interface PredictionCardProps {
     loading: boolean;
     reasons?: string[] | null;
     narrative?: string | null;
+    computedAt?: Date | null;
+}
+
+function formatComputedAt(value?: Date | null): string | null {
+    if (!value) return null;
+    const ageMs = Date.now() - value.getTime();
+    if (!Number.isFinite(ageMs) || ageMs < 0) return null;
+    const minutes = Math.floor(ageMs / 60_000);
+    if (minutes < 1) return 'Computed just now';
+    if (minutes < 60) return `Computed ${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Computed ${hours}h ago`;
+    return `Computed ${value.toLocaleDateString()} ${value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 export default function PredictionCard({
@@ -19,9 +32,15 @@ export default function PredictionCard({
     confidence,
     modelType,
     loading,
+    reasons,
     narrative,
+    computedAt,
 }: PredictionCardProps) {
     const hasData = prediction && confidence > 0;
+    const computedAtLabel = formatComputedAt(computedAt);
+    const visibleReasons = Array.isArray(reasons)
+        ? reasons.filter((reason): reason is string => typeof reason === 'string' && reason.trim().length > 0).slice(0, 3)
+        : [];
 
     const directionClass =
         prediction === 'bullish' ? styles.bullish :
@@ -76,7 +95,7 @@ export default function PredictionCard({
                     <ConfidenceGauge value={confidence} direction={prediction || 'neutral'} />
 
                     <div className={styles.regimeBadge}>
-                        <strong>Market Regime:</strong> {narrative ? 'TRENDING' : 'ANALYZING'}
+                        <strong>Market State (trend context):</strong> {narrative ? 'TRENDING' : 'ANALYZING'}
                     </div>
 
                     {modelType && (
@@ -88,6 +107,10 @@ export default function PredictionCard({
                             )}
                         </span>
                     )}
+
+
+
+
                 </motion.div>
             )}
         </div>

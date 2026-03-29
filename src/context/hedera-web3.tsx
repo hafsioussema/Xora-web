@@ -218,6 +218,34 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }
 
       console.log('📱 [connectWallet] Opening pairing modal...');
+      try {
+        await hashConnect.openPairingModal('dark', '#1a1a1a', '#4f46e5', '#4f46e5', '8px');
+      } catch (err: any) {
+        const msg = String(err?.message || '').toLowerCase();
+        if (msg.includes('proposal expired')) {
+          console.warn('⚠️ [connectWallet] Proposal expired, retrying once...');
+          await hashConnect.openPairingModal('dark', '#1a1a1a', '#4f46e5', '#4f46e5', '8px');
+        } else {
+          throw err;
+        }
+      }
+
+      console.log('📝 [connectWallet] Pairing modal opened. Please scan QR code with your wallet.');
+
+      // Keep original flow with a short async wait loop to catch delayed wallet approval.
+      let accountId: string | null = null;
+      for (let i = 0; i < 20; i++) {
+        const connectedIds = hashConnect.connectedAccountIds;
+        if (connectedIds && connectedIds.length > 0) {
+          accountId = connectedIds[0].toString();
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+
+      if (!accountId) {
+        throw new Error('No wallet connected after pairing');
+      }
 
       // This generates the WC pairing string, sends postMessage to
       // HashPack extension, and shows the QR modal as fallback.
@@ -252,7 +280,10 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }));
       toast.success(`✅ Connected: ${accountId}`);
     } catch (error: any) {
-      const errorMsg = error.message || 'Failed to connect wallet';
+      const rawMessage = error?.message || 'Failed to connect wallet';
+      const errorMsg = String(rawMessage).toLowerCase().includes('proposal expired')
+        ? 'Connection request expired. Please reopen wallet connect and approve quickly.'
+        : rawMessage;
       console.error('❌ [connectWallet] Error:', error);
 
       setWallet(prev => ({
