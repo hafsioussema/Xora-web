@@ -1,0 +1,1005 @@
+<!DOCTYPE html><html lang="en"> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="Astro v5.7.13"><!-- SEO Component --><!-- Balises meta de base --><title>AI agent chat | N8N Workflows</title><meta name="description" content="Create intelligent chatbots with OpenAI and SerpAPI using manual triggers and memory on n8n v1.50+. Ensure seamless, context-aware interactions."><link rel="canonical" href="/workflows/ai-agent-chat-1954"><meta name="robots" content="index,follow"><!-- Open Graph / Facebook --><meta property="og:type" content="article"><meta property="og:url" content="https://n8nworkflows.xyz/workflows/ai-agent-chat-1954"><meta property="og:title" content="AI agent chat"><meta property="og:description" content="Create intelligent chatbots with OpenAI and SerpAPI using manual triggers and memory on n8n v1.50+. Ensure seamless, context-aware interactions."><meta property="og:image" content="https://n8nworkflows.xyz/n8nworfklows.webp"><meta property="og:site_name" content="N8N Workflows"><!-- Twitter --><meta property="twitter:card" content="summary_large_image"><meta property="twitter:url" content="https://n8nworkflows.xyz/workflows/ai-agent-chat-1954"><meta property="twitter:title" content="AI agent chat"><meta property="twitter:description" content="Create intelligent chatbots with OpenAI and SerpAPI using manual triggers and memory on n8n v1.50+. Ensure seamless, context-aware interactions."><meta property="twitter:image" content="https://n8nworkflows.xyz/n8nworfklows.webp"><!-- Article spécifique (pour les pages de workflow) --><meta property="article:published_time" content="3 Oct 2023"><meta property="article:tag" content="AI"><!-- Lien vers le sitemap --><link rel="sitemap" href="/sitemap-index.xml"><!-- Schema.org data --><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"N8N Workflows Catalog","url":"https://n8nworkflows.xyz","description":"A catalog of ready-to-use n8n automation workflows","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://n8nworkflows.xyz/search?q={search_term_string}"},"query-input":"required name=search_term_string"}}</script><!-- Favicon --><link rel="icon" type="image/webp" href="/icon.webp"><link rel="apple-touch-icon" href="/icon.webp"><!-- Polices --><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"><!-- Preload critical scripts with proper crossorigin --><link rel="preload" href="https://cdn.jsdelivr.net/npm/@webcomponents/webcomponentsjs@2.0.0/webcomponents-loader.js" as="script" crossorigin="anonymous"><link rel="preload" href="https://cdn.jsdelivr.net/npm/@n8n_io/n8n-demo-component/n8n-demo.bundled.js" as="script" crossorigin="anonymous"><!-- Scripts pour n8n-demo --><script src="https://cdn.jsdelivr.net/npm/@webcomponents/webcomponentsjs@2.0.0/webcomponents-loader.js" crossorigin="anonymous" data-cfasync="false"></script><script src="https://www.unpkg.com/lit@2.0.0-rc.2/polyfill-support.js" crossorigin="anonymous" data-cfasync="false"></script><script type="module" src="https://cdn.jsdelivr.net/npm/@n8n_io/n8n-demo-component/n8n-demo.bundled.js" crossorigin="anonymous" data-cfasync="false"></script><!-- Google Analytics (Production only) --><script async src="https://www.googletagmanager.com/gtag/js?id=G-ZCEHWHK4N2" type="d1502dd574ef7ab59d6d0b0a-text/javascript"></script><script type="d1502dd574ef7ab59d6d0b0a-module">function a(){dataLayer.push(arguments)}window.dataLayer=window.dataLayer||[],a("js",new Date),a("config","G-ZCEHWHK4N2");</script><link rel="stylesheet" href="/_astro/vendor.Ds4Wt8t4.css">
+<link rel="stylesheet" href="/_astro/about.AzLT4CpM.css">
+<style>.workflow-container{overflow:auto;position:relative;width:100%;height:600px}.workflow-node{position:absolute;border-radius:8px;padding:10px;min-width:180px;-webkit-user-select:none;-moz-user-select:none;user-select:none;display:flex;flex-direction:column;box-shadow:0 2px 4px #0000001a}.workflow-node-header{display:flex;align-items:center;margin-bottom:8px}.workflow-node-icon{width:24px;height:24px;border-radius:4px;display:flex;align-items:center;justify-content:center;margin-right:8px;color:#fff}.workflow-node-title{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.workflow-node-body{font-size:12px;color:#0009}.workflow-connection{position:absolute;pointer-events:none;z-index:-1}.workflow-preview-container[data-astro-cid-k6bappp3]{width:100%;height:600px;border-radius:8px;overflow:hidden;margin:0}n8n-demo{display:block;width:100%;height:100%;min-height:600px;--n8n-workflow-min-height: 600px;--n8n-json-background-color: #FDF6F0;--n8n-copy-button-background-color: #FDF6F0;padding-bottom:0!important}n8n-demo .json-view,n8n-demo .json-container{background-color:#fdf6f0!important;--n8n-json-background-color: #FDF6F0 !important;--n8n-copy-button-background-color: #FDF6F0 !important;padding-bottom:0!important}n8n-demo .workflow-canvas-footer,.workflow-canvas-footer,n8n-demo [class*=footer],n8n-demo .footer,n8n-demo .canvas-footer{display:none!important;visibility:hidden!important;opacity:0!important;height:0!important;overflow:hidden!important}n8n-demo .workflow-canvas{border:1px solid #e5e7eb;border-radius:8px;overflow:hidden;background-color:#fdf6f0!important}n8n-demo .workflow-canvas-container,n8n-demo .canvas-background,n8n-demo .canvas-container,n8n-demo .canvas,n8n-demo{background-color:#fdf6f0!important;--n8n-workflow-min-height: 600px !important;--n8n-json-background-color: #FDF6F0 !important;--n8n-copy-button-background-color: #FDF6F0 !important}n8n-demo .node-box{box-shadow:0 2px 8px #0000001a!important;border-color:#ff5e4d!important}n8n-demo .workflow-json-view,n8n-demo .workflow-json-container,n8n-demo .json-view-container,n8n-demo .json-view-wrapper,n8n-demo .json-view,n8n-demo .copy-button,n8n-demo .copy-button-container{background-color:#fdf6f0!important;--n8n-json-background-color: #FDF6F0 !important;--n8n-copy-button-background-color: #FDF6F0 !important;padding-bottom:0!important;margin-bottom:0!important}n8n-demo .connection-path{stroke:#ff5e4d!important}n8n-demo .node-name{color:#1a1a1a!important;font-weight:600!important}n8n-demo,n8n-demo *{padding-bottom:0!important;margin-bottom:0!important}n8n-demo,n8n-demo .workflow-container,n8n-demo .workflow-view,n8n-demo .workflow-canvas-wrapper,n8n-demo .workflow-canvas,n8n-demo .workflow-json,n8n-demo .workflow-json-container{background-color:#fdf6f0!important}#sidebar-sticky[data-astro-cid-ikz3xpdi]{align-self:flex-start}
+#hire-me-block-button[data-astro-cid-m2f4ikyr]{position:relative}.dialog-box[data-astro-cid-m2f4ikyr]{visibility:hidden;position:absolute;z-index:1000;background-color:#fff;color:#1a1a1a;text-align:center;padding:10px;border-radius:6px;bottom:125%;left:50%;transform:translate(-50%);opacity:0;transition:opacity .3s;box-shadow:0 2px 5px #0003;border:1px solid #e2e8f0;width:450px}.dialog-content[data-astro-cid-m2f4ikyr]{display:flex;flex-direction:column;align-items:center;gap:10px}.iframe-container[data-astro-cid-m2f4ikyr]{width:100%;height:550px;overflow:hidden}#n8n-form-iframe[data-astro-cid-m2f4ikyr]{width:100%;height:100%;border:none;margin-top:-20px}.close-button[data-astro-cid-m2f4ikyr]{background-color:#ff5e4d;color:#fff;border:none;padding:5px 10px;border-radius:4px;cursor:pointer;font-size:14px}.close-button[data-astro-cid-m2f4ikyr]:hover{background-color:#e54d3d}.dialog-arrow[data-astro-cid-m2f4ikyr]{content:"";position:absolute;top:100%;left:50%;margin-left:-5px;border-width:5px;border-style:solid;border-color:white transparent transparent transparent}.dialog-box[data-astro-cid-m2f4ikyr].show{visibility:visible;opacity:1}.dark[data-astro-cid-m2f4ikyr] .dialog-box[data-astro-cid-m2f4ikyr]{background-color:#1f2937;color:#fff;border-color:#374151}.dark[data-astro-cid-m2f4ikyr] .dialog-arrow[data-astro-cid-m2f4ikyr]{border-color:#1f2937 transparent transparent transparent}.hostinger-vps-detailed-widget[data-astro-cid-txpo4ray]:hover{transform:translateY(-2px)}.hostinger-vps-detailed-widget[data-astro-cid-txpo4ray] a[data-astro-cid-txpo4ray]:focus{box-shadow:0 0 0 3px #673de64d}
+.bd-widget[data-astro-cid-zwan266n]:hover{transform:translateY(-1px)}.bd-widget[data-astro-cid-zwan266n] a[data-astro-cid-zwan266n]:focus{box-shadow:0 0 0 2px #0057ff66}.apify-widget[data-astro-cid-hplmyxpj]:hover{transform:translateY(-1px)}.apify-widget[data-astro-cid-hplmyxpj] a[data-astro-cid-hplmyxpj]:focus{box-shadow:0 0 0 2px #ff8a0066}
+.ad-logo-n8n[data-astro-cid-fvc36acy]{display:block;max-width:100%;max-height:100%}
+</style></head> <body class="min-h-screen flex flex-col bg-background dark:bg-gray-900 text-text dark:text-gray-100 transition-colors duration-200"> <div style="--color-background: #FDF6F0; --color-text: #1A1A1A; --color-primary: #FF5E4D; --color-secondary: #FFD447; --color-secondary-light: #F6EFE5; --color-dark-background: #0f0f0f; --color-dark-surface: #1a1a1a; --color-dark-card: #262626; --color-dark-text: #f5f5f5; --color-dark-text-secondary: #a3a3a3; --color-dark-border: #404040;">  <header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-10"> <div class="container mx-auto px-4"> <div class="flex items-center justify-between h-16"> <!-- Logo --> <a href="/" class="flex items-center"> <!-- Logo pour le mode clair --> <img src="/logo.png" alt="N8N Workflows" class="h-12 w-auto block dark:hidden"> <!-- Logo pour le mode sombre --> <img src="/logo-white.webp" alt="N8N Workflows" class="h-12 w-auto hidden dark:block"> </a> <!-- Navigation --> <nav class="hidden md:flex items-center gap-6"> <a href="/?sort=visits-desc" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+Popular
+</a> <a href="/?sort=date-desc" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+Recent
+</a> <a href="/categories" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+Categories
+</a> <a href="/articles" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+Articles
+</a> <a href="/authors" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+Authors
+</a> <a href="/complexity" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+Complexity
+</a> <a href="/about" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400">
+About
+</a> <a href="https://github.com/nusquama/n8nworkflows.xyz" target="_blank" rel="noopener noreferrer" class="text-gray-600 dark:text-gray-300 hover:text-primary-600 dark:hover:text-primary-400" title="GitHub"> <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"></path> </svg> </a> </nav> <!-- Boutons d'actions --> <div class="flex items-center gap-4"> <!-- Bouton de basculement de thème --> <button id="theme-toggle" type="button" class="inline-flex items-center justify-center p-2 rounded-lg text-sm text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:focus:ring-gray-600" aria-label="Toggle theme"> <!-- Icône soleil (mode clair) --> <svg id="theme-toggle-light-icon" class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"> <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd"></path> </svg> <!-- Icône lune (mode sombre) --> <svg id="theme-toggle-dark-icon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"> <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path> </svg> </button> <script type="d1502dd574ef7ab59d6d0b0a-module">document.addEventListener("DOMContentLoaded",(function(){const e=document.getElementById("theme-toggle"),t=document.getElementById("theme-toggle-light-icon"),d=document.getElementById("theme-toggle-dark-icon");function n(e){e?(t?.classList.add("hidden"),d?.classList.remove("hidden")):(t?.classList.remove("hidden"),d?.classList.add("hidden"))}function o(e){"dark"===e?(document.documentElement.classList.add("dark"),n(!0)):(document.documentElement.classList.remove("dark"),n(!1)),localStorage.setItem("theme",e)}window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",(e=>{localStorage.getItem("theme")||o(e.matches?"dark":"light")})),function(){const e=localStorage.getItem("theme"),t=window.matchMedia("(prefers-color-scheme: dark)").matches;o(e||(t?"dark":"light"))}(),e?.addEventListener("click",(function(){o("dark"===(localStorage.getItem("theme")||"light")?"light":"dark")}))}));</script> <!-- Bouton "Hire Me" qui renvoie vers la page About et incrémente le compteur --> <a href="/about" class="btn btn-primary" id="header-hire-me-button">
+Hire Me
+</a> <!-- Menu mobile --> <button id="mobile-menu-button" class="md:hidden p-2 rounded-md text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"> <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path> </svg> </button> </div> </div> </div> <!-- Menu mobile --> <div id="mobile-menu" class="hidden md:hidden border-t border-gray-200 dark:border-gray-800"> <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3"> <a href="/?sort=visits-desc" class="block px-3 py-2 rounded-md text-base font-medium text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800">
+Popular
+</a> <a href="/?sort=date-desc" class="block px-3 py-2 rounded-md text-base font-medium text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800">
+Recent
+</a> <a href="/categories" class="block px-3 py-2 rounded-md text-base font-medium text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800">
+Categories
+</a> <a href="/articles" class="block px-3 py-2 rounded-md text-base font-medium text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800">
+Articles
+</a> <a href="/authors" class="block px-3 py-2 rounded-md text-base font-medium text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800">
+Authors
+</a> <a href="/complexity" class="block px-3 py-2 rounded-md text-base font-medium text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800">
+Complexity
+</a> <a href="/about" class="block px-3 py-2 rounded-md text-base font-medium text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800">
+About
+</a> <a href="https://github.com/nusquama/n8nworkflows.xyz" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-3 py-2 rounded-md text-base font-medium text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800"> <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"></path> </svg>
+GitHub
+</a> <a href="/about" class="btn btn-primary mx-3 my-2" id="header-hire-me-button-mobile">
+Hire Me
+</a> </div> </div> </header> <script type="d1502dd574ef7ab59d6d0b0a-module">const e=document.getElementById("mobile-menu-button"),t=document.getElementById("mobile-menu");e?.addEventListener("click",(function(){t?.classList.toggle("hidden")}));</script> <script type="d1502dd574ef7ab59d6d0b0a-module">document.addEventListener("DOMContentLoaded",(()=>{async function e(){try{(await fetch("/api/increment-metric",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({metricName:"hire_me_clicks"})})).ok}catch(e){}}const t=document.getElementById("header-hire-me-button"),n=document.getElementById("header-hire-me-button-mobile");t&&t.addEventListener("click",(t=>{e()})),n&&n.addEventListener("click",(t=>{e()}))}));</script> <main class="flex-grow">  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","description":"Harnesses OpenAI’s powerful language models for intelligent conversational responses  \nIntegrates SerpAPI for real-time access to web search information  \nFeatures manual chat triggers for interactive, user-initiated conversations  \nEmploys a memory buffer to maintain context and ensure fluid dialogue  \nOptimized for seamless integration on n8n version 1.50.0 or above","applicationCategory":"AutomationTool","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"keywords":"AI","url":"https://n8nworkflows.xyz/workflows/1954"}</script>  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://n8nworkflows.xyz/"},{"@type":"ListItem","position":2,"name":"Workflows","item":"https://n8nworkflows.xyz/"},{"@type":"ListItem","position":3,"name":"AI agent chat","item":"https://n8nworkflows.xyz/workflows/ai-agent-chat-1954"}]}</script> <div class="container mx-auto px-4 py-8" data-astro-cid-ikz3xpdi> <div class="mb-6" data-astro-cid-ikz3xpdi> <nav aria-label="Breadcrumb" class="mb-6"> <ol class="flex items-center space-x-2 text-sm"> <li class="flex items-center">  <a href="/" class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"> Home </a> </li><li class="flex items-center"> <svg class="w-4 h-4 mx-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path> </svg> <a href="/" class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"> Workflows </a> </li><li class="flex items-center"> <svg class="w-4 h-4 mx-2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path> </svg> <span class="text-gray-500 dark:text-gray-400" aria-current="page">AI agent chat</span> </li> </ol> </nav> </div> <header class="mb-10" data-astro-cid-ikz3xpdi> <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-8 text-center" data-astro-cid-ikz3xpdi>AI agent chat</h1> <!-- Aperçu interactif du workflow déplacé ici --> <div class="mb-8 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-4" style="height: 635px; --n8n-workflow-min-height: 600px; --n8n-json-background-color: #FDF6F0; --n8n-copy-button-background-color: #FDF6F0;" data-astro-cid-ikz3xpdi> <!-- Affichage du workflow réel avec n8n-demo sans cadre ni message --> <!-- Scripts nécessaires pour le composant n8n-demo --><script src="https://cdn.jsdelivr.net/npm/@webcomponents/webcomponentsjs@2.0.0/webcomponents-loader.js" type="d1502dd574ef7ab59d6d0b0a-text/javascript"></script> <script src="https://www.unpkg.com/lit@2.0.0-rc.2/polyfill-support.js" type="d1502dd574ef7ab59d6d0b0a-text/javascript"></script> <script type="d1502dd574ef7ab59d6d0b0a-module" src="https://cdn.jsdelivr.net/npm/@n8n_io/n8n-demo-component/n8n-demo.bundled.js"></script> <!-- Script pour masquer le message en bas du composant n8n-demo --><script type="d1502dd574ef7ab59d6d0b0a-text/javascript">
+  document.addEventListener('DOMContentLoaded', function() {
+    // Attendre que le composant n8n-demo soit chargé
+    setTimeout(function() {
+      // Sélectionner tous les éléments avec la classe workflow-canvas-footer
+      const footers = document.querySelectorAll('.workflow-canvas-footer');
+      // Masquer chaque élément
+      footers.forEach(function(footer) {
+        footer.style.display = 'none';
+      });
+    }, 1000); // Attendre 1 seconde pour s'assurer que le composant est chargé
+  });
+</script> <div class="workflow-preview-container my-6" style="--n8n-workflow-min-height: 600px; --n8n-json-background-color: #FDF6F0;" data-astro-cid-k6bappp3> <n8n-demo workflow="{&#34;meta&#34;:{&#34;instanceId&#34;:&#34;408f9fb9940c3cb18ffdef0e0150fe342d6e655c3a9fac21f0f644e8bedabcd9&#34;,&#34;templateCredsSetupCompleted&#34;:true},&#34;nodes&#34;:[{&#34;id&#34;:&#34;ef4c6982-f746-4d48-944b-449f8bdbb69f&#34;,&#34;name&#34;:&#34;When chat message received&#34;,&#34;type&#34;:&#34;@n8n/n8n-nodes-langchain.chatTrigger&#34;,&#34;position&#34;:[-180,-380],&#34;webhookId&#34;:&#34;53c136fe-3e77-4709-a143-fe82746dd8b6&#34;,&#34;parameters&#34;:{&#34;options&#34;:{}},&#34;typeVersion&#34;:1.1},{&#34;id&#34;:&#34;e6183978-5077-4252-9718-6b36b6a7cd74&#34;,&#34;name&#34;:&#34;Simple Memory&#34;,&#34;type&#34;:&#34;@n8n/n8n-nodes-langchain.memoryBufferWindow&#34;,&#34;position&#34;:[160,-160],&#34;parameters&#34;:{},&#34;typeVersion&#34;:1.3},{&#34;id&#34;:&#34;1719e956-f9c8-48f5-9744-ee62345a9f7d&#34;,&#34;name&#34;:&#34;OpenAI Chat Model&#34;,&#34;type&#34;:&#34;@n8n/n8n-nodes-langchain.lmChatOpenAi&#34;,&#34;position&#34;:[20,-160],&#34;parameters&#34;:{&#34;model&#34;:{&#34;__rl&#34;:true,&#34;mode&#34;:&#34;list&#34;,&#34;value&#34;:&#34;gpt-4o-mini&#34;},&#34;options&#34;:{}},&#34;credentials&#34;:{&#34;openAiApi&#34;:{&#34;id&#34;:&#34;8gccIjcuf3gvaoEr&#34;,&#34;name&#34;:&#34;OpenAi account&#34;}},&#34;typeVersion&#34;:1.2},{&#34;id&#34;:&#34;f0815af7-da61-4863-9cfa-b35be836b59c&#34;,&#34;name&#34;:&#34;SerpAPI&#34;,&#34;type&#34;:&#34;@n8n/n8n-nodes-langchain.toolSerpApi&#34;,&#34;position&#34;:[300,-160],&#34;parameters&#34;:{&#34;options&#34;:{}},&#34;credentials&#34;:{&#34;serpApi&#34;:{&#34;id&#34;:&#34;aJCKjxx6U3K7ydDe&#34;,&#34;name&#34;:&#34;SerpAPI account&#34;}},&#34;typeVersion&#34;:1},{&#34;id&#34;:&#34;2d3b4012-bd5f-46d5-be6d-af1ede6c155b&#34;,&#34;name&#34;:&#34;AI Agent&#34;,&#34;type&#34;:&#34;@n8n/n8n-nodes-langchain.agent&#34;,&#34;position&#34;:[60,-380],&#34;parameters&#34;:{&#34;options&#34;:{}},&#34;typeVersion&#34;:1.8}],&#34;pinData&#34;:{},&#34;connections&#34;:{&#34;SerpAPI&#34;:{&#34;ai_tool&#34;:[[{&#34;node&#34;:&#34;AI Agent&#34;,&#34;type&#34;:&#34;ai_tool&#34;,&#34;index&#34;:0}]]},&#34;Simple Memory&#34;:{&#34;ai_memory&#34;:[[{&#34;node&#34;:&#34;AI Agent&#34;,&#34;type&#34;:&#34;ai_memory&#34;,&#34;index&#34;:0}]]},&#34;OpenAI Chat Model&#34;:{&#34;ai_languageModel&#34;:[[{&#34;node&#34;:&#34;AI Agent&#34;,&#34;type&#34;:&#34;ai_languageModel&#34;,&#34;index&#34;:0}]]},&#34;When chat message received&#34;:{&#34;main&#34;:[[{&#34;node&#34;:&#34;AI Agent&#34;,&#34;type&#34;:&#34;main&#34;,&#34;index&#34;:0}]]}}}" theme="light" frame="false" clicktointeract="true" disableinteractivity="false" hidecanvaserrors="true" collapseformobile="true" data-astro-cid-k6bappp3="true"></n8n-demo> </div>  </div> <div class="mb-8" data-astro-cid-ikz3xpdi> <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-astro-cid-fvc36acy> <!-- n8n Cloud --> <a href="https://s.n8nworkflows.xyz/sYhvf" target="_blank" rel="noopener noreferrer" class="group block rounded-lg border border-primary-200 dark:border-primary-700 bg-gradient-to-r from-primary-50 to-primary-100 dark:from-primary-900/20 dark:to-primary-800/20 px-4 py-3 hover:shadow-md transition" data-astro-cid-fvc36acy> <div class="flex flex-col items-center justify-center text-center gap-[20px] h-full" data-astro-cid-fvc36acy> <span class="inline-flex items-center justify-center bg-white dark:bg-white border border-gray-200 dark:border-gray-300 rounded px-2 py-1 shadow-sm" data-astro-cid-fvc36acy> <img src="/n8n_logo.png" alt="n8n" class="ad-logo-n8n h-[1.25rem] md:h-[1.375rem] w-auto object-contain align-middle" loading="lazy" decoding="async" data-astro-cid-fvc36acy> </span> <div data-astro-cid-fvc36acy> <div class="font-bold text-[16px] text-gray-900 dark:text-white" data-astro-cid-fvc36acy>$20/month : Unlimited workflows</div> <div class="text-[15px] text-gray-600 dark:text-gray-300" data-astro-cid-fvc36acy>2500 executions/month</div> </div> <span class="inline-flex items-center gap-1 text-[13px] md:text-[13px] font-medium text-white bg-primary-500 group-hover:bg-primary-600 rounded-md px-2.5 py-1" data-astro-cid-fvc36acy>
+Try for free
+<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-astro-cid-fvc36acy> <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5-5 5M6 12h12" data-astro-cid-fvc36acy></path> </svg> </span> </div> </a> <!-- Bright Data --> <a href="https://s.n8nworkflows.xyz/MVX4S" target="_blank" rel="noopener noreferrer" class="group block rounded-lg border border-blue-200 dark:border-blue-700 bg-gradient-to-r from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 px-4 py-3 hover:shadow-md transition" data-astro-cid-fvc36acy> <div class="flex flex-col items-center justify-center text-center gap-[20px] h-full" data-astro-cid-fvc36acy> <span class="inline-flex items-center justify-center bg-white dark:bg-white border border-gray-200 dark:border-gray-300 rounded px-2.5 py-1 shadow-sm" data-astro-cid-fvc36acy> <img src="/brightdata.png" alt="Bright Data" class="h-5 w-auto" loading="lazy" decoding="async" data-astro-cid-fvc36acy> </span> <div data-astro-cid-fvc36acy> <div class="font-bold text-[16px] text-gray-900 dark:text-white" data-astro-cid-fvc36acy>THE #1 IN WEB SCRAPING</div> <div class="text-[15px] text-gray-700 dark:text-gray-300" data-astro-cid-fvc36acy>Scrape any website without limits</div> </div> <span class="inline-flex items-center gap-1 text-[13px] md:text-[13px] font-medium text-white rounded-md px-2.5 py-1" style="background-color:#0057FF;" data-astro-cid-fvc36acy>
+Try for free
+<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-astro-cid-fvc36acy> <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5-5 5M6 12h12" data-astro-cid-fvc36acy></path> </svg> </span> </div> </a> <!-- Hostinger VPS --> <a href="https://s.n8nworkflows.xyz/uhyV1" target="_blank" rel="noopener noreferrer" class="group flex items-center justify-center rounded-lg border border-purple-200 dark:border-purple-700 bg-gradient-to-r from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20 px-4 py-3 hover:shadow-md transition" data-astro-cid-fvc36acy> <div class="flex flex-col items-center justify-center text-center gap-[20px] min-w-0 w-full h-full" data-astro-cid-fvc36acy> <span class="text-[10px] font-bold px-2 py-1 rounded" style="background-color:#673DE6;color:white;" data-astro-cid-fvc36acy>HOSTINGER</span> <span class="text-[13px] font-bold px-4 py-2 rounded text-white text-center" style="background-color:#673DE6;" data-astro-cid-fvc36acy>🎉 Early Black Friday Deal<br data-astro-cid-fvc36acy>DISCOUNT 20%</span> <div data-astro-cid-fvc36acy> <div class="font-bold text-[16px] text-gray-900 dark:text-white" data-astro-cid-fvc36acy>Self-hosted n8n</div> <div class="text-[15px] text-gray-600 dark:text-gray-300" data-astro-cid-fvc36acy>Unlimited workflows - from $4.99/mo</div> </div> <span class="inline-flex items-center gap-1 text-[13px] md:text-[13px] font-medium text-white rounded-md px-2.5 py-1" style="background-color:#673DE6;" data-astro-cid-fvc36acy>
+Try for free
+<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-astro-cid-fvc36acy> <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5-5 5M6 12h12" data-astro-cid-fvc36acy></path> </svg> </span> </div> </a> <!-- Apify --> <a href="https://s.n8nworkflows.xyz/apify" target="_blank" rel="noopener noreferrer" class="group flex items-center justify-center rounded-lg border border-amber-200 dark:border-amber-700 bg-gradient-to-r from-amber-50 to-amber-100 dark:from-amber-900/20 dark:to-amber-800/20 px-4 py-3 hover:shadow-md transition" data-astro-cid-fvc36acy> <div class="flex flex-col items-center justify-center text-center gap-[20px] min-w-0 w-full h-full" data-astro-cid-fvc36acy> <span class="inline-flex items-center justify-center bg-white dark:bg-white border border-gray-200 dark:border-gray-300 rounded px-2.5 py-1 shadow-sm" data-astro-cid-fvc36acy> <img src="/apifylogo.svg" alt="Apify" class="h-5 w-auto" loading="lazy" decoding="async" data-astro-cid-fvc36acy> </span> <div data-astro-cid-fvc36acy> <div class="font-bold text-[16px] text-gray-900 dark:text-white" data-astro-cid-fvc36acy>#1 hub for scraping, AI & automation</div> <div class="text-[15px] text-gray-600 dark:text-gray-300" data-astro-cid-fvc36acy>6000+ actors - $5 credits/mo</div> </div> <span class="inline-flex items-center gap-1 text-[13px] md:text-[13px] font-medium text-white rounded-md px-2.5 py-1" style="background-color:#FF8A00;" data-astro-cid-fvc36acy>
+Try for free
+<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" data-astro-cid-fvc36acy> <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5-5 5M6 12h12" data-astro-cid-fvc36acy></path> </svg> </span> </div> </a> </div>  </div> <!-- En-tête vide - contenu déplacé dans la section Description --> </header> <div class="grid grid-cols-1 lg:grid-cols-3 gap-8" data-astro-cid-ikz3xpdi> <div class="lg:col-span-2" data-astro-cid-ikz3xpdi> <!-- Description déplacée ici --> <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-[40px] mb-8" data-astro-cid-ikz3xpdi> <div class="text-lg text-gray-700 dark:text-gray-300" data-astro-cid-ikz3xpdi> <p class="mb-3 text-gray-700 dark:text-gray-300" data-astro-cid-ikz3xpdi>Harnesses OpenAI’s powerful language models for intelligent conversational responses</p> <ul class="list-none pl-0 space-y-2 text-gray-700 dark:text-gray-300" data-astro-cid-ikz3xpdi> <li class="mb-2 text-gray-700 dark:text-gray-300" data-astro-cid-ikz3xpdi>- Integrates SerpAPI for real-time access to web search information</li><li class="mb-2 text-gray-700 dark:text-gray-300" data-astro-cid-ikz3xpdi>- Features manual chat triggers for interactive, user-initiated conversations</li><li class="mb-2 text-gray-700 dark:text-gray-300" data-astro-cid-ikz3xpdi>- Employs a memory buffer to maintain context and ensure fluid dialogue</li><li class="mb-2 text-gray-700 dark:text-gray-300" data-astro-cid-ikz3xpdi>- Optimized for seamless integration on n8n version 1.50.0 or above</li> </ul> </div> </section> <section class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-[40px] mb-8 relative overflow-hidden" data-astro-cid-ikz3xpdi> <button id="copy-markdown-btn" class="absolute p-0 text-gray-500 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 transition-colors group" aria-label="Copy Markdown content to clipboard" style="top: 10px; right: 10px;" data-astro-cid-ikz3xpdi> <span class="sr-only" data-astro-cid-ikz3xpdi>Copy Markdown</span> <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-astro-cid-ikz3xpdi> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" data-astro-cid-ikz3xpdi></path> <rect x="8" y="2" width="8" height="4" rx="1" ry="1" data-astro-cid-ikz3xpdi></rect> <text x="11" y="15" font-family="monospace" font-size="8" font-weight="bold" fill="currentColor" data-astro-cid-ikz3xpdi>M</text> </svg> <span class="absolute top-full right-0 mt-1 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap" data-astro-cid-ikz3xpdi>
+Copy markdown
+</span> </button> <div class="prose dark:prose-invert prose-headings:my-4 prose-p:my-2 prose-pre:bg-gray-100 dark:prose-pre:bg-gray-800 prose-pre:text-gray-800 dark:prose-pre:text-gray-200 prose-code:text-gray-800 dark:prose-code:text-gray-200 prose-code:bg-gray-100 dark:prose-code:bg-gray-800 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none max-w-none">  <div id="readme-content"><h1>AI agent chat</h1>
+<h3>1. Workflow Overview</h3>
+<p>This workflow implements an intelligent AI conversational agent using OpenAI’s language models combined with SerpAPI for real-time information retrieval. It is designed for interactive chat scenarios where users send messages manually (via chat triggers), and the agent responds contextually, maintaining conversation memory.</p>
+<p>The workflow is composed of four main logical blocks:</p>
+<ul>
+<li><strong>1.1 Input Reception:</strong> Captures incoming chat messages via a manual chat trigger node.</li>
+<li><strong>1.2 Memory Buffer:</strong> Maintains a sliding window of conversation history to provide contextual awareness to the AI agent.</li>
+<li><strong>1.3 AI Processing:</strong> Uses OpenAI’s GPT-4o-mini language model to generate natural language responses.</li>
+<li><strong>1.4 External Knowledge Integration:</strong> Calls SerpAPI tool to augment AI responses with up-to-date search data.</li>
+<li><strong>1.5 AI Agent Coordination:</strong> Orchestrates inputs from the chat trigger, memory, language model, and external tool to generate final replies.</li>
+</ul>
+<hr>
+<h3>2. Block-by-Block Analysis</h3>
+<h4>2.1 Input Reception</h4>
+<ul>
+<li><p><strong>Overview:</strong><br>Captures chat messages initiated by a user or external system, triggering the workflow to start processing.</p>
+</li>
+<li><p><strong>Nodes Involved:</strong>  </p>
+<ul>
+<li>When chat message received</li>
+</ul>
+</li>
+<li><p><strong>Node Details:</strong></p>
+<ul>
+<li><strong>When chat message received</strong>  <ul>
+<li>Type: <code>@n8n/n8n-nodes-langchain.chatTrigger</code>  </li>
+<li>Role: Webhook-based trigger node specialized for chat messages. Listens for incoming chat inputs to start the workflow.  </li>
+<li>Configuration: Default options, no filters or special parameters configured.  </li>
+<li>Key expressions/variables: None (standard chat trigger behavior).  </li>
+<li>Inputs: None (trigger node).  </li>
+<li>Outputs: Connected to the AI Agent node’s main input.  </li>
+<li>Version: 1.1 (requires n8n 1.50.0+ for compatibility).  </li>
+<li>Edge Cases:  <ul>
+<li>Incoming message format error or missing data could cause failures.  </li>
+<li>Webhook connectivity or security misconfiguration may prevent triggering.</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h4>2.2 Memory Buffer</h4>
+<ul>
+<li><p><strong>Overview:</strong><br>Maintains a sliding window memory buffer to provide conversational context continuity for the AI agent, simulating short-term memory in conversations.</p>
+</li>
+<li><p><strong>Nodes Involved:</strong>  </p>
+<ul>
+<li>Simple Memory</li>
+</ul>
+</li>
+<li><p><strong>Node Details:</strong></p>
+<ul>
+<li><strong>Simple Memory</strong>  <ul>
+<li>Type: <code>@n8n/n8n-nodes-langchain.memoryBufferWindow</code>  </li>
+<li>Role: Implements a context window memory buffer to store recent chat history.  </li>
+<li>Configuration: Default parameters (window size and retention policies implicit).  </li>
+<li>Expressions/variables: None explicitly configured, memory is internally managed.  </li>
+<li>Inputs: None directly (receives context references from AI agent node).  </li>
+<li>Outputs: Connected to AI Agent node’s ai_memory input.  </li>
+<li>Version: 1.3 (requires n8n 1.50.0+).  </li>
+<li>Edge Cases:  <ul>
+<li>Memory overflow if window size is too small or conversation too long may truncate important context.  </li>
+<li>Memory desynchronization if underlying data updates asynchronously.</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h4>2.3 AI Processing</h4>
+<ul>
+<li><p><strong>Overview:</strong><br>Utilizes OpenAI’s GPT-4o-mini model to generate natural language responses based on input and memory context.</p>
+</li>
+<li><p><strong>Nodes Involved:</strong>  </p>
+<ul>
+<li>OpenAI Chat Model</li>
+</ul>
+</li>
+<li><p><strong>Node Details:</strong></p>
+<ul>
+<li><strong>OpenAI Chat Model</strong>  <ul>
+<li>Type: <code>@n8n/n8n-nodes-langchain.lmChatOpenAi</code>  </li>
+<li>Role: Calls OpenAI API to generate chat completions using GPT-4o-mini.  </li>
+<li>Configuration: Model set explicitly to <code>gpt-4o-mini</code>. No additional options or custom parameters set.  </li>
+<li>Expressions/variables: No dynamic expressions; static model choice.  </li>
+<li>Inputs: None directly (integrated via AI Agent node).  </li>
+<li>Outputs: Connected to AI Agent node’s ai_languageModel input.  </li>
+<li>Credentials: Requires OpenAI API credentials configured (<code>OpenAi account</code>).  </li>
+<li>Version: 1.2 (requires n8n 1.50.0+).  </li>
+<li>Edge Cases:  <ul>
+<li>API rate limits or authentication errors.  </li>
+<li>Model unavailability or deprecation.  </li>
+<li>Latency or timeout issues from OpenAI service.</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h4>2.4 External Knowledge Integration</h4>
+<ul>
+<li><p><strong>Overview:</strong><br>Enables the AI Agent to query SerpAPI for real-time search results to enhance response accuracy and relevance.</p>
+</li>
+<li><p><strong>Nodes Involved:</strong>  </p>
+<ul>
+<li>SerpAPI</li>
+</ul>
+</li>
+<li><p><strong>Node Details:</strong></p>
+<ul>
+<li><strong>SerpAPI</strong>  <ul>
+<li>Type: <code>@n8n/n8n-nodes-langchain.toolSerpApi</code>  </li>
+<li>Role: Provides external search results via SerpAPI integration.  </li>
+<li>Configuration: Default parameters, no search query overrides configured here (queries likely passed dynamically by AI Agent).  </li>
+<li>Inputs: None directly (integrated via AI Agent node).  </li>
+<li>Outputs: Connected to AI Agent node’s ai_tool input.  </li>
+<li>Credentials: Requires SerpAPI credentials configured (<code>SerpAPI account</code>).  </li>
+<li>Version: 1 (requires n8n 1.50.0+).  </li>
+<li>Edge Cases:  <ul>
+<li>API key invalid or expired.  </li>
+<li>Quota limits or connectivity issues.  </li>
+<li>Incorrect search query formatting passed by AI agent.</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<h4>2.5 AI Agent Coordination</h4>
+<ul>
+<li><p><strong>Overview:</strong><br>Central orchestration node that integrates chat input, memory, language model, and external tool to generate context-aware AI chat responses.</p>
+</li>
+<li><p><strong>Nodes Involved:</strong>  </p>
+<ul>
+<li>AI Agent</li>
+</ul>
+</li>
+<li><p><strong>Node Details:</strong></p>
+<ul>
+<li><strong>AI Agent</strong>  <ul>
+<li>Type: <code>@n8n/n8n-nodes-langchain.agent</code>  </li>
+<li>Role: Coordinates the conversational AI workflow by taking inputs from the chat trigger, memory buffer, language model, and SerpAPI tool to produce replies.  </li>
+<li>Configuration: Default options, no custom parameters. It internally manages the logic for when to call external tools or language models.  </li>
+<li>Expressions/variables: None explicitly configured.  </li>
+<li>Inputs:  <ul>
+<li>Main input from “When chat message received” (chat messages).  </li>
+<li>ai_memory input from “Simple Memory”.  </li>
+<li>ai_languageModel input from “OpenAI Chat Model”.  </li>
+<li>ai_tool input from “SerpAPI”.</li>
+</ul>
+</li>
+<li>Outputs: Final chat response output back to the chat system (implicit in chat trigger integration).  </li>
+<li>Version: 1.8 (requires n8n 1.50.0+).  </li>
+<li>Edge Cases:  <ul>
+<li>Coordination failure if any upstream node fails.  </li>
+<li>Misrouting of inputs or outputs.  </li>
+<li>Inability to parse or utilize external tool data correctly.</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h3>3. Summary Table</h3>
+<table>
+<thead>
+<tr>
+<th>Node Name</th>
+<th>Node Type</th>
+<th>Functional Role</th>
+<th>Input Node(s)</th>
+<th>Output Node(s)</th>
+<th>Sticky Note</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>When chat message received</td>
+<td>@n8n/n8n-nodes-langchain.chatTrigger</td>
+<td>Input reception (chat trigger)</td>
+<td>None</td>
+<td>AI Agent</td>
+<td>Requires n8n version 1.50.0 or later</td>
+</tr>
+<tr>
+<td>Simple Memory</td>
+<td>@n8n/n8n-nodes-langchain.memoryBufferWindow</td>
+<td>Conversation context memory</td>
+<td>None</td>
+<td>AI Agent (ai_memory)</td>
+<td></td>
+</tr>
+<tr>
+<td>OpenAI Chat Model</td>
+<td>@n8n/n8n-nodes-langchain.lmChatOpenAi</td>
+<td>AI language model for chat completion</td>
+<td>None</td>
+<td>AI Agent (ai_languageModel)</td>
+<td>Requires OpenAI API credentials</td>
+</tr>
+<tr>
+<td>SerpAPI</td>
+<td>@n8n/n8n-nodes-langchain.toolSerpApi</td>
+<td>External search tool for knowledge</td>
+<td>None</td>
+<td>AI Agent (ai_tool)</td>
+<td>Requires SerpAPI API credentials</td>
+</tr>
+<tr>
+<td>AI Agent</td>
+<td>@n8n/n8n-nodes-langchain.agent</td>
+<td>Orchestrates AI chat responses</td>
+<td>When chat message received, Simple Memory, OpenAI Chat Model, SerpAPI</td>
+<td>None</td>
+<td>Central coordinator of the workflow</td>
+</tr>
+</tbody></table>
+<hr>
+<h3>4. Reproducing the Workflow from Scratch</h3>
+<ol>
+<li><p><strong>Create &quot;When chat message received&quot; node</strong>  </p>
+<ul>
+<li>Type: <code>Chat Trigger</code> (<code>@n8n/n8n-nodes-langchain.chatTrigger</code>)  </li>
+<li>Position: Top-left (e.g., x: -180, y: -380)  </li>
+<li>Parameters: Default, no additional options required.  </li>
+<li>Webhook: Auto-generated or configured manually to receive chat messages.  </li>
+<li>Version: Use 1.1 or later.</li>
+</ul>
+</li>
+<li><p><strong>Create &quot;Simple Memory&quot; node</strong>  </p>
+<ul>
+<li>Type: <code>Memory Buffer Window</code> (<code>@n8n/n8n-nodes-langchain.memoryBufferWindow</code>)  </li>
+<li>Position: Middle-left (e.g., x: 160, y: -160)  </li>
+<li>Parameters: Default settings (sliding window memory, no custom parameters).  </li>
+<li>Version: Use 1.3 or later.</li>
+</ul>
+</li>
+<li><p><strong>Create &quot;OpenAI Chat Model&quot; node</strong>  </p>
+<ul>
+<li>Type: <code>OpenAI Chat Model</code> (<code>@n8n/n8n-nodes-langchain.lmChatOpenAi</code>)  </li>
+<li>Position: Center-left (e.g., x: 20, y: -160)  </li>
+<li>Parameters:  <ul>
+<li>Model: Select <code>gpt-4o-mini</code> from the model list.  </li>
+<li>Options: Leave default.</li>
+</ul>
+</li>
+<li>Credentials: Attach valid OpenAI API credentials (set up via n8n credentials manager).  </li>
+<li>Version: Use 1.2 or later.</li>
+</ul>
+</li>
+<li><p><strong>Create &quot;SerpAPI&quot; node</strong>  </p>
+<ul>
+<li>Type: <code>SerpAPI Tool</code> (<code>@n8n/n8n-nodes-langchain.toolSerpApi</code>)  </li>
+<li>Position: Middle-right (e.g., x: 300, y: -160)  </li>
+<li>Parameters: Default. Queries will be passed dynamically by AI Agent.  </li>
+<li>Credentials: Attach valid SerpAPI API credentials.  </li>
+<li>Version: Use 1 or later.</li>
+</ul>
+</li>
+<li><p><strong>Create &quot;AI Agent&quot; node</strong>  </p>
+<ul>
+<li>Type: <code>Agent</code> (<code>@n8n/n8n-nodes-langchain.agent</code>)  </li>
+<li>Position: Center-top (e.g., x: 60, y: -380)  </li>
+<li>Parameters: Default options, no customization required.  </li>
+<li>Connect inputs as follows:  <ul>
+<li>Main input from <code>&quot;When chat message received&quot;</code> node main output.  </li>
+<li><code>ai_memory</code> input from <code>&quot;Simple Memory&quot;</code> node output.  </li>
+<li><code>ai_languageModel</code> input from <code>&quot;OpenAI Chat Model&quot;</code> node output.  </li>
+<li><code>ai_tool</code> input from <code>&quot;SerpAPI&quot;</code> node output.</li>
+</ul>
+</li>
+<li>Version: Use 1.8 or later.</li>
+</ul>
+</li>
+<li><p><strong>Connect the nodes</strong>  </p>
+<ul>
+<li>Link <code>When chat message received</code> → <code>AI Agent</code> (main input)  </li>
+<li>Link <code>Simple Memory</code> → <code>AI Agent</code> (ai_memory input)  </li>
+<li>Link <code>OpenAI Chat Model</code> → <code>AI Agent</code> (ai_languageModel input)  </li>
+<li>Link <code>SerpAPI</code> → <code>AI Agent</code> (ai_tool input)</li>
+</ul>
+</li>
+<li><p><strong>Credentials Setup</strong>  </p>
+<ul>
+<li>Configure OpenAI API credentials with valid API key.  </li>
+<li>Configure SerpAPI credentials with valid API key.</li>
+</ul>
+</li>
+<li><p><strong>Deploy and Test</strong>  </p>
+<ul>
+<li>Ensure n8n version is 1.50.0 or later.  </li>
+<li>Deploy the workflow.  </li>
+<li>Trigger a chat message via the webhook or UI integration to test end-to-end functionality.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3>5. General Notes &amp; Resources</h3>
+<table>
+<thead>
+<tr>
+<th>Note Content</th>
+<th>Context or Link</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>This workflow requires n8n version 1.50.0 or later to ensure compatibility with LangChain nodes.</td>
+<td>Version requirement mentioned in the description.</td>
+</tr>
+<tr>
+<td>OpenAI API and SerpAPI credentials must be configured prior to running this workflow.</td>
+<td>See n8n credentials manager documentation.</td>
+</tr>
+<tr>
+<td>The AI Agent node internally manages orchestration among memory, language model, and tools.</td>
+<td>Useful for understanding data flow and debugging.</td>
+</tr>
+<tr>
+<td>For further examples and updates, visit n8n&#39;s official LangChain integration documentation.</td>
+<td><a href="https://docs.n8n.io/integrations/builtin/n8n-nodes-langchain/">https://docs.n8n.io/integrations/builtin/n8n-nodes-langchain/</a></td>
+</tr>
+<tr>
+<td>The SerpAPI tool allows real-time web search to supplement AI responses with current info.</td>
+<td><a href="https://serpapi.com/">https://serpapi.com/</a></td>
+</tr>
+</tbody></table>
+<hr>
+<p>This document fully captures the structure, logic, and deployment details of the &quot;AI agent chat&quot; workflow, allowing advanced users or automation agents to understand, replicate, and maintain it effectively.</p>
+</div> <div id="toast-notification" class="fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-md shadow-lg transform translate-y-10 opacity-0 transition-all duration-300 z-50 flex items-center space-x-2"> <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor"> <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path> </svg> <span>Copied to clipboard</span> </div>  </div> <script data-cfasync="false">(function(){const readme = "# AI agent chat\n\n### 1. Workflow Overview\n\nThis workflow implements an intelligent AI conversational agent using OpenAI’s language models combined with SerpAPI for real-time information retrieval. It is designed for interactive chat scenarios where users send messages manually (via chat triggers), and the agent responds contextually, maintaining conversation memory.\n\nThe workflow is composed of four main logical blocks:\n\n- **1.1 Input Reception:** Captures incoming chat messages via a manual chat trigger node.\n- **1.2 Memory Buffer:** Maintains a sliding window of conversation history to provide contextual awareness to the AI agent.\n- **1.3 AI Processing:** Uses OpenAI’s GPT-4o-mini language model to generate natural language responses.\n- **1.4 External Knowledge Integration:** Calls SerpAPI tool to augment AI responses with up-to-date search data.\n- **1.5 AI Agent Coordination:** Orchestrates inputs from the chat trigger, memory, language model, and external tool to generate final replies.\n\n---\n\n### 2. Block-by-Block Analysis\n\n#### 2.1 Input Reception\n\n- **Overview:**  \n  Captures chat messages initiated by a user or external system, triggering the workflow to start processing.\n\n- **Nodes Involved:**  \n  - When chat message received\n\n- **Node Details:**\n\n  - **When chat message received**  \n    - Type: `@n8n/n8n-nodes-langchain.chatTrigger`  \n    - Role: Webhook-based trigger node specialized for chat messages. Listens for incoming chat inputs to start the workflow.  \n    - Configuration: Default options, no filters or special parameters configured.  \n    - Key expressions/variables: None (standard chat trigger behavior).  \n    - Inputs: None (trigger node).  \n    - Outputs: Connected to the AI Agent node’s main input.  \n    - Version: 1.1 (requires n8n 1.50.0+ for compatibility).  \n    - Edge Cases:  \n      - Incoming message format error or missing data could cause failures.  \n      - Webhook connectivity or security misconfiguration may prevent triggering.  \n\n#### 2.2 Memory Buffer\n\n- **Overview:**  \n  Maintains a sliding window memory buffer to provide conversational context continuity for the AI agent, simulating short-term memory in conversations.\n\n- **Nodes Involved:**  \n  - Simple Memory\n\n- **Node Details:**\n\n  - **Simple Memory**  \n    - Type: `@n8n/n8n-nodes-langchain.memoryBufferWindow`  \n    - Role: Implements a context window memory buffer to store recent chat history.  \n    - Configuration: Default parameters (window size and retention policies implicit).  \n    - Expressions/variables: None explicitly configured, memory is internally managed.  \n    - Inputs: None directly (receives context references from AI agent node).  \n    - Outputs: Connected to AI Agent node’s ai_memory input.  \n    - Version: 1.3 (requires n8n 1.50.0+).  \n    - Edge Cases:  \n      - Memory overflow if window size is too small or conversation too long may truncate important context.  \n      - Memory desynchronization if underlying data updates asynchronously.  \n\n#### 2.3 AI Processing\n\n- **Overview:**  \n  Utilizes OpenAI’s GPT-4o-mini model to generate natural language responses based on input and memory context.\n\n- **Nodes Involved:**  \n  - OpenAI Chat Model\n\n- **Node Details:**\n\n  - **OpenAI Chat Model**  \n    - Type: `@n8n/n8n-nodes-langchain.lmChatOpenAi`  \n    - Role: Calls OpenAI API to generate chat completions using GPT-4o-mini.  \n    - Configuration: Model set explicitly to `gpt-4o-mini`. No additional options or custom parameters set.  \n    - Expressions/variables: No dynamic expressions; static model choice.  \n    - Inputs: None directly (integrated via AI Agent node).  \n    - Outputs: Connected to AI Agent node’s ai_languageModel input.  \n    - Credentials: Requires OpenAI API credentials configured (`OpenAi account`).  \n    - Version: 1.2 (requires n8n 1.50.0+).  \n    - Edge Cases:  \n      - API rate limits or authentication errors.  \n      - Model unavailability or deprecation.  \n      - Latency or timeout issues from OpenAI service.  \n\n#### 2.4 External Knowledge Integration\n\n- **Overview:**  \n  Enables the AI Agent to query SerpAPI for real-time search results to enhance response accuracy and relevance.\n\n- **Nodes Involved:**  \n  - SerpAPI\n\n- **Node Details:**\n\n  - **SerpAPI**  \n    - Type: `@n8n/n8n-nodes-langchain.toolSerpApi`  \n    - Role: Provides external search results via SerpAPI integration.  \n    - Configuration: Default parameters, no search query overrides configured here (queries likely passed dynamically by AI Agent).  \n    - Inputs: None directly (integrated via AI Agent node).  \n    - Outputs: Connected to AI Agent node’s ai_tool input.  \n    - Credentials: Requires SerpAPI credentials configured (`SerpAPI account`).  \n    - Version: 1 (requires n8n 1.50.0+).  \n    - Edge Cases:  \n      - API key invalid or expired.  \n      - Quota limits or connectivity issues.  \n      - Incorrect search query formatting passed by AI agent.  \n\n#### 2.5 AI Agent Coordination\n\n- **Overview:**  \n  Central orchestration node that integrates chat input, memory, language model, and external tool to generate context-aware AI chat responses.\n\n- **Nodes Involved:**  \n  - AI Agent\n\n- **Node Details:**\n\n  - **AI Agent**  \n    - Type: `@n8n/n8n-nodes-langchain.agent`  \n    - Role: Coordinates the conversational AI workflow by taking inputs from the chat trigger, memory buffer, language model, and SerpAPI tool to produce replies.  \n    - Configuration: Default options, no custom parameters. It internally manages the logic for when to call external tools or language models.  \n    - Expressions/variables: None explicitly configured.  \n    - Inputs:  \n      - Main input from “When chat message received” (chat messages).  \n      - ai_memory input from “Simple Memory”.  \n      - ai_languageModel input from “OpenAI Chat Model”.  \n      - ai_tool input from “SerpAPI”.  \n    - Outputs: Final chat response output back to the chat system (implicit in chat trigger integration).  \n    - Version: 1.8 (requires n8n 1.50.0+).  \n    - Edge Cases:  \n      - Coordination failure if any upstream node fails.  \n      - Misrouting of inputs or outputs.  \n      - Inability to parse or utilize external tool data correctly.  \n\n---\n\n### 3. Summary Table\n\n| Node Name               | Node Type                               | Functional Role              | Input Node(s)             | Output Node(s)           | Sticky Note                              |\n|-------------------------|---------------------------------------|-----------------------------|---------------------------|--------------------------|-----------------------------------------|\n| When chat message received | @n8n/n8n-nodes-langchain.chatTrigger | Input reception (chat trigger) | None                      | AI Agent                 | Requires n8n version 1.50.0 or later    |\n| Simple Memory            | @n8n/n8n-nodes-langchain.memoryBufferWindow | Conversation context memory | None                      | AI Agent (ai_memory)     |                                           |\n| OpenAI Chat Model        | @n8n/n8n-nodes-langchain.lmChatOpenAi | AI language model for chat completion | None                      | AI Agent (ai_languageModel) | Requires OpenAI API credentials          |\n| SerpAPI                 | @n8n/n8n-nodes-langchain.toolSerpApi  | External search tool for knowledge | None                      | AI Agent (ai_tool)       | Requires SerpAPI API credentials          |\n| AI Agent                 | @n8n/n8n-nodes-langchain.agent         | Orchestrates AI chat responses | When chat message received, Simple Memory, OpenAI Chat Model, SerpAPI | None                     | Central coordinator of the workflow       |\n\n---\n\n### 4. Reproducing the Workflow from Scratch\n\n1. **Create \"When chat message received\" node**  \n   - Type: `Chat Trigger` (`@n8n/n8n-nodes-langchain.chatTrigger`)  \n   - Position: Top-left (e.g., x: -180, y: -380)  \n   - Parameters: Default, no additional options required.  \n   - Webhook: Auto-generated or configured manually to receive chat messages.  \n   - Version: Use 1.1 or later.  \n\n2. **Create \"Simple Memory\" node**  \n   - Type: `Memory Buffer Window` (`@n8n/n8n-nodes-langchain.memoryBufferWindow`)  \n   - Position: Middle-left (e.g., x: 160, y: -160)  \n   - Parameters: Default settings (sliding window memory, no custom parameters).  \n   - Version: Use 1.3 or later.  \n\n3. **Create \"OpenAI Chat Model\" node**  \n   - Type: `OpenAI Chat Model` (`@n8n/n8n-nodes-langchain.lmChatOpenAi`)  \n   - Position: Center-left (e.g., x: 20, y: -160)  \n   - Parameters:  \n     - Model: Select `gpt-4o-mini` from the model list.  \n     - Options: Leave default.  \n   - Credentials: Attach valid OpenAI API credentials (set up via n8n credentials manager).  \n   - Version: Use 1.2 or later.  \n\n4. **Create \"SerpAPI\" node**  \n   - Type: `SerpAPI Tool` (`@n8n/n8n-nodes-langchain.toolSerpApi`)  \n   - Position: Middle-right (e.g., x: 300, y: -160)  \n   - Parameters: Default. Queries will be passed dynamically by AI Agent.  \n   - Credentials: Attach valid SerpAPI API credentials.  \n   - Version: Use 1 or later.  \n\n5. **Create \"AI Agent\" node**  \n   - Type: `Agent` (`@n8n/n8n-nodes-langchain.agent`)  \n   - Position: Center-top (e.g., x: 60, y: -380)  \n   - Parameters: Default options, no customization required.  \n   - Connect inputs as follows:  \n     - Main input from `\"When chat message received\"` node main output.  \n     - `ai_memory` input from `\"Simple Memory\"` node output.  \n     - `ai_languageModel` input from `\"OpenAI Chat Model\"` node output.  \n     - `ai_tool` input from `\"SerpAPI\"` node output.  \n   - Version: Use 1.8 or later.  \n\n6. **Connect the nodes**  \n   - Link `When chat message received` → `AI Agent` (main input)  \n   - Link `Simple Memory` → `AI Agent` (ai_memory input)  \n   - Link `OpenAI Chat Model` → `AI Agent` (ai_languageModel input)  \n   - Link `SerpAPI` → `AI Agent` (ai_tool input)  \n\n7. **Credentials Setup**  \n   - Configure OpenAI API credentials with valid API key.  \n   - Configure SerpAPI credentials with valid API key.  \n\n8. **Deploy and Test**  \n   - Ensure n8n version is 1.50.0 or later.  \n   - Deploy the workflow.  \n   - Trigger a chat message via the webhook or UI integration to test end-to-end functionality.  \n\n---\n\n### 5. General Notes & Resources\n\n| Note Content                                                                                  | Context or Link                              |\n|-----------------------------------------------------------------------------------------------|----------------------------------------------|\n| This workflow requires n8n version 1.50.0 or later to ensure compatibility with LangChain nodes. | Version requirement mentioned in the description. |\n| OpenAI API and SerpAPI credentials must be configured prior to running this workflow.         | See n8n credentials manager documentation.    |\n| The AI Agent node internally manages orchestration among memory, language model, and tools.    | Useful for understanding data flow and debugging. |\n| For further examples and updates, visit n8n's official LangChain integration documentation.    | https://docs.n8n.io/integrations/builtin/n8n-nodes-langchain/ |\n| The SerpAPI tool allows real-time web search to supplement AI responses with current info.     | https://serpapi.com/                          |\n\n---\n\nThis document fully captures the structure, logic, and deployment details of the \"AI agent chat\" workflow, allowing advanced users or automation agents to understand, replicate, and maintain it effectively.";
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const readmeContent = document.getElementById('readme-content');
+    const copyMarkdownBtn = document.getElementById('copy-markdown-btn');
+    const toastNotification = document.getElementById('toast-notification');
+
+    if (!copyMarkdownBtn) return; // Si le bouton n'existe pas, ne pas continuer
+
+    // Fonction pour copier le contenu Markdown dans le presse-papiers
+    function copyMarkdownToClipboard() {
+      if (!readme) return;
+
+      // Vérifier si l'API Clipboard est disponible
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(readme)
+          .then(() => {
+            showToastNotification();
+          })
+          .catch(err => {
+            console.error('Erreur lors de la copie du Markdown:', err);
+            // Méthode de secours en cas d'échec de l'API Clipboard
+            fallbackCopyTextToClipboard(readme);
+          });
+      } else {
+        // Méthode de secours pour les navigateurs qui ne supportent pas l'API Clipboard
+        fallbackCopyTextToClipboard(readme);
+      }
+    }
+
+    // Méthode de secours pour copier du texte
+    function fallbackCopyTextToClipboard(text) {
+      try {
+        // Créer un élément textarea temporaire
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+
+        // Rendre l'élément invisible
+        textArea.style.position = 'fixed';
+        textArea.style.top = '0';
+        textArea.style.left = '0';
+        textArea.style.width = '2em';
+        textArea.style.height = '2em';
+        textArea.style.padding = '0';
+        textArea.style.border = 'none';
+        textArea.style.outline = 'none';
+        textArea.style.boxShadow = 'none';
+        textArea.style.background = 'transparent';
+
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+
+        // Copier le texte
+        const successful = document.execCommand('copy');
+
+        // Nettoyer
+        document.body.removeChild(textArea);
+
+        if (successful) {
+          showToastNotification();
+        }
+      } catch (err) {
+        console.error('Fallback: Erreur lors de la copie du texte', err);
+      }
+    }
+
+    // Afficher la notification toast
+    function showToastNotification() {
+      // Afficher la notification toast
+      toastNotification.classList.remove('translate-y-10', 'opacity-0');
+      toastNotification.classList.add('translate-y-0', 'opacity-100');
+
+      // Masquer la notification après 3 secondes
+      setTimeout(() => {
+        toastNotification.classList.remove('translate-y-0', 'opacity-100');
+        toastNotification.classList.add('translate-y-10', 'opacity-0');
+      }, 3000);
+    }
+
+    // Ajouter l'événement de clic au bouton de copie
+    if (copyMarkdownBtn) {
+      copyMarkdownBtn.addEventListener('click', copyMarkdownToClipboard);
+    }
+
+    if (readmeContent) {
+      // Ajouter des classes aux éléments générés - SEULEMENT dark mode, garder le style original en mode clair
+      readmeContent.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(heading => {
+        heading.classList.add('scroll-mt-20', 'dark:text-white');
+
+        // Créer un lien pour les titres
+        const link = document.createElement('a');
+        link.href = `#${heading.id || ''}`;
+        link.classList.add('no-underline', 'text-current');
+        link.innerHTML = heading.innerHTML;
+        heading.innerHTML = '';
+        heading.appendChild(link);
+      });
+
+      // Ajouter des classes aux liens
+      readmeContent.querySelectorAll('a:not(.no-underline)').forEach(link => {
+        link.classList.add('text-primary-600', 'dark:text-primary-400', 'hover:underline');
+
+        // Ouvrir les liens externes dans un nouvel onglet
+        if (link.hostname !== window.location.hostname) {
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+        }
+      });
+
+      // Mettre en évidence les blocs de code
+      readmeContent.querySelectorAll('pre code').forEach(block => {
+        block.classList.add('rounded', 'p-4', 'overflow-x-auto', 'text-gray-800', 'dark:text-gray-200');
+
+        // Ajouter une classe au parent pre pour le style
+        const preElement = block.parentElement;
+        if (preElement && preElement.tagName === 'PRE') {
+          preElement.classList.add('bg-gray-100', 'dark:bg-gray-800', 'border', 'border-gray-200', 'dark:border-gray-700', 'rounded-lg');
+        }
+      });
+
+      // Styliser les éléments code qui ne sont pas dans des blocs pre (code en ligne)
+      readmeContent.querySelectorAll('code:not(pre code)').forEach(inlineCode => {
+        inlineCode.classList.add('bg-gray-100', 'dark:bg-gray-800', 'text-gray-800', 'dark:text-gray-200', 'px-1', 'py-0.5', 'rounded', 'text-sm', 'font-mono');
+      });
+
+      // Ajouter des classes aux images
+      readmeContent.querySelectorAll('img').forEach(img => {
+        img.classList.add('rounded-lg', 'shadow-sm', 'my-4');
+        img.loading = 'lazy';
+      });
+
+      // Ajouter des classes aux tableaux
+      readmeContent.querySelectorAll('table').forEach(table => {
+        table.classList.add('border-collapse', 'w-full');
+        const wrapper = document.createElement('div');
+        wrapper.classList.add('overflow-x-auto', 'my-6');
+        table.parentNode.insertBefore(wrapper, table);
+        wrapper.appendChild(table);
+      });
+
+      // Ajouter des classes aux cellules des tableaux - SEULEMENT dark mode pour le texte
+      readmeContent.querySelectorAll('th, td').forEach(cell => {
+        cell.classList.add('border', 'border-gray-300', 'dark:border-gray-700', 'px-4', 'py-2', 'dark:text-gray-300');
+      });
+
+      // Ajouter des classes aux en-têtes de tableau - SEULEMENT dark mode pour le texte
+      readmeContent.querySelectorAll('th').forEach(header => {
+        header.classList.add('bg-gray-100', 'dark:bg-gray-800', 'dark:text-white');
+      });
+
+      // Ajouter des classes aux listes
+      readmeContent.querySelectorAll('ul, ol').forEach(list => {
+        list.classList.add('my-4', 'pl-5');
+      });
+
+      // Ajouter des classes aux éléments de liste - SEULEMENT dark mode
+      readmeContent.querySelectorAll('li').forEach(item => {
+        item.classList.add('mb-1', 'dark:text-gray-300');
+      });
+
+      // Ajouter des classes aux paragraphes - SEULEMENT dark mode
+      readmeContent.querySelectorAll('p').forEach(paragraph => {
+        paragraph.classList.add('my-4', 'dark:text-gray-300');
+      });
+
+      // Ajouter des classes aux séparateurs horizontaux
+      readmeContent.querySelectorAll('hr').forEach(hr => {
+        hr.classList.add('my-8', 'border-t', 'border-gray-200', 'dark:border-gray-700');
+      });
+
+      // Ajouter des classes aux blocs de citation - SEULEMENT dark mode pour le texte
+      readmeContent.querySelectorAll('blockquote').forEach(quote => {
+        quote.classList.add('border-l-4', 'border-gray-300', 'dark:border-gray-700', 'pl-4', 'py-2', 'my-4', 'italic', 'dark:text-gray-300');
+      });
+    }
+  });
+})();</script> </section> </div> <div class="lg:col-span-1" data-astro-cid-ikz3xpdi> <!-- Section non-sticky : Métadonnées du workflow et autres widgets --> <div id="about-section" data-astro-cid-ikz3xpdi> <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6 mb-6"> <!-- Section Auteur --> <div class="mb-6"> <div class="flex justify-between items-center"> <!-- Nom de l'auteur à gauche --> <div class="flex items-center"> <img src="https://gravatar.com/avatar/b3d1a47322f05a8be3d2e7bad6a80c29161bd58b91e4762cbb3ac25e5d0db5a8?r=pg&d=retro&size=48" alt="n8n Team" class="w-12 h-12 rounded-full mr-4" loading="lazy" decoding="async"> <div> <div class="flex items-center"> <a href="/authors/n8n-team" class="font-medium text-gray-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400"> n8n Team </a> <svg class="w-4 h-4 ml-1 text-blue-500" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"> <path fill-rule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path> </svg> </div> </div> </div> <!-- Nombre de workflows à droite --> <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-800"> 90 workflows </span> </div> </div> <!-- Bio et liens de l'auteur (en dessous) --> <div class="mb-6"> <p class="text-sm text-gray-600 dark:text-gray-300 mb-3 whitespace-pre-line"> Meet the official n8n team. We specialize in building workflows that transform intricate tasks into seamless operations. </p>  </div> <!-- Section Nodes --> <div class="mb-6"> <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Nodes</h3> <div class="flex flex-wrap gap-2"> <a href="/nodes/%40n8n%2Fn8n-nodes-langchain.agent" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors" data-node-type="@n8n/n8n-nodes-langchain.agent"> agent </a><a href="/nodes/%40n8n%2Fn8n-nodes-langchain.chatTrigger" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors" data-node-type="@n8n/n8n-nodes-langchain.chatTrigger"> chatTrigger </a><a href="/nodes/%40n8n%2Fn8n-nodes-langchain.toolSerpApi" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors" data-node-type="@n8n/n8n-nodes-langchain.toolSerpApi"> toolSerpApi </a><a href="/nodes/%40n8n%2Fn8n-nodes-langchain.lmChatOpenAi" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors" data-node-type="@n8n/n8n-nodes-langchain.lmChatOpenAi"> lmChatOpenAi </a><a href="/nodes/%40n8n%2Fn8n-nodes-langchain.memoryBufferWindow" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors" data-node-type="@n8n/n8n-nodes-langchain.memoryBufferWindow"> memoryBufferWindow </a>  </div> </div> <!-- Section Catégories --> <div class="mb-6"> <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Categories</h3> <div class="flex flex-wrap gap-2"> <a href="/categories/AI" class="px-3 py-1 rounded-full bg-gray-100 text-gray-800 text-sm hover:bg-gray-200 transition-colors"> AI </a> </div> </div> <!-- Niveau de complexité --> <div class="mb-6"> <div class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">  Intermediate  </div> </div> <!-- Bouton de téléchargement déplacé vers le bas --> <!-- Statistiques réparties harmonieusement sur toute la largeur --> <div class="mb-8 border-t border-gray-200 dark:border-gray-700 pt-4"> <div class="flex justify-between items-center"> <div class="flex-1 text-center"> <p class="text-gray-600 dark:text-gray-400 flex items-center justify-center"> <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-1 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path> </svg> <span>3 Oct 2023</span> </p> </div> <div class="flex-1 text-center"> <p class="text-gray-600 dark:text-gray-400 flex items-center justify-center"> <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-1 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path> </svg> <span>289585</span> </p> </div> <div class="flex-1 text-center"> <p class="text-gray-600 dark:text-gray-400 flex items-center justify-center"> <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 mr-1 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path> </svg> <span>139263</span> </p> </div> </div> </div> <!-- Bouton de téléchargement --> <div class="mt-6"> <div class="flex flex-col space-y-3">   <a href="https://n8n.io/workflows/1954" target="_blank" rel="noopener noreferrer" class="btn btn-primary w-full"> <svg class="mr-2 -ml-1 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path> </svg>
+View on n8n.io
+</a> <!-- Workflow gratuit - Bouton de téléchargement -->
+        <button class="btn btn-secondary w-full inline-flex items-center justify-center" id="direct-download-button" data-download-url="/api/download/1954" onclick="if (!window.__cfRLUnblockHandlers) return false; handleDownloadClick(event, this);" data-cf-modified-d1502dd574ef7ab59d6d0b0a-=""> <svg class="mr-2 -ml-1 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path> </svg>
+Download Workflow
+</button> </div> <script type="d1502dd574ef7ab59d6d0b0a-module">document.addEventListener("DOMContentLoaded",(()=>{const t=document.getElementById("copy-workflow-id");t&&t.addEventListener("click",(async()=>{const e=t.getAttribute("data-workflow-id");if(e)try{await navigator.clipboard.writeText(e);const n=t.innerHTML;t.innerHTML='\n              <svg class="mr-2 -ml-1 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">\n                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>\n              </svg>\n              ID copied!\n            ',t.classList.remove("btn-primary"),t.classList.add("btn-success"),setTimeout((()=>{t.innerHTML=n,t.classList.remove("btn-success"),t.classList.add("btn-primary")}),2e3)}catch(n){alert("Unable to copy the ID. Please try again.")}}))}));</script> <script type="d1502dd574ef7ab59d6d0b0a-text/javascript">
+  // Global function to handle download click
+  function handleDownloadClick(event, button) {
+    event.preventDefault(); // Prevent default button action
+
+    console.log('Download button clicked');
+
+    const downloadUrl = button.getAttribute('data-download-url');
+
+    if (!downloadUrl) {
+      console.error('Missing download URL');
+      alert('Unable to download: Missing information');
+      return;
+    }
+
+    // Show loading state
+    const originalHTML = button.innerHTML;
+    button.innerHTML = `
+      <svg class="animate-spin mr-2 -ml-1 w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+      </svg>
+      Downloading...
+    `;
+
+    try {
+      // Envoyer un événement à Google Analytics
+      if (typeof gtag !== 'undefined') {
+        const workflowId = downloadUrl.split('/').pop(); // Extraire l'ID du workflow de l'URL
+        gtag('event', 'download_workflow', {
+          'event_category': 'Workflow',
+          'event_label': workflowId,
+          'value': 1
+        });
+        console.log('Google Analytics event sent: download_workflow', workflowId);
+      } else {
+        console.log('Google Analytics not detected');
+      }
+
+      // Créer un lien temporaire pour le téléchargement
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = downloadUrl;
+      a.setAttribute('download', ''); // Le nom du fichier sera défini par le serveur
+
+      // Ajouter au document, cliquer, et supprimer
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      // Afficher l'état de succès après un court délai
+      setTimeout(() => {
+        button.innerHTML = `
+          <svg class="mr-2 -ml-1 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+          </svg>
+          Downloaded!
+        `;
+        button.classList.remove('btn-secondary');
+        button.classList.add('btn-success');
+
+        // Réinitialiser le bouton après 2 secondes
+        setTimeout(() => {
+          button.innerHTML = originalHTML;
+          button.classList.remove('btn-success');
+          button.classList.add('btn-secondary');
+        }, 2000);
+      }, 1000);
+    } catch (error) {
+      console.error('Error downloading:', error);
+      button.innerHTML = originalHTML;
+      alert(`Unable to download the workflow: ${error.message}`);
+    }
+  }
+</script> </div> </div> <!-- Bloc de soumission de template --> <div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/20 dark:to-primary-800/20 rounded-lg shadow-sm border border-primary-200 dark:border-primary-700 p-6 mb-6"> <div class="text-center"> <!-- Icône --> <div class="mx-auto w-12 h-12 bg-primary-500 rounded-full flex items-center justify-center mb-4"> <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path> </svg> </div> <!-- Titre --> <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+Share Your Workflow
+</h3> <!-- Description --> <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">
+Have a great workflow to share? Join the n8n Creator Hub and help the community!
+</p> <!-- Boutons --> <div class="space-y-3"> <!-- Bouton principal - Submit Template --> <a href="https://s.n8nworkflows.xyz/7RzTE" target="_blank" rel="noopener noreferrer" class="block w-full bg-primary-500 hover:bg-primary-600 text-white font-medium py-2.5 px-4 rounded-lg transition-colors duration-200 text-sm"> <div class="flex items-center justify-center"> <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path> </svg>
+Submit Your Template
+</div> </a> <!-- Bouton secondaire - How to Guide --> <a href="https://n8n.notion.site/n8n-Creator-hub-7bd2cbe0fce0449198ecb23ff4a2f76f" target="_blank" rel="noopener noreferrer" class="block w-full bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-primary-600 dark:text-primary-400 font-medium py-2.5 px-4 rounded-lg border border-primary-200 dark:border-primary-600 transition-colors duration-200 text-sm"> <div class="flex items-center justify-center"> <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path> </svg>
+How to Submit
+</div> </a> </div> <!-- Note supplémentaire --> <p class="text-xs text-gray-500 dark:text-gray-400 mt-3">
+Join hundreds of creators sharing their automation workflows
+</p> </div> </div> <!-- Bloc Hire Me --> <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-[rgba(255,94,77,0.3)] p-6 mb-6 hire-me-block" data-astro-cid-m2f4ikyr> <div class="flex flex-col items-center mb-4" data-astro-cid-m2f4ikyr> <div class="w-20 h-20 rounded-full mb-3 relative" data-astro-cid-m2f4ikyr> <img src="/photo de profil.webp" alt="Franck Dunand" class="w-full h-full object-cover rounded-full" data-astro-cid-m2f4ikyr> </div> <h3 class="text-xl font-semibold text-gray-900 dark:text-white" data-astro-cid-m2f4ikyr>Franck Dunand</h3> <p class="text-sm text-primary-600 dark:text-primary-400" data-astro-cid-m2f4ikyr>N8N Automation Expert</p> </div> <div class="mb-6" data-astro-cid-m2f4ikyr> <p class="text-gray-600 dark:text-gray-300" data-astro-cid-m2f4ikyr>
+Specialized in N8N automation, I design custom workflows that connect your tools and automate your processes. Eliminate manual tasks, reduce errors, and reclaim valuable time for your core business.
+</p> </div> <div class="flex flex-col items-center w-full" data-astro-cid-m2f4ikyr> <button id="hire-me-block-button" class="btn btn-primary mb-3 w-full relative" data-astro-cid-m2f4ikyr>
+Get Custom Workflow
+<!-- Boîte de dialogue qui apparaît au clic, au-dessus du bouton --> <div id="dialog-box" class="dialog-box" data-astro-cid-m2f4ikyr> <div class="dialog-content" data-astro-cid-m2f4ikyr> <div class="iframe-container" data-astro-cid-m2f4ikyr> <iframe id="n8n-form-iframe" src="https://n8n.franckdunand.com/form/e8f43188-a699-4be3-bdb4-12ee275fa577" title="Contact Form" scrolling="no" data-astro-cid-m2f4ikyr></iframe> </div> </div> <div class="dialog-arrow" data-astro-cid-m2f4ikyr></div> </div> </button> <!-- Buy Me a Coffee Button --> <div class="w-full mb-6"> <a href="https://s.n8nworkflows.xyz/YBc9Q" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full px-4 py-2 bg-[#FFD447] hover:bg-[#e6c040] text-gray-900 font-medium rounded-md transition-colors duration-200 text-sm shadow-sm hover:shadow-md"> <svg class="w-4 h-4 mr-2" viewBox="0 0 24 24" fill="currentColor"> <path d="M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-.766-1.623a4.596 4.596 0 0 0-1.364-1.24c-.253-.126-.53-.207-.816-.241-.284-.034-.572-.014-.854.058a4.533 4.533 0 0 0-2.029 1.08l-.132.132-.132-.132a4.533 4.533 0 0 0-2.029-1.08 2.78 2.78 0 0 0-.854-.058c-.286.034-.563.115-.816.241a4.596 4.596 0 0 0-1.364 1.24c-.378.46-.647 1.025-.766 1.623l-.132.666a6.963 6.963 0 0 0 .407 3.746c.346.835.834 1.593 1.429 2.22l4.132 4.132a.749.749 0 0 0 1.06 0l4.132-4.132c.595-.627 1.083-1.385 1.429-2.22a6.963 6.963 0 0 0 .407-3.746z"></path> </svg>
+Buy me a coffee
+</a> </div> <div class="text-sm text-gray-500 dark:text-gray-400" data-astro-cid-m2f4ikyr> <span id="form-open-count" data-astro-cid-m2f4ikyr>732</span> people have used this form
+</div> </div> </div>  <script type="d1502dd574ef7ab59d6d0b0a-module">document.addEventListener("DOMContentLoaded",(()=>{const t=document.getElementById("form-open-count"),e=document.getElementById("hire-me-block-button"),n=document.getElementById("dialog-box"),o=document.getElementById("n8n-form-iframe");if(async function(){try{const e=await fetch("/api/get-metric?metricName=hire_me_form_opens");if(e.ok){const n=await e.json();if(n.success&&t){const e="number"==typeof n.count?n.count:parseInt(n.count.toString());t.textContent=e.toString()}}}catch(e){}}(),e.addEventListener("click",(e=>{e.preventDefault(),e.stopPropagation();n.classList.contains("show")||async function(){try{const e=await fetch("/api/increment-metric",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({metricName:"hire_me_form_opens"})});if(e.ok){const n=await e.json();n.success&&t&&(t.textContent=n.count.toString())}}catch(e){}}(),n.classList.toggle("show")})),document.addEventListener("click",(t=>{n.classList.contains("show")&&!n.contains(t.target)&&t.target!==e&&n.classList.remove("show")})),document.addEventListener("keydown",(t=>{"Escape"===t.key&&n.classList.contains("show")&&n.classList.remove("show")})),n.addEventListener("click",(t=>{t.stopPropagation()})),o){let t=!1;o.addEventListener("load",(function(){t&&setTimeout((()=>{n.classList.remove("show")}),3e3),t=!0}))}}));</script> <!-- Widgets non-sticky (les deux premiers) conteneur dédié --> <div id="right-promos-top" class="space-y-4" data-astro-cid-ikz3xpdi> <div data-promo="n8n" data-astro-cid-ikz3xpdi><div class="bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900/20 dark:to-primary-800/20 rounded-lg shadow-sm border border-primary-200 dark:border-primary-700 p-6 mb-6"> <div class="text-center"> <!-- Logo n8n --> <div class="mx-auto w-12 h-12 bg-primary-500 rounded-full flex items-center justify-center mb-4"> <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path> </svg> </div> <!-- Titre --> <h3 class="text-xl font-semibold text-gray-900 dark:text-white mb-2">
+Start Building Workflows
+</h3> <!-- Description --> <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">
+Build powerful workflows with n8n — free self-hosted or premium cloud.
+</p> <!-- Bullet benefits --> <ul class="space-y-3 text-left mb-4"> <li class="flex items-start text-base text-gray-800 dark:text-gray-200"> <span class="mr-2">✨</span> <span>Starter: $20/month</span> </li> <li class="flex items-start text-base text-gray-800 dark:text-gray-200"> <span class="mr-2">⚡</span> <div> <div class="font-semibold">2,500 executions</div> <div>included / month</div> </div> </li> <li class="flex items-start text-base text-gray-800 dark:text-gray-200"> <span class="mr-2">👥</span> <div> <div class="font-semibold">Unlimited workflows,</div> <div>steps &amp; users</div> </div> </li> <li class="flex items-start text-base text-gray-800 dark:text-gray-200"> <span class="mr-2">✔️</span> <div class="font-semibold">Cancel anytime — try it for free</div> </li> </ul> <!-- Bouton principal --> <a href="https://s.n8nworkflows.xyz/sYhvf" target="_blank" rel="noopener noreferrer" class="block w-full bg-primary-500 hover:bg-primary-600 text-white font-medium py-3 px-4 rounded-lg transition-colors duration-200 text-sm mb-3"> <div class="flex items-center justify-center"> <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path> </svg>
+Start Building with n8n
+</div> </a> <!-- Note d'affiliation --> <p class="text-xs text-gray-400 dark:text-gray-500 mt-3">
+Supporting this site
+</p> </div> </div></div> </div> </div> <!-- Section sticky : Widgets avec sticky simple --> <div id="sidebar-sticky" class="sticky top-24 space-y-4" data-astro-cid-ikz3xpdi> <div id="right-promos-sticky" class="space-y-4" data-astro-cid-ikz3xpdi> <div data-promo="hostinger" data-astro-cid-ikz3xpdi><div class="hostinger-vps-detailed-widget bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20 rounded-lg border border-purple-200 dark:border-purple-700 p-6 mb-6 shadow-sm hover:shadow-md transition-all duration-200" data-astro-cid-txpo4ray> <div class="space-y-4" data-astro-cid-txpo4ray> <!-- Header avec promotion --> <div class="text-center mb-4" data-astro-cid-txpo4ray> <div class="inline-block text-white px-3 py-1 rounded-lg text-sm font-bold mb-2 animate-pulse text-center" style="background-color: #673DE6;" data-astro-cid-txpo4ray>
+🎉 Early Black Friday Deal<br data-astro-cid-txpo4ray>DISCOUNT 20%
+</div> <div class="inline-block bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-200 px-3 py-1 rounded-full text-sm font-medium mb-2" data-astro-cid-txpo4ray>
+Up to 67% off n8n VPS hosting
+</div> <h3 class="font-bold text-gray-900 dark:text-white text-xl leading-tight" data-astro-cid-txpo4ray>
+Self-hosted n8n - Unlimited workflows
+</h3> </div> <!-- Prix et offre --> <div class="bg-white dark:bg-gray-800/50 rounded-lg p-4 border border-purple-100 dark:border-purple-800 text-center" data-astro-cid-txpo4ray> <div class="text-xs text-purple-600 font-semibold mb-2" data-astro-cid-txpo4ray>HOSTINGER</div> <div class="flex items-baseline justify-center space-x-1" data-astro-cid-txpo4ray> <span class="text-sm text-gray-600 dark:text-gray-400" data-astro-cid-txpo4ray>US$</span> <span class="text-4xl font-bold text-gray-900 dark:text-white" data-astro-cid-txpo4ray>4.99</span> <span class="text-lg text-gray-600 dark:text-gray-400" data-astro-cid-txpo4ray>/mo</span> </div> <p class="text-sm text-gray-600 dark:text-gray-400 mt-1" data-astro-cid-txpo4ray>For 24-month term</p> </div> <!-- Avantages --> <div class="space-y-3" data-astro-cid-txpo4ray> <h4 class="font-semibold text-gray-900 dark:text-white text-sm" data-astro-cid-txpo4ray>Perfect for n8n workflows:</h4> <div class="space-y-2" data-astro-cid-txpo4ray> <div class="flex items-center space-x-3 text-sm" data-astro-cid-txpo4ray> <svg class="w-4 h-4 flex-shrink-0" style="color: #14B8A6;" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-txpo4ray> <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" data-astro-cid-txpo4ray></path> </svg> <span class="text-gray-700 dark:text-gray-300" data-astro-cid-txpo4ray>Free automatic weekly backups</span> </div> <div class="flex items-center space-x-3 text-sm" data-astro-cid-txpo4ray> <svg class="w-4 h-4 flex-shrink-0" style="color: #14B8A6;" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-txpo4ray> <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" data-astro-cid-txpo4ray></path> </svg> <span class="text-gray-700 dark:text-gray-300" data-astro-cid-txpo4ray>Malware scanner</span> </div> <div class="flex items-center space-x-3 text-sm" data-astro-cid-txpo4ray> <svg class="w-4 h-4 flex-shrink-0" style="color: #14B8A6;" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-txpo4ray> <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" data-astro-cid-txpo4ray></path> </svg> <span class="text-gray-700 dark:text-gray-300" data-astro-cid-txpo4ray>Kodee AI assistant</span> </div> </div> </div> <!-- Garantie --> <div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-3" data-astro-cid-txpo4ray> <div class="flex items-center space-x-2" data-astro-cid-txpo4ray> <svg class="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-txpo4ray> <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" data-astro-cid-txpo4ray></path> </svg> <span class="text-sm font-medium text-green-800 dark:text-green-200" data-astro-cid-txpo4ray>30-day money-back guarantee</span> </div> </div> <!-- CTA Buttons --> <div class="space-y-3" data-astro-cid-txpo4ray> <!-- Bouton principal --> <a href="https://s.n8nworkflows.xyz/uhyV1" target="_blank" rel="noopener noreferrer" class="block w-full text-center px-6 py-3 text-white font-semibold rounded-lg transition-all duration-200 hover:opacity-90 hover:transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-800 shadow-lg" style="background: linear-gradient(135deg, #673DE6 0%, #8B5CF6 100%); box-shadow: 0 4px 15px rgba(103, 61, 230, 0.3);" data-astro-cid-txpo4ray> <div class="flex items-center justify-center space-x-2" data-astro-cid-txpo4ray> <span data-astro-cid-txpo4ray>Get Started Now</span> <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" data-astro-cid-txpo4ray> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" data-astro-cid-txpo4ray></path> </svg> </div> </a> </div> </div> </div> </div> <div data-promo="bright" data-astro-cid-ikz3xpdi><div class="bd-widget bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 rounded-lg border border-blue-200 dark:border-blue-700 p-4 mb-6 shadow-sm hover:shadow-md transition-shadow duration-200" data-astro-cid-zwan266n> <div class="flex flex-col space-y-3" data-astro-cid-zwan266n> <!-- Header --> <div class="flex flex-col space-y-2" data-astro-cid-zwan266n> <div class="flex items-center justify-center" data-astro-cid-zwan266n> <span class="inline-flex items-center justify-center bg-white dark:bg-white border border-gray-200 dark:border-gray-300 rounded px-3 py-1 shadow-sm" data-astro-cid-zwan266n> <img src="/brightdata.png" alt="Bright Data" class="h-6 w-auto" loading="lazy" decoding="async" data-astro-cid-zwan266n> </span> </div> <div class="text-center" data-astro-cid-zwan266n> <h3 class="font-semibold text-gray-900 dark:text-white text-sm" data-astro-cid-zwan266n>THE #1 IN WEB SCRAPING</h3> <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5 whitespace-pre-line" data-astro-cid-zwan266n></p> </div> </div> <!-- Content --> <div class="space-y-2 text-left" data-astro-cid-zwan266n>  <ul class="list-none space-y-1 text-[13px] text-gray-700 dark:text-gray-300" data-astro-cid-zwan266n> <li class="flex items-start" data-astro-cid-zwan266n> <svg class="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-zwan266n> <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" data-astro-cid-zwan266n></path> </svg> <span class="ml-2" data-astro-cid-zwan266n>✅ Dedicated APIs: Amazon, LinkedIn, Instagram, Facebook</span> </li><li class="flex items-start" data-astro-cid-zwan266n> <svg class="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-zwan266n> <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" data-astro-cid-zwan266n></path> </svg> <span class="ml-2" data-astro-cid-zwan266n>✅ Scraping Browser with 95%+ success rate</span> </li><li class="flex items-start" data-astro-cid-zwan266n> <svg class="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-zwan266n> <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" data-astro-cid-zwan266n></path> </svg> <span class="ml-2" data-astro-cid-zwan266n>✅ 72M+ IPs across 195 countries to avoid blocks</span> </li><li class="flex items-start" data-astro-cid-zwan266n> <svg class="w-4 h-4 mt-0.5 text-blue-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20" data-astro-cid-zwan266n> <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" data-astro-cid-zwan266n></path> </svg> <span class="ml-2" data-astro-cid-zwan266n>✅ Anti-detection server infrastructure</span> </li> </ul> <p class="text-[12px] text-gray-600 dark:text-gray-400 mt-1" data-astro-cid-zwan266n> 🎯 Scrape any website without limits
+The trusted platform for developers to collect data at industrial scale. </p> </div> <!-- CTA Button --> <a href="https://s.n8nworkflows.xyz/MVX4S" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white rounded-md transition-colors duration-200 hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-800" style="background-color: #0057FF;" data-astro-cid-zwan266n> <span data-astro-cid-zwan266n>TRY FOR FREE</span> <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" data-astro-cid-zwan266n> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" data-astro-cid-zwan266n></path> </svg> </a> </div> </div> </div> <div data-promo="apify" data-astro-cid-ikz3xpdi><div class="apify-widget rounded-lg border border-amber-200 dark:border-amber-700 p-4 mb-6 shadow-sm hover:shadow-md transition-shadow duration-200 bg-amber-50 bg-opacity-100 dark:bg-amber-900/20 bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/20 dark:to-amber-800/20" style="background-color:#FFFBEB;" data-astro-cid-hplmyxpj> <div class="flex flex-col space-y-3" data-astro-cid-hplmyxpj> <!-- Header --> <div class="flex flex-col space-y-2" data-astro-cid-hplmyxpj> <div class="flex items-center justify-center" data-astro-cid-hplmyxpj> <span class="inline-flex items-center justify-center bg-white dark:bg-white border border-gray-200 dark:border-gray-300 rounded px-3 py-1 shadow-sm" data-astro-cid-hplmyxpj> <img src="/apifylogo.svg" alt="Apify" class="h-6 w-auto" loading="lazy" decoding="async" data-astro-cid-hplmyxpj> </span> </div> <div class="text-center" data-astro-cid-hplmyxpj> <h3 class="font-bold text-gray-900 dark:text-white text-[11px] md:text-[12px]" data-astro-cid-hplmyxpj>The largest ecosystem</h3> <p class="text-[10px] md:text-[11px] text-gray-700 dark:text-gray-300 mt-0.5" data-astro-cid-hplmyxpj>for web scrapers, AI agents, and automation tools.</p> </div>  </div> <!-- Bullets --> <ul class="list-none space-y-1 text-[13px] text-gray-800 dark:text-gray-200" data-astro-cid-hplmyxpj> <li class="flex items-start" data-astro-cid-hplmyxpj><span class="mr-2" data-astro-cid-hplmyxpj>✅</span><span data-astro-cid-hplmyxpj>6 000+ ready-to-use Actors</span></li> <li class="flex items-start" data-astro-cid-hplmyxpj><span class="mr-2" data-astro-cid-hplmyxpj>✅</span><span data-astro-cid-hplmyxpj>Google, Amazon, LinkedIn in 1 click</span></li> <li class="flex items-start" data-astro-cid-hplmyxpj><span class="mr-2" data-astro-cid-hplmyxpj>✅</span><span data-astro-cid-hplmyxpj>Scalable cloud infrastructure</span></li> <li class="flex items-start" data-astro-cid-hplmyxpj><span class="mr-2" data-astro-cid-hplmyxpj>✅</span><span data-astro-cid-hplmyxpj>$5 free credits every month</span></li> </ul> <!-- Instant results --> <div class="text-[13px] text-gray-800 dark:text-gray-200" data-astro-cid-hplmyxpj> <div class="font-medium mb-1" data-astro-cid-hplmyxpj>💡 Instant results:</div> <ul class="space-y-1" data-astro-cid-hplmyxpj> <li data-astro-cid-hplmyxpj>Massive lead generation</li> <li data-astro-cid-hplmyxpj>24/7 competitor monitoring</li> <li data-astro-cid-hplmyxpj>Automatic price tracking</li> </ul> </div> <!-- Tagline --> <div class="text-[12px] text-gray-700 dark:text-gray-300" data-astro-cid-hplmyxpj> <p data-astro-cid-hplmyxpj>🎯 10× more data, 10× less effort</p> <p data-astro-cid-hplmyxpj>🔥 Trusted by over 11 500 developers</p> </div> <!-- CTA Button --> <a href="https://s.n8nworkflows.xyz/apify" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2 text-sm font-medium text-white rounded-md transition-colors duration-200 hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-gray-800" style="background-color: #FF8A00;" data-astro-cid-hplmyxpj> <span data-astro-cid-hplmyxpj>Try for free</span> <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" data-astro-cid-hplmyxpj> <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" data-astro-cid-hplmyxpj></path> </svg> </a> </div> </div> </div> </div> </div> </div> </div> <!-- Workflows connexes --> <section class="mt-12"><h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-6">Related Workflows</h2><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"><a href="/workflows/prepare-csv-files-with-gpt-4-1967" class="group">
+    <div class="flex flex-col overflow-hidden rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-300 bg-white dark:bg-gray-800 dark:border-gray-700 h-full">
+      <div class="aspect-video bg-gray-100 dark:bg-gray-700 overflow-hidden relative">
+        <script src="/cdn-cgi/scripts/7d0fa10a/cloudflare-static/rocket-loader.min.js" data-cf-settings="d1502dd574ef7ab59d6d0b0a-|49"></script><img
+          src="/placeholder-workflow.webp"
+          alt="Workflow preview: Prepare CSV files with GPT-4"
+          class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
+          onerror="this.onerror=null; this.src='/placeholder-workflow.webp';"
+        />
+        <!-- Étiquette de prix en haut à droite -->
+        <span class="absolute top-2 right-2 text-xs px-2 py-1 rounded-full whitespace-nowrap shadow-sm font-medium" style="background-color: rgba(255, 94, 77, 0.5); color: white;">
+          Free
+        </span>
+        <!-- Étiquette de complexité en bas à droite -->
+        <span class="absolute bottom-2 right-2 text-xs px-2 py-1 rounded-full bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 whitespace-nowrap shadow-sm">
+          beginner
+        </span>
+      </div>
+      <div class="flex flex-col p-4 flex-1">
+        <div class="mb-2">
+          <h3 class="text-lg font-black text-gray-900 dark:text-white break-words">Prepare CSV files with GPT-4</h3>
+        </div>
+        <p class="text-sm text-gray-600 dark:text-gray-300 mb-4 flex-1">This workflow generates CSV files containing a list of 10 random users with specific characteristics using OpenAI's GPT-4 model. It then splits this data into batches, converts it to CSV format, and saves it to disk for further use.
+
+1. The execution of the workflow begins from here when triggered manually.
+2. "OpenAI" Node. This uses the OpenAI API to generate random user data. The input to the OpenAI API is a fixed string, which asks for a list of 10 random users with some specific attributes. The attributes include a name and surname starting with the same letter, a subscription status, and a subscription date (if they are subscribed). There is also a short example of the JSON object structure. This technique is called one-shot prompting.
+3. "Split In Batches" Node. This node is used to handle the OpenAI responses one by one.
+4. "Parse JSON" Node. This node converts the content of the message received from the OpenAI node (which is in string format) into a JSON object.
+5. "Make JSON Table" Node. This node is used to convert the JSON data into a tabular format, which is easier to handle for further data processing.
+6. "Convert to CSV" Node. This node converts the table format data received from the "Make JSON Table" node into CSV format and assigns a file name.
+7. "Save to Disk" Node. This node is used to save the CSV generated in the previous node to disk in the ".n8n" directory.
+
+The workflow is designed in a circular manner. So, after saving the file to disk, it goes back to the "Split In Batches" node to process the OpenAI output, until all batches are processed.</p>
+
+        <!-- Section unifiée des métadonnées avec ligne séparatrice -->
+        <div class="mt-auto pt-2 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400">
+          <!-- Auteur et catégories -->
+          <div class="flex justify-center items-center gap-4 mb-2 mt-2">
+            <div class="flex items-center text-xs text-gray-600 dark:text-gray-300">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span>n8n Team</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <span class="text-xs bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-2 py-0.5 rounded-full">
+      Building Blocks
+    </span><span class="text-xs bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-2 py-0.5 rounded-full">
+      AI
+    </span>
+            </div>
+          </div>
+
+          <!-- Statistiques -->
+          <div class="flex justify-center items-center gap-8 mt-1">
+            <!-- Date avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>Oct 30, 2023</span>
+            </div>
+
+            <!-- Vues avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <span>2546</span>
+            </div>
+
+            <!-- Téléchargements avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>415</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </a><a href="/workflows/ai-conversational-agent-with-custom-tool-written-in-javascript--1963" class="group">
+    <div class="flex flex-col overflow-hidden rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-300 bg-white dark:bg-gray-800 dark:border-gray-700 h-full">
+      <div class="aspect-video bg-gray-100 dark:bg-gray-700 overflow-hidden relative">
+        <script src="/cdn-cgi/scripts/7d0fa10a/cloudflare-static/rocket-loader.min.js" data-cf-settings="d1502dd574ef7ab59d6d0b0a-|49"></script><img
+          src="/placeholder-workflow.webp"
+          alt="Workflow preview: AI: Conversational agent with custom tool written in JavaScript "
+          class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
+          onerror="this.onerror=null; this.src='/placeholder-workflow.webp';"
+        />
+        <!-- Étiquette de prix en haut à droite -->
+        <span class="absolute top-2 right-2 text-xs px-2 py-1 rounded-full whitespace-nowrap shadow-sm font-medium" style="background-color: rgba(255, 94, 77, 0.5); color: white;">
+          Free
+        </span>
+        <!-- Étiquette de complexité en bas à droite -->
+        <span class="absolute bottom-2 right-2 text-xs px-2 py-1 rounded-full bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 whitespace-nowrap shadow-sm">
+          beginner
+        </span>
+      </div>
+      <div class="flex flex-col p-4 flex-1">
+        <div class="mb-2">
+          <h3 class="text-lg font-black text-gray-900 dark:text-white break-words">AI: Conversational agent with custom tool written in JavaScript </h3>
+        </div>
+        <p class="text-sm text-gray-600 dark:text-gray-300 mb-4 flex-1">This workflow implements a custom tool via JavaScript code which returns a random color to users and excludes the given colors.
+
+Note that to use this template, you need to be on n8n version 1.19.4 or later.</p>
+
+        <!-- Section unifiée des métadonnées avec ligne séparatrice -->
+        <div class="mt-auto pt-2 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400">
+          <!-- Auteur et catégories -->
+          <div class="flex justify-center items-center gap-4 mb-2 mt-2">
+            <div class="flex items-center text-xs text-gray-600 dark:text-gray-300">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span>n8n Team</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <span class="text-xs bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-2 py-0.5 rounded-full">
+      AI
+    </span>
+            </div>
+          </div>
+
+          <!-- Statistiques -->
+          <div class="flex justify-center items-center gap-8 mt-1">
+            <!-- Date avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>Oct 5, 2023</span>
+            </div>
+
+            <!-- Vues avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <span>6221</span>
+            </div>
+
+            <!-- Téléchargements avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>4052</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </a><a href="/workflows/extract-invoice-data-from-google-drive-to-sheets-with-mistral-ocr-and-gemini-4868" class="group">
+    <div class="flex flex-col overflow-hidden rounded-lg shadow-sm border border-gray-200 hover:shadow-md transition-shadow duration-300 bg-white dark:bg-gray-800 dark:border-gray-700 h-full">
+      <div class="aspect-video bg-gray-100 dark:bg-gray-700 overflow-hidden relative">
+        <script src="/cdn-cgi/scripts/7d0fa10a/cloudflare-static/rocket-loader.min.js" data-cf-settings="d1502dd574ef7ab59d6d0b0a-|49"></script><img
+          src="https://supabase.amastuces.com/storage/v1/object/public/worklowscreenshot/4868-extract-invoice-data-from-google-drive-to-sheets-with-mistral-ocr-and-gemini.webp"
+          alt="Workflow preview: Extract Invoice Data from Google Drive to Sheets with Mistral OCR and Gemini"
+          class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
+          onerror="this.onerror=null; this.src='/placeholder-workflow.webp';"
+        />
+        <!-- Étiquette de prix en haut à droite -->
+        <span class="absolute top-2 right-2 text-xs px-2 py-1 rounded-full whitespace-nowrap shadow-sm font-medium" style="background-color: rgba(255, 94, 77, 0.5); color: white;">
+          Free
+        </span>
+        <!-- Étiquette de complexité en bas à droite -->
+        <span class="absolute bottom-2 right-2 text-xs px-2 py-1 rounded-full bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 whitespace-nowrap shadow-sm">
+          beginner
+        </span>
+      </div>
+      <div class="flex flex-col p-4 flex-1">
+        <div class="mb-2">
+          <h3 class="text-lg font-black text-gray-900 dark:text-white break-words">Extract Invoice Data from Google Drive to Sheets with Mistral OCR and Gemini</h3>
+        </div>
+        <p class="text-sm text-gray-600 dark:text-gray-300 mb-4 flex-1">Extract data from any PDF or image invoice dropped in Google Drive directly intoGoogle Sheets – powered by AI OCR. Free, fully modifiable n8n workflow. Optionaladd-ons for pro features.🚀 What this template doesStop typing invoice data by hand. Drop a PDF or phone-snapshot into yourInvoices Inbox folder in Google Drive and this n8n workflow will:Auto-OCR the document with the Mistral OCR APIMatch any fields you list in Row 1 of your Google Sheet (totallyschema-agnostic)Append a clean, structured row – every timeWorks with both PDFs and images, in any language supported by Mistral.Template JSON included, ready to import into self-hosted or n8n Cloud👀 Who’s this for?Freelancers & agencies processing client invoicesSmall finance teams on Google WorkspaceAnyone self-hosting n8n who wants an AI OCR flow without glue-codeNo coding skills required – but flow tweaking is possible for power users.🛠 Upcoming PRO Add-OnsI am also working on PRO add-ons for this template:Add-On #1 – Error Handling & Alerts (ships Jul 2025)• Flags missing fields,branches to Email/Slack notification; prevents silent failuresAdd-On #2 – Auto-Currency Converter (ships Jul 2025)• Detects invoice currencysymbol/code → converts Total into your base currency via a free FX APIAdd-On #3 – VAT / GST Breakdown (ships Jul 2025)• Extracts VAT number, net, taxrate, tax amount, gross – ready for EU/UK/AU filingsTo pre-order these please see:https://ysqander.gumroad.com/l/N8N-AI-Workflow-Invoice-Data-Extraction-LITE[https://ysqander.gumroad.com/l/N8N-AI-Workflow-Invoice-Data-Extraction-LITE]</p>
+
+        <!-- Section unifiée des métadonnées avec ligne séparatrice -->
+        <div class="mt-auto pt-2 border-t border-gray-100 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400">
+          <!-- Auteur et catégories -->
+          <div class="flex justify-center items-center gap-4 mb-2 mt-2">
+            <div class="flex items-center text-xs text-gray-600 dark:text-gray-300">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span>Ysqander</span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              <span class="text-xs bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-2 py-0.5 rounded-full">
+      Finance
+    </span><span class="text-xs bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 px-2 py-0.5 rounded-full">
+      AI
+    </span><span class="text-xs bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 px-2 py-0.5 rounded-full">
+      +1
+    </span>
+            </div>
+          </div>
+
+          <!-- Statistiques -->
+          <div class="flex justify-center items-center gap-8 mt-1">
+            <!-- Date avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>Jun 11, 2025</span>
+            </div>
+
+            <!-- Vues avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+              <span>3625</span>
+            </div>
+
+            <!-- Téléchargements avec icône -->
+            <div class="flex items-center">
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 mr-1.5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>940</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </a></div></section> </div>  </main> <footer class="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 mt-12"> <div class="container mx-auto px-4 py-8"> <div class="grid grid-cols-1 md:grid-cols-3 gap-8"> <!-- Logo et description --> <div> <div class="flex items-center justify-start mb-4"> <!-- Logo pour le mode clair --> <img src="/logo.webp" alt="N8N Workflows" class="h-12 w-auto block dark:hidden"> <!-- Logo pour le mode sombre --> <img src="/logo-white.webp" alt="N8N Workflows" class="h-12 w-auto hidden dark:block"> </div> <p class="text-gray-600 dark:text-gray-400 mb-4">
+An organized collection of N8N automation workflows to accelerate your projects and optimize your processes.
+</p> <div class="mt-4"> <a href="https://www.franckdunand.com" target="_blank" rel="noopener noreferrer" class="text-primary-600 dark:text-primary-400 hover:underline">
+www.franckdunand.com
+</a> </div> </div> <!-- Liens rapides --> <div> <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">
+Quick Links
+</h3> <ul class="space-y-2"> <li> <a href="/" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+Recent
+</a> </li> <li> <a href="/categories" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+Categories
+</a> </li> <li> <a href="/authors" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+Authors
+</a> </li> <li> <a href="/complexity" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+Complexity
+</a> </li> <li> <a href="/about" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+About
+</a> </li> </ul> </div> <!-- Resources --> <div> <h3 class="text-sm font-semibold text-gray-900 dark:text-white uppercase tracking-wider mb-4">
+Resources
+</h3> <ul class="space-y-2"> <li> <a href="https://docs.n8n.io" target="_blank" rel="noopener noreferrer" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+N8N Documentation
+</a> </li> <li> <a href="https://community.n8n.io" target="_blank" rel="noopener noreferrer" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+N8N Community
+</a> </li> <li> <a href="https://s.n8nworkflows.xyz/sYhvf" target="_blank" rel="noopener noreferrer" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+Get Started with N8N
+</a> </li> <li> <a href="https://www.franckdunand.com" target="_blank" rel="noopener noreferrer" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+Franck Dunand
+</a> </li> <li> <a href="https://teds-tech-talks.github.io/n8n-community-leaderboard/" target="_blank" rel="noopener noreferrer" class="text-gray-600 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400">
+N8N Community Leaderboard
+</a> </li> </ul> </div> </div> <div class="mt-8 pt-8 border-t border-gray-200 dark:border-gray-800 text-center"> <p class="text-sm text-gray-500 dark:text-gray-400">
+&copy; 2026 N8N Workflow Catalog.
+</p> <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+N8N is a registered trademark of n8n.io. This site is not affiliated with n8n.io.
+</p> </div> </div> </footer>  </div>  <!-- Script pour le thème --> <script data-cfasync="false">
+      // Initialiser le thème avant le rendu pour éviter le flash
+      const theme = (() => {
+        if (typeof localStorage !== 'undefined' && localStorage.getItem('theme')) {
+          return localStorage.getItem('theme');
+        }
+        if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          return 'dark';
+        }
+        return 'light';
+      })();
+
+      if (theme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('theme', theme);
+      }
+    </script> <script src="/cdn-cgi/scripts/7d0fa10a/cloudflare-static/rocket-loader.min.js" data-cf-settings="d1502dd574ef7ab59d6d0b0a-|49" defer></script><script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9e1eabb1693ed0f5',t:'MTc3NDQ0OTYyNQ=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body> </html>  <!-- Script de sticky simplifié supprimé - on utilise sticky CSS simple --> <script data-cfasync="false">
+  // Randomize the 4 right sidebar promos globally on each visit, then place first two (non-sticky)
+  // into the top container and the last two (sticky) into the sticky container.
+  document.addEventListener('DOMContentLoaded', function () {
+    const top = document.getElementById('right-promos-top');
+    const sticky = document.getElementById('right-promos-sticky');
+    if (!top || !sticky) return;
+
+    const items = [
+      ...top.querySelectorAll('[data-promo]'),
+      ...sticky.querySelectorAll('[data-promo]'),
+    ];
+    if (items.length === 0) return;
+
+    // Detach all
+    items.forEach(el => el.parentElement && el.parentElement.removeChild(el));
+
+    // Shuffle
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = items[i];
+      items[i] = items[j];
+      items[j] = tmp;
+    }
+
+    const stickyCount = Math.min(3, items.length);
+    const splitIndex = Math.max(0, items.length - stickyCount);
+
+    const topItems = items.slice(0, splitIndex);
+    const stickyItems = items.slice(splitIndex);
+
+    topItems.forEach(el => top.appendChild(el));
+    stickyItems.forEach(el => sticky.appendChild(el));
+  });
+</script>

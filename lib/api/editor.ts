@@ -84,6 +84,8 @@ export interface EditResult {
     success: boolean;
     errors: string[];
   };
+  pctCost?: number;
+  pctNewBalance?: number;
 }
 
 export interface CompileCheckResult {
@@ -117,7 +119,22 @@ export async function aiEdit(
     code,
     instruction,
     selection,
-  }, { headers: getAuthHeaders() });
+  }, { headers: getAuthHeaders(), timeout: 300_000 });
+  return res.data;
+}
+
+/**
+ * Batch-fix ALL vulnerabilities in a single backend call.
+ * Uses one Gemini call + one compile instead of N sequential ai-edit calls.
+ */
+export async function aiBatchFix(
+  code: string,
+  vulnerabilities: { title: string; description: string; recommendation: string; lineNumbers?: number[] }[],
+): Promise<EditResult> {
+  const res = await axios.post(`${API_URL}/codegen/editor/batch-fix`, {
+    code,
+    vulnerabilities,
+  }, { headers: getAuthHeaders(), timeout: 300_000 });
   return res.data;
 }
 

@@ -6,7 +6,7 @@ import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter } from 'next/navigation';
 import {
     Plus, Bot, Calendar, ArrowRight, Loader2,
-    Zap, Activity, Shield, BarChart3, Trash2, Play, Pause, Key
+    Zap, Activity, Shield, BarChart3, Trash2, Play, Pause, Key, Sparkles, LayoutTemplate, PenTool, Image
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import styles from './workflows.module.css';
@@ -29,6 +29,8 @@ export default function WorkflowsPage() {
         isOpen: false,
         workflowId: null
     });
+    const [creationModalOpen, setCreationModalOpen] = useState(false);
+    const [creatingManual, setCreatingManual] = useState(false);
 
     const fetchWorkflows = async () => {
         if (token) {
@@ -85,7 +87,6 @@ export default function WorkflowsPage() {
         if (!id || !token) return;
 
         setProcessingId(id);
-        const modalId = deleteModal.workflowId;
         setDeleteModal({ isOpen: false, workflowId: null });
 
         try {
@@ -96,6 +97,28 @@ export default function WorkflowsPage() {
             toast.error('Failed to delete workflow');
         } finally {
             setProcessingId(null);
+        }
+    };
+
+    const handleCreateManual = async () => {
+        if (!token || creatingManual) return;
+
+        setCreatingManual(true);
+        try {
+            const created = await workflowsApi.createWorkflow({
+                name: `Manual Workflow ${Date.now()}`,
+                triggerType: 'manual',
+                templateId: 'manual',
+                prompt: 'Manual workflow created from dashboard',
+                metadata: {},
+            }, token);
+            toast.success('Empty workflow created');
+            setCreationModalOpen(false);
+            router.push(`/dashboard/workflows/${created._id}/edit`);
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to create manual workflow');
+        } finally {
+            setCreatingManual(false);
         }
     };
 
@@ -134,7 +157,7 @@ export default function WorkflowsPage() {
                         </button>
                         <button
                             className={styles.createBtn}
-                            onClick={() => router.push('/dashboard/workflows/new')}
+                            onClick={() => setCreationModalOpen(true)}
                         >
                             <Plus size={18} />
                             Create New
@@ -210,7 +233,7 @@ export default function WorkflowsPage() {
                         </p>
                         <button
                             className={styles.emptyBtn}
-                            onClick={() => router.push('/dashboard/workflows/new')}
+                            onClick={() => setCreationModalOpen(true)}
                         >
                             <Plus size={16} />
                             Build New Agent
@@ -302,7 +325,7 @@ export default function WorkflowsPage() {
                         {/* Build New Agent CTA */}
                         <div
                             className={styles.ctaCard}
-                            onClick={() => router.push('/dashboard/workflows/new')}
+                            onClick={() => setCreationModalOpen(true)}
                         >
                             <div className={styles.ctaIcon}>
                                 <Plus size={22} />
@@ -325,6 +348,85 @@ export default function WorkflowsPage() {
                 onCancel={() => setDeleteModal({ isOpen: false, workflowId: null })}
                 type="danger"
             />
+
+            <AnimatePresence>
+                {creationModalOpen && (
+                    <motion.div
+                        className={styles.creationOverlay}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={() => setCreationModalOpen(false)}
+                    >
+                        <motion.div
+                            className={styles.creationModal}
+                            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: 16, scale: 0.98 }}
+                            transition={{ duration: 0.2 }}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <h3 className={styles.creationTitle}>Choose creation method</h3>
+                            <p className={styles.creationSubtitle}>Start from a ready template, generate with AI, or begin from an empty canvas.</p>
+
+                            <button
+                                className={styles.creationOption}
+                                onClick={() => {
+                                    setCreationModalOpen(false);
+                                    router.push('/dashboard/workflows/new');
+                                }}
+                            >
+                                <div className={styles.creationOptionIcon}><LayoutTemplate size={18} /></div>
+                                <div>
+                                    <div className={styles.creationOptionTitle}>Create from templates</div>
+                                    <div className={styles.creationOptionText}>Use the existing wizard and launch quickly</div>
+                                </div>
+                            </button>
+
+                            <button
+                                className={styles.creationOption}
+                                onClick={() => {
+                                    setCreationModalOpen(false);
+                                    router.push('/dashboard/workflows/ai');
+                                }}
+                            >
+                                <div className={styles.creationOptionIcon}><Sparkles size={18} /></div>
+                                <div>
+                                    <div className={styles.creationOptionTitle}>Create from AI</div>
+                                    <div className={styles.creationOptionText}>Describe your bot, then jump directly to the editor</div>
+                                </div>
+                            </button>
+
+                            <button
+                                className={styles.creationOption}
+                                onClick={() => {
+                                    setCreationModalOpen(false);
+                                    router.push('/dashboard/workflows/screenshot-sketch');
+                                }}
+                            >
+                                <div className={styles.creationOptionIcon}><Image size={18} /></div>
+                                <div>
+                                    <div className={styles.creationOptionTitle}>Upload or Sketch</div>
+                                    <div className={styles.creationOptionText}>Upload a screenshot or draw your workflow diagram</div>
+                                </div>
+                            </button>
+
+                            <button
+                                className={styles.creationOption}
+                                onClick={handleCreateManual}
+                                disabled={creatingManual}
+                            >
+                                <div className={styles.creationOptionIcon}><PenTool size={18} /></div>
+                                <div>
+                                    <div className={styles.creationOptionTitle}>Create manually</div>
+                                    <div className={styles.creationOptionText}>Create an empty workflow and build it yourself</div>
+                                </div>
+                                {creatingManual && <Loader2 size={16} className={styles.spinner} />}
+                            </button>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }

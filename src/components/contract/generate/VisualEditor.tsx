@@ -7,9 +7,11 @@ import {
   Wand2, ChevronRight, ChevronDown, RotateCcw,
   AlertTriangle, CheckCircle2, Loader2, Send,
   Variable, Braces, Zap, Shield, Box,
-  Code2, Layers, Hash,
+  Code2, Layers, Hash, Coins
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import {
   parseStructure,
   aiEdit,
@@ -39,6 +41,34 @@ interface StructureNode {
 }
 
 export default function VisualEditor({ code, onCodeChange, contractName }: VisualEditorProps) {
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const [showBuyModal, setShowBuyModal] = useState(false);
+  const [pctBalance, setPctBalance] = useState<number>(0);
+
+  const refreshPctBalance = useCallback(async () => {
+    try {
+      if (wallet?.isConnected) {
+        const bal = await getAccountBalance();
+        setPctBalance(Number(bal.pctBalance) || 0);
+      } else {
+        const token = localStorage.getItem('access_token');
+        if (token) {
+           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/auth/profile`, {
+             headers: { Authorization: `Bearer ${token}` }
+           });
+           const data = await res.json();
+           setPctBalance(Number(data.pctBalance) || 0);
+        }
+      }
+    } catch {
+      setPctBalance(0);
+    }
+  }, [wallet?.isConnected, getAccountBalance]);
+
+  useEffect(() => {
+    refreshPctBalance();
+  }, [refreshPctBalance, showBuyModal]);
+
   // ── State ──
   const [editableCode, setEditableCode] = useState(code);
   const [isEditing, setIsEditing] = useState(false);
@@ -229,10 +259,10 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
         setDiffStats(null);
       }, 10000);
       const parts: string[] = [];
-        if (stats.changed > 0) parts.push(`~${stats.changed} modifiée${stats.changed > 1 ? 's' : ''}`);
-        if (stats.added > 0) parts.push(`+${stats.added} ajoutée${stats.added > 1 ? 's' : ''}`);
-        if (stats.removed > 0) parts.push(`-${stats.removed} supprimée${stats.removed > 1 ? 's' : ''}`);
-        toast.success(`✅ Sauvegardé — ${parts.join(', ')}`);
+        if (stats.changed > 0) parts.push(`~${stats.changed} changed`);
+        if (stats.added > 0) parts.push(`+${stats.added} added`);
+        if (stats.removed > 0) parts.push(`-${stats.removed} removed`);
+        toast.success(`✅ Saved — ${parts.join(', ')}`);
       
     } else {
       toast.success('Code saved');
@@ -274,12 +304,24 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
   // ── AI Edit ──
   const handleAiEdit = async () => {
     if (!aiInstruction.trim()) return;
+
+    const lines = currentCode.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(5, Math.ceil(lines * 0.05));
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use AI Edit.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     setAiLoading(true);
     setPreviousCode(currentCode);
 
     try {
       const result = await aiEdit(currentCode, aiInstruction);
       setLastEditResult(result);
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
 
       if (result.editedCode && result.editedCode.trim()) {
         setEditableCode(result.editedCode);
@@ -301,6 +343,9 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
         toast.error('AI returned empty code');
       }
     } catch (error: any) {
+      if (error.message && error.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
       toast.error(`AI edit failed: ${error.message}`);
     } finally {
       setAiLoading(false);
@@ -368,8 +413,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     const nodes: Record<string, StructureNode[]> = {};
 
     if (structure.functions.length > 0) {
-      nodes.functions = structure.functions.map(f => ({
-        id: `fn-${f.name}`,
+      nodes.functions = structure.functions.map((f, i) => ({
+        id: `fn-${f.name}-${i}`,
         type: (f.isConstructor ? 'constructor' : 'function') as StructureNodeType,
         name: f.name,
         detail: `${f.visibility}${f.mutability ? ' ' + f.mutability : ''} (${f.params.length} params)`,
@@ -379,8 +424,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     }
 
     if (structure.stateVariables.length > 0) {
-      nodes.variables = structure.stateVariables.map(v => ({
-        id: `var-${v.name}`,
+      nodes.variables = structure.stateVariables.map((v, i) => ({
+        id: `var-${v.name}-${i}`,
         type: 'variable' as StructureNodeType,
         name: v.name,
         detail: `${v.type} ${v.visibility}${v.mutability ? ' ' + v.mutability : ''}`,
@@ -389,8 +434,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     }
 
     if (structure.events.length > 0) {
-      nodes.events = structure.events.map(e => ({
-        id: `ev-${e.name}`,
+      nodes.events = structure.events.map((e, i) => ({
+        id: `ev-${e.name}-${i}`,
         type: 'event' as StructureNodeType,
         name: e.name,
         detail: `${e.params.length} params`,
@@ -532,6 +577,7 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
 
   return (
     <div className={styles.editor}>
+      <BuyCoinsModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
       {/* ── AI Edit Bar ── */}
       <AnimatePresence>
         {showAiBar && (
@@ -559,6 +605,9 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
                 disabled={aiLoading}
                 autoFocus
               />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', color: 'var(--text-tertiary)', paddingRight: 8 }}>
+                <Coins size={12} /> {Math.max(5, Math.ceil((currentCode.split('\n').filter(l => l.trim()).length) * 0.05))} PCT
+              </div>
               <motion.button
                 className={styles.aiSendBtn}
                 onClick={handleAiEdit}
@@ -871,15 +920,15 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
           transition={{ duration: 0.2 }}
         >
           <span className={styles.diffBannerIcon}>⬡</span>
-          <span className={styles.diffBannerText}>Modifications enregistrées :</span>
+          <span className={styles.diffBannerText}>Saved changes:</span>
           {diffStats.added > 0 && (
-            <span className={styles.diffBadgeAdded}>+{diffStats.added} ligne{diffStats.added > 1 ? 's' : ''}</span>
+            <span className={styles.diffBadgeAdded}>+{diffStats.added} line{diffStats.added > 1 ? 's' : ''}</span>
           )}
           {diffStats.changed > 0 && (
-            <span className={styles.diffBadgeChanged}>~{diffStats.changed} modifiée{diffStats.changed > 1 ? 's' : ''}</span>
+            <span className={styles.diffBadgeChanged}>~{diffStats.changed} changed</span>
           )}
           {diffStats.removed > 0 && (
-            <span className={styles.diffBadgeRemoved}>-{diffStats.removed} supprimée{diffStats.removed > 1 ? 's' : ''}</span>
+            <span className={styles.diffBadgeRemoved}>-{diffStats.removed} removed</span>
           )}
           <button
             className={styles.diffBannerClose}

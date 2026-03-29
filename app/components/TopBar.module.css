@@ -230,6 +230,13 @@
     border-radius: 999px;
     border: 1px solid rgba(0, 240, 255, 0.2);
     background: rgba(0, 240, 255, 0.05);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.walletChip:hover {
+    background: rgba(0, 240, 255, 0.1);
+    border-color: rgba(0, 240, 255, 0.4);
 }
 
 .walletDot {
@@ -260,6 +267,29 @@
     background: rgba(255, 255, 255, 0.03);
     color: var(--text-tertiary);
     font-size: 0.8rem;
+}
+
+.connectWalletBtn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.08) 0%, rgba(139, 92, 246, 0.08) 100%);
+    color: #00f0ff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    letter-spacing: 0.02em;
+}
+
+.connectWalletBtn:hover {
+    border-color: rgba(0, 240, 255, 0.5);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.15);
+    transform: translateY(-1px);
 }
 
 /* ─── Profile Button ─── */
@@ -365,6 +395,90 @@
 .profileActionDanger:hover {
     background: rgba(248, 113, 113, 0.08);
     color: #fca5a5;
+}
+
+/* ─── Wallets in Dropdown ─── */
+.dropdownSection {
+    padding: 12px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.dropdownSectionTitle {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    margin-bottom: 10px;
+    padding-left: 6px;
+}
+
+.walletListItem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    margin-bottom: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.walletListItem:last-child {
+    margin-bottom: 0;
+}
+
+.walletListLeft {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.walletListAddress {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    color: #e2e8f0;
+}
+
+.walletListDisconnect {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.walletListDisconnect:hover {
+    background: rgba(248, 113, 113, 0.1);
+    color: #fca5a5;
+}
+
+.walletConnectRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.02);
+    margin-bottom: 6px;
+    border: 1px dashed rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    transition: all 0.2s;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    font-weight: 500;
+    width: 100%;
+}
+
+.walletConnectRow:hover {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(0, 240, 255, 0.3);
+    color: white;
 }
 
 /* ─── Notification / Icon Button ─── */

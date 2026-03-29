@@ -1111,6 +1111,14 @@
     .stepLine {
         width: 60px;
     }
+
+    .aiPageGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .aiSuggestionsGrid {
+        grid-template-columns: 1fr;
+    }
 }
 
 /* ─── Template Selector ─── */
@@ -1321,6 +1329,367 @@
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.2);
     color: #fff;
+}
+
+/* ─── Creation Modal ─── */
+.creationOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.creationModal {
+    width: 100%;
+    max-width: 560px;
+    background: linear-gradient(165deg, rgba(16, 22, 30, 0.96), rgba(14, 14, 18, 0.96));
+    border: 1px solid rgba(0, 240, 255, 0.24);
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), 0 0 80px rgba(0, 240, 255, 0.08);
+}
+
+.creationTitle {
+    margin: 0;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.creationSubtitle {
+    margin: 8px 0 20px;
+    font-size: 0.9rem;
+    color: var(--text-tertiary);
+}
+
+.creationOption {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-align: left;
+    padding: 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.creationOption + .creationOption {
+    margin-top: 10px;
+}
+
+.creationOption:hover:not(:disabled) {
+    border-color: rgba(0, 240, 255, 0.35);
+    background: rgba(0, 240, 255, 0.07);
+    transform: translateY(-1px);
+}
+
+.creationOption:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.creationOptionIcon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--neon-cyan);
+    background: rgba(0, 240, 255, 0.12);
+    border: 1px solid rgba(0, 240, 255, 0.22);
+    flex-shrink: 0;
+}
+
+.creationOptionTitle {
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.creationOptionText {
+    margin-top: 2px;
+    font-size: 0.8rem;
+    color: var(--text-tertiary);
+}
+
+/* ─── Dedicated AI Creation Page ─── */
+.aiPageBackdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 10% 10%, rgba(0, 240, 255, 0.1), transparent 38%),
+        radial-gradient(circle at 90% 20%, rgba(255, 77, 166, 0.08), transparent 34%),
+        radial-gradient(circle at 60% 90%, rgba(139, 92, 246, 0.1), transparent 36%);
+    z-index: 0;
+}
+
+.aiPageHeader {
+    position: relative;
+    z-index: 2;
+    margin-bottom: 24px;
+}
+
+.aiBackBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-secondary);
+    border-radius: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.aiBackBtn:hover {
+    color: var(--text-primary);
+    border-color: rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.08);
+}
+
+.aiPageTitleWrap {
+    margin-top: 18px;
+}
+
+.aiPageBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 77, 166, 0.35);
+    background: rgba(255, 77, 166, 0.1);
+    color: #ff6db6;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.aiPageTitle {
+    margin: 12px 0 8px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem;
+    line-height: 1.15;
+}
+
+.aiPageSubtitle {
+    margin: 0;
+    color: var(--text-tertiary);
+}
+
+.aiPageGrid {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 18px;
+}
+
+.aiPageCard {
+    background: rgba(10, 13, 20, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 18px;
+    padding: 18px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+
+.aiCardHead {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    color: var(--text-secondary);
+    font-weight: 700;
+}
+
+.aiPlatformRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.aiPlatformBtn {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-tertiary);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+
+.aiPlatformBtnActive {
+    color: #001016;
+    background: linear-gradient(120deg, #00f0ff, #61fff4);
+    border-color: transparent;
+}
+
+.aiPageTextarea {
+    width: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(2, 5, 9, 0.7);
+    border-radius: 14px;
+    padding: 14px;
+    color: var(--text-primary);
+    resize: vertical;
+    min-height: 150px;
+}
+
+.aiPageTextarea:focus {
+    outline: none;
+    border-color: rgba(0, 240, 255, 0.5);
+    box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.09);
+}
+
+.aiPageGenerateBtn {
+    margin-top: 12px;
+    width: 100%;
+    height: 46px;
+    border: none;
+    border-radius: 12px;
+    color: #0b0b0d;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    background: linear-gradient(120deg, #00f0ff, #ff6db6);
+}
+
+.aiPageGenerateBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.aiSuggestionsWrap {
+    margin-top: 14px;
+}
+
+.aiSuggestionsTitle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--text-tertiary);
+    margin-bottom: 10px;
+}
+
+.aiSuggestionsGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+@media (max-width: 900px) {
+    .aiSuggestionsGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.aiSuggestionChip {
+    text-align: left;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-secondary);
+    padding: 10px;
+    font-size: 0.78rem;
+    line-height: 1.35;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.aiSuggestionChip:hover:not(:disabled) {
+    border-color: rgba(255, 109, 182, 0.45);
+    background: rgba(255, 109, 182, 0.08);
+}
+
+.aiResultEmpty {
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    color: var(--text-tertiary);
+    text-align: center;
+    padding: 20px;
+}
+
+.aiResultReady {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.aiResultName {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.aiResultText {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+.aiPreviewWrap {
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.25);
+}
+
+.aiUseBtn {
+    margin-top: 8px;
+    width: 100%;
+    height: 46px;
+    border: 1px solid rgba(0, 255, 166, 0.4);
+    border-radius: 12px;
+    background: rgba(0, 255, 166, 0.12);
+    color: #9dffd8;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.aiUseBtn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.aiGlobalError {
+    margin-top: 14px;
+    position: relative;
+    z-index: 2;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.1);
+    color: #ff9a9a;
+    padding: 10px 12px;
+    border-radius: 10px;
 }
 /* ─── AI Workflow Creator (RAG) ─── */
 .aiCreatorWrapper {

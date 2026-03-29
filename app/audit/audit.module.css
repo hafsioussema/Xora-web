@@ -1033,147 +1033,117 @@
 /* ═══════════════════════════════════════════
    IMMERSIVE AUDIT OVERLAY
    ═══════════════════════════════════════════ */
+/* ═══════════════════════════════════════════
+   AUDIT LOADING OVERLAY — Professional
+   ═══════════════════════════════════════════ */
 .auditOverlayBackdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 5, 16, 0.85);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  animation: auditOverlayIn 0.4s ease-out;
+  background: rgba(5, 5, 16, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  animation: auditOverlayIn 0.35s ease-out;
 }
+
 .auditOverlayCard {
   position: relative;
   width: 92%;
-  max-width: 520px;
-  padding: 56px 28px 44px;
-  border-radius: 28px;
-  border: 1px solid rgba(0, 240, 255, 0.18);
-  background: radial-gradient(ellipse at 50% 25%, rgba(0, 240, 255, 0.07) 0%, rgba(139, 92, 246, 0.04) 40%, rgba(8, 8, 24, 0.98) 100%);
+  max-width: 540px;
+  padding: 36px 28px 32px;
+  border-radius: 18px;
+  border: 1px solid rgba(0, 240, 255, 0.12);
+  background: linear-gradient(180deg, rgba(12, 12, 28, 0.98) 0%, rgba(8, 8, 20, 0.99) 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 24px;
+  gap: 22px;
   overflow: hidden;
-  animation: auditCardIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 0 80px rgba(0, 240, 255, 0.08), 0 32px 64px rgba(0,0,0,0.5), inset 0 0 60px rgba(0, 240, 255, 0.02);
+  animation: auditCardIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 0 60px rgba(0, 240, 255, 0.06), 0 24px 48px rgba(0, 0, 0, 0.6);
 }
 
-/* Grid */
-.auditGridBg {
+/* Scan-line background */
+.auditScanBg {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
-  background-size: 36px 36px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-  animation: auditGridPulse 4s ease-in-out infinite;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(0, 240, 255, 0.012) 3px,
+    rgba(0, 240, 255, 0.012) 4px
+  );
   pointer-events: none;
+  animation: auditScanScroll 8s linear infinite;
 }
 
-/* Floating particles */
-.auditParticles {
-  position: absolute;
-  inset: 0;
+/* Code scanning visualization */
+.auditCodeScan {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.35);
   overflow: hidden;
-  pointer-events: none;
-}
-.auditParticle {
-  position: absolute;
-  bottom: -20px;
-  font-size: 1rem;
-  animation: auditFloat 9s ease-in-out infinite;
-  opacity: 0;
-}
-.auditParticle:nth-child(even) { animation-duration: 12s; }
-.auditParticle:nth-child(3n) { animation-duration: 10s; }
-
-/* Shield orb */
-.auditOrbWrap {
   position: relative;
-  width: 130px;
-  height: 130px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   z-index: 2;
 }
-.auditOrbGlow {
-  position: absolute;
-  width: 220%;
-  height: 220%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 240, 255, 0.12) 0%, rgba(139, 92, 246, 0.06) 40%, transparent 70%);
-  animation: auditBreathe 3s ease-in-out infinite;
-  pointer-events: none;
+
+.auditCodeBlock {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
-.auditRing1 {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  border-top-color: #00f0ff;
-  border-bottom-color: rgba(0, 240, 255, 0.15);
-  animation: auditSpin 2.5s linear infinite;
-  filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.4));
-}
-.auditRing2 {
-  position: absolute;
-  inset: 14px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  border-left-color: #8b5cf6;
-  border-right-color: rgba(139, 92, 246, 0.15);
-  animation: auditSpin 3.5s linear infinite reverse;
-  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.4));
-}
-.auditRing3 {
-  position: absolute;
-  inset: 28px;
-  border-radius: 50%;
-  border: 1.5px dashed rgba(0, 255, 135, 0.2);
-  animation: auditSpin 6s linear infinite;
-}
-.auditOrbCore {
-  position: relative;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15));
+
+.auditCodeLine {
   display: flex;
   align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 28px rgba(0, 240, 255, 0.25), inset 0 0 14px rgba(0, 240, 255, 0.1);
-  animation: auditCorePulse 2s ease-in-out infinite;
-  z-index: 3;
+  gap: 12px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  transition: background 0.3s ease;
 }
-.auditOrbIcon {
-  color: #00f0ff;
-  filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.5));
-  animation: auditIconWobble 4s ease-in-out infinite;
+
+.auditLineNum {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.62rem;
+  color: rgba(255, 255, 255, 0.12);
+  min-width: 18px;
+  text-align: right;
+  user-select: none;
 }
-.auditOrbitDot {
+
+.auditLineText {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.35);
+  line-height: 1.65;
+  white-space: pre;
+}
+
+/* Scanning beam sweeping down across the code */
+.auditScanBeam {
   position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #00f0ff;
-  box-shadow: 0 0 10px rgba(0, 240, 255, 0.6), 0 0 20px rgba(0, 240, 255, 0.3);
-  animation: auditOrbit 3s linear infinite;
-  offset-path: path('M65,0 A65,65 0 1,1 64.99,0');
-  offset-rotate: 0deg;
-  left: 50%;
-  top: 50%;
-  margin: -2.5px 0 0 -2.5px;
-}
-.auditOrbitDot:nth-child(6) {
-  background: #8b5cf6;
-  box-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
+  left: 0;
+  right: 0;
+  height: 32px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(0, 240, 255, 0.08) 30%,
+    rgba(0, 240, 255, 0.15) 50%,
+    rgba(0, 240, 255, 0.08) 70%,
+    transparent
+  );
+  border-top: 1px solid rgba(0, 240, 255, 0.2);
+  border-bottom: 1px solid rgba(0, 240, 255, 0.1);
+  animation: scanBeamSweep 2.5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 3;
 }
 
 /* Status */
@@ -1181,255 +1151,307 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   z-index: 2;
-}
-.auditStatusText {
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: 0.3px;
-  animation: auditFadeSwitch 2.5s ease-in-out infinite;
-  text-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
-}
-.auditStatusLine {
-  width: 100px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #00f0ff, #8b5cf6, transparent);
-  animation: auditShimmerLine 2s ease-in-out infinite;
 }
 
-/* Progress row */
-.auditProgressRow {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  z-index: 2;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.auditProgressStep {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 16px;
-  background: rgba(255,255,255,0.02);
-  border: 1px solid rgba(255,255,255,0.05);
-  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.auditProgressStepActive {
-  background: rgba(0, 240, 255, 0.08);
-  border-color: rgba(0, 240, 255, 0.25);
-  box-shadow: 0 0 10px rgba(0, 240, 255, 0.1);
-}
-.auditProgressDot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255,255,255,0.12);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #00ff87;
-  font-size: 7px;
-  transition: all 0.4s ease;
-}
-.auditProgressStepActive .auditProgressDot {
-  border-color: #00f0ff;
-  background: rgba(0, 240, 255, 0.15);
-  box-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
-}
-.auditProgressLabel {
+.auditStatusText {
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 0.62rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: 0.2px;
+  animation: auditStatusFade 2.5s ease-in-out infinite;
+}
+
+/* Connected horizontal pipeline */
+.auditPipeline {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  z-index: 2;
+  width: 100%;
+  justify-content: center;
+}
+
+.auditPipelineNode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.auditPipelineDot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.02);
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  color: var(--text-tertiary);
+  z-index: 2;
+}
+
+.auditPipelineDotActive {
+  border-color: #00f0ff;
+  background: rgba(0, 240, 255, 0.12);
+  color: #00f0ff;
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.25);
+  animation: auditDotPulse 1.5s ease-in-out infinite;
+}
+
+.auditPipelineDotDone {
+  border-color: #00ff87;
+  background: rgba(0, 255, 135, 0.15);
+  color: #00ff87;
+  box-shadow: 0 0 10px rgba(0, 255, 135, 0.2);
+}
+
+.auditPipelineConnector {
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 13px);
+  width: 48px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 1px;
+  z-index: 1;
+  transition: background 0.5s ease;
+}
+
+.auditPipelineConnectorDone {
+  background: linear-gradient(90deg, #00ff87, rgba(0, 255, 135, 0.3));
+  box-shadow: 0 0 6px rgba(0, 255, 135, 0.15);
+}
+
+.auditPipelineLabel {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.58rem;
   font-weight: 600;
   color: var(--text-tertiary);
   transition: color 0.4s ease;
+  width: 72px;
+  text-align: center;
 }
-.auditProgressStepActive .auditProgressLabel {
+
+.auditPipelineLabelActive {
   color: #00f0ff;
 }
+
+/* Progress bar */
+.auditBarTrack {
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  z-index: 2;
+  overflow: hidden;
+}
+
+.auditBarFill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #00f0ff, #8b5cf6);
+  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+  position: relative;
+}
+
+.auditBarFill::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.5);
+}
+
 .auditSubText {
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   color: var(--text-tertiary);
   z-index: 2;
-  animation: auditSubPulse 3s ease-in-out infinite;
+  opacity: 0.6;
 }
 
 /* ═══════════════════════════════════════════
-   AI FIX OVERLAY
+   AI FIX OVERLAY — Before/After Transform
    ═══════════════════════════════════════════ */
 .fixOverlayBackdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(5, 5, 16, 0.82);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(5, 5, 16, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   animation: auditOverlayIn 0.35s ease-out;
 }
+
 .fixOverlayCard {
   position: relative;
-  width: 88%;
-  max-width: 480px;
-  padding: 50px 28px 40px;
-  border-radius: 24px;
-  border: 1px solid rgba(139, 92, 246, 0.2);
-  background: radial-gradient(ellipse at 50% 30%, rgba(139, 92, 246, 0.08) 0%, rgba(0, 240, 255, 0.03) 40%, rgba(8, 8, 24, 0.98) 100%);
+  width: 90%;
+  max-width: 520px;
+  padding: 36px 28px 32px;
+  border-radius: 18px;
+  border: 1px solid rgba(139, 92, 246, 0.15);
+  background: linear-gradient(180deg, rgba(12, 12, 28, 0.98) 0%, rgba(8, 8, 20, 0.99) 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 22px;
   overflow: hidden;
   animation: auditCardIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 0 70px rgba(139, 92, 246, 0.1), 0 28px 56px rgba(0,0,0,0.45), inset 0 0 50px rgba(139, 92, 246, 0.02);
+  box-shadow: 0 0 60px rgba(139, 92, 246, 0.06), 0 24px 48px rgba(0, 0, 0, 0.6);
 }
 
-.fixGridBg {
+.fixScanBg {
   position: absolute;
   inset: 0;
-  background-image:
-    linear-gradient(rgba(139, 92, 246, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(139, 92, 246, 0.03) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
-  animation: auditGridPulse 4s ease-in-out infinite;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(139, 92, 246, 0.012) 3px,
+    rgba(139, 92, 246, 0.012) 4px
+  );
   pointer-events: none;
+  animation: auditScanScroll 8s linear infinite;
 }
 
-/* Fix wand orb */
-.fixOrbWrap {
-  position: relative;
-  width: 110px;
-  height: 110px;
+/* Before/After transformation block */
+.fixTransformBlock {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
   z-index: 2;
 }
-.fixOrbGlow {
-  position: absolute;
-  width: 200%;
-  height: 200%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.14) 0%, rgba(0, 240, 255, 0.05) 40%, transparent 70%);
-  animation: auditBreathe 2.5s ease-in-out infinite;
-  pointer-events: none;
-}
-.fixRing1 {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  border-top-color: #8b5cf6;
-  border-bottom-color: rgba(139, 92, 246, 0.2);
-  animation: auditSpin 2s linear infinite;
-  filter: drop-shadow(0 0 6px rgba(139, 92, 246, 0.5));
-}
-.fixRing2 {
-  position: absolute;
-  inset: 16px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  border-left-color: #00f0ff;
-  border-right-color: rgba(0, 240, 255, 0.15);
-  animation: auditSpin 3s linear infinite reverse;
-  filter: drop-shadow(0 0 5px rgba(0, 240, 255, 0.4));
-}
-.fixOrbCore {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(0, 240, 255, 0.1));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 28px rgba(139, 92, 246, 0.3), inset 0 0 12px rgba(139, 92, 246, 0.1);
-  animation: fixCorePulse 1.8s ease-in-out infinite;
-  z-index: 3;
-}
-.fixOrbIcon {
-  color: #a78bfa;
-  filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.5));
-  animation: auditIconWobble 3s ease-in-out infinite;
-}
-.fixOrbitDot {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #a78bfa;
-  box-shadow: 0 0 8px rgba(139, 92, 246, 0.6), 0 0 16px rgba(139, 92, 246, 0.3);
-  animation: auditOrbit 2.5s linear infinite;
-  offset-path: path('M55,0 A55,55 0 1,1 54.99,0');
-  offset-rotate: 0deg;
-  left: 50%;
-  top: 50%;
-  margin: -2.5px 0 0 -2.5px;
-}
-.fixOrbitDot:nth-child(5) {
-  background: #00f0ff;
-  box-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
-}
-.fixOrbitDot:nth-child(6) {
-  background: #00ff87;
-  box-shadow: 0 0 8px rgba(0, 255, 135, 0.5);
-  width: 4px;
-  height: 4px;
+
+.fixCodeSide {
+  flex: 1;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
 }
 
-/* Animated code lines */
-.fixCodeLines {
+.fixCodeHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.fixCodeHeaderDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.fixCodeHeaderLabel {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.fixCodeBody {
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 70%;
+  gap: 8px;
+  min-height: 100px;
+}
+
+.fixCodePlaceholder {
+  height: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  opacity: 0;
+  animation: fixLineAppear 0.4s ease-out forwards;
+}
+
+.fixCodeDel {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: rgba(239, 68, 68, 0.2);
+  animation: fixDelShimmer 1.5s ease-in-out infinite;
+}
+
+.fixCodeAdd {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: rgba(34, 197, 94, 0.25);
+  animation: fixAddShimmer 1.5s ease-in-out infinite;
+}
+
+.fixArrowWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   z-index: 2;
 }
-.fixCodeLine {
-  height: 4px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.15), rgba(0, 240, 255, 0.1), rgba(139, 92, 246, 0.15));
-  background-size: 200% 100%;
-  animation: fixCodeShimmer 2s ease-in-out infinite;
-  opacity: 0;
-  animation: fixCodeAppear 0.4s ease-out forwards, fixCodeShimmer 2s ease-in-out infinite 0.4s;
+
+.fixArrowIcon {
+  color: rgba(139, 92, 246, 0.6);
+  animation: fixArrowPulse 1.2s ease-in-out infinite;
 }
 
 .fixStatusBlock {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   z-index: 2;
 }
+
 .fixStatusText {
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text-primary);
-  text-shadow: 0 0 16px rgba(139, 92, 246, 0.25);
 }
-.fixStatusLine {
-  width: 100px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #8b5cf6, #00f0ff, transparent);
-  animation: auditShimmerLine 1.8s ease-in-out infinite;
+
+/* Fix progress bar */
+.fixBarTrack {
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  z-index: 2;
+  overflow: hidden;
 }
+
+.fixBarFill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #8b5cf6, #00f0ff);
+  animation: fixBarProgress 3s ease-in-out infinite;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.3);
+}
+
 .fixSubText {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: var(--text-tertiary);
   z-index: 2;
-  animation: auditSubPulse 3s ease-in-out infinite;
+  opacity: 0.6;
 }
 
 /* ═══ Overlay Keyframes ═══ */
@@ -1437,65 +1459,63 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
 @keyframes auditCardIn {
-  from { opacity: 0; transform: scale(0.88) translateY(24px); }
+  from { opacity: 0; transform: scale(0.95) translateY(12px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
-@keyframes auditSpin {
-  to { transform: rotate(360deg); }
+
+@keyframes auditScanScroll {
+  0% { background-position: 0 0; }
+  100% { background-position: 0 200px; }
 }
-@keyframes auditGridPulse {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 0.75; }
+
+@keyframes scanBeamSweep {
+  0% { top: -32px; opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { top: calc(100% + 32px); opacity: 0; }
 }
-@keyframes auditFloat {
-  0% { transform: translateY(0); opacity: 0; }
-  8% { opacity: 0.65; }
-  88% { opacity: 0.65; }
-  100% { transform: translateY(-380px) rotate(15deg); opacity: 0; }
+
+@keyframes auditDotPulse {
+  0%, 100% { box-shadow: 0 0 16px rgba(0, 240, 255, 0.25); transform: scale(1); }
+  50% { box-shadow: 0 0 24px rgba(0, 240, 255, 0.4); transform: scale(1.08); }
 }
-@keyframes auditBreathe {
-  0%, 100% { transform: scale(0.85); opacity: 0.5; }
-  50% { transform: scale(1.15); opacity: 1; }
-}
-@keyframes auditCorePulse {
-  0%, 100% { box-shadow: 0 0 28px rgba(0, 240, 255, 0.25), inset 0 0 14px rgba(0, 240, 255, 0.1); transform: scale(1); }
-  50% { box-shadow: 0 0 44px rgba(0, 240, 255, 0.4), inset 0 0 22px rgba(0, 240, 255, 0.2); transform: scale(1.07); }
-}
-@keyframes fixCorePulse {
-  0%, 100% { box-shadow: 0 0 28px rgba(139, 92, 246, 0.3), inset 0 0 12px rgba(139, 92, 246, 0.1); transform: scale(1); }
-  50% { box-shadow: 0 0 44px rgba(139, 92, 246, 0.5), inset 0 0 20px rgba(139, 92, 246, 0.2); transform: scale(1.08); }
-}
-@keyframes auditIconWobble {
-  0% { transform: rotate(0deg) scale(1); }
-  25% { transform: rotate(6deg) scale(1.1); }
-  50% { transform: rotate(0deg) scale(1); }
-  75% { transform: rotate(-6deg) scale(1.1); }
-  100% { transform: rotate(0deg) scale(1); }
-}
-@keyframes auditOrbit {
-  from { offset-distance: 0%; }
-  to { offset-distance: 100%; }
-}
-@keyframes auditFadeSwitch {
+
+@keyframes auditStatusFade {
   0%, 100% { opacity: 1; }
-  45%, 55% { opacity: 0.5; }
+  45%, 55% { opacity: 0.6; }
 }
-@keyframes auditShimmerLine {
-  0%, 100% { opacity: 0.35; transform: scaleX(0.55); }
-  50% { opacity: 1; transform: scaleX(1); }
+
+@keyframes fixLineAppear {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
 }
+
+@keyframes fixDelShimmer {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.8; }
+}
+
+@keyframes fixAddShimmer {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.9; }
+}
+
+@keyframes fixArrowPulse {
+  0%, 100% { transform: translateX(0); opacity: 0.5; }
+  50% { transform: translateX(3px); opacity: 1; }
+}
+
+@keyframes fixBarProgress {
+  0% { width: 15%; }
+  50% { width: 75%; }
+  100% { width: 15%; }
+}
+
 @keyframes auditSubPulse {
   0%, 100% { opacity: 0.5; }
   50% { opacity: 0.85; }
-}
-@keyframes fixCodeShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-@keyframes fixCodeAppear {
-  from { opacity: 0; transform: translateX(-10px); }
-  to { opacity: 0.6; transform: translateX(0); }
 }
 
 @keyframes spin {

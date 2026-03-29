@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,18 +8,31 @@ import {
   AlertTriangle, CheckCircle2, XCircle, Info, ChevronDown, ChevronRight,
   Code2, GitCompare, Zap, Shield, Settings, MessageSquare, FileCode2,
   Download, RotateCcw, ArrowRight, Eye, Flame, Bug, Lightbulb, FlaskConical,
+  Rocket, ExternalLink, Terminal, BookOpen, Coins,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import {
   migrateContract,
   detectChain,
+  getDeploymentInfo,
+  deployMigratedContract,
+  estimateMigrationCost,
+  type EstimateMigrationCostResponse,
   type BlockchainEcosystem,
   type ChainInfo,
   type MigrationResponse,
   type CompatibilityReport,
   type ChainDetectionResult,
+  type MigrationDeploymentInfo,
+  type MigrationDeployResponse,
 } from '@/lib/api/migration';
 import styles from './migrate.module.css';
+import {
+  PENDING_MIGRATION_FROM_CHAT_KEY,
+  PENDING_MIG_SOURCE_BACKUP_KEY,
+} from '@/lib/omni-chain-migration-handoff';
 
 /* ═══════════════════════════════════════════════════
    Cross-Chain Smart Contract Migration Hub
@@ -57,7 +70,7 @@ const getChain = (id: BlockchainEcosystem) => CHAINS.find((c) => c.id === id)!;
 type PipelineStatus = 'waiting' | 'running' | 'done' | 'error';
 interface PipelineStep { key: string; label: string; icon: React.ReactNode; status: PipelineStatus }
 
-type ResultTab = 'code' | 'compatibility' | 'notes' | 'tests';
+type ResultTab = 'code' | 'compatibility' | 'notes' | 'tests' | 'deploy';
 
 export default function MigratePage() {
   // ── State ──
@@ -72,11 +85,42 @@ export default function MigratePage() {
   const [activeTab, setActiveTab] = useState<ResultTab>('code');
   const [showSourceChains, setShowSourceChains] = useState(false);
 
+  // PCT Integration
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [showBuyCoins, setShowBuyCoins] = useState(false);
+  const [insufficientBalanceInfo, setInsufficientBalanceInfo] = useState<{ required: number; available: number } | null>(null);
+
+  const [estimation, setEstimation] = useState<EstimateMigrationCostResponse | null>(null);
+  const [isEstimating, setIsEstimating] = useState(false);
+
+  // Fetch PCT balance
+  const refreshPctBalance = useCallback(async () => {
+    if (wallet.isConnected && wallet.accountId) {
+      try {
+        const bal = await getAccountBalance();
+        setPctBalance(Number(bal.pctBalance) || 0);
+      } catch {
+        setPctBalance(0);
+      }
+    }
+  }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
+
+  useEffect(() => {
+    refreshPctBalance();
+  }, [refreshPctBalance, showBuyCoins]);
+
   // Options
   const [preserveComments, setPreserveComments] = useState(true);
   const [optimizeForTarget, setOptimizeForTarget] = useState(true);
   const [includeTests, setIncludeTests] = useState(false);
   const [customInstructions, setCustomInstructions] = useState('');
+
+  // Deployment
+  const [deployInfo, setDeployInfo] = useState<MigrationDeploymentInfo | null>(null);
+  const [deployResult, setDeployResult] = useState<MigrationDeployResponse | null>(null);
+  const [isDeploying, setIsDeploying] = useState(false);
+  const [selectedNetwork, setSelectedNetwork] = useState<string>('');
 
   // Pipeline
   const [pipeline, setPipeline] = useState<PipelineStep[]>([
@@ -106,10 +150,96 @@ export default function MigratePage() {
     }
   }, []);
 
+  // ── Auto-estimate cost ──
+  useEffect(() => {
+    if (!sourceCode.trim() || !targetChain) {
+      setEstimation(null);
+      return;
+    }
+    
+    const timer = setTimeout(async () => {
+      try {
+        setIsEstimating(true);
+        const res = await estimateMigrationCost({
+          sourceCode,
+          sourceChain: sourceChainOverride || detection?.detectedChain,
+          targetChain,
+          optimizeForTarget,
+          includeTests,
+          customInstructions
+        });
+        setEstimation(res);
+      } catch (e) {
+        console.error("Failed to estimate cost", e);
+      } finally {
+        setIsEstimating(false);
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [sourceCode, targetChain, sourceChainOverride, detection?.detectedChain, optimizeForTarget, includeTests, customInstructions]);
+
+  // ── Fetch deployment info after migration ──
+  const fetchDeployInfo = useCallback(async (chain: BlockchainEcosystem) => {
+    try {
+      const info = await getDeploymentInfo(chain);
+      setDeployInfo(info);
+      if (info.availableTestnets?.length > 0) {
+        setSelectedNetwork(info.availableTestnets[0].id);
+      }
+    } catch {
+      setDeployInfo(null);
+    }
+  }, []);
+
+  // ── Hydrate result when coming from Omni-Chain chat (session handoff) ──
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(PENDING_MIGRATION_FROM_CHAT_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(PENDING_MIGRATION_FROM_CHAT_KEY);
+      const srcBackup = sessionStorage.getItem(PENDING_MIG_SOURCE_BACKUP_KEY);
+      sessionStorage.removeItem(PENDING_MIG_SOURCE_BACKUP_KEY);
+
+      const parsed = JSON.parse(raw) as MigrationResponse & {
+        targetChainId?: BlockchainEcosystem;
+        originalSourceCode?: string;
+      };
+      if (!parsed?.migratedCode?.trim()) return;
+
+      const sourceText =
+        parsed.originalSourceCode?.trim() || srcBackup?.trim() || '';
+      if (sourceText) {
+        setSourceCode(sourceText);
+      }
+      setResult(parsed);
+      if (parsed.sourceAnalysis) {
+        setDetection(parsed.sourceAnalysis);
+      }
+      const tid = parsed.targetChainId || parsed.targetChain?.ecosystem;
+      if (tid) {
+        setTargetChain(tid);
+        void fetchDeployInfo(tid);
+      }
+      setActiveTab('code');
+      setPipeline((prev) =>
+        prev.map((s) => ({ ...s, status: 'done' as PipelineStatus })),
+      );
+      toast.success('Omni-Chain migration loaded — migrated code is shown below.');
+    } catch (e) {
+      console.warn('pendingMigratedFromChat hydrate failed', e);
+    }
+  }, [fetchDeployInfo]);
+
   // ── MAIN MIGRATION HANDLER ──
   const handleMigrate = useCallback(async () => {
     if (!sourceCode.trim() || !targetChain) {
       toast.error('Please paste your source code and select a target chain');
+      return;
+    }
+
+    if (estimation && pctBalance < estimation.estimatedCost) {
+      setInsufficientBalanceInfo({ required: estimation.estimatedCost, available: pctBalance });
+      setShowBuyCoins(true);
       return;
     }
 
@@ -156,7 +286,15 @@ export default function MigratePage() {
       updatePipeline('review', 'done');
 
       setResult(migrationResult);
-      toast.success(`Migration complete! ${migrationResult.stats.confidenceScore}% confidence`);
+      if (migrationResult.pctCost !== undefined && migrationResult.pctNewBalance !== undefined) {
+        toast.success(`Migration complete! -${migrationResult.pctCost} PCT`);
+        setPctBalance(migrationResult.pctNewBalance);
+      } else {
+        toast.success(`Migration complete! ${migrationResult.stats.confidenceScore}% confidence`);
+      }
+
+      // Fetch deployment info for the target chain
+      fetchDeployInfo(targetChain);
     } catch (error: any) {
       const failedStep = pipeline.find((s) => s.status === 'running')?.key;
       if (failedStep) updatePipeline(failedStep, 'error');
@@ -165,7 +303,7 @@ export default function MigratePage() {
       setIsProcessing(false);
       setProcessingMessage('');
     }
-  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline]);
+  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline, fetchDeployInfo, estimation, pctBalance]);
 
   // ── Copy to clipboard ──
   const handleCopy = useCallback((text: string) => {
@@ -174,6 +312,33 @@ export default function MigratePage() {
     toast.success('Copied to clipboard');
     setTimeout(() => setCopied(false), 2000);
   }, []);
+
+  // ── Deploy migrated contract ──
+  const handleDeploy = useCallback(async () => {
+    if (!result || !targetChain) return;
+    setIsDeploying(true);
+    setDeployResult(null);
+    try {
+      const res = await deployMigratedContract({
+        migrationId: result.migrationId,
+        migratedCode: result.migratedCode,
+        targetChain,
+        network: selectedNetwork || undefined,
+      });
+      setDeployResult(res);
+      if (res.deployed && res.contractAddress) {
+        toast.success(`Deployed! Contract: ${res.contractAddress.slice(0, 10)}...`);
+      } else if (!res.deployed && res.deploymentGuide) {
+        toast.info('Non-EVM chain — deployment guide generated');
+      } else {
+        toast.error(res.error || 'Deployment failed');
+      }
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error.message || 'Deployment failed');
+    } finally {
+      setIsDeploying(false);
+    }
+  }, [result, targetChain, selectedNetwork]);
 
   // ── Derived ──
   const sourceChainDisplay = useMemo(() => {
@@ -200,6 +365,14 @@ export default function MigratePage() {
         </Link>
         <span className={styles.title}>⚡ Cross-Chain Migration Engine</span>
         <span className={styles.badge}>16 CHAINS</span>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
+          {wallet.isConnected && (
+            <div className={styles.balancePill} onClick={() => setShowBuyCoins(true)}>
+              <Coins size={14} className={styles.coinIcon} />
+              <span>{pctBalance.toLocaleString()} PCT</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ─── Processing Overlay ─── */}
@@ -416,18 +589,37 @@ export default function MigratePage() {
 
           {/* Middle: Migrate Button */}
           <div className={styles.editorMiddle}>
-            <motion.button
-              className={`${styles.migrateBtn} ${isProcessing ? styles.loading : ''}`}
-              onClick={handleMigrate}
-              disabled={!canMigrate}
-              whileHover={canMigrate ? { scale: 1.1 } : {}}
-              whileTap={canMigrate ? { scale: 0.95 } : {}}
-              title="Migrate contract"
-            >
-              {isProcessing ? <Loader2 size={20} /> : <ArrowRightLeft size={20} />}
-            </motion.button>
+            <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+              <motion.button
+                className={`${styles.migrateBtn} ${isProcessing ? styles.loading : ''}`}
+                onClick={handleMigrate}
+                disabled={!canMigrate}
+                whileHover={canMigrate ? { scale: 1.1 } : {}}
+                whileTap={canMigrate ? { scale: 0.95 } : {}}
+                title="Migrate contract"
+              >
+                {isProcessing ? <Loader2 size={20} /> : <ArrowRightLeft size={20} />}
+              </motion.button>
+              
+              <AnimatePresence>
+                {canMigrate && (estimation || isEstimating) && (
+                  <motion.div 
+                    initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }}
+                    className={styles.costBadge}
+                  >
+                    {isEstimating ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <>
+                        <Coins size={12} /> {estimation?.estimatedCost} PCT
+                      </>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
             <span style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.25)', fontWeight: 600, textAlign: 'center' }}>
-              {isProcessing ? 'Migrating...' : 'MIGRATE'}
+              {isProcessing ? 'MIGRATING...' : 'MIGRATE'}
             </span>
           </div>
 
@@ -530,6 +722,9 @@ export default function MigratePage() {
                     <FlaskConical size={13} /> Tests
                   </button>
                 )}
+                <button className={`${styles.tab} ${activeTab === 'deploy' ? styles.active : ''}`} onClick={() => setActiveTab('deploy')}>
+                  <Rocket size={13} /> Deploy
+                </button>
               </div>
 
               {/* Tab Content */}
@@ -672,10 +867,171 @@ export default function MigratePage() {
                   ↑ The migrated code is shown in the right panel above. Use the tabs to explore compatibility analysis and migration notes.
                 </div>
               )}
+
+              {/* ─── Deploy Tab Content ─── */}
+              {activeTab === 'deploy' && (
+                <div className={styles.deploySection}>
+                  <div className={styles.deploySectionHeader}>
+                    <Rocket size={18} /> Post-Migration Deployment
+                  </div>
+
+                  {deployInfo ? (
+                    <>
+                      {/* Deployment Status Badge */}
+                      <div className={`${styles.deployBadge} ${deployInfo.canDeployDirectly ? styles.deployDirect : styles.deployGuided}`}>
+                        {deployInfo.canDeployDirectly ? (
+                          <><CheckCircle2 size={14} /> Direct Deployment Available (EVM)</>
+                        ) : (
+                          <><BookOpen size={14} /> Guided Deployment (Non-EVM)</>
+                        )}
+                      </div>
+
+                      <p className={styles.deployReason}>{deployInfo.reason}</p>
+
+                      {/* EVM: Direct deploy */}
+                      {deployInfo.canDeployDirectly && (
+                        <div className={styles.deployDirectPanel}>
+                          {deployInfo.availableTestnets.length > 0 && (
+                            <div className={styles.deployField}>
+                              <label className={styles.deployFieldLabel}>Network</label>
+                              <select
+                                className={styles.deploySelect}
+                                value={selectedNetwork}
+                                onChange={(e) => setSelectedNetwork(e.target.value)}
+                              >
+                                {deployInfo.availableTestnets.map((net) => (
+                                  <option key={net.id} value={net.id}>{net.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          <motion.button
+                            className={`${styles.deployBtn} ${isDeploying ? styles.loading : ''}`}
+                            onClick={handleDeploy}
+                            disabled={isDeploying}
+                            whileHover={!isDeploying ? { scale: 1.02 } : {}}
+                            whileTap={!isDeploying ? { scale: 0.98 } : {}}
+                          >
+                            {isDeploying ? (
+                              <><Loader2 size={16} className="animate-spin" /> Deploying...</>
+                            ) : (
+                              <><Rocket size={16} /> Deploy to {deployInfo?.availableTestnets.find(n => n.id === selectedNetwork)?.name || selectedNetwork || 'Testnet'}</>
+                            )}
+                          </motion.button>
+                        </div>
+                      )}
+
+                      {/* Non-EVM: Guided instructions */}
+                      {!deployInfo.canDeployDirectly && (
+                        <div className={styles.deployGuidedPanel}>
+                          {deployInfo.requiredTools.length > 0 && (
+                            <div className={styles.deployToolsSection}>
+                              <div className={styles.deploySectionSubtitle}><Terminal size={14} /> Required Tools</div>
+                              <div className={styles.deployToolsList}>
+                                {deployInfo.requiredTools.map((tool, i) => (
+                                  <span key={i} className={styles.deployToolBadge}>{tool}</span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {deployInfo.instructions.length > 0 && (
+                            <div className={styles.deployInstructions}>
+                              <div className={styles.deploySectionSubtitle}><BookOpen size={14} /> Deployment Steps</div>
+                              <ol className={styles.deployStepsList}>
+                                {deployInfo.instructions.map((step, i) => (
+                                  <li key={i}>{step}</li>
+                                ))}
+                              </ol>
+                            </div>
+                          )}
+
+                          {deployInfo.documentationUrl && (
+                            <a
+                              href={deployInfo.documentationUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.deployDocsLink}
+                            >
+                              <ExternalLink size={13} /> Official Documentation
+                            </a>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Deploy Result */}
+                      {deployResult && (
+                        <div className={`${styles.deployResult} ${deployResult.deployed ? styles.success : styles.info}`}>
+                          {deployResult.deployed ? (
+                            <>
+                              <div className={styles.deployResultTitle}>
+                                <CheckCircle2 size={16} /> Contract Deployed Successfully!
+                              </div>
+                              <div className={styles.deployResultGrid}>
+                                <div className={styles.deployResultItem}>
+                                  <span className={styles.deployResultLabel}>Address</span>
+                                  <span className={styles.deployResultValue}>{deployResult.contractAddress}</span>
+                                </div>
+                                {deployResult.transactionHash && (
+                                  <div className={styles.deployResultItem}>
+                                    <span className={styles.deployResultLabel}>Tx Hash</span>
+                                    <span className={styles.deployResultValue}>{deployResult.transactionHash}</span>
+                                  </div>
+                                )}
+                                {deployResult.network && (
+                                  <div className={styles.deployResultItem}>
+                                    <span className={styles.deployResultLabel}>Network</span>
+                                    <span className={styles.deployResultValue}>{deployResult.network}</span>
+                                  </div>
+                                )}
+                              </div>
+                              {deployResult.explorerUrl && (
+                                <a href={deployResult.explorerUrl} target="_blank" rel="noopener noreferrer" className={styles.deployDocsLink} style={{ marginTop: 12 }}>
+                                  <ExternalLink size={13} /> View on Explorer
+                                </a>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <div className={styles.deployResultTitle}>
+                                <Info size={16} /> Deployment Guide Generated
+                              </div>
+                              {deployResult.deploymentGuide && (
+                                <div className={styles.deployGuideContent}>
+                                  <pre>{deployResult.deploymentGuide}</pre>
+                                  <button className={styles.actionBtn} onClick={() => handleCopy(deployResult.deploymentGuide!)}>
+                                    <Copy size={12} /> Copy Guide
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className={styles.deployLoading}>
+                      <Loader2 size={20} className="animate-spin" />
+                      Loading deployment information...
+                    </div>
+                  )}
+                </div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
       </div>
+
+      {/* ─── Buy Coins Modal ─── */}
+      <BuyCoinsModal 
+        isOpen={showBuyCoins} 
+        onClose={() => {
+          setShowBuyCoins(false);
+          setInsufficientBalanceInfo(null);
+        }}
+        onPurchaseComplete={() => refreshPctBalance()}
+      />
     </div>
   );
 }

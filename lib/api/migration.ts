@@ -119,6 +119,14 @@ export interface MigrationResponse {
   codeMapping: CodeMapping[];
   stats: MigrationStats;
   timestamp: string;
+
+  /** Present when returning from Omni-Chain chat handoff — original contract source */
+  originalSourceCode?: string;
+
+  // PCT Consumption
+  pctCost?: number;
+  pctNewBalance?: number;
+  costBreakdown?: { base: string; options: string[] };
 }
 
 export interface MigrationRequest {
@@ -129,6 +137,30 @@ export interface MigrationRequest {
   optimizeForTarget?: boolean;
   includeTests?: boolean;
   customInstructions?: string;
+}
+
+export interface EstimateMigrationCostRequest {
+  sourceCode: string;
+  sourceChain?: BlockchainEcosystem;
+  targetChain: BlockchainEcosystem;
+  optimizeForTarget?: boolean;
+  includeTests?: boolean;
+  customInstructions?: string;
+}
+
+export interface EstimateMigrationCostResponse {
+  estimatedCost: number;
+  linesOfCode: number;
+  costPerLine: number;
+  difficulty: string;
+  difficultyLabel: string;
+  minimumCost: number;
+  baseCost: number;
+  optionsSurcharge: number;
+  breakdown: {
+    base: string;
+    options: string[];
+  };
 }
 
 // ── Chain List Response ──
@@ -150,13 +182,64 @@ export interface QuickCheckResult {
   sameVM: boolean;
 }
 
+// ── Deployment (post-migration) ──
+export interface TestnetInfo {
+  id: string;
+  name: string;
+  ecosystem: string;
+}
+
+export interface MigrationDeploymentInfo {
+  canDeployDirectly: boolean;
+  deploymentNetwork: string;
+  reason: string;
+  instructions: string[];
+  availableTestnets: TestnetInfo[];
+  requiredTools: string[];
+  documentationUrl: string;
+}
+
+export interface MigrationDeployRequest {
+  migrationId?: string;
+  migratedCode: string;
+  targetChain: BlockchainEcosystem;
+  abi?: any;
+  bytecode?: string;
+  network?: string;
+  privateKey?: string;
+  constructorArgs?: any[];
+}
+
+export interface MigrationDeployResponse {
+  success: boolean;
+  deployed: boolean;
+  targetChain: string;
+  deploymentInfo: MigrationDeploymentInfo;
+  contractAddress?: string;
+  transactionHash?: string;
+  explorerUrl?: string;
+  network?: string;
+  compilationRequired?: boolean;
+  deploymentGuide?: string;
+  error?: string;
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // API FUNCTIONS
 // ═══════════════════════════════════════════════════════════════════════════════
 
 function getAuthHeaders() {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+  const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/** Pre-estimate migration cost */
+export async function estimateMigrationCost(request: EstimateMigrationCostRequest): Promise<EstimateMigrationCostResponse> {
+  const response = await axios.post(`${API_URL}/api/migration/estimate-cost`, request, {
+    // Auth not strictly required for estimation, but sending it anyway
+    headers: { ...getAuthHeaders() }
+  });
+  return response.data;
 }
 
 /** Full migration pipeline */
@@ -218,6 +301,39 @@ export async function getCompatibilityMatrix(): Promise<{
   chains: (ChainInfo & { id: string })[];
 }> {
   const response = await axios.get(`${API_URL}/api/migration/matrix`, {
+    headers: { ...getAuthHeaders() },
+  });
+  return response.data;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DEPLOYMENT (Post-Migration)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/** Get deployment info for a target chain (EVM = direct deploy, non-EVM = guided instructions) */
+export async function getDeploymentInfo(chain: BlockchainEcosystem): Promise<MigrationDeploymentInfo> {
+  const response = await axios.get(`${API_URL}/api/migration/deploy-info`, {
+    params: { chain },
+    headers: { ...getAuthHeaders() },
+  });
+  return response.data;
+}
+
+/** Deploy a migrated contract (EVM chains only for direct deployment) */
+export async function deployMigratedContract(request: MigrationDeployRequest): Promise<MigrationDeployResponse> {
+  const response = await axios.post(`${API_URL}/api/migration/deploy`, request, {
+    headers: { ...getAuthHeaders() },
+    timeout: 120000, // 2 min for deployment
+  });
+  return response.data;
+}
+
+/** Get all deployable networks (EVM testnets + non-EVM with instructions) */
+export async function getDeployableNetworks(): Promise<{
+  evmTestnets: { name: string; chainId: number; rpcUrl: string; explorer: string; faucet: string }[];
+  nonEvmChains: { chain: string; instructions: string[]; tools: string[]; docs: string }[];
+}> {
+  const response = await axios.get(`${API_URL}/api/migration/deploy-networks`, {
     headers: { ...getAuthHeaders() },
   });
   return response.data;

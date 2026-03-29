@@ -26,6 +26,14 @@ export interface Workflow {
     webhookConfigStatus?: string;
 }
 
+export interface WorkflowAiEditResponse {
+    success: boolean;
+    requiresConfirmation: boolean;
+    message: string;
+    suggestion?: string;
+    workflow?: Record<string, unknown>;
+}
+
 export interface TemplateVariable {
     [key: string]: string; // e.g. "BOT_NAME": "required"
 }
@@ -149,6 +157,13 @@ export const workflowsApi = {
         return response.data;
     },
 
+    syncWorkflowFromN8n: async (id: string, token: string): Promise<any> => {
+        const response = await axios.post(`${API_URL}/workflows/${id}/sync/n8n`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
     getCredentials: async (token: string): Promise<any[]> => {
         const response = await axios.get(`${API_URL}/workflows/n8n/credentials`, {
             headers: { Authorization: `Bearer ${token}` },
@@ -166,10 +181,211 @@ export const workflowsApi = {
         prompt: string;
         platform?: string;
         integrations?: string[];
-    }, token: string): Promise<{ workflow: any; explanation: string; suggestedName: string }> => {
+    }, token: string): Promise<{ success: boolean; workflow: any; explanation: string; suggestedName: string }> => {
         const response = await axios.post(`${API_URL}/ai/generate`, data, {
             headers: { Authorization: `Bearer ${token}` },
         });
+        return response.data;
+    },
+
+    aiEditWorkflow: async (
+        workflowId: string,
+        data: { instruction: string; forceApply?: boolean },
+        token: string,
+    ): Promise<WorkflowAiEditResponse> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/ai-edit`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    /**
+     * Transcribe voice command to text
+     */
+    transcribeVoiceCommand: async (audioBlob: Blob, token: string): Promise<{ success: boolean; text: string }> => {
+        const formData = new FormData();
+        formData.append('audio', audioBlob, 'audio.wav');
+
+        const response = await axios.post(`${API_URL}/workflows/voice/transcribe`, formData, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    // --- Workflow Optimization & Analysis ---
+
+    analyzeWorkflow: async (workflowId: string, token: string): Promise<any> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/analyze`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data.data;
+    },
+
+    applyAllRecommendations: async (
+        workflowId: string,
+        recommendations: any[],
+        token: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/optimizer/apply-all`,
+            { recommendations },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data.data;
+    },
+
+    applySingleRecommendation: async (
+        workflowId: string,
+        recommendation: any,
+        token: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/optimizer/apply-single`,
+            { recommendation },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data.data;
+    },
+
+    // --- Editor Session Methods ---
+
+    createEditorSession: async (workflowId: string, token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; n8nAuthCookie?: string }> => {
+        const response = await axios.post(`${API_URL}/editor/session`, { workflowId }, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    createAllWorkflowsSession: async (token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; workflowCount: number; n8nAuthCookie?: string }> => {
+        const response = await axios.post(`${API_URL}/editor/session/all`, {}, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    revokeEditorSession: async (sessionToken: string, token: string): Promise<void> => {
+        await axios.post(`${API_URL}/editor/session/revoke`, { sessionToken }, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+    },
+
+    // --- Screenshot/Sketch to Workflow Methods ---
+
+    validateImageQuality: async (file: File, token: string): Promise<{ quality: 'good' | 'fair' | 'poor'; warnings?: string[]; estimatedUsability: number }> => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const response = await axios.post(`${API_URL}/ai/screenshot/validate-quality`, formData, {
+            headers: { 
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    analyzeScreenshot: async (file: File, notes?: string, token?: string): Promise<any> => {
+        const formData = new FormData();
+        formData.append('file', file);
+        if (notes) {
+            formData.append('notes', notes);
+        }
+        const response = await axios.post(`${API_URL}/ai/screenshot/analyze`, formData, {
+            headers: { 
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    analyzeSketch: async (sketchData: string, notes?: string, token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/sketch/analyze`,
+            { sketchData, notes },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    applyScreenshotCorrections: async (analysis: any, corrections: any[], token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/screenshot/apply-corrections`,
+            { analysis, userCorrections: corrections },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    applyScreenshotWorkflow: async (name: string, analysis: any, corrections?: any[], token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/screenshot/apply`,
+            { name, analysis, corrections },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    // ════════════════════════════════════════════════════
+    // WORKFLOW VERSIONING
+    // ════════════════════════════════════════════════════
+
+    saveVersion: async (
+        workflowId: string,
+        workflowSnapshot: Record<string, any>,
+        message: string,
+        type: 'major' | 'minor' = 'minor',
+        token?: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/versions`,
+            {
+                workflowSnapshot,
+                message,
+                type,
+            },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    getVersionHistory: async (workflowId: string, token?: string): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    getSpecificVersion: async (workflowId: string, versionId: string, token?: string): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    restoreVersion: async (workflowId: string, versionId: string, token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId}/restore`,
+            {},
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    compareVersions: async (
+        workflowId: string,
+        versionId1: string,
+        versionId2: string,
+        token?: string
+    ): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId1}/${versionId2}/diff`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
         return response.data;
     },
 };

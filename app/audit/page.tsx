@@ -10,12 +10,14 @@ import {
   Search, Bug, Gauge, FileCheck, FileWarning, Sparkles, Wrench,
   Shield, Info, Clock, Code2, Hash, Pencil, Undo2, RotateCcw,
   Send, WandSparkles, RefreshCw, Save, Terminal, X,
-  GitCompare, ThumbsUp, ThumbsDown, ArrowRight, Rocket,
+  GitCompare, ThumbsUp, ThumbsDown, ArrowRight, Rocket, Coins,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability, FixedVulnRef } from '@/lib/api/integration';
-import { aiEdit, compileCheck, CompileCheckResult, EditResult, updateContractCode, compileFull, CompileFullResult } from '@/lib/api/editor';
+import { aiEdit, aiBatchFix, compileCheck, CompileCheckResult, EditResult, updateContractCode, compileFull, CompileFullResult } from '@/lib/api/editor';
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import { useHederaWeb3 } from '@/context/hedera-web3';
 import styles from './audit.module.css';
 
 /* ═══════════════════════════════════════════════════
@@ -195,6 +197,7 @@ export default function AuditPage() {
   // Track the DB contract ID so fixes can be persisted
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
 
   // ── Audit state ──
   const [codeToAudit, setCodeToAudit] = useState<string | null>(null);
@@ -202,6 +205,37 @@ export default function AuditPage() {
   const [isAuditing, setIsAuditing] = useState(false);
   const [auditResult, setAuditResult] = useState<SecurityAuditResult | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
+
+  // ── PCT state ──
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [showBuyModal, setShowBuyModal] = useState(false);
+
+  const refreshPctBalance = useCallback(async () => {
+    try {
+      if (wallet?.isConnected) {
+        const bal = await getAccountBalance();
+        setPctBalance(Number(bal.pctBalance) || 0);
+      } else {
+        // Fallback for non-wallet users if getAccountBalance supports it,
+        // otherwise just call the api directly
+        const token = localStorage.getItem('access_token');
+        if (token) {
+           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/auth/profile`, {
+             headers: { Authorization: `Bearer ${token}` }
+           });
+           const data = await res.json();
+           setPctBalance(Number(data.pctBalance) || 0);
+        }
+      }
+    } catch {
+      setPctBalance(0);
+    }
+  }, [wallet?.isConnected, getAccountBalance]);
+
+  useEffect(() => {
+    refreshPctBalance();
+  }, [refreshPctBalance, showBuyModal]);
 
   // ── UI state ──
   const [expandedVuln, setExpandedVuln] = useState<string | null>(null);
@@ -272,6 +306,29 @@ export default function AuditPage() {
 
     return () => cancelAnimationFrame(frame);
   }, [editableCode, isEditMode, auditResult, showDiff]);
+
+  // ── Intercept teleportation from Chatbot ──
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const pendingAudit = sessionStorage.getItem('pendingAuditResult');
+      if (pendingAudit) {
+        try {
+          const parsedData = JSON.parse(pendingAudit);
+          if (parsedData.originalCode) {
+            setPastedCode(parsedData.originalCode);
+            setCodeToAudit(parsedData.originalCode);
+            setContractName(parsedData.contractName || 'Agent Analysis');
+            setAuditResult(parsedData);
+            setAuditStage(4); // Immediately show full report
+            toast.success('Agent audit loaded into workspace!');
+          }
+        } catch (e) {
+          console.error('Failed to parse pending audit', e);
+        }
+        sessionStorage.removeItem('pendingAuditResult');
+      }
+    }
+  }, []);
 
   // ── Load audit history on component mount ──
   useEffect(() => {
@@ -548,6 +605,17 @@ export default function AuditPage() {
     const nameMatch = code.match(/(?:contract|interface|library)\s+(\w+)/);
     const name = nameMatch?.[1] || 'Unknown';
     setContractName(name);
+
+    // Check balance before launching (Optimistic check, backend still verifies)
+    const lines = code.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(10, Math.ceil(lines * 0.10));
+    
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to audit this contract.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     setCodeToAudit(code);
     setIsAuditing(true);
     setAuditResult(null);
@@ -577,11 +645,16 @@ export default function AuditPage() {
       setAuditStage(4);
       await new Promise(r => setTimeout(r, stageDelays[4]));
 
-      setAuditResult(result);
-      toast.success(`Audit terminé — Score: ${result.overallScore}/100`);
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
+      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} PCT`);
     } catch (err: any) {
+      if (err.message && err.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
       setAuditError(err.message || 'Audit failed');
-      toast.error('Audit failed');
+      toast.error(err.message || 'Audit failed');
     } finally {
       setIsAuditing(false);
     }
@@ -697,6 +770,15 @@ export default function AuditPage() {
     const code = editableCode || codeToAudit;
     if (!code) return;
 
+    // Check Balance for AI Fix
+    const lines = code.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(5, Math.ceil(lines * 0.05));
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use Auto-Fix.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     // Enter edit mode automatically if not already
     if (!isEditMode) {
       setEditableCode(code);
@@ -709,6 +791,8 @@ export default function AuditPage() {
     setAiFixLoading(vuln.id);
     setLastFixExplanation(null);
     setPendingSuggestion(null);
+    mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     try {
       const instruction = `Fix ONLY the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}. IMPORTANT: Do NOT fix any other issues in the code — only fix this specific vulnerability and leave everything else unchanged.`;
       const selection = vuln.lineNumbers?.length
@@ -735,8 +819,14 @@ export default function AuditPage() {
         suggestedCode: result.editedCode,
         explanation: result.explanation,
       });
-      toast.success(`AI suggestion ready for: ${vuln.title}`);
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
+      toast.success(`AI suggestion ready for: ${vuln.title} (Cost: ${cost} PCT)`);
     } catch (err: any) {
+      if (err.message && err.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
       toast.error(`Fix failed: ${err.message || 'Unknown error'}`);
     } finally {
       setAiFixLoading(null);
@@ -794,6 +884,15 @@ export default function AuditPage() {
     const code = editableCode || codeToAudit;
     if (!code) return;
 
+    // Check Balance for Custom AI Edit
+    const lines = code.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(5, Math.ceil(lines * 0.05));
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use AI Edit.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     if (!isEditMode) {
       setEditableCode(code);
       setPreEditCode(code);
@@ -803,6 +902,8 @@ export default function AuditPage() {
 
     setAiFixLoading('custom');
     setLastFixExplanation(null);
+    mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     try {
       const result: EditResult = await aiEdit(code, fixInstruction.trim());
       triggerPostAcceptDiff(code, result.editedCode);
@@ -813,13 +914,19 @@ export default function AuditPage() {
       setFixInstruction('');
       setCompileResult(null);
       if (preEditCode) setShowDiff(true);
-      toast.success('AI fix applied');
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
+      toast.success(`AI fix applied (Cost: ${cost} PCT)`);
 
       // Persist custom fix to DB
       if (selectedContractId) {
         updateContractCode(selectedContractId, result.editedCode, contractName || undefined).catch(() => {});
       }
     } catch (err: any) {
+      if (err.message && err.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
       toast.error(`Fix failed: ${err.message || 'Unknown error'}`);
     } finally {
       setAiFixLoading(null);
@@ -902,6 +1009,8 @@ export default function AuditPage() {
     setAuditResult(null);
     setAuditError(null);
     setAuditStage(0);
+    mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     try {
       setAuditStage(0);
@@ -1000,31 +1109,65 @@ export default function AuditPage() {
     }
 
     setAiFixLoading('all');
-    let fixed = 0;
+    mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     const originalLineCount = code.split('\n').length;
     const newFixedIds = new Set(fixedVulnIds);
-    for (const vuln of vulns) {
-      try {
-        const instruction = `Fix ONLY the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}. IMPORTANT: Do NOT fix any other issues — only this specific one.`;
-        const selection = vuln.lineNumbers?.length
-          ? { startLine: Math.min(...vuln.lineNumbers), endLine: Math.max(...vuln.lineNumbers) }
-          : undefined;
+    let fixed = 0;
 
-        const result = await aiEdit(code, instruction, selection);
+    // ── Strategy 1: Batch-fix ALL vulns in a single AI call (fast ~20-30s) ──
+    try {
+      const batchVulns = vulns.map(v => ({
+        title: v.title,
+        description: v.description,
+        recommendation: v.recommendation || '',
+        lineNumbers: v.lineNumbers,
+      }));
 
-        // Safety: reject truncated code
-        const fixedLineCount = result.editedCode.split('\n').length;
-        const origChars = code.replace(/\s/g, '').length;
-        const fixedChars = result.editedCode.replace(/\s/g, '').length;
-        if (fixedLineCount < originalLineCount * 0.5 || fixedChars < origChars * 0.5) {
-          continue; // Skip this fix, code would be truncated
-        }
+      const result = await aiBatchFix(code, batchVulns);
 
+      // Safety: reject truncated code
+      const fixedLineCount = result.editedCode.split('\n').length;
+      const origChars = code.replace(/\s/g, '').length;
+      const fixedChars = result.editedCode.replace(/\s/g, '').length;
+
+      if (
+        fixedLineCount >= originalLineCount * 0.5 &&
+        fixedChars >= origChars * 0.5 &&
+        result.editedCode !== code
+      ) {
         code = result.editedCode;
-        newFixedIds.add(vuln.id);
-        fixed++;
-      } catch {
-        // Continue with next vuln
+        vulns.forEach(v => newFixedIds.add(v.id));
+        fixed = vulns.length;
+      } else {
+        // Batch result was truncated or unchanged — fall through to sequential
+        throw new Error('Batch result truncated or unchanged');
+      }
+    } catch {
+      // ── Strategy 2: Fallback — fix vulns sequentially (slower but reliable) ──
+      for (const vuln of vulns) {
+        try {
+          const instruction = `Fix ONLY the following vulnerability: "${vuln.title}". ${vuln.recommendation}. The issue is: ${vuln.description}. IMPORTANT: Do NOT fix any other issues — only this specific one.`;
+          const selection = vuln.lineNumbers?.length
+            ? { startLine: Math.min(...vuln.lineNumbers), endLine: Math.max(...vuln.lineNumbers) }
+            : undefined;
+
+          const result = await aiEdit(code, instruction, selection);
+
+          // Safety: reject truncated code
+          const fixedLineCount = result.editedCode.split('\n').length;
+          const origChars = code.replace(/\s/g, '').length;
+          const fixedChars = result.editedCode.replace(/\s/g, '').length;
+          if (fixedLineCount < originalLineCount * 0.5 || fixedChars < origChars * 0.5) {
+            continue;
+          }
+
+          code = result.editedCode;
+          newFixedIds.add(vuln.id);
+          fixed++;
+        } catch {
+          // Continue with next vuln
+        }
       }
     }
     // Trigger diff highlight between original code and fully-fixed code
@@ -1059,11 +1202,11 @@ export default function AuditPage() {
   };
 
   const stageMessages = [
-    '🔍 Parsing contract structure...',
-    '⚡ Running static analysis patterns...',
-    '🤖 AI deep scanning for vulnerabilities...',
-    '⛽ Analyzing gas consumption per function...',
-    '📝 Generating audit report...',
+    'Parsing contract structure...',
+    'Running static analysis patterns...',
+    'AI deep scanning for vulnerabilities...',
+    'Analyzing gas consumption per function...',
+    'Generating audit report...',
   ];
 
   /* ═══════════════════════════════════════════════
@@ -1073,16 +1216,28 @@ export default function AuditPage() {
     <div className={styles.auditPage}>
       {/* ── Top Bar ── */}
       <div className={styles.topBar}>
-        <Link href="/dashboard" className={styles.homeBtn}>
-          <Home size={18} />
-          Dashboard
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 15 }}>
+          <Link href="/dashboard" className={styles.homeBtn}>
+            <Home size={18} />
+            Dashboard
+          </Link>
+          <div className={styles.topBarDivider} />
+          <div className={styles.balancePill}>
+            <Coins size={14} className={styles.balanceIcon} />
+            <span className={styles.balanceNum}>
+              {pctBalance !== null ? Math.floor(pctBalance).toLocaleString() : '...'}
+            </span>
+            <span className={styles.balanceLabel}>PCT</span>
+          </div>
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <ShieldAlert size={20} style={{ color: '#00f0ff' }} />
           <span className={styles.title}>Smart Contract Audit Hub</span>
         </div>
         <span className={styles.badge}>AUDITOR</span>
       </div>
+
+      <BuyCoinsModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
 
       {/* ── Pipeline ── */}
       {(isAuditing || auditResult) && (
@@ -1114,7 +1269,7 @@ export default function AuditPage() {
 
       <div className={styles.layout}>
         {/* ════════════════ MAIN CONTENT ════════════════ */}
-        <div className={styles.main}>
+        <div ref={mainRef} className={styles.main}>
 
           {/* ═══ Immersive Audit Loading Overlay ═══ */}
           <AnimatePresence>
@@ -1126,29 +1281,21 @@ export default function AuditPage() {
                 exit={{ opacity: 0 }}
               >
                 <div className={styles.auditOverlayCard}>
-                  {/* Grid background */}
-                  <div className={styles.auditGridBg} />
+                  {/* Scan-line background */}
+                  <div className={styles.auditScanBg} />
 
-                  {/* Floating security particles */}
-                  <div className={styles.auditParticles}>
-                    {['🔍', '🛡️', '⚡', '🔒', '⛽', '🧠', '✓', '⚠️'].map((ch, i) => (
-                      <span key={i} className={styles.auditParticle} style={{ animationDelay: `${i * 0.9}s`, left: `${6 + i * 11}%` }}>
-                        {ch}
-                      </span>
-                    ))}
-                  </div>
-
-                  {/* Shield orb */}
-                  <div className={styles.auditOrbWrap}>
-                    <div className={styles.auditOrbGlow} />
-                    <div className={styles.auditRing1} />
-                    <div className={styles.auditRing2} />
-                    <div className={styles.auditRing3} />
-                    <div className={styles.auditOrbCore}>
-                      <Shield size={30} className={styles.auditOrbIcon} />
+                  {/* Code scanning visualization */}
+                  <div className={styles.auditCodeScan}>
+                    <div className={styles.auditCodeBlock}>
+                      {['pragma solidity ^0.8.20;', 'contract Audited {', '    mapping(...) balances;', '    function transfer(...) {', '        require(amount > 0);', '        balances[msg.sender] -= amount;', '        balances[to] += amount;', '    }', '}'].map((line, i) => (
+                        <div key={i} className={styles.auditCodeLine}>
+                          <span className={styles.auditLineNum}>{i + 1}</span>
+                          <span className={styles.auditLineText}>{line}</span>
+                        </div>
+                      ))}
                     </div>
-                    <div className={styles.auditOrbitDot} style={{ animationDuration: '3s' }} />
-                    <div className={styles.auditOrbitDot} style={{ animationDuration: '5s', animationDelay: '-2s' }} />
+                    {/* Scanning beam */}
+                    <div className={styles.auditScanBeam} />
                   </div>
 
                   {/* Stage text */}
@@ -1156,19 +1303,24 @@ export default function AuditPage() {
                     <span className={styles.auditStatusText} key={auditStage}>
                       {stageMessages[auditStage]}
                     </span>
-                    <div className={styles.auditStatusLine} />
                   </div>
 
-                  {/* Pipeline progress mini */}
-                  <div className={styles.auditProgressRow}>
+                  {/* Connected horizontal pipeline */}
+                  <div className={styles.auditPipeline}>
                     {stages.map((s, i) => (
-                      <div key={s.key} className={`${styles.auditProgressStep} ${i <= auditStage ? styles.auditProgressStepActive : ''}`}>
-                        <div className={styles.auditProgressDot}>
-                          {i < auditStage ? <Check size={9} /> : i === auditStage ? <Loader2 size={9} className={styles.spinner} /> : null}
+                      <div key={s.key} className={styles.auditPipelineNode}>
+                        <div className={`${styles.auditPipelineDot} ${i < auditStage ? styles.auditPipelineDotDone : i === auditStage ? styles.auditPipelineDotActive : ''}`}>
+                          {i < auditStage ? <Check size={11} /> : i === auditStage ? <Loader2 size={11} className={styles.spinner} /> : s.icon}
                         </div>
-                        <span className={styles.auditProgressLabel}>{s.label}</span>
+                        <span className={`${styles.auditPipelineLabel} ${i <= auditStage ? styles.auditPipelineLabelActive : ''}`}>{s.label}</span>
+                        {i < stages.length - 1 && <div className={`${styles.auditPipelineConnector} ${i < auditStage ? styles.auditPipelineConnectorDone : ''}`} />}
                       </div>
                     ))}
+                  </div>
+
+                  {/* Progress bar */}
+                  <div className={styles.auditBarTrack}>
+                    <div className={styles.auditBarFill} style={{ width: `${Math.min(((auditStage + 1) / 5) * 100, 100)}%` }} />
                   </div>
 
                   <span className={styles.auditSubText}>Deep scanning your contract for vulnerabilities...</span>
@@ -1187,33 +1339,50 @@ export default function AuditPage() {
                 exit={{ opacity: 0 }}
               >
                 <div className={styles.fixOverlayCard}>
-                  <div className={styles.fixGridBg} />
+                  <div className={styles.fixScanBg} />
 
-                  {/* Wand orb */}
-                  <div className={styles.fixOrbWrap}>
-                    <div className={styles.fixOrbGlow} />
-                    <div className={styles.fixRing1} />
-                    <div className={styles.fixRing2} />
-                    <div className={styles.fixOrbCore}>
-                      <WandSparkles size={26} className={styles.fixOrbIcon} />
+                  {/* Before/After code transformation */}
+                  <div className={styles.fixTransformBlock}>
+                    <div className={styles.fixCodeSide}>
+                      <div className={styles.fixCodeHeader}>
+                        <span className={styles.fixCodeHeaderDot} style={{ background: '#ef4444' }} />
+                        <span className={styles.fixCodeHeaderLabel}>Before</span>
+                      </div>
+                      <div className={styles.fixCodeBody}>
+                        {[1,2,3,4].map(n => (
+                          <div key={n} className={styles.fixCodePlaceholder} style={{ width: `${55 + n * 8}%`, animationDelay: `${n * 0.15}s` }}>
+                            <span className={styles.fixCodeDel} />
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                    <div className={styles.fixOrbitDot} style={{ animationDuration: '2.5s' }} />
-                    <div className={styles.fixOrbitDot} style={{ animationDuration: '4s', animationDelay: '-1.5s' }} />
-                    <div className={styles.fixOrbitDot} style={{ animationDuration: '5.5s', animationDelay: '-3s' }} />
-                  </div>
-
-                  {/* Animated code lines */}
-                  <div className={styles.fixCodeLines}>
-                    {[1,2,3,4,5].map(n => (
-                      <div key={n} className={styles.fixCodeLine} style={{ animationDelay: `${n * 0.3}s`, width: `${40 + n * 10}%` }} />
-                    ))}
+                    <div className={styles.fixArrowWrap}>
+                      <ArrowRight size={20} className={styles.fixArrowIcon} />
+                    </div>
+                    <div className={styles.fixCodeSide}>
+                      <div className={styles.fixCodeHeader}>
+                        <span className={styles.fixCodeHeaderDot} style={{ background: '#22c55e' }} />
+                        <span className={styles.fixCodeHeaderLabel}>After</span>
+                      </div>
+                      <div className={styles.fixCodeBody}>
+                        {[1,2,3,4].map(n => (
+                          <div key={n} className={styles.fixCodePlaceholder} style={{ width: `${55 + n * 8}%`, animationDelay: `${0.8 + n * 0.15}s` }}>
+                            <span className={styles.fixCodeAdd} />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
                   <div className={styles.fixStatusBlock}>
                     <span className={styles.fixStatusText}>
-                      {aiFixLoading === 'all' ? '🔧 Fixing all vulnerabilities...' : aiFixLoading === 'custom' ? '✨ Applying custom AI fix...' : '🛠️ Patching vulnerability...'}
+                      {aiFixLoading === 'all' ? 'Fixing all vulnerabilities...' : aiFixLoading === 'custom' ? 'Applying custom AI fix...' : 'Patching vulnerability...'}
                     </span>
-                    <div className={styles.fixStatusLine} />
+                  </div>
+
+                  {/* Fix progress bar */}
+                  <div className={styles.fixBarTrack}>
+                    <div className={styles.fixBarFill} />
                   </div>
 
                   <span className={styles.fixSubText}>
@@ -1313,7 +1482,16 @@ export default function AuditPage() {
                     {isAuditing ? (
                       <><Loader2 size={18} className={styles.spinner} /> Auditing...</>
                     ) : (
-                      <><Play size={18} /> Launch Audit</>
+                      <div className="flex flex-col items-center">
+                        <div className="flex items-center gap-2">
+                           <Play size={18} /> Launch Audit
+                        </div>
+                        {pastedCode.trim() && (
+                          <span className={styles.auditCostBadge} style={{ fontSize: '0.75rem', opacity: 0.8, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <Coins size={12} /> {Math.max(10, Math.ceil(pastedCode.split('\n').filter(l => l.trim()).length * 0.10))} PCT
+                          </span>
+                        )}
+                      </div>
                     )}
                   </button>
                 </div>
@@ -1540,7 +1718,7 @@ export default function AuditPage() {
                         const changedIdxs = changes.map((c, idx) => c.type !== 'same' ? idx : -1).filter(x => x >= 0);
                         if (changedIdxs.length === 0) return (
                           <div className={styles.suggestionNoChange}>
-                            <span>⚠️ L'IA n'a pas modifié le code. Essayez de relancer le fix.</span>
+                            <span>⚠️ The AI did not change the code. Try running the fix again.</span>
                             <button
                               className={styles.suggestionRetryBtn}
                               onClick={() => {
