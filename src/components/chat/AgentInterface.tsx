@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   Send, Cpu, Network, Loader2, Sparkles, Shield, Code, ArrowRightLeft,
   Plus, MessageSquare, Trash2, Edit3, Pin, MoreVertical,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, Newspaper
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AgentMessage from './AgentMessage';
@@ -39,6 +39,7 @@ function mapResponseToModelMessage(data: Record<string, unknown>): ChatMessage {
     type: (typeof data.type === 'string' ? data.type : 'text') as ChatMessage['type'],
     tool: data.tool as string | undefined,
     data: data.data,
+    newsData: data.newsData as ChatMessage['newsData'],
     pendingConfirmationId: data.pendingConfirmationId as string | undefined,
     costs: data.costs as ChatMessage['costs'],
     buyPctPath: data.buyPctPath as string | undefined,
@@ -57,6 +58,12 @@ const EXAMPLE_PROMPTS = [
     title: 'Audit Contract Code',
     description: 'Analyze and find vulnerabilities in your code',
     prompt: 'Please audit my contract and identify any security vulnerabilities or optimization opportunities'
+  },
+  {
+    icon: Newspaper,
+    title: 'Crypto News',
+    description: 'Get the latest blockchain and crypto news',
+    prompt: 'What are the latest crypto news today?'
   },
   {
     icon: Sparkles,
@@ -260,6 +267,7 @@ export default function AgentInterface() {
     apiService.getContracts(50, 0).then(res => {
       setContracts(res.contracts || []);
     }).catch(console.error);
+    // Pas de session auto - on attend que l'utilisateur envoie un message
   }, []);
 
   useEffect(() => {
@@ -276,9 +284,8 @@ export default function AgentInterface() {
     try {
       const data = await apiService.listChatSessions();
       setSessions(data.items || []);
-      if (!currentSessionId && data.items?.length > 0) {
-        setCurrentSessionId(data.items[0].session_id);
-      }
+      // Ne plus auto-sélectionner la première session
+      // L'utilisateur verra le welcome message ou pourra créer un nouveau chat
     } catch (error) {
       toast.error('Failed to load chat sessions');
     } finally {
@@ -402,10 +409,29 @@ export default function AgentInterface() {
 
     const trimmed = input.trim();
     const quickConfirm = /^(oui|ok|yes|confirm|confirmer)\.?$/i.test(trimmed);
+    
+    // Variable pour stocker le session ID actif
+    let activeSessionId = currentSessionId;
 
-    if (!currentSessionId) {
-      await handleCreateSession();
-      return;
+    // Si pas de session active, en créer une nouvelle seulement si l'utilisateur envoie un message
+    if (!activeSessionId) {
+      try {
+        const data = await apiService.createChatSession();
+        const newSession: ChatSession = {
+          session_id: data.session_id,
+          title: trimmed.slice(0, 30) + (trimmed.length > 30 ? '...' : ''),
+          pinned: false,
+          message_count: 0,
+          updated_at: new Date().toISOString(),
+          created_at: new Date().toISOString(),
+        };
+        setSessions(prev => [newSession, ...prev]);
+        setCurrentSessionId(data.session_id);
+        activeSessionId = data.session_id; // Utiliser ce sessionId pour la suite
+      } catch (error) {
+        toast.error('Failed to create chat');
+        return;
+      }
     }
 
     if (quickConfirm && lastPendingConfirmationIdRef.current) {
@@ -422,7 +448,7 @@ export default function AgentInterface() {
       
       try {
         const history = [...messages, userMsg].map((m) => ({ role: m.role, content: m.content }));
-        const data = await apiService.confirmChatAction(pid, currentSessionId, history);
+        const data = await apiService.confirmChatAction(pid, activeSessionId!, history);
         
         lastPendingConfirmationIdRef.current = null;
         setMessages((prev) => [...prev, mapResponseToModelMessage(data as Record<string, unknown>)]);
@@ -455,7 +481,7 @@ export default function AgentInterface() {
 
     try {
       const history = messages.map((m) => ({ role: m.role, content: m.content }));
-      const data = await apiService.sendChatMessage(userMsg.content, currentSessionId, history, contextCode || undefined);
+      const data = await apiService.sendChatMessage(userMsg.content, activeSessionId!, history, contextCode || undefined);
 
       setContextCode(null);
       setAttachedContractName(null);
@@ -479,10 +505,10 @@ export default function AgentInterface() {
       }
       setMessages((prev) => [...prev, modelMsg]);
       
-      const session = sessions.find(s => s.session_id === currentSessionId);
+      const session = sessions.find(s => s.session_id === activeSessionId);
       if (session && session.message_count === 0 && messages.length <= 1) {
         const title = userMsg.content.slice(0, 30) + (userMsg.content.length > 30 ? '...' : '');
-        handleRenameSession(currentSessionId, title);
+        handleRenameSession(activeSessionId!, title);
       }
       
       loadSessions();

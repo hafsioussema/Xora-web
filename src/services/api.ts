@@ -510,6 +510,15 @@ class ApiService {
     const res = await this.api.post('/chat', { pendingConfirmationId, sessionId, history });
     return res.data;
   }
+
+  /** ═══════════════════════════════════════════════════════════════
+   *  Real-time Crypto News (via our backend)
+   * ═══════════════════════════════════════════════════════════════ */
+
+  async getCryptoNews(limit = 20, lang = 'EN') {
+    const res = await this.api.get('/news', { params: { limit, lang } });
+    return res.data;
+  }
 }
 
 export const apiService = new ApiService();
