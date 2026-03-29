@@ -2,9 +2,21 @@ export type ChatMessage = {
   id: string;
   role: 'user' | 'model';
   content: string;
-  type: 'text' | 'tool_call' | 'error' | 'cost_confirm';
+  type: 'text' | 'tool_call' | 'error' | 'cost_confirm' | 'news';
   tool?: string;
   data?: any;
+  newsData?: {
+    articles: Array<{
+      id: string;
+      title: string;
+      summary: string;
+      imageUrl?: string;
+      url: string;
+      source: string;
+      publishedAt: string;
+    }>;
+    total: number;
+  };
   pendingConfirmationId?: string;
   costs?: { chat: number; tool: number; total: number; balance?: number };
   buyPctPath?: string;
