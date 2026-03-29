@@ -101,6 +101,47 @@ export interface WeeklyAnalyticsReportsResponse {
     items: WeeklyAnalyticsReport[];
 }
 
+export interface BacktestReliabilityResponse {
+    symbol: string;
+    timeframe: string;
+    reliability: {
+        score: number;
+        grade: 'A' | 'B' | 'C' | 'D' | 'F';
+        interpretation: string;
+        components?: Record<string, unknown>;
+    };
+    base_metrics?: Record<string, unknown>;
+    oos_report?: Record<string, unknown>;
+    cost_stress?: Record<string, unknown>;
+}
+
+export interface BacktestCostStressResponse {
+    symbol: string;
+    timeframe: string;
+    base_costs?: {
+        spread_bps?: number;
+        slippage_bps?: number;
+        fee_bps?: number;
+        total_cost_bps?: number;
+    };
+    fee_multipliers?: number[];
+    runs?: Array<{
+        fee_multiplier: number;
+        fee_bps: number;
+        slippage_bps: number;
+        metrics: {
+            total_return_pct?: number;
+            sharpe_ratio?: number;
+            max_drawdown_pct?: number;
+        };
+    }>;
+    sensitivity?: {
+        sharpe_delta?: number;
+        return_delta_pct?: number;
+        drawdown_delta_pct?: number;
+    };
+}
+
 export interface DecisionOutcomeUpdatePayload {
     outcome: 'pending' | 'profit' | 'loss' | 'neutral';
     user_action?: 'accepted' | 'rejected' | 'modified' | 'expired';
@@ -813,13 +854,22 @@ class TradingApiService {
         return data;
     }
 
+    /** POST /api/v1/decisions/outcomes/auto-resolve */
+    async autoResolveDecisionOutcomes(params?: { limit?: number; maxAgeMinutes?: number; symbol?: string; timeframe?: string }) {
+        const { data } = await this.api.post('/api/v1/decisions/outcomes/auto-resolve', {}, {
+            params: {
+                limit: params?.limit ?? 200,
+                max_age_minutes: params?.maxAgeMinutes,
+                symbol: params?.symbol,
+                timeframe: params?.timeframe,
+            },
+        });
+        return data;
+    }
+
     /** POST /api/v1/decisions/recommend */
     async recommendDecision(payload: DecisionRecommendPayload) {
         const { data } = await this.api.post('/api/v1/decisions/recommend', {
-            portfolio_value: 10000,
-            current_exposure_pct: 0,
-            peak_portfolio_value: 10000,
-            current_portfolio_value: 10000,
             risk_per_trade_pct: 2,
             max_exposure_pct: 25,
             max_drawdown_pct: 10,
@@ -984,6 +1034,44 @@ class TradingApiService {
                 timeframe: params?.timeframe,
                 limit: params?.limit ?? 300,
             },
+        });
+        return data;
+    }
+
+    /** POST /api/v1/backtest/reliability */
+    async getBacktestReliability(params?: {
+        strategy_name?: string;
+        symbol?: string;
+        timeframe?: string;
+        walk_forward?: boolean;
+        parameters?: Record<string, unknown>;
+    }) {
+        const { data } = await this.api.post<BacktestReliabilityResponse>('/api/v1/backtest/reliability', {
+            strategy_name: params?.strategy_name || 'ml_prediction',
+            symbol: params?.symbol || 'HBAR/USDT',
+            timeframe: params?.timeframe || '1h',
+            walk_forward: params?.walk_forward ?? true,
+            parameters: params?.parameters || {},
+        });
+        return data;
+    }
+
+    /** POST /api/v1/backtest/cost-stress */
+    async runBacktestCostStress(params?: {
+        strategy_name?: string;
+        symbol?: string;
+        timeframe?: string;
+        walk_forward?: boolean;
+        parameters?: Record<string, unknown>;
+        fee_multipliers?: number[];
+    }) {
+        const { data } = await this.api.post<BacktestCostStressResponse>('/api/v1/backtest/cost-stress', {
+            strategy_name: params?.strategy_name || 'ml_prediction',
+            symbol: params?.symbol || 'HBAR/USDT',
+            timeframe: params?.timeframe || '1h',
+            walk_forward: params?.walk_forward ?? true,
+            parameters: params?.parameters || {},
+            fee_multipliers: params?.fee_multipliers || [1.0, 2.0, 3.0],
         });
         return data;
     }
@@ -1455,6 +1543,7 @@ class TradingApiService {
         return data;
     }
 
+
     // ── Health ────────────────────────────────────────────────────
 
     async healthCheck() {
@@ -1465,6 +1554,65 @@ class TradingApiService {
             return null;
         }
     }
+
+    // ── Monte Carlo ───────────────────────────────────────────────
+
+    /**
+     * POST /api/v1/backtest/monte-carlo
+     * Run Monte Carlo permutation test on an existing saved backtest.
+     */
+    async runMonteCarlo(
+        backtestId: string,
+        nSimulations: number = 1000,
+        initialCapital: number = 10000,
+    ): Promise<MonteCarloResponse> {
+        const { data } = await this.api.post('/api/v1/backtest/monte-carlo', {
+            backtest_id: backtestId,
+            n_simulations: nSimulations,
+            initial_capital: initialCapital,
+        }, { timeout: 60000 });
+        return data;
+    }
+
+    // ── Performance Heatmaps ──────────────────────────────────────
+
+    /**
+     * GET /api/v1/backtest/analytics/heatmaps
+     * Returns hour-of-day / day-of-week profitability buckets.
+     */
+    async getPerformanceHeatmaps(
+        symbol?: string,
+        timeframe?: string,
+        limit: number = 300,
+    ): Promise<PerformanceHeatmapsResponse> {
+        const params: Record<string, unknown> = { limit };
+        if (symbol) params.symbol = symbol;
+        if (timeframe) params.timeframe = timeframe;
+        const data = await this.getWithNetworkRetry<PerformanceHeatmapsResponse>(
+            '/api/v1/backtest/analytics/heatmaps',
+            { params },
+        );
+        return data;
+    }
+}
+
+export interface MonteCarloResponse {
+    status: 'ok';
+    backtest_id: string;
+    n_simulations: number;
+    initial_capital: number;
+    summary: {
+        median_return_pct: number;
+        median_max_drawdown_pct: number;
+        worst_case_return_pct: number;
+        best_case_return_pct: number;
+        worst_case_max_drawdown_pct: number;
+        prob_profit: number;
+        prob_ruin: number;
+    };
+    /** Keys: p5, p25, p50, p75, p95 — each is a list of equity values per step */
+    percentile_curves: Record<string, number[]>;
 }
 
 export const tradingApi = new TradingApiService();
+

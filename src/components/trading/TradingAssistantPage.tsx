@@ -30,6 +30,18 @@ export default function TradingAssistantPage() {
     const [pendingOrder, setPendingOrder] = useState<SandboxPendingOrder | null>(null);
     const [forcePlayTrigger, setForcePlayTrigger] = useState(0);
 
+    // Track which heavy tabs have been visited so we mount them once then keep alive
+    const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set());
+
+    useEffect(() => {
+        setVisitedTabs(prev => {
+            if (prev.has(activeTab)) return prev;
+            const next = new Set(prev);
+            next.add(activeTab);
+            return next;
+        });
+    }, [activeTab]);
+
     const handleTestInSandbox = useCallback((order: SandboxPendingOrder) => {
         setPendingOrder(order);
         setActiveTab('sandbox');
@@ -126,11 +138,6 @@ export default function TradingAssistantPage() {
                     loading={tradingData.loading}
                 />
 
-                {!wsConnected && !!wsError && (
-                    <div className={styles.liveWarningBanner}>
-                        Live stream disconnected. Reconnecting{reconnectAttempts > 0 ? ` (attempt ${reconnectAttempts})` : ''}...
-                    </div>
-                )}
 
                 {/* Tab Bar Container */}
                 <div id="tour-tab-bar" className={styles.tabBarHeader}>
@@ -301,63 +308,46 @@ export default function TradingAssistantPage() {
                             </motion.div>
                         )}
 
-                        {/* Backtest Tab */}
-                        {activeTab === 'decision' && (
-                            <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ duration: 0.3 }}
-                            >
+                        {/* Decision Engine Tab — keep alive after first visit */}
+                        {visitedTabs.has('decision') && (
+                            <div style={{ display: activeTab === 'decision' ? 'block' : 'none' }}>
                                 <DecisionEngineView
                                     symbol={symbol}
                                     timeframe={timeframe}
                                     currentPrice={currentPrice}
                                 />
-                            </motion.div>
+                            </div>
                         )}
 
-                        {/* Backtest Tab */}
-                        {activeTab === 'backtest' && (
-                            <motion.div
-                                id="tour-backtest-main"
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ duration: 0.3 }}
-                            >
+                        {/* Backtest Tab — keep alive after first visit */}
+                        {visitedTabs.has('backtest') && (
+                            <div id="tour-backtest-main" style={{ display: activeTab === 'backtest' ? 'block' : 'none' }}>
                                 <BacktestView />
-                            </motion.div>
+                            </div>
                         )}
 
-                        {/* Sandbox Tab */}
-                        {activeTab === 'sandbox' && (
-                            <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ duration: 0.3 }}
-                            >
+                        {/* Sandbox Tab — keep alive after first visit */}
+                        {visitedTabs.has('sandbox') && (
+                            <div style={{ display: activeTab === 'sandbox' ? 'block' : 'none' }}>
                                 <SandboxView
                                     currentSymbol={symbol}
                                     currentPrice={currentPrice}
                                     pendingOrder={pendingOrder}
                                     onClearPendingOrder={() => setPendingOrder(null)}
                                 />
-                            </motion.div>
+                            </div>
                         )}
 
-                        {/* Strategies Tab */}
-                        {activeTab === 'strategies' && (
-                            <motion.div
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ duration: 0.3 }}
-                            >
+                        {/* Strategies Tab — keep alive after first visit */}
+                        {visitedTabs.has('strategies') && (
+                            <div style={{ display: activeTab === 'strategies' ? 'block' : 'none' }}>
                                 <StrategyView
                                     currentSymbol={symbol}
                                     currentTimeframe={timeframe}
                                     currentPrice={currentPrice}
                                     onTestInSandbox={handleTestInSandbox}
                                 />
-                            </motion.div>
+                            </div>
                         )}
                     </div>
                 </div>
@@ -365,6 +355,7 @@ export default function TradingAssistantPage() {
 
             <button
                 type="button"
+                id="tour-global-ask"
                 className={styles.globalAskFab}
                 onClick={handleGlobalAskAI}
                 title="Ask AI"

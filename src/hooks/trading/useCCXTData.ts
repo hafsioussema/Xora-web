@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import ccxt from 'ccxt';
+import { binance as BinanceExchange } from 'ccxt';
 import { TradingLogger } from '@/lib/tradingLogger';
 
 export interface Candle {
@@ -49,13 +49,10 @@ export const useCCXTData = ({
   const reconnectAttemptsRef = useRef(0);
   const isUnmountedRef = useRef(false);
 
-  // Initialize CCXT for historical data fetch
+  // Initialize CCXT Binance-only (avoids importing all 100+ exchanges, saves ~3MB bundle)
   useEffect(() => {
     try {
-      const ExchangeClass = (ccxt as any)[exchange];
-      if (!ExchangeClass) throw new Error(`Exchange ${exchange} not found`);
-
-      exchangeRef.current = new ExchangeClass({
+      exchangeRef.current = new BinanceExchange({
         enableRateLimit: true,
         timeout: 30000,
       });

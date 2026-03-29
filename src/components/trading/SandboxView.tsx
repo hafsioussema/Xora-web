@@ -115,15 +115,15 @@ export default function SandboxView({
     const [orderSortBy, setOrderSortBy] = useState<OrderSortBy>('created_at');
     const [orderSortDir, setOrderSortDir] = useState<OrderSortDir>('desc');
 
-    const loadPortfolio = useCallback(async () => {
+    const loadPortfolio = useCallback(async (showLoading = true) => {
         try {
-            setLoading(true);
+            if (showLoading) setLoading(true);
             const data = await tradingApi.getSandboxAccount();
             setPortfolio(data);
         } catch (err) {
             console.error('Failed to load portfolio:', err);
         } finally {
-            setLoading(false);
+            if (showLoading) setLoading(false);
         }
     }, []);
 
@@ -131,9 +131,9 @@ export default function SandboxView({
         loadPortfolio();
     }, [loadPortfolio]);
 
-    const loadOrders = useCallback(async () => {
+    const loadOrders = useCallback(async (showLoading = true) => {
         try {
-            setOrdersLoading(true);
+            if (showLoading) setOrdersLoading(true);
             const data = await tradingApi.getSandboxOrders({
                 limit: 100,
                 symbol: currentSymbol,
@@ -146,7 +146,7 @@ export default function SandboxView({
         } catch (err) {
             console.error('Failed to load sandbox orders:', err);
         } finally {
-            setOrdersLoading(false);
+            if (showLoading) setOrdersLoading(false);
         }
     }, [currentSymbol, orderSideFilter, orderStatusFilter, orderSortBy, orderSortDir]);
 
@@ -158,8 +158,8 @@ export default function SandboxView({
     useEffect(() => {
         if (!liveRefresh) return;
         const interval = setInterval(() => {
-            loadPortfolio();
-            loadOrders();
+            loadPortfolio(false);
+            loadOrders(false);
         }, 5000);
         return () => clearInterval(interval);
     }, [loadPortfolio, loadOrders, liveRefresh]);
@@ -553,84 +553,7 @@ export default function SandboxView({
                         </div>
                     )}
 
-                    <div style={{
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        borderRadius: 8,
-                        padding: '10px 12px',
-                        display: 'grid',
-                        gap: 8,
-                    }}>
-                        <div style={{ fontSize: '0.68rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                            Execution Simulation
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                            <label style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
-                                Fee (bps)
-                                <input
-                                    type="number"
-                                    className={styles.formInput}
-                                    value={feeBps}
-                                    min={0}
-                                    onChange={(e) => setFeeBps(Number(e.target.value) || 0)}
-                                />
-                            </label>
-                            <label style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
-                                Slippage (bps)
-                                <input
-                                    type="number"
-                                    className={styles.formInput}
-                                    value={slippageBps}
-                                    min={0}
-                                    onChange={(e) => setSlippageBps(Number(e.target.value) || 0)}
-                                />
-                            </label>
-                            <label style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
-                                Spread (bps)
-                                <input
-                                    type="number"
-                                    className={styles.formInput}
-                                    value={spreadBps}
-                                    min={0}
-                                    onChange={(e) => setSpreadBps(Number(e.target.value) || 0)}
-                                />
-                            </label>
-                            <label style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
-                                Latency (ms)
-                                <input
-                                    type="number"
-                                    className={styles.formInput}
-                                    value={latencyMs}
-                                    min={0}
-                                    max={30000}
-                                    onChange={(e) => setLatencyMs(Number(e.target.value) || 0)}
-                                />
-                            </label>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                            <label style={{ fontSize: '0.72rem', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <input
-                                    type="checkbox"
-                                    checked={allowPartial}
-                                    onChange={(e) => setAllowPartial(e.target.checked)}
-                                />
-                                Allow partial fills
-                            </label>
-                            <label style={{ fontSize: '0.72rem', color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: 6 }}>
-                                Partial ratio
-                                <input
-                                    type="number"
-                                    className={styles.formInput}
-                                    value={partialFillRatio}
-                                    min={0.05}
-                                    max={1}
-                                    step={0.05}
-                                    disabled={!allowPartial}
-                                    onChange={(e) => setPartialFillRatio(Number(e.target.value) || 0.6)}
-                                    style={{ width: 80 }}
-                                />
-                            </label>
-                        </div>
-                    </div>
+
 
                     {/* % of balance buttons */}
                     <div>
@@ -766,31 +689,7 @@ export default function SandboxView({
                     </div>
                 </div>
 
-                <div style={{ padding: '8px 10px 0', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8 }}>
-                    <select className={styles.formInput} value={orderSideFilter} onChange={(e) => setOrderSideFilter(e.target.value as OrderSideFilter)}>
-                        <option value="all">All Sides</option>
-                        <option value="buy">Buy</option>
-                        <option value="sell">Sell</option>
-                    </select>
-                    <select className={styles.formInput} value={orderStatusFilter} onChange={(e) => setOrderStatusFilter(e.target.value as OrderStatusFilter)}>
-                        <option value="all">All Status</option>
-                        <option value="pending">Pending</option>
-                        <option value="partial">Partial</option>
-                        <option value="filled">Filled</option>
-                        <option value="rejected">Rejected</option>
-                    </select>
-                    <select className={styles.formInput} value={orderSortBy} onChange={(e) => setOrderSortBy(e.target.value as OrderSortBy)}>
-                        <option value="created_at">Sort: Created</option>
-                        <option value="updated_at">Sort: Updated</option>
-                        <option value="price">Sort: Price</option>
-                        <option value="amount">Sort: Amount</option>
-                        <option value="filled_amount">Sort: Filled Qty</option>
-                    </select>
-                    <select className={styles.formInput} value={orderSortDir} onChange={(e) => setOrderSortDir(e.target.value as OrderSortDir)}>
-                        <option value="desc">Newest first</option>
-                        <option value="asc">Oldest first</option>
-                    </select>
-                </div>
+
 
                 <div style={{ padding: '6px 0', maxHeight: 400, overflowY: 'auto' }}>
                     {ordersLoading ? (
@@ -807,44 +706,56 @@ export default function SandboxView({
                             </div>
                         </div>
                     ) : (
-                        orders.map((order) => (
-                            <div
-                                key={order.order_id}
-                                style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    padding: '8px 16px',
-                                    borderBottom: '1px solid rgba(255,255,255,0.04)',
-                                }}
-                            >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                    {order.side === 'buy' ? (
-                                        <ArrowUpCircle size={14} style={{ color: '#00ff87' }} />
-                                    ) : (
-                                        <ArrowDownCircle size={14} style={{ color: '#ff6b6b' }} />
-                                    )}
-                                    <div>
-                                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#e5e7eb' }}>
-                                            {order.side.toUpperCase()} {Number(order.filled_amount ?? 0).toLocaleString('en-US')} / {Number(order.requested_amount ?? 0).toLocaleString('en-US')} {order.symbol?.split('/')[0]}
-                                        </div>
-                                        <div style={{ fontSize: '0.65rem', color: '#9ca3af' }}>
-                                            @{` `}${(order.price ?? order.execution?.fill_price ?? 0).toFixed(6)} • {(order.created_at || order.updated_at) ? new Date(order.created_at || order.updated_at || '').toLocaleTimeString() : ''} • fee {(order.execution?.fee_paid ?? 0).toFixed(4)}
+                        orders.map((rawOrder) => {
+                            // The backend might return Trade objects instead of Order objects depending on implementation
+                            const order = rawOrder as any;
+                            const side = (order.side || order.action || 'UNKNOWN').toLowerCase();
+                            const filledAmount = Number(order.filled_amount ?? order.amount ?? 0);
+                            const requestedAmount = Number(order.requested_amount ?? order.amount ?? 0);
+                            const price = Number(order.price ?? order.execution?.fill_price ?? order.price ?? 0);
+                            const timeStr = order.created_at || order.updated_at || order.timestamp || '';
+                            const fee = Number(order.execution?.fee_paid ?? order.fee ?? 0);
+                            const status = (order.status || (order.action ? 'filled' : 'UNKNOWN')).toLowerCase();
+
+                            return (
+                                <div
+                                    key={order.order_id || order.transaction_id || Math.random().toString()}
+                                    style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        padding: '8px 16px',
+                                        borderBottom: '1px solid rgba(255,255,255,0.04)',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        {side === 'buy' ? (
+                                            <ArrowUpCircle size={14} style={{ color: '#00ff87' }} />
+                                        ) : (
+                                            <ArrowDownCircle size={14} style={{ color: '#ff6b6b' }} />
+                                        )}
+                                        <div>
+                                            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#e5e7eb' }}>
+                                                {side.toUpperCase()} {filledAmount.toLocaleString('en-US')} / {requestedAmount.toLocaleString('en-US')} {(order.symbol || currentSymbol).split('/')[0]}
+                                            </div>
+                                            <div style={{ fontSize: '0.65rem', color: '#9ca3af' }}>
+                                                @{` `}{price.toFixed(6)} • {timeStr ? new Date(timeStr).toLocaleTimeString() : ''} • fee {fee.toFixed(4)}
+                                            </div>
                                         </div>
                                     </div>
+                                    <div style={{
+                                        fontSize: '0.8rem',
+                                        fontWeight: 600,
+                                        color:
+                                            status === 'rejected' ? '#f97316'
+                                                : status === 'partial' ? '#fbbf24'
+                                                    : side === 'buy' ? '#00ff87' : '#ff6b6b',
+                                    }}>
+                                        {status.toUpperCase()}
+                                    </div>
                                 </div>
-                                <div style={{
-                                    fontSize: '0.8rem',
-                                    fontWeight: 600,
-                                    color:
-                                        order.status === 'rejected' ? '#f97316'
-                                            : order.status === 'partial' ? '#fbbf24'
-                                                : order.side === 'buy' ? '#00ff87' : '#ff6b6b',
-                                }}>
-                                    {order.status.toUpperCase()}
-                                </div>
-                            </div>
-                        ))
+                            );
+                        })
                     )}
                 </div>
             </div>

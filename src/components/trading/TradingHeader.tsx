@@ -17,7 +17,13 @@ interface TradingHeaderProps {
     volume24h: number;
 }
 
-const SYMBOLS = ['HBAR/USDT', 'BTC/USDT', 'ETH/USDT', 'SOL/USDT'];
+const SYMBOL_GROUPS = [
+    { label: '🏆 Top Coins', symbols: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'XRP/USDT', 'ADA/USDT'] },
+    { label: '🔗 DeFi', symbols: ['AAVE/USDT', 'UNI/USDT', 'LINK/USDT', 'MKR/USDT', 'CRV/USDT'] },
+    { label: '⚡ Layer 2', symbols: ['MATIC/USDT', 'ARB/USDT', 'OP/USDT', 'IMX/USDT'] },
+    { label: '🐕 Meme', symbols: ['DOGE/USDT', 'SHIB/USDT', 'PEPE/USDT', 'FLOKI/USDT'] },
+    { label: '🌐 Other', symbols: ['HBAR/USDT', 'AVAX/USDT', 'DOT/USDT', 'NEAR/USDT', 'ATOM/USDT', 'FTM/USDT', 'ALGO/USDT'] },
+];
 const TIMEFRAMES = ['5m', '15m', '1h', '4h', '1d'];
 
 export default function TradingHeader({
@@ -76,7 +82,11 @@ export default function TradingHeader({
                     onChange={(e) => onSymbolChange(e.target.value)}
                     className={styles.tickerSymbolSelect}
                 >
-                    {SYMBOLS.map(s => <option key={s} value={s}>{s}</option>)}
+                    {SYMBOL_GROUPS.map(group => (
+                        <optgroup key={group.label} label={group.label}>
+                            {group.symbols.map(s => <option key={s} value={s}>{s.replace('/USDT', '')} / USDT</option>)}
+                        </optgroup>
+                    ))}
                 </select>
                 <select
                     value={timeframe}
@@ -106,14 +116,6 @@ export default function TradingHeader({
 
             {/* Right Box: Status & Controls */}
             <div className={styles.headerRight}>
-                <div className={styles.dataFreshnessWrap}>
-                    <span className={`${styles.dataFreshnessBadge} ${isFresh ? styles.dataFreshnessFresh : styles.dataFreshnessStale}`}>
-                        AI signals: {freshnessLabel}
-                    </span>
-                    <span className={styles.dataFreshnessMeta}>
-                        Oldest loaded signal {formatAge(ageMs)}
-                    </span>
-                </div>
 
                 <button onClick={onRefresh} className={styles.refreshBtn} disabled={loading} title="Force Refresh">
                     <RefreshCw size={14} className={loading ? 'spinning' : ''} />
