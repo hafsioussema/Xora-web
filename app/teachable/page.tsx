@@ -8,7 +8,7 @@ import * as mobilenet from '@tensorflow-models/mobilenet';
 import * as knnClassifier from '@tensorflow-models/knn-classifier';
 import { toast } from 'sonner';
 import {
-    Camera, BrainCircuit, Zap, X, Trash2, Home, Upload,
+    Camera, BrainCircuit, Zap, X, Trash2, Upload,
     Image as ImageIcon, Mic, User, Save, Share2, Link2,
     Copy, Loader2, FileDown, Key, Video
 } from 'lucide-react';
@@ -16,10 +16,10 @@ import AnimatedBackground from '@/app/components/AnimatedBackground';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 
 // New architecture imports
-import { teachableApi, modelExportUtils, getAuthToken } from './services/teachableApi';
+import { teachableApi, getAuthToken } from './services/teachableApi';
 import { TeachableErrorBoundary } from './components/ErrorBoundary';
-import type { ClassLabel, TrainingCompletePayload, TeachableClass, HyperParams, TrainingLog } from './types';
-import { API_URL, COSTS, ERROR_MESSAGES } from './constants';
+import type { ClassLabel, TeachableClass, HyperParams, TrainingLog } from './types';
+import { API_URL, COSTS } from './constants';
 import type { Modality } from './types';
 
 // Components
@@ -27,6 +27,9 @@ import UploadModal from './UploadModal';
 import AdvancedSettings from './AdvancedSettings';
 import TrainingProgress from './TrainingProgress';
 import ApiDeployModal from './ApiDeployModal';
+import TeachableTopBar from './TeachableTopBar';
+import AudioCollector from './AudioCollector';
+import PoseCollector from './PoseCollector';
 
 import styles from './teachable.module.css';
 
@@ -35,59 +38,55 @@ tf.setBackend('webgl').then(() => tf.ready());
 
 export default function TeachablePage() {
     const { deductCoins } = useHederaWeb3();
-    // Models
-    const classifier = useRef<knnClassifier.KNNClassifier | null>(null);
-    const featureExtractor = useRef<mobilenet.MobileNet | null>(null);
-    const webcamRef = useRef<Webcam>(null);
-    const transferModel = useRef<tf.Sequential | null>(null);
+    
+    // Model refs (shared across hooks)
+    const classifierRef = useRef<knnClassifier.KNNClassifier | null>(null);
+    const featureExtractorRef = useRef<mobilenet.MobileNet | null>(null);
+    const transferModelRef = useRef<tf.Sequential | null>(null);
     const workerRef = useRef<Worker | null>(null);
+    const webcamRef = useRef<Webcam>(null);
+    const requestRef = useRef<number>();
 
-    // State
+    // UI State
     const [isReady, setIsReady] = useState(false);
     const [isTraining, setIsTraining] = useState(false);
     const [isPredicting, setIsPredicting] = useState(false);
     const [modality, setModality] = useState<Modality>('image');
     const [trainingMode, setTrainingMode] = useState<'quick' | 'advanced'>('quick');
-
-    // Classes
-    const [classes, setClasses] = useState<{ id: string; name: string; count: number; samples: string[]; features?: Float32Array[] }[]>([
+    const [projectName, setProjectName] = useState('My Teachable Model');
+    const [uploadModal, setUploadModal] = useState<string | null>(null);
+    const [showApiModal, setShowApiModal] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [isDeploying, setIsDeploying] = useState(false);
+    const [shareLink, setShareLink] = useState<string | null>(null);
+    const [deployedApiKey, setDeployedApiKey] = useState<string | null>(null);
+    const [deployedEndpoint, setDeployedEndpoint] = useState('');
+    const [deployedClassLabels, setDeployedClassLabels] = useState<ClassLabel[]>([]);
+    const [hyperParams, setHyperParams] = useState<HyperParams>({ epochs: 50, learningRate: 0.001, batchSize: 16 });
+    
+    // Classes state
+    const [classes, setClasses] = useState<TeachableClass[]>([
         { id: 'class0', name: 'Class 1', count: 0, samples: [], features: [] },
         { id: 'class1', name: 'Class 2', count: 0, samples: [], features: [] },
     ]);
-
-    // Advanced training
-    const [hyperParams, setHyperParams] = useState<HyperParams>({ epochs: 50, learningRate: 0.001, batchSize: 16 });
+    
+    // Training state
     const [trainingLogs, setTrainingLogs] = useState<TrainingLog[]>([]);
     const [currentEpoch, setCurrentEpoch] = useState(0);
     const stopTrainingRef = useRef(false);
-
-    // Predictions
+    
+    // Predictions state
     const [predictions, setPredictions] = useState<Record<string, number>>({});
-
-    // Upload modal state
-    const [uploadModal, setUploadModal] = useState<string | null>(null);
-
-    // Save/Share state
-    const [isSaving, setIsSaving] = useState(false);
-    const [shareLink, setShareLink] = useState<string | null>(null);
-    const [projectName, setProjectName] = useState('My Teachable Model');
-
-    // API Deploy state
-    const [isDeploying, setIsDeploying] = useState(false);
-    const [showApiModal, setShowApiModal] = useState(false);
-    const [deployedApiKey, setDeployedApiKey] = useState<string | null>(null);
-    const [deployedEndpoint, setDeployedEndpoint] = useState('');
-    const [deployedClassLabels, setDeployedClassLabels] = useState<{ index: number; id: string; name: string }[]>([]);
-
-    // Loop ref
-    const requestRef = useRef<number>();
+    
+    // Recording state
+    const [recordingClass, setRecordingClass] = useState<string | null>(null);
 
     // Init models and worker
     useEffect(() => {
         async function loadModels() {
             try {
-                classifier.current = knnClassifier.create();
-                featureExtractor.current = await mobilenet.load({ version: 2, alpha: 1.0 });
+                classifierRef.current = knnClassifier.create();
+                featureExtractorRef.current = await mobilenet.load({ version: 2, alpha: 1.0 });
                 setIsReady(true);
             } catch (error) {
                 console.error('Failed to load TF models', error);
@@ -119,7 +118,7 @@ export default function TeachablePage() {
                             weightSpecs,
                             weightData ? weightData.buffer : undefined
                         );
-                        transferModel.current = await tf.loadLayersModel(ioHandler) as tf.Sequential;
+                        transferModelRef.current = await tf.loadLayersModel(ioHandler) as tf.Sequential;
                         toast.success('Advanced training complete! Model ready for export.');
                     } catch (err: any) {
                         toast.error('Failed to load trained model: ' + err.message);
@@ -144,18 +143,18 @@ export default function TeachablePage() {
 
     // ─── Image: Add example ───
     const addExample = useCallback((classId: string) => {
-        if (!isReady || !webcamRef.current?.video || !classifier.current || !featureExtractor.current) return;
+        if (!isReady || !webcamRef.current?.video || !classifierRef.current || !featureExtractorRef.current) return;
         const video = webcamRef.current.video;
         if (video.readyState !== 4) return;
 
         try {
             const img = tf.browser.fromPixels(video);
-            const features = featureExtractor.current.infer(img, true);
+            const features = featureExtractorRef.current.infer(img, true);
 
             // Store features for advanced training
             const featureData = features.dataSync() as Float32Array;
 
-            classifier.current.addExample(features, classId);
+            classifierRef.current.addExample(features, classId);
             img.dispose();
 
             const dataUrl = webcamRef.current.getScreenshot();
@@ -175,10 +174,10 @@ export default function TeachablePage() {
 
     // ─── Audio/Pose: Add raw-feature sample ───
     const addRawSample = useCallback((classId: string, featureVec: Float32Array, thumbnail: string) => {
-        if (!classifier.current) return;
+        if (!classifierRef.current) return;
 
         const tensor = tf.tensor2d([Array.from(featureVec)]);
-        classifier.current.addExample(tensor, classId);
+        classifierRef.current.addExample(tensor, classId);
 
         setClasses(prev => prev.map(c => {
             if (c.id === classId) {
@@ -190,9 +189,36 @@ export default function TeachablePage() {
         }));
     }, []);
 
+    // ─── Audio/Pose Prediction Handlers ───
+    const handleAudioPredictionFeatures = useCallback(async (features: Float32Array) => {
+        if (!classifierRef.current || !isPredicting || modality !== 'audio') return;
+        
+        try {
+            const tensor = tf.tensor2d([Array.from(features)]);
+            const res = await classifierRef.current.predictClass(tensor);
+            setPredictions(res.confidences);
+            tensor.dispose();
+        } catch (e) {
+            // Ignore prediction errors
+        }
+    }, [isPredicting, modality]);
+
+    const handlePosePredictionFeatures = useCallback(async (features: Float32Array) => {
+        if (!classifierRef.current || !isPredicting || modality !== 'pose') return;
+        
+        try {
+            const tensor = tf.tensor2d([Array.from(features)]);
+            const res = await classifierRef.current.predictClass(tensor);
+            setPredictions(res.confidences);
+            tensor.dispose();
+        } catch (e) {
+            // Ignore prediction errors
+        }
+    }, [isPredicting, modality]);
+
     // ─── Upload local images ───
     const uploadFileList = useCallback(async (classId: string, files: File[]) => {
-        if (!files.length || !classifier.current || !featureExtractor.current) return;
+        if (!files.length || !classifierRef.current || !featureExtractorRef.current) return;
 
         for (const file of files) {
             const src = URL.createObjectURL(file);
@@ -202,10 +228,10 @@ export default function TeachablePage() {
             await new Promise((resolve) => {
                 img.onload = () => {
                     const tensor = tf.browser.fromPixels(img);
-                    const features = featureExtractor.current?.infer(tensor, true);
+                    const features = featureExtractorRef.current?.infer(tensor, true);
                     if (features) {
                         const featureData = features.dataSync() as Float32Array;
-                        classifier.current?.addExample(features, classId);
+                        classifierRef.current?.addExample(features, classId);
                         setClasses(prev => prev.map(c => {
                             if (c.id === classId) {
                                 return {
@@ -227,7 +253,7 @@ export default function TeachablePage() {
 
     // ─── Remove example ───
     const removeExample = useCallback((classId: string, sampleIndex: number) => {
-        if (!classifier.current) return;
+        if (!classifierRef.current) return;
 
         setClasses(prev => {
             const classObj = prev.find(c => c.id === classId);
@@ -241,7 +267,7 @@ export default function TeachablePage() {
             const featureIndex = newFeatures.length - 1 - sampleIndex;
             if (featureIndex >= 0) newFeatures.splice(featureIndex, 1);
 
-            try { classifier.current?.clearClass(classId); } catch (e) { /* ignore */ }
+            try { classifierRef.current?.clearClass(classId); } catch (e) { /* ignore */ }
 
             // Rebuild KNN from remaining visual samples (for image mode)
             if (modality === 'image') {
@@ -250,8 +276,8 @@ export default function TeachablePage() {
                     img.src = src;
                     img.onload = () => {
                         const tensor = tf.browser.fromPixels(img);
-                        const features = featureExtractor.current?.infer(tensor, true);
-                        if (features) classifier.current?.addExample(features, classId);
+                        const features = featureExtractorRef.current?.infer(tensor, true);
+                        if (features) classifierRef.current?.addExample(features, classId);
                         tensor.dispose();
                     };
                 });
@@ -259,7 +285,7 @@ export default function TeachablePage() {
                 // For audio/pose, rebuild from stored features
                 newFeatures.forEach(feat => {
                     const tensor = tf.tensor2d([Array.from(feat)]);
-                    classifier.current?.addExample(tensor, classId);
+                    classifierRef.current?.addExample(tensor, classId);
                 });
             }
 
@@ -267,15 +293,7 @@ export default function TeachablePage() {
         });
     }, [modality]);
 
-    const removeClass = (classId: string) => {
-        if (classes.length <= 1) { toast.error('You need at least one class.'); return; }
-        try { classifier.current?.clearClass(classId); } catch (e) { /* ignore */ }
-        setClasses(prev => prev.filter(c => c.id !== classId));
-        if (recordingClass === classId) stopRecording();
-    };
-
     // ─── Hold-to-record ───
-    const [recordingClass, setRecordingClass] = useState<string | null>(null);
     const recordingInterval = useRef<NodeJS.Timeout | null>(null);
 
     const startRecording = (classId: string) => {
@@ -292,212 +310,6 @@ export default function TeachablePage() {
         }
     };
 
-    // ─── Advanced Training (Transfer Learning via Web Worker) ───
-    const trainAdvanced = async () => {
-        const classesWithData = classes.filter(c => (c.features?.length || 0) > 0);
-        if (classesWithData.length < 2) {
-            toast.error('Need samples in at least 2 classes for advanced training.');
-            return;
-        }
-        if (!workerRef.current) {
-            toast.error('Web worker not initialized.');
-            return;
-        }
-
-        try {
-            const result = await deductCoins(50, 'Teachable Advanced Training');
-            if (!result.success) {
-                toast.error(result.error || 'Insufficient PCT for Advanced Training. Please buy more.');
-                return;
-            }
-        } catch (err: any) {
-            toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
-            return;
-        }
-
-        setIsTraining(true);
-        setTrainingLogs([]);
-        setCurrentEpoch(0);
-        stopTrainingRef.current = false;
-
-        try {
-            // Extract and flatten features to send to worker
-            const allFeatures: number[] = [];
-            const allLabels: number[] = [];
-            let labelIdx = 0;
-
-            for (const c of classesWithData) {
-                if (!c.features?.length) continue;
-                for (const feat of c.features) {
-                    // feat is Float32Array
-                    for (let i = 0; i < feat.length; i++) {
-                        allFeatures.push(feat[i]);
-                    }
-                    allLabels.push(labelIdx);
-                }
-                labelIdx++;
-            }
-
-            const numClasses = labelIdx;
-            const featureDim = classesWithData[0].features![0].length;
-
-            // Send unblocked task to Web Worker
-            workerRef.current.postMessage({
-                type: 'TRAIN',
-                payload: {
-                    features: allFeatures,
-                    labels: allLabels,
-                    numClasses,
-                    featureDim,
-                    hyperParams
-                }
-            });
-            
-        } catch (err: any) {
-            console.error('Training setup error:', err);
-            toast.error('Training failed: ' + err.message);
-            setIsTraining(false);
-        }
-    };
-
-    const stopTraining = () => {
-        stopTrainingRef.current = true;
-        workerRef.current?.postMessage({ type: 'STOP_TRAINING' });
-    };
-
-    // ─── Predict Loop ───
-    const predictLoop = async () => {
-        if (!webcamRef.current?.video) return;
-        const video = webcamRef.current.video;
-
-        if (video.readyState === 4) {
-            try {
-                if (trainingMode === 'advanced' && transferModel.current) {
-                    // Use transfer learning model
-                    const img = tf.browser.fromPixels(video);
-                    const features = featureExtractor.current?.infer(img, true);
-                    if (features) {
-                        const pred = transferModel.current.predict(features) as tf.Tensor;
-                        const probabilities = await pred.data();
-                        const preds: Record<string, number> = {};
-                        const classesWithData = classes.filter(c => (c.features?.length || 0) > 0);
-                        classesWithData.forEach((c, i) => {
-                            preds[c.id] = probabilities[i] || 0;
-                        });
-                        setPredictions(preds);
-                        pred.dispose();
-                    }
-                    img.dispose();
-                } else if (classifier.current && classifier.current.getNumClasses() > 0) {
-                    // Use KNN
-                    const img = tf.browser.fromPixels(video);
-                    const features = featureExtractor.current?.infer(img, true);
-                    if (features) {
-                        const res = await classifier.current.predictClass(features);
-                        setPredictions(res.confidences);
-                    }
-                    img.dispose();
-                }
-            } catch (e) {
-                // Ignore silent prediction errors
-            }
-        }
-
-        requestRef.current = requestAnimationFrame(predictLoop);
-    };
-
-    const togglePrediction = () => {
-        const totalSamples = classes.reduce((acc, c) => acc + c.count, 0);
-        if (totalSamples === 0) {
-            toast.error('Add some samples to your classes first!');
-            return;
-        }
-
-        if (isPredicting) {
-            setIsPredicting(false);
-            if (requestRef.current) cancelAnimationFrame(requestRef.current);
-            setPredictions({});
-        } else {
-            if (trainingMode === 'advanced' && !transferModel.current) {
-                toast.error('Train your model first using the Advanced Training button.');
-                return;
-            }
-            setIsPredicting(true);
-            predictLoop();
-        }
-    };
-
-    const updateClassName = (id: string, newName: string) => {
-        setClasses(prev => prev.map(c => c.id === id ? { ...c, name: newName } : c));
-    };
-
-    // ─── Model Export (proper TF.js format) ───
-    const downloadModel = async () => {
-        if (trainingMode === 'advanced' && transferModel.current) {
-            try {
-                // Export the transfer learning model as proper .json + .bin
-                await transferModel.current.save('downloads://teachable-model');
-
-                // Also export metadata
-                const metadata = {
-                    modelType: 'transfer-learning',
-                    modality,
-                    classes: classes.filter(c => (c.features?.length || 0) > 0).map((c, i) => ({
-                        index: i,
-                        id: c.id,
-                        name: c.name,
-                        sampleCount: c.count,
-                    })),
-                    hyperparameters: hyperParams,
-                    exportedAt: new Date().toISOString(),
-                };
-
-                const metaBlob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
-                const url = URL.createObjectURL(metaBlob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = 'teachable-model-metadata.json';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-
-                toast.success('Model exported! Check your downloads for .json, .bin, and metadata files.');
-            } catch (err) {
-                toast.error('Export failed: ' + (err as Error).message);
-            }
-        } else {
-            // KNN export (legacy JSON dump)
-            if (!classifier.current || classifier.current.getNumClasses() === 0) {
-                toast.error('No trained model to export.');
-                return;
-            }
-
-            const dataset = classifier.current.getClassifierDataset();
-            const datasetObj: Record<string, number[]> = {};
-            Object.keys(dataset).forEach((key) => {
-                const data = dataset[key].dataSync();
-                datasetObj[key] = Array.from(data);
-            });
-
-            const jsonStr = JSON.stringify({
-                modelType: 'knn',
-                modality,
-                dataset: datasetObj,
-                shape: dataset[Object.keys(dataset)[0]].shape,
-                classes: classes.map(c => ({ id: c.id, name: c.name, count: c.count })),
-            });
-            const blob = new Blob([jsonStr], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'promptchain-teachable-model.json';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            toast.success('KNN model exported as JSON!');
-        }
-    };
-
     // ─── Save to Cloud ───
     const saveProject = async () => {
         setIsSaving(true);
@@ -511,8 +323,8 @@ export default function TeachablePage() {
 
             // Serialize KNN dataset
             let serializedModel: Record<string, number[]> = {};
-            if (classifier.current && classifier.current.getNumClasses() > 0) {
-                const dataset = classifier.current.getClassifierDataset();
+            if (classifierRef.current && classifierRef.current.getNumClasses() > 0) {
+                const dataset = classifierRef.current.getClassifierDataset();
                 Object.keys(dataset).forEach((key) => {
                     serializedModel[key] = Array.from(dataset[key].dataSync());
                 });
@@ -581,6 +393,236 @@ export default function TeachablePage() {
         }
     };
 
+    // ─── Class management ───
+    const updateClassName = (id: string, newName: string) => {
+        setClasses(prev => prev.map(c => c.id === id ? { ...c, name: newName } : c));
+    };
+
+    const removeClass = (classId: string) => {
+        if (classes.length <= 1) { toast.error('You need at least one class.'); return; }
+        try { classifierRef.current?.clearClass(classId); } catch (e) { /* ignore */ }
+        setClasses(prev => prev.filter(c => c.id !== classId));
+        if (recordingClass === classId) stopRecording();
+    };
+
+    // ─── Predict Loop ───
+    const predictLoop = async () => {
+        if (!classifierRef.current || classifierRef.current.getNumClasses() === 0) {
+            requestRef.current = requestAnimationFrame(predictLoop);
+            return;
+        }
+
+        try {
+            if (modality === 'image' && webcamRef.current?.video) {
+                // Image prediction using MobileNet features
+                const video = webcamRef.current.video;
+                if (video.readyState === 4) {
+                    const img = tf.browser.fromPixels(video);
+                    const features = featureExtractorRef.current?.infer(img, true);
+                    if (features) {
+                        if (trainingMode === 'advanced' && transferModelRef.current) {
+                            const pred = transferModelRef.current.predict(features) as tf.Tensor;
+                            const probabilities = await pred.data();
+                            const preds: Record<string, number> = {};
+                            const classesWithData = classes.filter(c => (c.features?.length || 0) > 0);
+                            classesWithData.forEach((c, i) => {
+                                preds[c.id] = probabilities[i] || 0;
+                            });
+                            setPredictions(preds);
+                            pred.dispose();
+                        } else {
+                            const res = await classifierRef.current.predictClass(features);
+                            setPredictions(res.confidences);
+                        }
+                    }
+                    img.dispose();
+                }
+            } else if (modality === 'audio') {
+                // Audio prediction is handled by AudioCollector component
+                // Features are passed via onPredictionFeatures callback
+            } else if (modality === 'pose' && webcamRef.current?.video) {
+                // Pose prediction - extract features and classify
+                const video = webcamRef.current.video;
+                if (video.readyState === 4) {
+                    // Use PoseCollector's feature extraction logic inline
+                    const img = tf.browser.fromPixels(video);
+                    const resized = tf.image.resizeBilinear(img, [128, 128]);
+                    const normalized = tf.div(resized, 255);
+                    const gray = tf.sum(normalized, -1, true) as tf.Tensor3D;
+                    
+                    const features = tf.tidy(() => {
+                        const sobelXKernel = tf.tensor2d([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
+                        const sobelYKernel = tf.tensor2d([[-1, -2, -1], [0, 0, 0], [1, 2, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
+                        const gradX = tf.conv2d(gray, sobelXKernel, [1, 1], 'same');
+                        const gradY = tf.conv2d(gray, sobelYKernel, [1, 1], 'same');
+                        const magnitude = tf.sqrt(tf.add(tf.square(gradX), tf.square(gradY)));
+                        
+                        // Create a 64-dim feature vector similar to training
+                        const pooled = tf.image.resizeBilinear(magnitude as tf.Tensor3D, [8, 8]);
+                        return pooled.reshape([64]);
+                    });
+                    
+                    if (features) {
+                        const res = await classifierRef.current.predictClass(features);
+                        setPredictions(res.confidences);
+                    }
+                    
+                    img.dispose();
+                    resized.dispose();
+                    normalized.dispose();
+                    gray.dispose();
+                    features.dispose();
+                }
+            }
+        } catch (e) {
+            // Ignore silent prediction errors
+        }
+        
+        requestRef.current = requestAnimationFrame(predictLoop);
+    };
+
+    const togglePrediction = () => {
+        const totalSamples = classes.reduce((acc, c) => acc + c.count, 0);
+        if (totalSamples === 0) {
+            toast.error('Add some samples to your classes first!');
+            return;
+        }
+        if (isPredicting) {
+            setIsPredicting(false);
+            if (requestRef.current) cancelAnimationFrame(requestRef.current);
+            setPredictions({});
+        } else {
+            if (trainingMode === 'advanced' && !transferModelRef.current) {
+                toast.error('Train your model first using the Advanced Training button.');
+                return;
+            }
+            setIsPredicting(true);
+            predictLoop();
+        }
+    };
+
+    // ─── Advanced Training ───
+    const trainAdvanced = async () => {
+        const classesWithData = classes.filter(c => (c.features?.length || 0) > 0);
+        if (classesWithData.length < 2) {
+            toast.error('Need samples in at least 2 classes for advanced training.');
+            return;
+        }
+        if (!workerRef.current) {
+            toast.error('Web worker not initialized.');
+            return;
+        }
+        try {
+            const result = await deductCoins(50, 'Teachable Advanced Training');
+            if (!result.success) {
+                toast.error(result.error || 'Insufficient PCT for Advanced Training.');
+                return;
+            }
+        } catch (err: any) {
+            toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
+            return;
+        }
+        setIsTraining(true);
+        setTrainingLogs([]);
+        setCurrentEpoch(0);
+        stopTrainingRef.current = false;
+        try {
+            const allFeatures: number[] = [];
+            const allLabels: number[] = [];
+            let labelIdx = 0;
+            for (const c of classesWithData) {
+                if (!c.features?.length) continue;
+                for (const feat of c.features) {
+                    for (let i = 0; i < feat.length; i++) {
+                        allFeatures.push(feat[i]);
+                    }
+                    allLabels.push(labelIdx);
+                }
+                labelIdx++;
+            }
+            const numClasses = labelIdx;
+            const featureDim = classesWithData[0].features![0].length;
+            workerRef.current.postMessage({
+                type: 'TRAIN',
+                payload: {
+                    features: allFeatures,
+                    labels: allLabels,
+                    numClasses,
+                    featureDim,
+                    hyperParams
+                }
+            });
+        } catch (err: any) {
+            console.error('Training setup error:', err);
+            toast.error('Training failed: ' + err.message);
+            setIsTraining(false);
+        }
+    };
+
+    const stopTraining = () => {
+        stopTrainingRef.current = true;
+        workerRef.current?.postMessage({ type: 'STOP_TRAINING' });
+    };
+
+    // ─── Model Export ───
+    const downloadModel = async () => {
+        if (trainingMode === 'advanced' && transferModelRef.current) {
+            try {
+                await transferModelRef.current.save('downloads://teachable-model');
+                const metadata = {
+                    modelType: 'transfer-learning',
+                    modality,
+                    classes: classes.filter(c => (c.features?.length || 0) > 0).map((c, i) => ({
+                        index: i,
+                        id: c.id,
+                        name: c.name,
+                        sampleCount: c.count,
+                    })),
+                    hyperparameters: hyperParams,
+                    exportedAt: new Date().toISOString(),
+                };
+                const metaBlob = new Blob([JSON.stringify(metadata, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(metaBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'teachable-model-metadata.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                toast.success('Model exported! Check your downloads for .json, .bin, and metadata files.');
+            } catch (err) {
+                toast.error('Export failed: ' + (err as Error).message);
+            }
+        } else {
+            if (!classifierRef.current || classifierRef.current.getNumClasses() === 0) {
+                toast.error('No trained model to export.');
+                return;
+            }
+            const dataset = classifierRef.current.getClassifierDataset();
+            const datasetObj: Record<string, number[]> = {};
+            Object.keys(dataset).forEach((key) => {
+                const data = dataset[key].dataSync();
+                datasetObj[key] = Array.from(data);
+            });
+            const jsonStr = JSON.stringify({
+                modelType: 'knn',
+                modality,
+                dataset: datasetObj,
+                shape: dataset[Object.keys(dataset)[0]].shape,
+                classes: classes.map(c => ({ id: c.id, name: c.name, count: c.count })),
+            });
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'promptchain-teachable-model.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            toast.success('KNN model exported as JSON!');
+        }
+    };
+
     // ─── Deploy as API ───
     const deployAsApi = async () => {
         const token = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('auth-store') || '{}')?.state?.token : null;
@@ -589,7 +631,7 @@ export default function TeachablePage() {
             return;
         }
 
-        if (trainingMode === 'advanced' && !transferModel.current) {
+        if (trainingMode === 'advanced' && !transferModelRef.current) {
             toast.error('Train your model first using Advanced Training.');
             return;
         }
@@ -622,9 +664,9 @@ export default function TeachablePage() {
                 .filter(c => (c.features?.length || 0) > 0 || c.count > 0)
                 .map((c, i) => ({ index: i, id: c.id, name: c.name }));
 
-            if (trainingMode === 'advanced' && transferModel.current) {
+            if (trainingMode === 'advanced' && transferModelRef.current) {
                 // Serialize the transfer learning model
-                const saveResult = await transferModel.current.save(tf.io.withSaveHandler(async (artifacts) => {
+                const saveResult = await transferModelRef.current.save(tf.io.withSaveHandler(async (artifacts) => {
                     modelTopology = JSON.stringify(artifacts.modelTopology);
                     modelWeightSpecs = JSON.stringify(artifacts.weightSpecs);
                     if (artifacts.weightData) {
@@ -636,9 +678,9 @@ export default function TeachablePage() {
                     }
                     return { modelArtifactsInfo: { dateSaved: new Date(), modelTopologyType: 'JSON' } };
                 }));
-            } else if (classifier.current && classifier.current.getNumClasses() > 0) {
+            } else if (classifierRef.current && classifierRef.current.getNumClasses() > 0) {
                 // Serialize KNN dataset
-                const dataset = classifier.current.getClassifierDataset();
+                const dataset = classifierRef.current.getClassifierDataset();
                 const datasetObj: Record<string, number[]> = {};
                 Object.keys(dataset).forEach((key) => {
                     datasetObj[key] = Array.from(dataset[key].dataSync());
@@ -684,48 +726,15 @@ export default function TeachablePage() {
     return (
         <div className={styles.page}>
             <AnimatedBackground />
+            
+            <TeachableTopBar 
+                projectName={projectName} 
+                onProjectNameChange={setProjectName} 
+            />
 
             <main className={styles.main}>
-                <header className={styles.header}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '2rem', position: 'relative' }}>
-                        <a href="/dashboard" style={{
-                            position: 'absolute', left: 0, display: 'flex', alignItems: 'center',
-                            gap: '0.6rem', color: '#00f0ff', textDecoration: 'none', fontWeight: 600,
-                            fontSize: '0.95rem', padding: '0.5rem 1rem', borderRadius: '12px',
-                            background: 'transparent', border: '1px solid #1e293b', transition: 'all 0.2s',
-                        }}
-                            onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#00f0ff'; e.currentTarget.style.background = 'rgba(0, 240, 255, 0.05)'; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#1e293b'; e.currentTarget.style.background = 'transparent'; }}>
-                            <Home size={18} strokeWidth={2.5} /> Dashboard
-                        </a>
-
-                        {/* Toggle Pill */}
-                        <div style={{
-                            display: 'flex', background: 'rgba(15,23,42,0.6)',
-                            border: '1px solid rgba(255,255,255,0.05)', padding: '4px',
-                            borderRadius: '99px', boxShadow: '0 4px 20px rgba(0,0,0,0.5)',
-                            backdropFilter: 'blur(10px)', position: 'relative', zIndex: 10
-                        }}>
-                            <div style={{
-                                padding: '8px 24px', borderRadius: '99px', fontSize: '0.95rem',
-                                fontWeight: 600, cursor: 'default',
-                                background: 'linear-gradient(135deg, #8b5cf6 0%, #00f0ff 100%)',
-                                color: 'white', display: 'flex', alignItems: 'center', gap: '8px',
-                                boxShadow: '0 2px 10px rgba(139,92,246,0.3)',
-                            }}>
-                                <BrainCircuit size={16} /> Free Teachable
-                            </div>
-                            <a href="/nft-generator" style={{
-                                padding: '8px 24px', borderRadius: '99px', fontSize: '0.95rem',
-                                fontWeight: 600, cursor: 'pointer', color: '#94a3b8',
-                                display: 'flex', alignItems: 'center', gap: '8px',
-                                textDecoration: 'none', transition: 'color 0.2s'
-                            }}>
-                                <Zap size={16} /> Pre-Trained
-                            </a>
-                        </div>
-                    </div>
-
+                {/* Title and Modality Selector */}
+                <div className={styles.pageHeader}>
                     <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
                         <h1 className={styles.title}>Teachable Model Builder</h1>
                         <p className={styles.subtitle}>Train a custom AI directly in your browser without writing code.</p>
@@ -747,7 +756,7 @@ export default function TeachablePage() {
                             </button>
                         ))}
                     </div>
-                </header>
+                </div>
 
                 <div className={styles.layout}>
                     {/* Left: Classes & Data Collection */}
@@ -795,45 +804,26 @@ export default function TeachablePage() {
                                         )}
                                         {modality === 'audio' && (
                                             <div className={styles.modalityCollectorInline}>
-                                                <AudioCollectorInline
+                                                <AudioCollector
                                                     classId={c.id}
                                                     isReady={isReady}
                                                     onSample={addRawSample}
+                                                    isPredicting={isPredicting}
+                                                    onPredictionFeatures={handleAudioPredictionFeatures}
                                                 />
                                             </div>
                                         )}
                                         {modality === 'pose' && (
-                                            <button
-                                                className={styles.captureBtn}
-                                                onClick={() => {
-                                                    if (!webcamRef.current?.video || !isReady) return;
-                                                    // Quick single-frame pose capture
-                                                    const video = webcamRef.current.video;
-                                                    if (video.readyState !== 4) return;
-                                                    const img = tf.browser.fromPixels(video);
-                                                    const features = featureExtractor.current?.infer(img, true);
-                                                    if (features) {
-                                                        const featureData = features.dataSync() as Float32Array;
-                                                        classifier.current?.addExample(features, c.id);
-                                                        const dataUrl = webcamRef.current.getScreenshot();
-                                                        setClasses(prev => prev.map(cls => {
-                                                            if (cls.id === c.id) {
-                                                                return {
-                                                                    ...cls,
-                                                                    count: cls.count + 1,
-                                                                    samples: dataUrl ? [dataUrl, ...cls.samples] : cls.samples,
-                                                                    features: [...(cls.features || []), new Float32Array(featureData)]
-                                                                };
-                                                            }
-                                                            return cls;
-                                                        }));
-                                                    }
-                                                    img.dispose();
-                                                }}
-                                                disabled={!isReady}
-                                            >
-                                                <Camera size={16} /> Capture Pose
-                                            </button>
+                                            <div className={styles.modalityCollectorInline}>
+                                                <PoseCollector
+                                                    classId={c.id}
+                                                    isReady={isReady}
+                                                    webcamVideo={webcamRef.current?.video || null}
+                                                    onSample={addRawSample}
+                                                    isPredicting={isPredicting}
+                                                    onPredictionFeatures={handlePosePredictionFeatures}
+                                                />
+                                            </div>
                                         )}
                                         <button
                                             className={styles.deleteClassBtn}
@@ -944,7 +934,7 @@ export default function TeachablePage() {
                                             <><BrainCircuit size={18} /> Train Model (50 PCT)</>
                                         )}
                                     </button>
-                                    {transferModel.current && !isTraining && (
+                                    {transferModelRef.current && !isTraining && (
                                         <button className={styles.trainBtnSecondary} onClick={togglePrediction} disabled={!isReady}>
                                             {isPredicting ? 'Stop Preview' : '▶ Preview Live'}
                                         </button>
@@ -1047,88 +1037,5 @@ export default function TeachablePage() {
                 />
             )}
         </div>
-    );
-}
-
-// ─── Inline Audio Collector (simplified for class rows) ───
-function AudioCollectorInline({
-    classId,
-    isReady,
-    onSample,
-}: {
-    classId: string;
-    isReady: boolean;
-    onSample: (classId: string, features: Float32Array, thumbnail: string) => void;
-}) {
-    const [isRecording, setIsRecording] = useState(false);
-    const audioCtxRef = useRef<AudioContext | null>(null);
-    const analyserRef = useRef<AnalyserNode | null>(null);
-    const streamRef = useRef<MediaStream | null>(null);
-
-    const startMic = async () => {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            streamRef.current = stream;
-            const ctx = new AudioContext({ sampleRate: 16000 });
-            audioCtxRef.current = ctx;
-            const source = ctx.createMediaStreamSource(stream);
-            const analyser = ctx.createAnalyser();
-            analyser.fftSize = 256;
-            source.connect(analyser);
-            analyserRef.current = analyser;
-            setIsRecording(true);
-        } catch (err) {
-            console.error('Mic access denied', err);
-        }
-    };
-
-    const stopMic = () => {
-        streamRef.current?.getTracks().forEach(t => t.stop());
-        if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') audioCtxRef.current.close();
-        setIsRecording(false);
-    };
-
-    const capture = () => {
-        if (!analyserRef.current) return;
-        const buf = analyserRef.current.frequencyBinCount;
-        const data = new Float32Array(buf);
-        analyserRef.current.getFloatFrequencyData(data);
-        const normalized = new Float32Array(buf);
-        for (let i = 0; i < buf; i++) {
-            normalized[i] = Math.max(0, Math.min(1, (data[i] + 100) / 100));
-        }
-        // Simple color thumbnail
-        const canvas = document.createElement('canvas');
-        canvas.width = 60;
-        canvas.height = 60;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(0, 0, 60, 60);
-            for (let i = 0; i < 30; i++) {
-                const h = normalized[i * 4] * 50;
-                ctx.fillStyle = `hsl(${260 + i * 3}, 70%, 60%)`;
-                ctx.fillRect(i * 2, 60 - h, 1.5, h);
-            }
-        }
-        onSample(classId, normalized, canvas.toDataURL());
-    };
-
-    return (
-        <>
-            <button
-                className={`${styles.captureBtn} ${isRecording ? styles.captureBtnActive : ''}`}
-                onClick={isRecording ? stopMic : startMic}
-                disabled={!isReady}
-            >
-                <Mic size={16} />
-                {isRecording ? 'Stop Mic' : 'Start Mic'}
-            </button>
-            {isRecording && (
-                <button className={styles.captureBtn} onClick={capture} disabled={!isReady}>
-                    🎙️ Capture
-                </button>
-            )}
-        </>
     );
 }
