@@ -3,7 +3,14 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Loader2, FlaskConical, Trash2, Info, X, ChevronRight } from 'lucide-react';
-import { tradingApi } from '@/services/tradingApi';
+import {
+    tradingApi,
+    type P0AnalyticsReference,
+} from '@/services/tradingApi';
+import {
+    isP0ApiUiConsistent,
+    validateP0ReferencePayload,
+} from '@/lib/trading/p0AnalyticsValidation';
 import styles from './trading.module.css';
 import AskInChatButton from './AskInChatButton';
 import BacktestForm from './BacktestForm';
@@ -12,6 +19,8 @@ import BacktestResultsList from './BacktestResultsList';
 import BacktestTradesList from './BacktestTradesList';
 import BacktestChart from './BacktestChart';
 import BacktestConfidenceTable from './BacktestConfidenceTable';
+import P0KpiEssentials from './P0KpiEssentials';
+import AnalyticsPerformanceIntelligence from './AnalyticsPerformanceIntelligence';
 
 export interface BacktestResult {
     id?: string;
@@ -101,6 +110,8 @@ export default function BacktestView() {
     const [refreshing, setRefreshing] = useState(false);
     const [result, setResult] = useState<BacktestResult | null>(null);
     const [history, setHistory] = useState<BacktestResult[]>([]);
+    const [p0Reference, setP0Reference] = useState<P0AnalyticsReference | null>(null);
+    const [p0ApiUiConsistent, setP0ApiUiConsistent] = useState<boolean | null>(null);
     const [error, setError] = useState('');
     const [activeTooltip, setActiveTooltip] = useState<{ label: string; x: number; y: number } | null>(null);
     const [deleteModal, setDeleteModal] = useState<DeleteConfirmModal>({ isOpen: false, backtestId: null });
@@ -138,6 +149,25 @@ export default function BacktestView() {
     useEffect(() => {
         loadHistory();
     }, [timeframe]);
+
+    useEffect(() => {
+        const loadP0Reference = async () => {
+            try {
+                const payload = await tradingApi.getBacktestP0ReferenceAnalytics();
+                if (!validateP0ReferencePayload(payload)) {
+                    setP0ApiUiConsistent(false);
+                    return;
+                }
+                setP0Reference(payload);
+                setP0ApiUiConsistent(isP0ApiUiConsistent(payload));
+            } catch (err) {
+                console.error('Failed to load P0 reference analytics:', err);
+                setP0ApiUiConsistent(false);
+            }
+        };
+
+        loadP0Reference();
+    }, []);
 
     const runBacktest = async () => {
         setRunning(true);
@@ -294,6 +324,17 @@ export default function BacktestView() {
         { label: 'Final Equity', value: `${(r.final_equity || 0).toFixed(2)}`, positive: (r.final_equity || 0) >= initialCapitalNum },
         { label: 'Peak Equity', value: `${((r as any).peak_equity || 0).toFixed(2)}`, positive: true },
     ] : [];
+
+    const effectiveWinRate = r?.win_rate ?? p0Reference?.kpis.win_rate ?? 0;
+    const effectiveMaxDrawdownPct = r?.max_drawdown_pct ?? p0Reference?.kpis.max_drawdown_pct ?? 0;
+    const effectiveExpectancy = r?.expectancy ?? p0Reference?.kpis.expectancy ?? 0;
+    const effectiveProfitFactor = r?.profit_factor ?? p0Reference?.kpis.profit_factor ?? 0;
+    const kpiSourceLabel = r ? 'Live backtest result' : 'Fixed P0 reference dataset';
+
+    const displayEquityCurve =
+        (result?.equity_curve && result.equity_curve.length > 0)
+            ? result.equity_curve
+            : (p0Reference?.equity_curve || []);
 
     return (
         <>
@@ -474,7 +515,41 @@ export default function BacktestView() {
                         />
                     )}
 
-                    <BacktestChart data={result?.equity_curve || []} trades={result?.trades || []} />
+                    <P0KpiEssentials
+                        winRate={effectiveWinRate}
+                        maxDrawdownPct={effectiveMaxDrawdownPct}
+                        expectancy={effectiveExpectancy}
+                        profitFactor={effectiveProfitFactor}
+                        sourceLabel={kpiSourceLabel}
+                    />
+
+                    <AnalyticsPerformanceIntelligence symbol={symbol} timeframe={timeframe} />
+
+                    {p0Reference && (
+                        <div className={styles.card} style={{ paddingTop: 14, paddingBottom: 14 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                                <div style={{ fontSize: '0.76rem', color: '#9ca3af' }}>
+                                    Dataset validation: <strong>{p0Reference.dataset_id}</strong> (schema v{p0Reference.schema_version})
+                                </div>
+                                <div
+                                    style={{
+                                        fontSize: '0.75rem',
+                                        fontWeight: 700,
+                                        color: p0ApiUiConsistent ? '#22c55e' : '#f59e0b',
+                                    }}
+                                >
+                                    {p0ApiUiConsistent
+                                        ? 'API/UI consistency: PASS'
+                                        : 'API/UI consistency: CHECK REQUIRED'}
+                                </div>
+                            </div>
+                            <div style={{ marginTop: 8, fontSize: '0.7rem', color: '#6b7280' }}>
+                                Performance curve fallback is validated against fixed Analytics P0 reference dataset.
+                            </div>
+                        </div>
+                    )}
+
+                    <BacktestChart data={displayEquityCurve} trades={result?.trades || []} />
 
                     <BacktestConfidenceTable rows={(r as any)?.confidence_reliability || []} />
 
