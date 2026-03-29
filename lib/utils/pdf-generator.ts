@@ -1,9 +1,14 @@
 /**
  * PDF Generator for Workflow Analysis Reports
- * Generates a downloadable PDF with analysis results using HTML print functionality
+ * Generates a downloadable printable report using HTML print functionality.
  */
 
 interface AnalysisResult {
+  summary?: string;
+  scores?: Record<string, number>;
+  stats?: Record<string, any>;
+  recommendations?: any[];
+  categorized?: Record<string, any[]>;
   overallScore?: number;
   totalRecommendations?: number;
   categories?: {
@@ -13,7 +18,6 @@ interface AnalysisResult {
       recommendations?: any[];
     };
   };
-  recommendations?: any[];
 }
 
 export async function generateWorkflowAnalysisPDF(
@@ -56,27 +60,85 @@ function generatePDFHTML(
   workflowName: string,
   timestamp: string
 ): string {
-  const categoryScores = Object.entries(analysis.categories || {})
-    .map(([category, data]: [string, any]) => ({
-      category,
-      score: data.score || 0,
-      count: data.count || 0,
-    }))
-    .sort((a, b) => b.score - a.score);
+  const labelMap: Record<string, string> = {
+    security: 'Security',
+    performance: 'Performance',
+    cost: 'Cost',
+    errorhandling: 'Error Handling',
+    'error-handling': 'Error Handling',
+    efficiency: 'Efficiency',
+  };
 
-  const recommendationsHTML = (analysis.recommendations || [])
+  const legacyCategoryScores = Object.entries(analysis.categories || {}).map(([category, data]: [string, any]) => ({
+    category,
+    score: Number(data?.score || 0),
+    count: Number(data?.count || data?.recommendations?.length || 0),
+  }));
+
+  const scoreCategoryScores = analysis.scores
+    ? Object.entries(analysis.scores)
+        .filter(([key]) => key !== 'overall')
+        .map(([key, score]) => {
+          const categoryKey = key.toLowerCase();
+          const countFromCategorized = Array.isArray(analysis.categorized?.[categoryKey])
+            ? analysis.categorized?.[categoryKey]?.length || 0
+            : 0;
+          return {
+            category: categoryKey,
+            score: Number(score || 0),
+            count: countFromCategorized,
+          };
+        })
+    : [];
+
+  const categoryScores = (legacyCategoryScores.length > 0 ? legacyCategoryScores : scoreCategoryScores).sort(
+    (a, b) => b.score - a.score,
+  );
+
+  const recommendations = Array.isArray(analysis.recommendations)
+    ? analysis.recommendations
+    : Object.values(analysis.categorized || {}).flat();
+
+  const normalizedRecommendations = (recommendations || []).map((rec: any, index: number) => ({
+    index,
+    title: rec?.title || 'Recommendation',
+    description: rec?.description || rec?.whyThisHelps || '',
+    impactScore: rec?.impactScore ?? rec?.impact ?? 0,
+    impact: rec?.impact || 'Unknown',
+    effort: rec?.effort || rec?.effortLevel || 'Medium',
+    category: rec?.category || 'general',
+    savings: rec?.estimatedSavings,
+    whyThisHelps: rec?.whyThisHelps,
+    changes: Array.isArray(rec?.preview?.changes) ? rec.preview.changes : [],
+  }));
+
+  const overallScore = Number(analysis?.scores?.overall ?? analysis.overallScore ?? 0);
+  const totalRecommendations = Number(
+    analysis?.stats?.totalRecommendations ?? analysis.totalRecommendations ?? normalizedRecommendations.length,
+  );
+  const estimatedMonthlySavings = analysis?.stats?.estimatedMonthlySavings;
+  const criticalSecurityIssues = analysis?.stats?.criticalSecurityIssues;
+
+  const recommendationsHTML = normalizedRecommendations
     .map((rec: any, index: number) => `
-      <div style="margin-bottom: 20px; padding: 12px; border-left: 4px solid #3b82f6; background-color: #f8fafc;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-          <strong>${index + 1}. ${rec.title || 'Recommendation'}</strong>
-          <span style="font-size: 12px; color: #666;">Impact: ${rec.impactScore || 0}/10</span>
+      <div style="margin-bottom: 20px; padding: 14px; border-left: 4px solid #0ea5e9; background-color: #f8fafc; border-radius: 6px;">
+        <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; align-items: baseline;">
+          <strong style="font-size: 14px;">${index + 1}. ${rec.title}</strong>
+          <span style="font-size: 12px; color: #475569; white-space: nowrap;">Impact: ${rec.impactScore}/10</span>
         </div>
-        <p style="margin: 8px 0; color: #555; font-size: 13px;">${rec.description || ''}</p>
-        <div style="display: flex; gap: 12px; font-size: 11px; color: #777; margin-top: 8px;">
-          <span>Category: ${rec.category || 'General'}</span>
-          <span>Effort: ${rec.effortLevel || 'Medium'}</span>
-          ${rec.estimatedSavings ? `<span>Savings: ${rec.estimatedSavings}</span>` : ''}
+        <p style="margin: 8px 0; color: #334155; font-size: 13px;">${rec.description}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: #475569; margin-top: 8px;">
+          <span><strong>Category:</strong> ${labelMap[rec.category] || rec.category}</span>
+          <span><strong>Impact:</strong> ${rec.impact}</span>
+          <span><strong>Effort:</strong> ${rec.effort}</span>
+          ${rec.savings ? `<span><strong>Savings:</strong> ${rec.savings}</span>` : ''}
         </div>
+        ${rec.whyThisHelps ? `<p style="margin-top: 10px; font-size: 12px; color: #475569;"><strong>Why this helps:</strong> ${rec.whyThisHelps}</p>` : ''}
+        ${rec.changes.length > 0
+          ? `<div style="margin-top: 10px;"><p style="font-size: 12px; color: #1e293b; margin-bottom: 4px;"><strong>Expected changes:</strong></p><ul style="margin-left: 18px; color: #475569; font-size: 12px;">${rec.changes
+              .map((change: string) => `<li style="margin-bottom: 2px;">${change}</li>`)
+              .join('')}</ul></div>`
+          : ''}
       </div>
     `)
     .join('');
@@ -116,7 +178,7 @@ function generatePDFHTML(
         }
         
         .header h1 {
-          font-size: 28px;
+          font-size: 30px;
           margin-bottom: 10px;
           color: #0f172a;
         }
@@ -130,7 +192,7 @@ function generatePDFHTML(
           display: grid;
           grid-template-columns: repeat(3, 1fr);
           gap: 20px;
-          margin-bottom: 40px;
+          margin-bottom: 22px;
         }
         
         .summary-card {
@@ -157,6 +219,25 @@ function generatePDFHTML(
         .summary-card-label {
           font-size: 12px;
           opacity: 0.9;
+        }
+
+        .executive-summary {
+          margin-bottom: 28px;
+          padding: 14px 16px;
+          border-radius: 8px;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+        }
+
+        .executive-summary h2 {
+          font-size: 16px;
+          margin-bottom: 6px;
+          color: #0f172a;
+        }
+
+        .executive-summary p {
+          font-size: 13px;
+          color: #334155;
         }
         
         .categories {
@@ -228,17 +309,29 @@ function generatePDFHTML(
       
       <div class="summary">
         <div class="summary-card">
-          <div class="summary-card-value">${analysis.overallScore?.toFixed(1) || 'N/A'}/10</div>
+          <div class="summary-card-value">${overallScore ? overallScore.toFixed(1) : 'N/A'}/10</div>
           <div class="summary-card-label">Overall Score</div>
         </div>
         <div class="summary-card secondary">
-          <div class="summary-card-value">${analysis.totalRecommendations || 0}</div>
+          <div class="summary-card-value">${totalRecommendations}</div>
           <div class="summary-card-label">Total Recommendations</div>
         </div>
         <div class="summary-card tertiary">
           <div class="summary-card-value">${categoryScores.length}</div>
           <div class="summary-card-label">Categories Analyzed</div>
         </div>
+      </div>
+
+      <div class="executive-summary">
+        <h2>Executive Summary</h2>
+        <p>${analysis.summary || 'This report provides a detailed workflow analysis with optimization opportunities across security, performance, reliability, and cost.'}</p>
+        ${(estimatedMonthlySavings || criticalSecurityIssues)
+          ? `<p style="margin-top: 8px; font-size: 12px; color: #475569;">
+              ${estimatedMonthlySavings ? `Estimated monthly savings: $${estimatedMonthlySavings}` : ''}
+              ${estimatedMonthlySavings && criticalSecurityIssues ? ' • ' : ''}
+              ${criticalSecurityIssues ? `Critical security issues: ${criticalSecurityIssues}` : ''}
+            </p>`
+          : ''}
       </div>
       
       <div class="categories">
@@ -248,7 +341,7 @@ function generatePDFHTML(
             .map(
               (cat) => `
             <div class="category-item">
-              <strong>${cat.category}</strong>
+              <strong>${labelMap[cat.category] || cat.category}</strong>
               <span class="category-score">${cat.score.toFixed(1)}/10 (${cat.count} recs)</span>
             </div>
           `

@@ -1,12 +1,14 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
-import { workflowsApi } from '@/lib/api/workflows';
+import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Wand2, ArrowRight, Loader2, Bot, ChevronLeft } from 'lucide-react';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import styles from '../workflows.module.css';
 
 const AI_PROMPT_SUGGESTIONS = [
@@ -18,17 +20,43 @@ const AI_PROMPT_SUGGESTIONS = [
     'Build a monitoring workflow that checks API health every 5 minutes and sends alerts with incident context when failures are detected.',
 ];
 
+const WORKFLOW_GENERATION_MIN_PCT = 10;
+const WORKFLOW_GENERATION_MAX_PCT = 45;
+
 export default function AIWorkflowCreationPage() {
     const router = useRouter();
     const { token } = useAuthStore();
+    const { getAccountBalance } = useHederaWeb3();
 
     const [prompt, setPrompt] = useState('');
     const [generating, setGenerating] = useState(false);
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [estimatePct, setEstimatePct] = useState<number | null>(null);
+    const [currentBalance, setCurrentBalance] = useState<number | null>(null);
+    const [showBuyCoins, setShowBuyCoins] = useState(false);
     const [result, setResult] = useState<{ success: boolean; workflow: any; explanation: string; suggestedName: string } | null>(null);
 
     const canGenerate = useMemo(() => prompt.trim().length > 0 && !generating, [prompt, generating]);
+
+    useEffect(() => {
+        if (!token || !prompt.trim()) {
+            setEstimatePct(null);
+            return;
+        }
+
+        const timeout = setTimeout(async () => {
+            try {
+                const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
+                setEstimatePct(estimate.estimatedPct);
+                setCurrentBalance(estimate.currentBalance);
+            } catch {
+                // Best-effort estimate for button label
+            }
+        }, 350);
+
+        return () => clearTimeout(timeout);
+    }, [prompt, token]);
 
     const handleGenerate = async () => {
         if (!token || !prompt.trim()) return;
@@ -38,6 +66,18 @@ export default function AIWorkflowCreationPage() {
         setResult(null);
 
         try {
+            const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
+            setEstimatePct(estimate.estimatedPct);
+            setCurrentBalance(estimate.currentBalance);
+
+            if (!estimate.canAffordMinimum) {
+                setError(
+                    `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required for this action.`,
+                );
+                setShowBuyCoins(true);
+                return;
+            }
+
             const data = await workflowsApi.aiGenerate(
                 {
                     prompt,
@@ -51,7 +91,13 @@ export default function AIWorkflowCreationPage() {
                 setError('Generation failed. Please try a different prompt.');
             }
         } catch (err: any) {
-            setError(err?.response?.data?.message || err?.message || 'Failed to generate workflow');
+            const payment = extractPaymentRequirement(err);
+            if (payment.isPaymentRequired) {
+                setError(payment.detail || payment.message);
+                setShowBuyCoins(true);
+            } else {
+                setError(err?.response?.data?.message || err?.message || 'Failed to generate workflow');
+            }
         } finally {
             setGenerating(false);
         }
@@ -152,10 +198,17 @@ export default function AIWorkflowCreationPage() {
                             ) : (
                                 <>
                                     <Wand2 size={18} />
-                                    Generate with AI
+                                    Generate with AI • {estimatePct ?? `${WORKFLOW_GENERATION_MIN_PCT}-${WORKFLOW_GENERATION_MAX_PCT}`} PCT
                                 </>
                             )}
                         </button>
+
+                        {estimatePct !== null && (
+                            <div className={styles.formHint}>
+                                Estimated charge: {estimatePct} PCT
+                                {currentBalance !== null ? ` • Balance: ${currentBalance} PCT` : ''}
+                            </div>
+                        )}
 
                     </section>
 
@@ -211,6 +264,15 @@ export default function AIWorkflowCreationPage() {
                 </div>
 
                 {error && <div className={styles.aiGlobalError}>{error}</div>}
+
+                <BuyCoinsModal
+                    isOpen={showBuyCoins}
+                    onClose={() => setShowBuyCoins(false)}
+                    onPurchaseComplete={async () => {
+                        const balance = await getAccountBalance();
+                        setCurrentBalance(Number(balance.pctBalance || 0));
+                    }}
+                />
             </div>
         </div>
     );
