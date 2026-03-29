@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Loader2, FlaskConical, Trash2, Info, X, ChevronRight } from 'lucide-react';
 import {
     tradingApi,
+    type BacktestCostStressResponse,
+    type BacktestReliabilityResponse,
     type P0AnalyticsReference,
 } from '@/services/tradingApi';
 import {
@@ -21,6 +23,8 @@ import BacktestChart from './BacktestChart';
 import BacktestConfidenceTable from './BacktestConfidenceTable';
 import P0KpiEssentials from './P0KpiEssentials';
 import AnalyticsPerformanceIntelligence from './AnalyticsPerformanceIntelligence';
+import MonteCarloCard from './MonteCarloCard';
+import ProfitabilityHeatmap from './ProfitabilityHeatmap';
 
 export interface BacktestResult {
     id?: string;
@@ -62,6 +66,8 @@ export interface BacktestResult {
         entry_price?: number;
         exit_price?: number;
         pnl_pct?: number;
+        pnl_usd?: number;
+        equity_after?: number;
         exit_reason?: string;
         bars_held?: number;
         entry_confidence?: number;
@@ -104,6 +110,9 @@ export default function BacktestView() {
     const [stopLoss, setStopLoss] = useState('2.0');
     const [takeProfit, setTakeProfit] = useState('5.0');
     const [feeBps, setFeeBps] = useState('10');
+    const [slippageBps, setSlippageBps] = useState('0');
+    const [intrabarSequence, setIntrabarSequence] = useState<'auto' | 'conservative' | 'optimistic'>('auto');
+    const [showAdvanced, setShowAdvanced] = useState(false);
     const [coinAmount, setCoinAmount] = useState<string>('');
     const [walkForward, setWalkForward] = useState(true);
     const [running, setRunning] = useState(false);
@@ -116,6 +125,25 @@ export default function BacktestView() {
     const [activeTooltip, setActiveTooltip] = useState<{ label: string; x: number; y: number } | null>(null);
     const [deleteModal, setDeleteModal] = useState<DeleteConfirmModal>({ isOpen: false, backtestId: null });
     const [showTrades, setShowTrades] = useState(false);
+    const [showNetMetrics, setShowNetMetrics] = useState(true);
+    const [reliabilityData, setReliabilityData] = useState<BacktestReliabilityResponse | null>(null);
+    const [costStressData, setCostStressData] = useState<BacktestCostStressResponse | null>(null);
+
+    // Progress feedback: elapsed timer + phase label
+    const [elapsedSec, setElapsedSec] = useState(0);
+    const [runPhase, setRunPhase] = useState<'idle' | 'backtest' | 'reliability' | 'done'>('idle');
+    const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    useEffect(() => {
+        if (running) {
+            setElapsedSec(0);
+            timerRef.current = setInterval(() => setElapsedSec(s => s + 1), 1000);
+        } else {
+            if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+            setRunPhase('idle');
+        }
+        return () => { if (timerRef.current) clearInterval(timerRef.current); };
+    }, [running]);
 
     // Comparison state
     const [selectedToCompare, setSelectedToCompare] = useState<string[]>([]);
@@ -172,17 +200,26 @@ export default function BacktestView() {
     const runBacktest = async () => {
         setRunning(true);
         setError('');
+        setRunPhase('backtest');
         try {
+            const numericInitialCapital = Number(initialCapital) || 10000;
+            const numericStopLoss = parseFloat(stopLoss) || 2.0;
+            const numericTakeProfit = parseFloat(takeProfit) || 5.0;
+            const numericFeeBps = parseFloat(feeBps) || 10.0;
+            const numericSlippageBps = parseFloat(slippageBps) || 0.0;
+
             const res = await tradingApi.runBacktest({
                 strategy_name: strategy,
                 symbol,
                 timeframe,
                 walk_forward: walkForward,
                 parameters: {
-                    initial_capital: Number(initialCapital) || 10000,
-                    stop_loss_pct: parseFloat(stopLoss) || 2.0,
-                    take_profit_pct: parseFloat(takeProfit) || 5.0,
-                    fee_bps: parseFloat(feeBps) || 10.0,
+                    initial_capital: numericInitialCapital,
+                    stop_loss_pct: numericStopLoss,
+                    take_profit_pct: numericTakeProfit,
+                    fee_bps: numericFeeBps,
+                    slippage_bps: numericSlippageBps,
+                    intrabar_sequence: intrabarSequence,
                 },
             });
             // Check for 0-result backtest
@@ -195,6 +232,47 @@ export default function BacktestView() {
                 );
             }
             setResult(res);
+
+            setRunPhase('reliability');
+            try {
+                const [reliability, costStress] = await Promise.all([
+                    tradingApi.getBacktestReliability({
+                        strategy_name: strategy,
+                        symbol,
+                        timeframe,
+                        walk_forward: walkForward,
+                        parameters: {
+                            initial_capital: numericInitialCapital,
+                            stop_loss_pct: numericStopLoss,
+                            take_profit_pct: numericTakeProfit,
+                            fee_bps: numericFeeBps,
+                            slippage_bps: numericSlippageBps,
+                            intrabar_sequence: intrabarSequence,
+                        },
+                    }),
+                    tradingApi.runBacktestCostStress({
+                        strategy_name: strategy,
+                        symbol,
+                        timeframe,
+                        walk_forward: walkForward,
+                        parameters: {
+                            initial_capital: numericInitialCapital,
+                            stop_loss_pct: numericStopLoss,
+                            take_profit_pct: numericTakeProfit,
+                            fee_bps: numericFeeBps,
+                            slippage_bps: numericSlippageBps,
+                            intrabar_sequence: intrabarSequence,
+                        },
+                    }),
+                ]);
+                setReliabilityData(reliability || null);
+                setCostStressData(costStress || null);
+            } catch (extraErr) {
+                console.warn('Backtest reliability/cost data not available yet:', extraErr);
+                setReliabilityData(null);
+                setCostStressData(null);
+            }
+
             await loadHistory();
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Backtest failed';
@@ -290,9 +368,14 @@ export default function BacktestView() {
 
     // P&L calculation: Show result based on initial capital and strategy return
     let pnlDisplay = '';
+    const netRun = (costStressData?.runs || []).find((run) => Number(run.fee_multiplier) === 1);
+    const grossReturnEstimate = r && netRun?.metrics?.total_return_pct != null
+        ? Number(r.total_return_pct || 0) + Math.abs(Number(netRun.metrics.total_return_pct || 0) - Number(r.total_return_pct || 0))
+        : Number(r?.total_return_pct || 0);
+    const effectiveReturnPct = showNetMetrics ? Number(r?.total_return_pct || 0) : grossReturnEstimate;
+
     if (r && r.total_return_pct !== undefined) {
-        // Return percentage from backtest
-        const returnPct = r.total_return_pct || 0;
+        const returnPct = effectiveReturnPct;
         const finalValue = initialCapitalNum * (1 + returnPct / 100);
         const pnlUSDT = finalValue - initialCapitalNum;
         pnlDisplay = `With ${initialCapital} USDT initial capital: ${pnlUSDT > 0 ? '+' : ''}${pnlUSDT.toFixed(2)} USDT P&L (${returnPct.toFixed(2)}% return)`;
@@ -304,13 +387,13 @@ export default function BacktestView() {
         { label: 'Profit Factor', value: (r.profit_factor || 0).toFixed(2), positive: (r.profit_factor || 0) > 1 },
         { label: 'Sharpe Ratio', value: (r.sharpe_ratio || 0).toFixed(2), positive: (r.sharpe_ratio || 0) > 0 },
         { label: 'Sortino Ratio', value: `${((r as any).sortino_ratio || 0).toFixed(2)}`, positive: ((r as any).sortino_ratio || 0) > 0 },
-        { label: 'Total Return', value: `${(r.total_return_pct || 0).toFixed(2)}%`, positive: (r.total_return_pct || 0) > 0 },
+        { label: 'Total Return', value: `${effectiveReturnPct.toFixed(2)}%`, positive: effectiveReturnPct > 0 },
         { label: 'Annualized Return', value: `${((r as any).annualized_return_pct || 0).toFixed(2)}%`, positive: ((r as any).annualized_return_pct || 0) > 0 },
         { label: 'Max Drawdown', value: `${(r.max_drawdown_pct || 0).toFixed(2)}%`, positive: false },
         {
             label: 'Net Profit',
-            value: `${((r.final_equity || 0) - (Number(initialCapital) || 10000)).toFixed(2)}`,
-            positive: ((r.final_equity || 0) - (Number(initialCapital) || 10000)) > 0
+            value: `${(initialCapitalNum * (1 + effectiveReturnPct / 100) - initialCapitalNum).toFixed(2)}`,
+            positive: (initialCapitalNum * (1 + effectiveReturnPct / 100) - initialCapitalNum) > 0
         },
     ] : [];
 
@@ -355,6 +438,12 @@ export default function BacktestView() {
                     setTakeProfit={setTakeProfit}
                     feeBps={feeBps}
                     setFeeBps={setFeeBps}
+                        slippageBps={slippageBps}
+                        setSlippageBps={setSlippageBps}
+                        intrabarSequence={intrabarSequence}
+                        setIntrabarSequence={setIntrabarSequence}
+                        showAdvanced={showAdvanced}
+                        setShowAdvanced={setShowAdvanced}
                     walkForward={walkForward}
                     setWalkForward={setWalkForward}
                     running={running}
@@ -482,8 +571,14 @@ export default function BacktestView() {
                             animate={{ opacity: 1 }}
                         >
                             <div className={styles.cardHeader}>
-                                <span className={styles.cardTitle}>Running Simulation...</span>
+                                <span className={styles.cardTitle}>
+                                    {runPhase === 'reliability' ? 'Fetching reliability data…' : 'Running Simulation…'}
+                                </span>
+                                <span style={{ fontSize: '0.8rem', color: '#93c5fd', fontFamily: 'monospace' }}>
+                                    ⏱ {elapsedSec}s elapsed
+                                </span>
                             </div>
+
                             <div className={styles.metricsGrid}>
                                 {[...Array(8)].map((_, i) => (
                                     <div key={i} className={styles.metricCard} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 12px' }}>
@@ -502,6 +597,7 @@ export default function BacktestView() {
                             </div>
                         </motion.div>
                     )}
+
 
                     {r && !running && (
                         <BacktestMetrics
@@ -525,37 +621,17 @@ export default function BacktestView() {
 
                     <AnalyticsPerformanceIntelligence symbol={symbol} timeframe={timeframe} />
 
-                    {p0Reference && (
-                        <div className={styles.card} style={{ paddingTop: 14, paddingBottom: 14 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                                <div style={{ fontSize: '0.76rem', color: '#9ca3af' }}>
-                                    Dataset validation: <strong>{p0Reference.dataset_id}</strong> (schema v{p0Reference.schema_version})
-                                </div>
-                                <div
-                                    style={{
-                                        fontSize: '0.75rem',
-                                        fontWeight: 700,
-                                        color: p0ApiUiConsistent ? '#22c55e' : '#f59e0b',
-                                    }}
-                                >
-                                    {p0ApiUiConsistent
-                                        ? 'API/UI consistency: PASS'
-                                        : 'API/UI consistency: CHECK REQUIRED'}
-                                </div>
-                            </div>
-                            <div style={{ marginTop: 8, fontSize: '0.7rem', color: '#6b7280' }}>
-                                Performance curve fallback is validated against fixed Analytics P0 reference dataset.
-                            </div>
-                        </div>
-                    )}
+
 
                     <BacktestChart data={displayEquityCurve} trades={result?.trades || []} />
-
-                    <BacktestConfidenceTable rows={(r as any)?.confidence_reliability || []} />
 
                     {result?.trades && result.trades.length > 0 && (
                         <BacktestTradesList trades={result.trades as any} />
                     )}
+
+                    {/* Profitability Heatmap */}
+                    <ProfitabilityHeatmap symbol={symbol} timeframe={timeframe} />
+
                 </div>
 
                 <BacktestResultsList

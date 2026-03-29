@@ -38,14 +38,16 @@ export default function AnalyticsPerformanceIntelligence({ symbol, timeframe }: 
         setLoading(true);
         setError('');
         try {
-            const [regimePayload, heatmapPayload, weeklyPayload] = await Promise.all([
+            const results = await Promise.allSettled([
                 tradingApi.getBacktestRegimeComparison({ symbol, timeframe, limit: 400 }),
                 tradingApi.getBacktestPerformanceHeatmaps({ limit: 600 }),
                 tradingApi.getBacktestWeeklyReports(8),
             ]);
-            setRegimes(Array.isArray(regimePayload?.items) ? regimePayload.items : []);
-            setHeatmaps(heatmapPayload || null);
-            setWeeklyReports(Array.isArray(weeklyPayload?.items) ? weeklyPayload.items : []);
+            if (results[0].status === 'fulfilled') setRegimes(Array.isArray(results[0].value?.items) ? results[0].value.items : []);
+            if (results[1].status === 'fulfilled') setHeatmaps(results[1].value || null);
+            if (results[2].status === 'fulfilled') setWeeklyReports(Array.isArray(results[2].value?.items) ? results[2].value.items : []);
+            const failed = results.filter(r => r.status === 'rejected');
+            if (failed.length === results.length) setError('Unable to load performance intelligence data.');
         } catch (e) {
             console.error('Failed to load performance intelligence:', e);
             setError('Unable to load performance intelligence data.');

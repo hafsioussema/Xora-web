@@ -114,11 +114,6 @@ export default function FeatureImportance({
                             <div style={{ marginTop: '8px', fontSize: '0.72rem', color: '#9ca3af' }}>
                                 Generated from stored model explanations and feature analysis, not from the chat assistant.
                             </div>
-                            {computedAtLabel && (
-                                <div style={{ marginTop: '8px', fontSize: '0.72rem', color: '#9ca3af' }}>
-                                    {computedAtLabel}
-                                </div>
-                            )}
                         </div>
                     )}
 

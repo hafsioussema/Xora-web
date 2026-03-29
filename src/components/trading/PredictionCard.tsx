@@ -108,39 +108,9 @@ export default function PredictionCard({
                         </span>
                     )}
 
-                    {visibleReasons.length > 0 && (
-                        <div style={{
-                            marginTop: 12,
-                            padding: '10px 12px',
-                            borderRadius: 8,
-                            background: 'rgba(255,255,255,0.03)',
-                            border: '1px solid rgba(255,255,255,0.05)',
-                        }}>
-                            <div style={{
-                                marginBottom: 6,
-                                fontSize: '0.7rem',
-                                fontWeight: 700,
-                                letterSpacing: '0.05em',
-                                textTransform: 'uppercase',
-                                color: '#c4b5fd',
-                            }}>
-                                Why this signal
-                            </div>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                                {visibleReasons.map((reason, index) => (
-                                    <div key={`${reason}-${index}`} style={{ fontSize: '0.78rem', color: '#d1d5db', lineHeight: 1.45 }}>
-                                        {reason}
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
 
-                    {computedAtLabel && (
-                        <div style={{ marginTop: 10, fontSize: '0.72rem', color: '#9ca3af' }}>
-                            {computedAtLabel}
-                        </div>
-                    )}
+
+
                 </motion.div>
             )}
         </div>

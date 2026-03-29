@@ -159,11 +159,6 @@ export default function RiskPanel({
                         </>
                     )}
 
-                    {computedAtLabel && (
-                        <div style={{ marginTop: 4, fontSize: '0.72rem', color: '#9ca3af' }}>
-                            {computedAtLabel}
-                        </div>
-                    )}
                 </div>
             )}
         </div>
