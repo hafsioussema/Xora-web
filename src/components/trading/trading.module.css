@@ -2407,3 +2407,38 @@ select.formInput option {
     color: var(--text-secondary);
     letter-spacing: 0.02em;
 }
+
+.liveStatusPillConnected,
+.liveStatusPillDisconnected {
+    justify-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    letter-spacing: 0.03em;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.liveStatusPillConnected {
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, 0.35);
+    background: rgba(34, 197, 94, 0.12);
+}
+
+.liveStatusPillDisconnected {
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.12);
+}
+
+.liveStatusDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse-live-dot 1.2s ease-in-out infinite;
+}

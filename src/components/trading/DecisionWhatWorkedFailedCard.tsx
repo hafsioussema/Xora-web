@@ -59,9 +59,6 @@ export default function DecisionWhatWorkedFailedCard({
                     <button className={styles.refreshBtn} onClick={onRefresh} disabled={loading}>
                         Refresh
                     </button>
-                    <button className={styles.refreshBtn} onClick={onRecalibrate} disabled={recalibrating}>
-                        {recalibrating ? 'Recalibrating...' : 'Recalibrate Weights'}
-                    </button>
                 </div>
             </div>
 
@@ -129,33 +126,6 @@ export default function DecisionWhatWorkedFailedCard({
                         </div>
                     </div>
 
-                    <div style={{ marginTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 10 }}>
-                        <div style={{ fontSize: '0.74rem', color: '#9ca3af', marginBottom: 5 }}>Adaptive Heuristic Weights</div>
-                        {adaptiveWeights ? (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                                <div style={{ fontSize: '0.74rem', color: '#e5e7eb' }}>
-                                    Pred: {adaptiveWeights.prediction_weight.toFixed(2)}
-                                </div>
-                                <div style={{ fontSize: '0.74rem', color: '#e5e7eb' }}>
-                                    Risk: {adaptiveWeights.risk_weight.toFixed(2)}
-                                </div>
-                                <div style={{ fontSize: '0.74rem', color: '#e5e7eb' }}>
-                                    Threshold: {adaptiveWeights.buy_sell_confidence_threshold.toFixed(2)}
-                                </div>
-                                <div style={{ fontSize: '0.74rem', color: '#93c5fd' }}>
-                                    Size x{adaptiveWeights.position_size_multiplier.toFixed(2)}
-                                </div>
-                                <div style={{ fontSize: '0.74rem', color: '#93c5fd' }}>
-                                    Buy x{adaptiveWeights.per_action_multiplier.buy.toFixed(2)}
-                                </div>
-                                <div style={{ fontSize: '0.74rem', color: '#93c5fd' }}>
-                                    Sell x{adaptiveWeights.per_action_multiplier.sell.toFixed(2)}
-                                </div>
-                            </div>
-                        ) : (
-                            <div style={{ color: '#9ca3af', fontSize: '0.72rem' }}>No adaptive profile yet.</div>
-                        )}
-                    </div>
                 </>
             )}
         </motion.div>
