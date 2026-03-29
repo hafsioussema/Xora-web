@@ -91,9 +91,12 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           // Using the projectId from NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID env var
           const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '748c69be564404cb925205b7ec8ad85c';
 
+          // Determine correct LedgerId based on network (default to testnet for development)
+          const ledgerId = LedgerId.TESTNET;
+
           // Initialize HashConnect with proper parameters
           hashConnect = new HashConnect(
-            LedgerId.MAINNET, // ledgerId
+            ledgerId, // ledgerId - TESTNET to match HashPack testnet accounts
             projectId, // projectId for WalletConnect
             metadata, // dApp metadata
             true // debug

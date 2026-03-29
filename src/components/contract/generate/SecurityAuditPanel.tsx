@@ -68,15 +68,24 @@ export default function SecurityAuditPanel({
     }
 
     setIsAuditing(true);
+    console.log('[Audit] Starting audit...', { contractName, lines, cost });
+    
     try {
       const result = await auditContract(code, contractName);
+      console.log('[Audit] Result received:', result);
+      
+      if (!result) {
+        throw new Error('No result returned from audit');
+      }
+      
       if (result.pctNewBalance !== undefined) {
          setPctBalance(result.pctNewBalance);
       }
-      toast.success(`Audit complete. Cost: ${cost} PCT`);
+      toast.success(`Audit complete! Score: ${result.overallScore}/100`);
       setAudit(result);
       onAuditComplete?.(result);
     } catch (error: any) {
+      console.error('[Audit] Error:', error);
       if (error.message && error.message.toLowerCase().includes('balance')) {
         setShowBuyModal(true);
       }
@@ -177,6 +186,16 @@ export default function SecurityAuditPanel({
           <div className={styles.loadingText}>
             Analyzing contract for vulnerabilities...
           </div>
+        </div>
+      )}
+
+      {/* Debug: Show raw audit state */}
+      {audit && (
+        <div style={{ padding: '10px', background: '#1a1a2e', borderRadius: '8px', marginBottom: '10px', fontSize: '12px', fontFamily: 'monospace' }}>
+          <div>Debug: Audit received</div>
+          <div>Score: {audit.overallScore}</div>
+          <div>Vulns: {audit.vulnerabilities?.length}</div>
+          <div>Badge: {audit.badge}</div>
         </div>
       )}
 

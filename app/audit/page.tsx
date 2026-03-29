@@ -648,6 +648,7 @@ export default function AuditPage() {
       if (result.pctNewBalance !== undefined) {
          setPctBalance(result.pctNewBalance);
       }
+      setAuditResult(result);  // ← STOCKER LE RÉSULTAT !
       toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} PCT`);
     } catch (err: any) {
       if (err.message && err.message.toLowerCase().includes('balance')) {
