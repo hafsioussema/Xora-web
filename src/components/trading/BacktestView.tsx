@@ -438,12 +438,12 @@ export default function BacktestView() {
                     setTakeProfit={setTakeProfit}
                     feeBps={feeBps}
                     setFeeBps={setFeeBps}
-                        slippageBps={slippageBps}
-                        setSlippageBps={setSlippageBps}
-                        intrabarSequence={intrabarSequence}
-                        setIntrabarSequence={setIntrabarSequence}
-                        showAdvanced={showAdvanced}
-                        setShowAdvanced={setShowAdvanced}
+                    slippageBps={slippageBps}
+                    setSlippageBps={setSlippageBps}
+                    intrabarSequence={intrabarSequence}
+                    setIntrabarSequence={setIntrabarSequence}
+                    showAdvanced={showAdvanced}
+                    setShowAdvanced={setShowAdvanced}
                     walkForward={walkForward}
                     setWalkForward={setWalkForward}
                     running={running}
@@ -523,7 +523,7 @@ export default function BacktestView() {
                                             color: '#fb923c',
                                             border: '1px solid rgba(251, 146, 60, 0.25)',
                                         }}
-                                        title={`Fallbacks used: ${result.fallback_used.join(', ')}`}
+                                            title={`Fallbacks used: ${result.fallback_used.join(', ')}`}
                                         >
                                             ⚠ {(result as any).fallback_used.length} fallback{(result as any).fallback_used.length > 1 ? 's' : ''}
                                         </span>
@@ -531,15 +531,7 @@ export default function BacktestView() {
                                     <span style={{ opacity: 0.6 }}>#{result.backtest_id?.substring(0, 8)}</span>
                                 </div>
                             </div>
-                            <div style={{ marginTop: 8, fontSize: '0.78rem', color: '#9ca3af', display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                                <span>Signal source: {result.signal_source || 'unknown'}</span>
-                                {typeof result.predictions_used === 'number' && (
-                                    <span>Predictions used: {result.predictions_used}</span>
-                                )}
-                                {typeof result.data_points_used === 'number' && (
-                                    <span>Data points: {result.data_points_used}</span>
-                                )}
-                            </div>
+
                             {result.fallback_used && result.fallback_used.length > 0 && (
                                 <div style={{ marginTop: 6, fontSize: '0.76rem', color: '#fbbf24' }}>
                                     Fallback path: {result.fallback_used.join(' -> ')}
