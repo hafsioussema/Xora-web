@@ -15,7 +15,7 @@ import { GeneratedNFT } from '@/types/nft';
 import TopBar from '@/app/components/TopBar';
 import styles from './nft-generator.module.css';
 
-const MINT_PCT_COST = 25;
+
 
 const STYLE_OPTIONS = [
     { id: 'none', label: 'None', type: 'none', icon: Ban },
@@ -40,9 +40,7 @@ export default function NftGenerator() {
     const [apiKey, setApiKey] = useState('');
     const [generatedNFTs, setGeneratedNFTs] = useState<GeneratedNFT[]>([]);
     const [userCredits, setUserCredits] = useState(0);
-    const [mintingId, setMintingId] = useState<string | null>(null);
-    const [evmMintingId, setEvmMintingId] = useState<string | null>(null);
-    const [solanaMintingId, setSolanaMintingId] = useState<string | null>(null);
+
     const [isStyleModalOpen, setIsStyleModalOpen] = useState(false);
     const [selectedStyle, setSelectedStyle] = useState('none');
 
@@ -62,7 +60,25 @@ export default function NftGenerator() {
     // Image-to-Image State
     const [referenceImage, setReferenceImage] = useState<string | null>(null);
 
-    // Load user NFTs and credits on mount
+    // Track dismissed NFTs in localStorage so they stay hidden on page return
+    const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => {
+        if (typeof window !== 'undefined') {
+            const stored = localStorage.getItem('generatorDismissedNfts');
+            return new Set(stored ? JSON.parse(stored) : []);
+        }
+        return new Set<string>();
+    });
+
+    const dismissNft = (id: string) => {
+        setDismissedIds(prev => {
+            const next = new Set(prev);
+            next.add(id);
+            localStorage.setItem('generatorDismissedNfts', JSON.stringify([...next]));
+            return next;
+        });
+    };
+
+    // Load user NFTs and credits on mount (filter out dismissed)
     React.useEffect(() => {
         loadUserData();
     }, []);
@@ -73,7 +89,10 @@ export default function NftGenerator() {
                 apiService.getUserNFTs(),
                 apiService.getCurrentUser()
             ]);
-            setGeneratedNFTs(nfts);
+            // Filter out NFTs that user has dismissed from generator
+            const stored = localStorage.getItem('generatorDismissedNfts');
+            const dismissed = stored ? new Set(JSON.parse(stored)) : new Set<string>();
+            setGeneratedNFTs(nfts.filter(n => !dismissed.has(n.id)));
             if (user) {
                 setUser(user);
                 setUserCredits(user.credits || 0);
@@ -106,196 +125,7 @@ export default function NftGenerator() {
         }
     };
 
-    // ═══════ Hedera Mint (Server-Side) — 25 PCT ═══════
-    const handleMint = async (nft: GeneratedNFT) => {
-        if (nft.isDeployed) {
-            toast.info('This NFT is already minted on Hedera');
-            return;
-        }
-
-        if (!hederaWallet?.isConnected) {
-            toast.error('Please connect your HashPack wallet first');
-            connectHedera();
-            return;
-        }
-
-        setMintingId(nft.id);
-        try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `hedera-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'Hedera NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `hedera-mint-${nft.id}` });
-                return;
-            }
-
-            const accountId = hederaWallet.accountId;
-            toast.loading('Minting & transferring NFT to your wallet...', { id: `hedera-mint-${nft.id}` });
-
-            const result = await apiService.mintNFT(nft.id, accountId || undefined);
-            if (result.success) {
-                const wasTransferred = !!result.transferredTo;
-                toast.success(
-                    <div>
-                        <p className="font-semibold">NFT Minted on Hedera! 🎉</p>
-                        <p className="text-xs mt-1 opacity-80">Serial #{result.serialNumber}</p>
-                        {wasTransferred ? (
-                            <p className="text-xs mt-0.5 text-green-400">✓ Transferred to {result.transferredTo}</p>
-                        ) : accountId ? (
-                            <p className="text-xs mt-0.5 text-amber-400">
-                                ⚠ Transfer failed — open HashPack → NFTs → Associate token {result.hederaTokenId}, then re-mint.
-                            </p>
-                        ) : null}
-                        <a
-                            href={result.hashscanUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-cyan-400 underline mt-1 block"
-                        >
-                            View on HashScan →
-                        </a>
-                    </div>,
-                    { id: `hedera-mint-${nft.id}`, duration: 10000 }
-                );
-                setGeneratedNFTs(prev =>
-                    prev.map(n =>
-                        n.id === nft.id
-                            ? {
-                                ...n,
-                                isDeployed: true,
-                                transactionHash: result.transactionHash,
-                                hederaTokenId: result.hederaTokenId,
-                                hederaSerialNumber: result.serialNumber,
-                                hashscanUrl: result.hashscanUrl,
-                            }
-                            : n
-                    )
-                );
-            }
-        } catch (error: unknown) {
-            console.error('Mint error:', error);
-            const msg = (error as any).response?.data?.message || 'Failed to mint NFT';
-            toast.error(msg, { id: `hedera-mint-${nft.id}` });
-        } finally {
-            setMintingId(null);
-        }
-    };
-
-    // ═══════ EVM Mint (Server-Side) — 25 PCT ═══════
-    const handleEvmMint = async (nft: GeneratedNFT) => {
-        if (nft.web3Minted) {
-            toast.info('This NFT is already minted on EVM');
-            return;
-        }
-
-        if (!hederaWallet?.isConnected) {
-            toast.error('Please connect your HashPack wallet to pay for minting');
-            connectHedera();
-            return;
-        }
-
-        setEvmMintingId(nft.id);
-        try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `evm-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'EVM NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `evm-mint-${nft.id}` });
-                return;
-            }
-
-            toast.loading('Minting NFT on EVM (server-side)...', { id: `evm-mint-${nft.id}` });
-            const result = await apiService.mintOnEvm(nft.id);
-
-            if (result.success) {
-                toast.success(
-                    <div>
-                        <p className="font-semibold">NFT Minted on EVM! 🎉</p>
-                        <a
-                            href={result.explorerUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-blue-400 underline mt-1 block"
-                        >
-                            View Transaction →
-                        </a>
-                    </div>,
-                    { id: `evm-mint-${nft.id}`, duration: 8000 }
-                );
-                setGeneratedNFTs(prev =>
-                    prev.map(n =>
-                        n.id === nft.id
-                            ? { ...n, web3Minted: true, web3TxHash: result.txHash }
-                            : n
-                    )
-                );
-            }
-        } catch (error: unknown) {
-            console.error('EVM Mint error:', error);
-            const msg = (error as any).response?.data?.message || 'Failed to mint on EVM';
-            toast.error(msg, { id: `evm-mint-${nft.id}` });
-        } finally {
-            setEvmMintingId(null);
-        }
-    };
-
-    // ═══════ Solana Mint (Server-Side) — 25 PCT ═══════
-    const handleSolanaMint = async (nft: GeneratedNFT) => {
-        if (nft.solanaMinted) {
-            toast.info('This NFT is already minted on Solana');
-            return;
-        }
-
-        if (!hederaWallet?.isConnected) {
-            toast.error('Please connect your HashPack wallet to pay for minting');
-            connectHedera();
-            return;
-        }
-
-        setSolanaMintingId(nft.id);
-        try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `solana-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'Solana NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `solana-mint-${nft.id}` });
-                return;
-            }
-
-            toast.loading('Minting NFT on Solana (server-side)...', { id: `solana-mint-${nft.id}` });
-            const result = await apiService.mintOnSolanaServer(nft.id);
-
-            if (result.success) {
-                toast.success(
-                    <div>
-                        <p className="font-semibold">NFT Minted on Solana! 🎉</p>
-                        <a
-                            href={result.explorerUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-purple-400 underline mt-1 block"
-                        >
-                            View Transaction →
-                        </a>
-                    </div>,
-                    { id: `solana-mint-${nft.id}`, duration: 8000 }
-                );
-                setGeneratedNFTs(prev =>
-                    prev.map(n =>
-                        n.id === nft.id
-                            ? { ...n, solanaMinted: true, solanaTxHash: result.txHash }
-                            : n
-                    )
-                );
-            }
-        } catch (error: unknown) {
-            console.error('Solana Mint error:', error);
-            const msg = (error as any).response?.data?.message || 'Failed to mint on Solana';
-            toast.error(msg, { id: `solana-mint-${nft.id}` });
-        } finally {
-            setSolanaMintingId(null);
-        }
-    };
+    // Base API Calls (Mint functions moved to my-nfts dashboard)
 
     const pollJobs = async (jobIds: string[]) => {
         let pending = [...jobIds];
@@ -402,37 +232,14 @@ export default function NftGenerator() {
     };
 
     return (
-        <div className="min-h-screen overflow-y-auto transition-colors duration-300 font-sans dark text-slate-100 bg-[#0a0a0a]">
+        <div className="min-h-screen font-sans dark text-slate-100 bg-transparent">
             {/* Shared Top Bar */}
             <TopBar />
 
             <main className={styles.container}>
-                {/* Background Elements */}
-                <div className={styles.backgroundWrapper}>
-                    <div className={styles.gridPattern}></div>
-                    <div className={styles.heroGradient}></div>
-
-                    {/* 3D Slanted Background Cards */}
-                    <div className={`${styles.card3DWrapper} hidden md:flex`}>
-                        {/* Left Card - Face/Abstract */}
-                        <div className={`${styles.card3D} ${styles.cardLeft}`}>
-                            <img
-                                src="/images/art1.png"
-                                alt="AI Art 1 - Robot"
-                                className={styles.cardImage}
-                            />
-                        </div>
-
-                        {/* Right Card - Robot */}
-                        <div className={`${styles.card3D} ${styles.cardRight}`}>
-                            <img
-                                src="/images/art2.png"
-                                alt="AI Art 2 - Face"
-                                className={styles.cardImage}
-                            />
-                        </div>
-                    </div>
-                </div>
+                {/* Ambient Background Orbs - matching my-nfts theme */}
+                <div className={styles.bgOrb1} />
+                <div className={styles.bgOrb2} />
 
                 {/* Content Container */}
                 <div className={styles.contentWrapper}>
@@ -653,59 +460,59 @@ export default function NftGenerator() {
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-8">
                             {generatedNFTs.map((nft) => (
-                                <div key={nft.id} className="bg-[#111116] border border-white/10 rounded-[24px] overflow-hidden group hover:border-white/20 hover:-translate-y-2 hover:shadow-[0_20px_40px_rgba(0,0,0,0.6),0_0_30px_rgba(0,240,255,0.05)] transition-all duration-500 flex flex-col relative z-0">
-                                    <div className="relative aspect-square overflow-hidden bg-[#060608]">
+                                <div key={nft.id} className={styles.nftCard}>
+                                    <div className={styles.nftImageWrap}>
                                         <img
                                             src={nft.imageUrl}
                                             alt={nft.prompt}
-                                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.08]"
+                                            className={styles.nftImage}
                                         />
-                                        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[rgba(5,5,8,0.7)] pointer-events-none" />
+                                        <div className={styles.nftImageGradient} />
 
                                         {/* Status Badges */}
-                                        <div className="absolute top-4 right-4 flex flex-wrap justify-end max-w-[80%] gap-2 z-10">
+                                        <div className="absolute top-3 right-3 flex flex-wrap justify-end max-w-[80%] gap-2 z-10">
                                             {/* Hedera Badge */}
                                             {nft.isDeployed && (
-                                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md font-mono text-[9px] font-bold tracking-wider uppercase bg-[rgba(0,255,135,0.15)] border border-[rgba(0,255,135,0.3)] text-[#00ff87] shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
-                                                    <div className="w-1.5 h-1.5 rounded-full bg-[#00ff87] shadow-[0_0_8px_rgba(0,255,135,0.8)]" />
+                                                <div className={styles.statusHedera}>
+                                                    <div className={styles.statusDot} style={{ background: 'var(--neon-green)', boxShadow: '0 0 8px rgba(0,255,135,0.8)' }} />
                                                     HEDERA
                                                 </div>
                                             )}
                                             {/* EVM Badge */}
                                             {nft.web3Minted && (
-                                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md font-mono text-[9px] font-bold tracking-wider uppercase bg-[rgba(59,130,246,0.15)] border border-[rgba(59,130,246,0.3)] text-blue-400 shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
-                                                    <div className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+                                                <div className={styles.statusEvm}>
+                                                    <div className={styles.statusDot} style={{ background: '#3b82f6', boxShadow: '0 0 8px rgba(59,130,246,0.8)' }} />
                                                     EVM
                                                 </div>
                                             )}
                                             {/* Solana Badge */}
                                             {nft.solanaMinted && (
-                                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md font-mono text-[9px] font-bold tracking-wider uppercase bg-[rgba(168,85,247,0.15)] border border-[rgba(168,85,247,0.3)] text-purple-400 shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
-                                                    <div className="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(168,85,247,0.8)]" />
+                                                <div className={styles.statusSolana}>
+                                                    <div className={styles.statusDot} style={{ background: 'var(--neon-purple)', boxShadow: '0 0 8px rgba(168,85,247,0.8)' }} />
                                                     SOLANA
                                                 </div>
                                             )}
                                             {/* Draft Badge */}
                                             {!nft.isDeployed && !nft.web3Minted && !nft.solanaMinted && (
-                                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full backdrop-blur-md font-mono text-[9px] font-bold tracking-wider uppercase bg-black/40 border border-white/10 text-slate-300 shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
-                                                    <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                                                <div className={styles.statusDraft}>
+                                                    <div className={styles.statusDot} />
                                                     DRAFT
                                                 </div>
                                             )}
                                         </div>
 
                                         {/* Hover Overlay */}
-                                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 backdrop-blur-[4px] opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                            <div style={{ marginBottom: '32px' }} className="flex gap-5">
+                                        <div className={styles.nftOverlay}>
+                                            <div className="flex gap-4 mb-8">
                                                 <button
-                                                    className="w-12 h-12 rounded-full bg-black/40 hover:bg-blue-500 hover:text-white border border-white/20 hover:border-blue-500 text-white flex items-center justify-center backdrop-blur-md transition-all duration-300 hover:scale-[1.15] hover:shadow-[0_0_25px_rgba(59,130,246,0.6)] group/btn"
+                                                    className={`${styles.overlayBtn} ${styles.overlayBtnBlue}`}
                                                     title="Download"
                                                     onClick={(e) => { e.stopPropagation(); handleDownload(nft); }}
                                                 >
-                                                    <Download size={20} className="group-hover/btn:-translate-y-0.5 transition-transform" />
+                                                    <Download size={20} />
                                                 </button>
                                                 <button
-                                                    className="w-12 h-12 rounded-full bg-black/40 hover:bg-[#00f2ff] hover:text-black border border-white/20 hover:border-[#00f2ff] text-white flex items-center justify-center backdrop-blur-md transition-all duration-300 hover:scale-[1.15] hover:shadow-[0_0_25px_rgba(0,242,255,0.6)] group/btn"
+                                                    className={`${styles.overlayBtn} ${styles.overlayBtnCyan}`}
                                                     title="Edit Traits & Metadata"
                                                     onClick={(e) => {
                                                         e.stopPropagation();
@@ -716,85 +523,38 @@ export default function NftGenerator() {
                                                         setIsTraitModalOpen(true);
                                                     }}
                                                 >
-                                                    <Edit3 size={20} className="group-hover/btn:rotate-12 transition-transform" />
+                                                    <Edit3 size={20} />
                                                 </button>
                                             </div>
-                                            <div style={{ padding: '0 24px' }} className="flex flex-col gap-2.5 w-full opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">
-                                                {/* EVM Mint */}
-                                                {nft.web3Minted ? (
-                                                    <a
-                                                        href={`https://sepolia.etherscan.io/tx/${nft.web3TxHash}`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="w-full h-10 rounded-xl bg-[rgba(59,130,246,0.15)] border border-[rgba(59,130,246,0.3)] text-blue-400 font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:bg-[rgba(59,130,246,0.25)] transition-all uppercase backdrop-blur-md"
-                                                    >
-                                                        <Wallet size={14} /> LINKED TO EVM <ExternalLink size={12} className="opacity-70" />
-                                                    </a>
-                                                ) : (
-                                                    <button
-                                                        onClick={() => handleEvmMint(nft)}
-                                                        disabled={evmMintingId === nft.id}
-                                                        className="w-full h-10 rounded-xl bg-blue-500 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(59,130,246,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-blue-400"
-                                                    >
-                                                        {evmMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST} PCT TO EVM
-                                                    </button>
-                                                )}
-
-                                                {/* Hedera Mint */}
-                                                {nft.isDeployed ? (
-                                                    <a
-                                                        href={nft.hashscanUrl || '#'}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="w-full h-10 rounded-xl bg-[rgba(0,255,135,0.15)] border border-[rgba(0,255,135,0.3)] text-[#00ff87] font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:bg-[rgba(0,255,135,0.25)] transition-all uppercase backdrop-blur-md"
-                                                    >
-                                                        <Hexagon size={14} /> LINKED TO HEDERA <ExternalLink size={12} className="opacity-70" />
-                                                    </a>
-                                                ) : (
-                                                    <button
-                                                        onClick={() => handleMint(nft)}
-                                                        disabled={mintingId === nft.id}
-                                                        className="w-full h-10 rounded-xl bg-[#00ff87] text-black font-extrabold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(0,255,135,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-[#00f2ff]"
-                                                    >
-                                                        {mintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Hexagon size={14} />} {MINT_PCT_COST} PCT TO HEDERA
-                                                    </button>
-                                                )}
-
-                                                {/* Solana Mint */}
-                                                {nft.solanaMinted ? (
-                                                    <a
-                                                        href={`https://explorer.solana.com/tx/${nft.solanaTxHash}?cluster=devnet`}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="w-full h-10 rounded-xl bg-[rgba(168,85,247,0.15)] border border-[rgba(168,85,247,0.3)] text-purple-400 font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:bg-[rgba(168,85,247,0.25)] transition-all uppercase backdrop-blur-md"
-                                                    >
-                                                        <Wallet size={14} /> LINKED TO SOLANA <ExternalLink size={12} className="opacity-70" />
-                                                    </a>
-                                                ) : (
-                                                    <button
-                                                        onClick={() => handleSolanaMint(nft)}
-                                                        disabled={solanaMintingId === nft.id}
-                                                        className="w-full h-10 rounded-xl bg-purple-600 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(168,85,247,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-purple-400"
-                                                    >
-                                                        {solanaMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST} PCT TO SOLANA
-                                                    </button>
-                                                )}
+                                            <div className={styles.overlayActions}>
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        dismissNft(nft.id);
+                                                        setGeneratedNFTs(prev => prev.filter(n => n.id !== nft.id));
+                                                        toast.success('Transferred to My NFTs.', { duration: 4000 });
+                                                    }}
+                                                    className={styles.actionBtnPrimary}
+                                                    title="Move this NFT to your collection dashboard"
+                                                >
+                                                    <Check size={14} /> TRANSFER TO MY NFTs
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
 
-                                    <div style={{ padding: '24px' }} className="flex-1 flex flex-col relative z-20 bg-[#111116] border-t border-white/[0.05]">
-                                        <h3 className="font-['Space_Grotesk'] text-[17px] font-bold text-white whitespace-nowrap overflow-hidden text-ellipsis mb-2 transition-colors group-hover:text-[#00f2ff]">
+                                    <div className={styles.nftContent}>
+                                        <h3 className={styles.nftTitle}>
                                             {nft.metadata?.name || (nft.prompt ? (nft.prompt.length > 30 ? nft.prompt.substring(0, 30) + '...' : nft.prompt) : 'Untitled NFT')}
                                         </h3>
-                                        <p className="text-[14px] text-slate-400 line-clamp-2 leading-relaxed mb-6 font-medium">
+                                        <p className={styles.nftPrompt}>
                                             {nft.metadata?.description || nft.prompt}
                                         </p>
-                                        <div className="mt-auto pt-4 flex items-center justify-between border-t border-white/[0.05]">
-                                            <div className="flex items-center gap-1.5 text-[12px] text-slate-500 font-medium">
+                                        <div className={styles.nftMeta}>
+                                            <div className={styles.nftDate}>
                                                 <span>{new Date(nft.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                                             </div>
-                                            <span className="font-mono text-[10px] font-bold tracking-wider text-[#00f2ff] uppercase bg-[rgba(0,242,255,0.05)] px-2.5 py-1 rounded-md">
+                                            <span className={styles.nftLabel}>
                                                 AI GENERATED
                                             </span>
                                         </div>

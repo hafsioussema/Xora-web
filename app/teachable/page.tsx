@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Webcam from 'react-webcam';
 import * as tf from '@tensorflow/tfjs';
@@ -8,24 +8,30 @@ import * as mobilenet from '@tensorflow-models/mobilenet';
 import * as knnClassifier from '@tensorflow-models/knn-classifier';
 import { toast } from 'sonner';
 import {
-    AlertCircle, Camera, Check, Download, Video, BrainCircuit, Zap,
-    X, Trash2, Home, Upload, Image as ImageIcon, Mic, User,
-    Save, Share2, Link2, Copy, Loader2, FileDown, Rocket, Key
+    Camera, BrainCircuit, Zap, X, Trash2, Home, Upload,
+    Image as ImageIcon, Mic, User, Save, Share2, Link2,
+    Copy, Loader2, FileDown, Key, Video
 } from 'lucide-react';
 import AnimatedBackground from '@/app/components/AnimatedBackground';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+
+// New architecture imports
+import { teachableApi, modelExportUtils, getAuthToken } from './services/teachableApi';
+import { TeachableErrorBoundary } from './components/ErrorBoundary';
+import type { ClassLabel, TrainingCompletePayload, TeachableClass, HyperParams, TrainingLog } from './types';
+import { API_URL, COSTS, ERROR_MESSAGES } from './constants';
+import type { Modality } from './types';
+
+// Components
 import UploadModal from './UploadModal';
-import AdvancedSettings, { HyperParams } from './AdvancedSettings';
-import TrainingProgress, { TrainingLog } from './TrainingProgress';
+import AdvancedSettings from './AdvancedSettings';
+import TrainingProgress from './TrainingProgress';
 import ApiDeployModal from './ApiDeployModal';
+
 import styles from './teachable.module.css';
 
-// Ensure WebGL backend is initialized
+// Initialize TensorFlow.js
 tf.setBackend('webgl').then(() => tf.ready());
-
-type Modality = 'image' | 'audio' | 'pose';
-
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3001') + '/api';
 
 export default function TeachablePage() {
     const { deductCoins } = useHederaWeb3();
