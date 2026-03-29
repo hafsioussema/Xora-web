@@ -29,6 +29,10 @@ import {
   type MigrationDeployResponse,
 } from '@/lib/api/migration';
 import styles from './migrate.module.css';
+import {
+  PENDING_MIGRATION_FROM_CHAT_KEY,
+  PENDING_MIG_SOURCE_BACKUP_KEY,
+} from '@/lib/omni-chain-migration-handoff';
 
 /* ═══════════════════════════════════════════════════
    Cross-Chain Smart Contract Migration Hub
@@ -186,6 +190,45 @@ export default function MigratePage() {
       setDeployInfo(null);
     }
   }, []);
+
+  // ── Hydrate result when coming from Omni-Chain chat (session handoff) ──
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(PENDING_MIGRATION_FROM_CHAT_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(PENDING_MIGRATION_FROM_CHAT_KEY);
+      const srcBackup = sessionStorage.getItem(PENDING_MIG_SOURCE_BACKUP_KEY);
+      sessionStorage.removeItem(PENDING_MIG_SOURCE_BACKUP_KEY);
+
+      const parsed = JSON.parse(raw) as MigrationResponse & {
+        targetChainId?: BlockchainEcosystem;
+        originalSourceCode?: string;
+      };
+      if (!parsed?.migratedCode?.trim()) return;
+
+      const sourceText =
+        parsed.originalSourceCode?.trim() || srcBackup?.trim() || '';
+      if (sourceText) {
+        setSourceCode(sourceText);
+      }
+      setResult(parsed);
+      if (parsed.sourceAnalysis) {
+        setDetection(parsed.sourceAnalysis);
+      }
+      const tid = parsed.targetChainId || parsed.targetChain?.ecosystem;
+      if (tid) {
+        setTargetChain(tid);
+        void fetchDeployInfo(tid);
+      }
+      setActiveTab('code');
+      setPipeline((prev) =>
+        prev.map((s) => ({ ...s, status: 'done' as PipelineStatus })),
+      );
+      toast.success('Omni-Chain migration loaded — migrated code is shown below.');
+    } catch (e) {
+      console.warn('pendingMigratedFromChat hydrate failed', e);
+    }
+  }, [fetchDeployInfo]);
 
   // ── MAIN MIGRATION HANDLER ──
   const handleMigrate = useCallback(async () => {
