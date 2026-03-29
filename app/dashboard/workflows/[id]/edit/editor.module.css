@@ -974,6 +974,10 @@
     margin-bottom: 12px;
 }
 
+.cardHeaderClickable {
+    cursor: pointer;
+}
+
 .cardTitleSection {
     display: flex;
     align-items: center;
@@ -1002,9 +1006,38 @@
     flex-shrink: 0;
 }
 
+.impactHigh {
+    color: #fca5a5;
+    background-color: rgba(239, 68, 68, 0.2);
+}
+
+.impactMedium {
+    color: #fcd34d;
+    background-color: rgba(245, 158, 11, 0.2);
+}
+
+.impactLow {
+    color: #93c5fd;
+    background-color: rgba(59, 130, 246, 0.2);
+}
+
+.impactDefault {
+    color: #cbd5e1;
+    background-color: rgba(107, 114, 128, 0.2);
+}
+
 .cardChevron {
     color: #94a3b8;
     flex-shrink: 0;
+    transition: transform 0.2s;
+}
+
+.cardChevronExpanded {
+    transform: rotate(180deg);
+}
+
+.cardChevronCollapsed {
+    transform: rotate(0deg);
 }
 
 .cardDescription {
@@ -1048,6 +1081,22 @@
 .statValue {
     font-weight: 700;
     color: #00f0ff;
+}
+
+.effortEasy {
+    color: #34d399;
+}
+
+.effortMedium {
+    color: #fcd34d;
+}
+
+.effortHard {
+    color: #fca5a5;
+}
+
+.effortDefault {
+    color: #cbd5e1;
 }
 
 /* Why This Helps */
