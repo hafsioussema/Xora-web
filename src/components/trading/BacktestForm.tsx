@@ -1,6 +1,6 @@
 'use client';
 
-import { Play, Loader2, FlaskConical, HelpCircle, RefreshCw } from 'lucide-react';
+import { Play, Loader2, FlaskConical, HelpCircle, RefreshCw, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 import styles from './trading.module.css';
 
 interface BacktestFormProps {
@@ -18,6 +18,12 @@ interface BacktestFormProps {
     setTakeProfit: (v: string) => void;
     feeBps: string;
     setFeeBps: (v: string) => void;
+    slippageBps: string;
+    setSlippageBps: (v: string) => void;
+    intrabarSequence: 'auto' | 'conservative' | 'optimistic';
+    setIntrabarSequence: (v: 'auto' | 'conservative' | 'optimistic') => void;
+    showAdvanced: boolean;
+    setShowAdvanced: (v: boolean) => void;
     walkForward: boolean;
     setWalkForward: (v: boolean) => void;
     running: boolean;
@@ -73,6 +79,9 @@ export default function BacktestForm({
     stopLoss, setStopLoss,
     takeProfit, setTakeProfit,
     feeBps, setFeeBps,
+    slippageBps, setSlippageBps,
+    intrabarSequence, setIntrabarSequence,
+    showAdvanced, setShowAdvanced,
     walkForward, setWalkForward,
     running, refreshing,
     onRunBacktest, onRefreshMarketData,
@@ -204,21 +213,85 @@ export default function BacktestForm({
                     </div>
 
                     <div className={styles.formGroup}>
-                        <label className={styles.formLabel}>
-                            Fee (bps)
-                            <Tip text="Mandatory execution cost applied per side. 10 bps = 0.10% at entry and 0.10% at exit." />
-                        </label>
-                        <input
-                            type="number"
-                            className={styles.formInput}
-                            value={feeBps}
-                            onChange={(e) => setFeeBps(e.target.value)}
-                            placeholder="10"
-                            min="0"
-                            step="1"
-                        />
+                        <label className={styles.formLabel}>Execution Settings</label>
+                        <button
+                            type="button"
+                            className={styles.refreshBtn}
+                            onClick={() => setShowAdvanced(!showAdvanced)}
+                            style={{ width: '100%', justifyContent: 'space-between' }}
+                        >
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                <SlidersHorizontal size={13} /> Advanced Settings
+                            </span>
+                            {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </button>
                     </div>
                 </div>
+
+                {showAdvanced && (
+                    <div style={{
+                        marginTop: 4,
+                        border: '1px solid rgba(148, 163, 184, 0.25)',
+                        borderRadius: 10,
+                        padding: 12,
+                        background: 'rgba(15, 23, 42, 0.35)',
+                        display: 'grid',
+                        gap: 10,
+                    }}>
+                        <div style={{ fontSize: '0.72rem', color: '#93c5fd', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+                            Advanced Options
+                        </div>
+                        <div className={styles.paramGrid}>
+                            <div className={styles.formGroup}>
+                                <label className={styles.formLabel}>
+                                    Fee (bps)
+                                    <Tip text="Mandatory execution cost applied per side. 10 bps = 0.10% at entry and 0.10% at exit." />
+                                </label>
+                                <input
+                                    type="number"
+                                    className={styles.formInput}
+                                    value={feeBps}
+                                    onChange={(e) => setFeeBps(e.target.value)}
+                                    placeholder="10"
+                                    min="0"
+                                    step="1"
+                                />
+                            </div>
+
+                            <div className={styles.formGroup}>
+                                <label className={styles.formLabel}>
+                                    Slippage (bps)
+                                    <Tip text="Estimated execution slip due to orderbook impact. 5 bps means 0.05% adverse fill." />
+                                </label>
+                                <input
+                                    type="number"
+                                    className={styles.formInput}
+                                    value={slippageBps}
+                                    onChange={(e) => setSlippageBps(e.target.value)}
+                                    placeholder="5"
+                                    min="0"
+                                    step="0.5"
+                                />
+                            </div>
+
+                            <div className={styles.formGroup}>
+                                <label className={styles.formLabel}>
+                                    Intrabar Sequence
+                                    <Tip text="Order in which OHLC ticks are evaluated inside a candle: optimistic, conservative, or auto." />
+                                </label>
+                                <select
+                                    className={styles.formInput}
+                                    value={intrabarSequence}
+                                    onChange={(e) => setIntrabarSequence(e.target.value as 'auto' | 'conservative' | 'optimistic')}
+                                >
+                                    <option value="auto">Auto</option>
+                                    <option value="conservative">Conservative</option>
+                                    <option value="optimistic">Optimistic</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {/* Validation checkbox */}
                 <div style={{ display: 'flex', alignItems: 'center', marginTop: -4 }}>

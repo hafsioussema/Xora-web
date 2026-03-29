@@ -63,6 +63,18 @@ const CHAT_STEPS: Step[] = [
         ),
         placement: 'left',
     },
+    {
+        target: '#tour-global-ask',
+        title: 'Ask AI Anywhere 💡',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Click this button from any tab to instantly ask the AI to explain what you're looking at. The AI will know which tab you are on!
+                </p>
+            </div>
+        ),
+        placement: 'top',
+    },
 ];
 
 const OVERVIEW_STEPS: Step[] = [
@@ -260,9 +272,65 @@ const STRAT_STEPS: Step[] = [
     }
 ];
 
+const DECISION_STEPS: Step[] = [
+    {
+        target: '#tour-decision-signal',
+        title: 'Decision Signal 🚦',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    The core engine synthesizes multiple models to provide a final Buy, Sell, or Hold recommendation.
+                </p>
+                <TipBox>
+                    <strong>Beginner Advice:</strong> Don't just follow the signal blindly. Review the confidence and risk before executing.
+                </TipBox>
+            </div>
+        ),
+        disableBeacon: true,
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-decision-explain',
+        title: 'Engine Explainability 🧠',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Understand exactly why the engine made its decision, broken down by technical, on-chain, and sentiment factors.
+                </p>
+            </div>
+        ),
+        placement: 'bottom',
+    },
+    {
+        target: '#tour-decision-alerts',
+        title: 'Confidence Alerts 🔔',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Get notified when the engine's confidence is unusually high or low to catch significant opportunities or risks.
+                </p>
+            </div>
+        ),
+        placement: 'top',
+    },
+    {
+        target: '#tour-decision-calibration',
+        title: 'Model Calibration ⚖️',
+        content: (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <p style={{ margin: 0, lineHeight: 1.5, color: '#d1d5db' }}>
+                    Check if the AI is overconfident or underconfident right now, and see how much the market has drifted.
+                </p>
+            </div>
+        ),
+        placement: 'top',
+    }
+];
+
 const TOUR_STEPS_BY_TAB: Record<string, Step[]> = {
     chat: CHAT_STEPS,
     overview: OVERVIEW_STEPS,
+    decision: DECISION_STEPS,
     backtest: BACKTEST_STEPS,
     sandbox: SANDBOX_STEPS,
     strategies: STRAT_STEPS,
@@ -271,6 +339,7 @@ const TOUR_STEPS_BY_TAB: Record<string, Step[]> = {
 const TOUR_SEEN_KEY_BY_TAB: Record<string, string> = {
     chat: 'tour_seen_chat',
     overview: 'tour_seen_overview',
+    decision: 'tour_seen_decision',
     backtest: 'tour_seen_backtest',
     sandbox: 'tour_seen_sandbox',
     strategies: 'tour_seen_strategies',
@@ -317,7 +386,13 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
 
         if (finishedStatuses.includes(status)) {
             setRun(false);
-            if (seenKey) {
+            if (status === STATUS.SKIPPED) {
+                // If the user clicks skip, mark ALL tours as seen so they don't pop up on other tabs
+                Object.values(TOUR_SEEN_KEY_BY_TAB).forEach(key => {
+                    localStorage.setItem(key, 'true');
+                });
+            } else if (seenKey) {
+                // If they organically finish just this tour, mark just this one
                 localStorage.setItem(seenKey, 'true');
             }
         }

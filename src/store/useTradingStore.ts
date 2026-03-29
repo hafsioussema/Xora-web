@@ -1,17 +1,23 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type Tab = 'chat' | 'overview' | 'backtest' | 'sandbox' | 'strategies';
+export type Tab = 'chat' | 'overview' | 'decision' | 'backtest' | 'sandbox' | 'strategies';
+export type PendingPromptMode = 'continue' | 'dedicated';
+
+export interface PendingPromptRequest {
+    prompt: string;
+    mode: PendingPromptMode;
+}
 
 interface TradingState {
     symbol: string;
     timeframe: string;
     activeTab: Tab;
-    pendingPrompt: string | null;
+    pendingPrompt: PendingPromptRequest | null;
     setSymbol: (symbol: string) => void;
     setTimeframe: (timeframe: string) => void;
     setActiveTab: (tab: Tab) => void;
-    setPendingPrompt: (prompt: string | null) => void;
+    setPendingPrompt: (prompt: PendingPromptRequest | null) => void;
 }
 
 export const useTradingStore = create<TradingState>()(

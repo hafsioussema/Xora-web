@@ -1,0 +1,715 @@
+.root {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 14px;
+  width: auto;
+  min-width: fit-content;
+  max-width: 100%;
+}
+
+.toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(14, 20, 34, 0.9) 0%, rgba(9, 13, 24, 0.92) 100%);
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+}
+
+.toolbarBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  background: rgba(0, 240, 255, 0.08);
+  color: #9eefff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: 4px;
+}
+
+.toolbarButton {
+  border-radius: 11px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.toolbarButtonPrimary {
+  border-color: rgba(0, 240, 255, 0.38);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.18) 0%, rgba(0, 180, 255, 0.1) 100%);
+  color: #d9fbff;
+  box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.1) inset;
+}
+
+.toolbarButtonPrimary:hover {
+  border-color: rgba(0, 240, 255, 0.58);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.24) 0%, rgba(0, 180, 255, 0.16) 100%);
+}
+
+.toolbarButtonSecondary {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.04);
+  color: #dbe3f1;
+}
+
+.toolbarButtonSecondary:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.toolbarButtonActive {
+  border-color: rgba(0, 240, 255, 0.38);
+  background: rgba(0, 240, 255, 0.11);
+  color: #bff6ff;
+}
+
+.historyPanel {
+  border-radius: 18px;
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  background: linear-gradient(180deg, rgba(11, 17, 30, 0.95) 0%, rgba(7, 10, 20, 0.96) 100%);
+  box-shadow:
+    0 18px 38px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(0, 240, 255, 0.06) inset;
+  overflow: hidden;
+}
+
+.historyHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.08) 0%, rgba(10, 18, 30, 0.15) 100%);
+}
+
+.historyHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.historyCloseButton {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d9e2f2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.historyCloseButton:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.historyTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #f4f7ff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.55rem;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.historySub {
+  margin: 6px 0 0;
+  color: rgba(220, 230, 245, 0.7);
+  font-size: 0.88rem;
+}
+
+.refreshButton {
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d9e2f2;
+}
+
+.historyModalCard {
+  width: min(900px, 100%);
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border-radius: 18px;
+  border: 1px solid rgba(0, 240, 255, 0.24);
+  background: transparent;
+  overflow: hidden;
+}
+
+.refreshButton:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.historyContent {
+  padding: 14px;
+}
+
+.emptyState {
+  margin: 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.02);
+  color: rgba(221, 230, 243, 0.7);
+  font-size: 0.88rem;
+}
+
+.versionList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.versionList::-webkit-scrollbar {
+  width: 6px;
+}
+
+.versionList::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.2);
+  border-radius: 999px;
+}
+
+.versionCard {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.versionCard:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.versionCardCurrent {
+  border-color: rgba(0, 240, 255, 0.34);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.12) 0%, rgba(0, 240, 255, 0.05) 100%);
+}
+
+.versionToggle {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  padding: 14px;
+  color: inherit;
+}
+
+.versionToggle:focus-visible {
+  outline: 2px solid rgba(0, 240, 255, 0.5);
+  outline-offset: -2px;
+}
+
+.versionTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.versionMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.versionNumber {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #f8fbff;
+}
+
+.versionType {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.versionTypeMinor {
+  border: 1px solid rgba(0, 240, 255, 0.33);
+  background: rgba(0, 240, 255, 0.14);
+  color: #b5f5ff;
+}
+
+.versionTypeMajor {
+  border: 1px solid rgba(249, 115, 22, 0.35);
+  background: rgba(249, 115, 22, 0.16);
+  color: #ffd3b2;
+}
+
+.currentBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 255, 163, 0.26);
+  background: rgba(0, 255, 163, 0.1);
+  color: #aefbe1;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.versionMessage {
+  margin: 10px 0 8px;
+  color: rgba(233, 240, 250, 0.92);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.versionTime {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(190, 204, 224, 0.76);
+  font-size: 0.8rem;
+}
+
+.expandIcon {
+  color: rgba(189, 200, 221, 0.7);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.versionExpanded {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 12px 14px 14px;
+}
+
+.statsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: rgba(209, 220, 236, 0.82);
+  font-size: 0.8rem;
+}
+
+.statsPositive {
+  color: #34d399;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+}
+
+.statsNegative {
+  color: #fb7185;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+}
+
+.statsMono {
+  color: #dbe4f4;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+}
+
+.restoreButton {
+  margin-top: 12px;
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 240, 255, 0.36);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.18) 0%, rgba(0, 168, 255, 0.08) 100%);
+  color: #d5f8ff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.restoreButton:hover {
+  border-color: rgba(0, 240, 255, 0.58);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.25) 0%, rgba(0, 168, 255, 0.14) 100%);
+}
+
+.loadingCard,
+.errorCard {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(10, 14, 24, 0.85);
+  padding: 14px;
+}
+
+.errorInline {
+  border-radius: 12px;
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecdd3;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+}
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 6, 14, 0.76);
+  backdrop-filter: blur(8px);
+}
+
+.modalCard {
+  width: min(700px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border-radius: 22px;
+  border: 1px solid rgba(0, 240, 255, 0.24);
+  background: linear-gradient(180deg, rgba(11, 17, 29, 0.97) 0%, rgba(6, 9, 17, 0.98) 100%);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(0, 240, 255, 0.08) inset;
+}
+
+.modalCard::-webkit-scrollbar {
+  width: 6px;
+}
+
+.modalCard::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.24);
+  border-radius: 999px;
+}
+
+.modalCardRestore {
+  width: min(560px, 100%);
+  border-color: rgba(245, 158, 11, 0.32);
+  box-shadow:
+    0 22px 58px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(245, 158, 11, 0.12) inset;
+}
+
+.selectWrap {
+  position: relative;
+}
+
+.selectWrap::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid rgba(224, 236, 255, 0.88);
+  border-bottom: 2px solid rgba(224, 236, 255, 0.88);
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.1) 0%, rgba(8, 16, 29, 0.2) 100%);
+}
+
+.modalHeaderRestore {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(24, 16, 4, 0.16) 100%);
+}
+
+.modalTitleWrap {
+  min-width: 0;
+}
+
+.modalTitle {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f8fbff;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.45rem;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.modalSub {
+  margin: 8px 0 0;
+  color: rgba(218, 228, 244, 0.72);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.modalClose {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(220, 230, 247, 0.75);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.modalClose:hover {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.modalBody {
+  padding: 18px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modalError {
+  border-radius: 12px;
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  background: rgba(127, 29, 29, 0.3);
+  color: #fecdd3;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fieldLabel {
+  color: rgba(233, 241, 252, 0.92);
+  font-size: 0.92rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.textArea,
+.select {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(7, 14, 27, 0.75);
+  color: #f3f8ff;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  padding: 11px 13px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.textArea {
+  resize: vertical;
+  min-height: 110px;
+}
+
+.textArea::placeholder {
+  color: rgba(181, 197, 221, 0.65);
+}
+
+.textArea:focus,
+.select:focus {
+  border-color: rgba(0, 240, 255, 0.54);
+  box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.16);
+  background: rgba(9, 18, 32, 0.96);
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: none;
+  padding-right: 34px;
+}
+
+.select option {
+  background: #0f1727;
+  color: #e8f2ff;
+}
+
+.helper {
+  color: rgba(193, 207, 227, 0.65);
+  font-size: 0.78rem;
+}
+
+.modalActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.modalSecondaryBtn,
+.modalPrimaryBtn,
+.restorePrimaryBtn {
+  height: 38px;
+  border-radius: 11px;
+  font-weight: 600;
+  padding: 0 14px;
+}
+
+.modalSecondaryBtn {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f4;
+}
+
+.modalSecondaryBtn:hover {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.modalPrimaryBtn {
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.26) 0%, rgba(0, 170, 255, 0.14) 100%);
+  color: #dbfaff;
+}
+
+.modalPrimaryBtn:hover {
+  border-color: rgba(0, 240, 255, 0.68);
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.34) 0%, rgba(0, 170, 255, 0.2) 100%);
+}
+
+.restorePrimaryBtn {
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.3) 0%, rgba(217, 119, 6, 0.2) 100%);
+  color: #ffe3b0;
+}
+
+.restorePrimaryBtn:hover {
+  border-color: rgba(245, 158, 11, 0.75);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.4) 0%, rgba(217, 119, 6, 0.3) 100%);
+}
+
+.restoreBodyText {
+  color: rgba(225, 235, 247, 0.86);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.restoreMutedText {
+  color: rgba(203, 216, 235, 0.72);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 880px) {
+  .toolbar {
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .toolbarBadge {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .toolbarActions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .root {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .toolbarButton {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .historyHeader {
+    padding: 14px;
+  }
+
+  .historyTitle {
+    font-size: 1.35rem;
+  }
+
+  .historyContent {
+    padding: 10px;
+  }
+
+  .versionToggle {
+    padding: 12px;
+  }
+
+  .modalCard,
+  .modalCardRestore {
+    border-radius: 16px;
+  }
+
+  .modalHeader {
+    padding: 16px 16px 14px;
+  }
+
+  .modalTitle {
+    font-size: 1.28rem;
+  }
+
+  .modalBody {
+    padding: 14px 16px 18px;
+  }
+
+  .modalActions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .modalSecondaryBtn,
+  .modalPrimaryBtn,
+  .restorePrimaryBtn {
+    width: 100%;
+  }
+}

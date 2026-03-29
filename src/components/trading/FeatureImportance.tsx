@@ -15,6 +15,19 @@ interface FeatureImportanceProps {
     features: FeatureImportanceItem[];
     narrative: string;
     loading: boolean;
+    computedAt?: Date | null;
+}
+
+function formatComputedAt(value?: Date | null): string | null {
+    if (!value) return null;
+    const ageMs = Date.now() - value.getTime();
+    if (!Number.isFinite(ageMs) || ageMs < 0) return null;
+    const minutes = Math.floor(ageMs / 60_000);
+    if (minutes < 1) return 'Computed just now';
+    if (minutes < 60) return `Computed ${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Computed ${hours}h ago`;
+    return `Computed ${value.toLocaleDateString()} ${value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 // Map raw ML feature names to human-readable trader terminology
@@ -58,10 +71,12 @@ export default function FeatureImportance({
     features,
     narrative,
     loading,
+    computedAt,
 }: FeatureImportanceProps) {
     const maxImportance = features.length > 0
         ? Math.max(...features.map((f) => f.importance))
         : 1;
+    const computedAtLabel = formatComputedAt(computedAt);
 
     return (
         <div className={styles.card}>
@@ -93,9 +108,12 @@ export default function FeatureImportance({
                             lineHeight: 1.5
                         }}>
                             <div style={{ fontWeight: 700, color: '#ff9500', marginBottom: '6px', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                AI Summary
+                                Model Summary
                             </div>
                             {narrative}
+                            <div style={{ marginTop: '8px', fontSize: '0.72rem', color: '#9ca3af' }}>
+                                Generated from stored model explanations and feature analysis, not from the chat assistant.
+                            </div>
                         </div>
                     )}
 

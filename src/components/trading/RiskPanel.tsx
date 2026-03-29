@@ -11,6 +11,19 @@ interface RiskPanelProps {
     stopLoss: Record<string, unknown> | null;
     drawdown: Record<string, unknown> | null;
     loading: boolean;
+    computedAt?: Date | null;
+}
+
+function formatComputedAt(value?: Date | null): string | null {
+    if (!value) return null;
+    const ageMs = Date.now() - value.getTime();
+    if (!Number.isFinite(ageMs) || ageMs < 0) return null;
+    const minutes = Math.floor(ageMs / 60_000);
+    if (minutes < 1) return 'Computed just now';
+    if (minutes < 60) return `Computed ${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `Computed ${hours}h ago`;
+    return `Computed ${value.toLocaleDateString()} ${value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 export default function RiskPanel({
@@ -20,10 +33,22 @@ export default function RiskPanel({
     stopLoss,
     drawdown,
     loading,
+    computedAt,
 }: RiskPanelProps) {
+    const normalizedRiskScore = Number.isFinite(riskScore)
+        ? Math.max(0, Math.min(100, riskScore))
+        : 0;
+
+    const positionUnits = Number(
+        (positionSizing as any)?.position_units ?? (positionSizing as any)?.position_size ?? 0
+    );
+    const stopLossPrice = Number((stopLoss as any)?.stop_loss_price ?? 0);
+    const currentDrawdownPct = Number((drawdown as any)?.drawdown_pct ?? (drawdown as any)?.current_drawdown_pct ?? 0);
+    const maxDrawdownLimitPct = Number((drawdown as any)?.threshold_pct ?? (drawdown as any)?.max_drawdown_pct ?? 10);
+
     const hasData =
         (!!riskLevel && riskLevel.trim().length > 0) ||
-        Number.isFinite(riskScore) ||
+        normalizedRiskScore > 0 ||
         !!positionSizing ||
         !!stopLoss ||
         !!drawdown;
@@ -37,11 +62,7 @@ export default function RiskPanel({
         riskLevel === 'low' ? '#00ff87' :
             riskLevel === 'high' || riskLevel === 'critical' ? '#ff006e' :
                 '#ff9500';
-
-    const formatValue = (val: unknown, fallback: string = '—') => {
-        const num = Number(val);
-        return isNaN(num) || num === 0 ? fallback : num;
-    };
+    const computedAtLabel = formatComputedAt(computedAt);
 
     return (
         <div className={styles.card}>
@@ -90,7 +111,7 @@ export default function RiskPanel({
                             <div
                                 className={styles.riskBarFill}
                                 style={{
-                                    width: `${Math.min(riskScore * 100, 100)}%`,
+                                    width: `${normalizedRiskScore}%`,
                                     background: `linear-gradient(90deg, ${barColor}, ${barColor}aa)`,
                                 }}
                             />
@@ -99,21 +120,21 @@ export default function RiskPanel({
 
 
                     {/* Position Sizing */}
-                    {positionSizing && Number(positionSizing.position_size || 0) > 0 && (
+                    {positionSizing && positionUnits > 0 && (
                         <div className={styles.riskRow}>
                             <span className={styles.riskLabel}>Position Size</span>
                             <span className={styles.riskValue}>
-                                {Number(positionSizing.position_size).toFixed(2)} units
+                                {positionUnits.toFixed(2)} units
                             </span>
                         </div>
                     )}
 
                     {/* Stop Loss */}
-                    {stopLoss && Number(stopLoss.stop_loss_price || 0) > 0 && (
+                    {stopLoss && stopLossPrice > 0 && (
                         <div className={styles.riskRow}>
                             <span className={styles.riskLabel}>Stop Loss</span>
                             <span className={styles.riskValue}>
-                                ${Number(stopLoss.stop_loss_price).toFixed(4)}
+                                ${stopLossPrice.toFixed(4)}
                             </span>
                         </div>
                     )}
@@ -121,22 +142,23 @@ export default function RiskPanel({
                     {/* Drawdown */}
                     {drawdown && (
                         <>
-                            {Number(drawdown.current_drawdown_pct || 0) > 0 && (
+                            {currentDrawdownPct > 0 && (
                                 <div className={styles.riskRow}>
                                     <span className={styles.riskLabel}>Current Drawdown</span>
-                                    <span className={styles.riskValue} style={{ color: Number(drawdown.current_drawdown_pct) > 5 ? '#ff006e' : '#00ff87' }}>
-                                        {Number(drawdown.current_drawdown_pct).toFixed(1)}%
+                                    <span className={styles.riskValue} style={{ color: currentDrawdownPct > 5 ? '#ff006e' : '#00ff87' }}>
+                                        {currentDrawdownPct.toFixed(1)}%
                                     </span>
                                 </div>
                             )}
                             <div className={styles.riskRow}>
                                 <span className={styles.riskLabel}>Max Drawdown Limit</span>
                                 <span className={styles.riskValue}>
-                                    {Number(drawdown.max_drawdown_pct || 10).toFixed(0)}%
+                                    {maxDrawdownLimitPct.toFixed(0)}%
                                 </span>
                             </div>
                         </>
                     )}
+
                 </div>
             )}
         </div>

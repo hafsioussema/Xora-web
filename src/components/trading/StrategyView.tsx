@@ -17,6 +17,7 @@ interface Strategy {
     strategy_id: string;
     name: string;
     symbol: string;
+    timeframe?: string;
     description: string;
     status: 'draft' | 'active' | 'paused' | 'disabled';
     entry_rules: Record<string, unknown>;
@@ -30,6 +31,7 @@ interface Strategy {
         win_count: number;
         loss_count: number;
         total_pnl: number;
+        closed_trades?: number;
     };
     created_at: string;
     updated_at: string;
@@ -47,6 +49,7 @@ interface Signal {
     triggered_at: string;
     status: 'pending' | 'confirmed' | 'skipped' | 'expired';
     reasons: string[];
+    suggested_qty: number;
 }
 
 // ── Predefined Strategy Templates ───────────────────────────
@@ -215,10 +218,12 @@ function explainRules(rules: Record<string, unknown>): string {
 
 export default function StrategyView({
     currentSymbol = 'HBAR/USDT',
+    currentTimeframe = '1h',
     currentPrice,
     onTestInSandbox,
 }: {
     currentSymbol?: string;
+    currentTimeframe?: string;
     currentPrice?: number;
     onTestInSandbox?: (order: SandboxPendingOrder) => void;
 }) {
@@ -277,6 +282,8 @@ export default function StrategyView({
         try {
             await tradingApi.createStrategy({
                 name: formName,
+                symbol: currentSymbol,
+                timeframe: currentTimeframe,
                 description: formDesc,
                 entry_rules: {
                     rsi_oversold: formRsiOversold ? Number(formRsiOversold) : undefined,
@@ -294,7 +301,7 @@ export default function StrategyView({
             setShowCreate(false);
             setFormName('');
             setFormDesc('');
-            setMessage('✅ Strategy created');
+            setMessage(`✅ Strategy created for ${currentSymbol} on ${currentTimeframe}`);
             await loadStrategies();
         } catch (err: any) {
             setMessage('❌ ' + (err?.response?.data?.detail || err.message));
@@ -308,12 +315,14 @@ export default function StrategyView({
         try {
             await tradingApi.createStrategy({
                 name: template.name,
+                symbol: currentSymbol,
+                timeframe: currentTimeframe,
                 description: template.description,
                 entry_rules: template.entry_rules,
                 exit_rules: template.exit_rules,
                 position_sizing: template.position_sizing,
             });
-            setMessage(`✅ "${template.name}" strategy created! Enable it and click Evaluate to generate signals.`);
+            setMessage(`✅ "${template.name}" created for ${currentSymbol} on ${currentTimeframe}. Enable it and click Evaluate to generate signals.`);
             await loadStrategies();
         } catch (err: any) {
             setMessage('❌ ' + (err?.response?.data?.detail || err.message));
@@ -399,13 +408,16 @@ export default function StrategyView({
             onTestInSandbox({
                 symbol: sig.symbol,
                 side: sig.direction === 'long' ? 'buy' : 'sell',
-                quantity: 1000,
-                reason: `${sig.direction.toUpperCase()} from strategy signal @ $${sig.entry_price?.toFixed(6)}`
+                quantity: Math.max(Number(sig.suggested_qty || 0), 0),
+                reason: `${sig.direction.toUpperCase()} from strategy signal @ $${sig.entry_price?.toFixed(6)}`,
+                strategyId: sig.strategy_id,
+                signalId: sig.signal_id,
             });
         }
     };
 
     const selected = strategies.find(s => s.strategy_id === selectedId);
+    const selectedPendingSignals = signals.filter(sig => sig.status === 'pending').length;
 
     return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -667,7 +679,9 @@ export default function StrategyView({
                                             {selectedId === s.strategy_id ? <ChevronDown size={12} style={{ color: '#9ca3af' }} /> : <ChevronRight size={12} style={{ color: '#9ca3af' }} />}
                                             <div>
                                                 <div style={{ fontWeight: 600, fontSize: '0.85rem', color: '#e5e7eb' }}>{s.name}</div>
-                                                <div style={{ fontSize: '0.65rem', color: '#9ca3af' }}>{s.symbol}</div>
+                                                <div style={{ fontSize: '0.65rem', color: '#9ca3af' }}>
+                                                    {s.symbol} • {s.timeframe || '1h'}
+                                                </div>
                                             </div>
                                         </div>
                                         <StatusBadge status={s.status} />
@@ -680,9 +694,13 @@ export default function StrategyView({
                                     <div style={{ display: 'flex', gap: 12, marginTop: 6, marginLeft: 18, fontSize: '0.65rem', color: '#9ca3af' }}>
                                         <span>{s.stats?.total_signals || 0} signals</span>
                                         <span>{s.stats?.confirmed_signals || 0} confirmed</span>
-                                        <span style={{ color: (s.stats?.total_pnl || 0) >= 0 ? '#00ff87' : '#ff6b6b' }}>
-                                            {(s.stats?.total_pnl || 0) >= 0 ? '+' : ''}{(s.stats?.total_pnl || 0).toFixed(2)} P&L
-                                        </span>
+                                        {(s.stats?.closed_trades || 0) > 0 ? (
+                                            <span style={{ color: (s.stats?.total_pnl || 0) >= 0 ? '#00ff87' : '#ff6b6b' }}>
+                                                {(s.stats?.total_pnl || 0) >= 0 ? '+' : ''}{(s.stats?.total_pnl || 0).toFixed(2)} P&L
+                                            </span>
+                                        ) : (
+                                            <span>{s.stats?.skipped_signals || 0} skipped</span>
+                                        )}
                                     </div>
                                 </div>
                             ))
@@ -738,7 +756,7 @@ export default function StrategyView({
                                         <StatusBadge status={selected.status} />
                                     </div>
                                     <div style={{ fontSize: '0.7rem', color: '#9ca3af', marginTop: 2 }}>
-                                        {selected.symbol} • v{(selected as any).version || 1}
+                                        {selected.symbol} • {selected.timeframe || '1h'} • v{(selected as any).version || 1}
                                     </div>
                                 </div>
                                 <div style={{ display: 'flex', gap: 6 }}>
@@ -849,6 +867,18 @@ export default function StrategyView({
                                         <RefreshCw size={12} />
                                     </button>
                                 </div>
+                                <div style={{
+                                    marginBottom: 10,
+                                    padding: '8px 10px',
+                                    borderRadius: 8,
+                                    background: 'rgba(59, 130, 246, 0.06)',
+                                    border: '1px solid rgba(59, 130, 246, 0.12)',
+                                    fontSize: '0.7rem',
+                                    color: '#93c5fd',
+                                    lineHeight: 1.45,
+                                }}>
+                                    Signal flow: {selected.stats?.total_signals || 0} generated, {selected.stats?.confirmed_signals || 0} confirmed, {selected.stats?.skipped_signals || 0} skipped, {selectedPendingSignals} pending. Realized performance from sandbox exits: {selected.stats?.closed_trades || 0} closed trade{(selected.stats?.closed_trades || 0) === 1 ? '' : 's'}, {selected.stats?.win_count || 0} win{(selected.stats?.win_count || 0) === 1 ? '' : 's'}, {selected.stats?.loss_count || 0} loss{(selected.stats?.loss_count || 0) === 1 ? '' : 'es'}, {(selected.stats?.total_pnl || 0) >= 0 ? '+' : ''}{(selected.stats?.total_pnl || 0).toFixed(2)} USDT.
+                                </div>
 
                                 {signals.length === 0 ? (
                                     <div style={{ padding: 20, textAlign: 'center', color: '#6b7280', fontSize: '0.8rem' }}>
@@ -952,7 +982,7 @@ export default function StrategyView({
                                 {(selected.stats?.total_signals || 0) > 0 && (
                                     <AskInChatButton
                                         label="Analyze signals"
-                                        prompt={`My strategy "${selected.name}" has ${selected.stats.total_signals} signals, ${selected.stats.confirmed_signals} confirmed, ${selected.stats.win_count} wins, ${selected.stats.loss_count} losses, ${selected.stats.total_pnl.toFixed(2)} total PnL. How is it performing?`}
+                                        prompt={`Analyze my strategy "${selected.name}" using both signal flow and realized sandbox performance. It has ${selected.stats.total_signals} generated signals, ${selected.stats.confirmed_signals} confirmed, ${selected.stats.skipped_signals} skipped, ${selectedPendingSignals} pending, ${selected.stats.closed_trades || 0} closed sandbox trades, ${selected.stats.win_count || 0} wins, ${selected.stats.loss_count || 0} losses, and ${(selected.stats.total_pnl || 0).toFixed(2)} USDT realized PnL. Explain what is improving, what is weak, and whether this strategy deserves more testing.`}
                                     />
                                 )}
                             </div>

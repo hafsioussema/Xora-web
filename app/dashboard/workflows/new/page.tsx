@@ -633,60 +633,66 @@ export default function NewWorkflowPage() {
                                                 </div>
                                             </div>
 
-                                            {/* ─── Template Selection ─── */}
-                                            <div className={styles.formGroup}>
-                                                <label className={styles.formLabel}>Select Template</label>
+                                             {/* ─── Template Selection ─── */}
+                                             <div className={styles.formGroup}>
+                                                 <label className={styles.formLabel}>Select Template</label>
 
-                                                {loadingTemplates ? (
-                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#666' }}>
-                                                        <Loader2 size={16} className={styles.spinner} /> Loading templates...
-                                                    </div>
-                                                ) : (
-                                                    <div className={styles.templateGrid}>
-                                                        {templates.map((tpl) => (
-                                                            <div
-                                                                key={tpl.id}
-                                                                className={`${styles.templateCard} ${formData.templateId === tpl.file.replace('.json', '') ? styles.templateSelected : ''} ${formData.templateId === tpl.id ? styles.templateSelected : ''}`}
-                                                                onClick={() => {
-                                                                    // Pre-populate metadata with config field defaults for the selected template
-                                                                    const defaultMeta: Record<string, any> = {};
-                                                                    tpl.configFields?.forEach((f: any) => {
-                                                                        if (f.default !== undefined) {
-                                                                            defaultMeta[f.key] = f.default;
-                                                                        }
-                                                                    });
-                                                                    setFormData({ ...formData, templateId: tpl.id, metadata: { ...defaultMeta, ...formData.metadata } });
-                                                                }}
-                                                                style={{
-                                                                    padding: '12px',
-                                                                    border: '1px solid var(--border)',
-                                                                    borderRadius: '8px',
-                                                                    background: formData.templateId === tpl.id ? 'var(--bg-subtle-active)' : 'var(--bg-subtle)',
-                                                                    borderColor: formData.templateId === tpl.id ? 'var(--neon-cyan)' : 'var(--border)',
-                                                                    cursor: 'pointer',
-                                                                    transition: 'all 0.2s'
-                                                                }}
-                                                            >
-                                                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                                                    <span style={{ fontSize: '1.2rem' }}>{tpl.icon}</span>
-                                                                    {formData.templateId === tpl.id && <Check size={16} color="var(--neon-cyan)" />}
-                                                                </div>
-                                                                <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{tpl.name}</div>
-                                                                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{tpl.description}</div>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </div>
+                                                 {loadingTemplates ? (
+                                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#666' }}>
+                                                         <Loader2 size={16} className={styles.spinner} /> Loading templates...
+                                                     </div>
+                                                 ) : (
+                                                     <div className={styles.templateGrid}>
+                                                         {templates.map((tpl) => (
+                                                             <div
+                                                                 key={tpl.id}
+                                                                 className={`${styles.templateCard} ${formData.templateId === tpl.file.replace('.json', '') ? styles.templateSelected : ''} ${formData.templateId === tpl.id ? styles.templateSelected : ''}`}
+                                                                 onClick={() => {
+                                                                     // Pre-populate metadata with config field defaults for the selected template
+                                                                     const defaultMeta: Record<string, any> = {};
+                                                                     tpl.configFields?.forEach((f: any) => {
+                                                                         if (f.default !== undefined) {
+                                                                             defaultMeta[f.key] = f.default;
+                                                                         }
+                                                                     });
+                                                                     setFormData({ ...formData, templateId: tpl.id, metadata: { ...defaultMeta, ...formData.metadata } });
+                                                                 }}
+                                                                 style={{
+                                                                     padding: '12px',
+                                                                     border: '1px solid var(--border)',
+                                                                     borderRadius: '8px',
+                                                                     background: formData.templateId === tpl.id ? 'var(--bg-subtle-active)' : 'var(--bg-subtle)',
+                                                                     borderColor: formData.templateId === tpl.id ? 'var(--neon-cyan)' : 'var(--border)',
+                                                                     cursor: 'pointer',
+                                                                     transition: 'all 0.2s'
+                                                                 }}
+                                                             >
+                                                                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                                                     <span style={{ fontSize: '1.2rem' }}>{tpl.icon}</span>
+                                                                     {formData.templateId === tpl.id && <Check size={16} color="var(--neon-cyan)" />}
+                                                                 </div>
+                                                                 <div style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: '4px' }}>{tpl.name}</div>
+                                                                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>{tpl.description}</div>
+                                                             </div>
+                                                         ))}
+                                                     </div>
+                                                 )}
+                                             </div>
 
-                                    <button
-                                        disabled={!formData.name.trim() || !formData.templateId}
-                                        onClick={() => setStep(2)}
-                                        className={`${styles.btnNext} ${styles.btnFull}`}
-                                    >
-                                        CONTINUE TO CONFIGURATION
-                                        <ArrowRight size={16} />
-                                    </button>
+                                     <button
+                                         disabled={!formData.name.trim() || !formData.templateId}
+                                         onClick={() => setStep(2)}
+                                         className={`${styles.btnNext} ${styles.btnFull}`}
+                                         style={{
+                                             display: 'flex',
+                                             alignItems: 'center',
+                                             justifyContent: 'center',
+                                             gap: '8px'
+                                         }}
+                                     >
+                                         CONTINUE TO CONFIGURATION
+                                         <ArrowRight size={16} />
+                                     </button>
                                 </>
                             )}
 

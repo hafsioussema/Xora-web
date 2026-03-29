@@ -87,7 +87,37 @@ export default function BacktestResultsList({
                                         />
                                     </td>
                                     <td>{bt.strategy_name || '—'}</td>
-                                    <td>{bt.results?.total_trades || 0}</td>
+                                    <td>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                            <span>{bt.results?.total_trades || 0}</span>
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                                                {bt.backtest_mode && (
+                                                    <span style={{
+                                                        padding: '2px 6px',
+                                                        borderRadius: 999,
+                                                        fontSize: '0.62rem',
+                                                        fontWeight: 700,
+                                                        background: bt.backtest_mode === 'strict' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(251, 191, 36, 0.15)',
+                                                        color: bt.backtest_mode === 'strict' ? '#22c55e' : '#fbbf24',
+                                                    }}>
+                                                        {bt.backtest_mode === 'strict' ? 'STRICT ML' : 'ASSISTED'}
+                                                    </span>
+                                                )}
+                                                {(bt.fallback_used?.length || 0) > 0 && (
+                                                    <span style={{
+                                                        padding: '2px 6px',
+                                                        borderRadius: 999,
+                                                        fontSize: '0.62rem',
+                                                        fontWeight: 600,
+                                                        background: 'rgba(251, 146, 60, 0.12)',
+                                                        color: '#fb923c',
+                                                    }}>
+                                                        {bt.fallback_used?.length} fallback{bt.fallback_used?.length === 1 ? '' : 's'}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </td>
                                     <td>{((bt.results?.win_rate || 0) * 100).toFixed(1)}%</td>
                                     <td style={{ color: (bt.results?.total_return_pct || 0) > 0 ? '#00ff87' : '#ff006e', fontWeight: 500 }}>
                                         {(bt.results?.total_return_pct || 0) > 0 ? '+' : ''}{(bt.results?.total_return_pct || 0).toFixed(2)}%
