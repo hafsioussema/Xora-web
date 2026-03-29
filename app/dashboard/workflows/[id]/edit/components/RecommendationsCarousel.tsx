@@ -6,12 +6,10 @@ import { RecommendationCard } from './RecommendationCard';
 
 interface RecommendationsCarouselProps {
   categorized: any;
-  onApplySingle: (rec: any) => Promise<void>;
 }
 
 export function RecommendationsCarousel({
   categorized,
-  onApplySingle,
 }: RecommendationsCarouselProps) {
   const [activeCategory, setActiveCategory] = useState<string>('security');
 
@@ -62,7 +60,6 @@ export function RecommendationsCarousel({
             <RecommendationCard
               key={rec.id || idx}
               recommendation={rec}
-              onApply={onApplySingle}
             />
           ))
         )}

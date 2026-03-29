@@ -143,59 +143,6 @@ export default function EditWorkflowPage() {
     }
   };
 
-  const handleApplyAllRecommendations = async () => {
-    if (!token || !id || !analysisResult) return;
-    setAnalysisLoading(true);
-    try {
-      const result = await workflowsApi.applyAllRecommendations(id, analysisResult.recommendations, token);
-
-      if (!result?.success || !result?.allIssuesResolved) {
-        const blockers = Array.isArray(result?.blockingIssues)
-          ? result.blockingIssues.slice(0, 3).map((issue: any) => `${issue.category}: ${issue.title}`).join(' | ')
-          : '';
-
-        const reason = blockers
-          ? `Apply-all failed gate. Remaining blockers: ${blockers}`
-          : (result?.errors?.[0] || 'Apply-all failed gate. Workflow was not accepted.');
-
-        setAssistantStatus('Apply-all did not pass validation');
-        setAnalysisError(reason);
-
-        if (result?.reanalysis) {
-          setAnalysisResult(result.reanalysis);
-        }
-
-        return;
-      }
-
-      setAnalysisError(null);
-      setAssistantStatus('All recommendations applied and verified!');
-      await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
-      setEditorRefreshKey((k) => k + 1);
-      setShowAnalysisModal(false);
-      setAnalysisResult(null);
-    } catch (error: any) {
-      setAnalysisError(error?.response?.data?.message || 'Failed to apply recommendations');
-    } finally {
-      setAnalysisLoading(false);
-    }
-  };
-
-  const handleApplySingleRecommendation = async (recommendation: any) => {
-    if (!token || !id) return;
-    setAnalysisLoading(true);
-    try {
-      await workflowsApi.applySingleRecommendation(id, recommendation, token);
-      setAssistantStatus('Recommendation applied!');
-      await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
-      setEditorRefreshKey((k) => k + 1);
-    } catch (error: any) {
-      setAnalysisError(error?.response?.data?.message || 'Failed to apply recommendation');
-    } finally {
-      setAnalysisLoading(false);
-    }
-  };
-
   const handleGeneratePDF = async () => {
     if (!analysisResult) return;
     try {
@@ -288,12 +235,12 @@ export default function EditWorkflowPage() {
           {analysisLoading ? (
             <>
               <Loader2 size={14} className="animate-spin" />
-              Optimizing...
+              Analyzing...
             </>
           ) : (
             <>
               <Brain size={14} />
-              Optimize Workflow • {analysisEstimatedPct ?? `${WORKFLOW_ANALYSIS_MIN_PCT}-${WORKFLOW_ANALYSIS_MAX_PCT}`} PCT
+              Analyze Workflow • {analysisEstimatedPct ?? `${WORKFLOW_ANALYSIS_MIN_PCT}-${WORKFLOW_ANALYSIS_MAX_PCT}`} PCT
             </>
           )}
         </button>
@@ -333,8 +280,6 @@ export default function EditWorkflowPage() {
             setShowAnalysisModal(false);
             setAnalysisError(null);
           }}
-          onApplyAll={handleApplyAllRecommendations}
-          onApplySingle={handleApplySingleRecommendation}
           onGeneratePDF={handleGeneratePDF}
         />
 
