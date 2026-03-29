@@ -10,11 +10,14 @@ import {
   useCanUndo,
 } from 'tldraw';
 import 'tldraw/tldraw.css';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 
 import {
@@ -153,6 +156,11 @@ const DIRECT_API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:30
   .replace(/\/$/, '')
   .replace(/\/api$/, '');
 
+const SCREENSHOT_ANALYSIS_MIN_PCT = 16;
+const SCREENSHOT_ANALYSIS_MAX_PCT = 55;
+const SKETCH_ANALYSIS_MIN_PCT = 15;
+const SKETCH_ANALYSIS_MAX_PCT = 50;
+
 
 function SketchEditor({ onMount }: { onMount: any }) {
   return (
@@ -173,6 +181,7 @@ function SketchEditor({ onMount }: { onMount: any }) {
 function ScreenshotSketchPage() {
   const router = useRouter();
   const { token } = useAuthStore();
+  const { getAccountBalance } = useHederaWeb3();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeTab, setActiveTab] = useState<TabType>('screenshot');
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -180,6 +189,10 @@ function ScreenshotSketchPage() {
   const [dragActive, setDragActive] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+  const [analysisEstimatedPct, setAnalysisEstimatedPct] = useState<number | null>(null);
+  const [analysisBalance, setAnalysisBalance] = useState<number | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [showBuyCoins, setShowBuyCoins] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [editor, setEditor] = useState<any>(null);
 
@@ -320,8 +333,41 @@ function ScreenshotSketchPage() {
     !isAnalyzing &&
     ((activeTab === 'screenshot' && Boolean(uploadedFile)) ||
       (activeTab === 'sketch' && Boolean(editor)));
+  const analyzeFallbackRange =
+    activeTab === 'screenshot'
+      ? `${SCREENSHOT_ANALYSIS_MIN_PCT}-${SCREENSHOT_ANALYSIS_MAX_PCT}`
+      : `${SKETCH_ANALYSIS_MIN_PCT}-${SKETCH_ANALYSIS_MAX_PCT}`;
 
-  const analyzeWithFallback = async (endpoint: string, formData: FormData): Promise<Response> => {
+  useEffect(() => {
+    if (!token) {
+      setAnalysisEstimatedPct(null);
+      return;
+    }
+
+    const shouldEstimateScreenshot = activeTab === 'screenshot' && Boolean(uploadedFile);
+    const shouldEstimateSketch = activeTab === 'sketch' && Boolean(editor);
+    if (!shouldEstimateScreenshot && !shouldEstimateSketch) {
+      setAnalysisEstimatedPct(null);
+      return;
+    }
+
+    const timeout = setTimeout(async () => {
+      try {
+        const estimate = shouldEstimateScreenshot
+          ? await workflowsApi.estimateScreenshotAnalyze(uploadedFile?.name || 'screenshot', token)
+          : await workflowsApi.estimateSketchAnalyze('sketch', token);
+
+        setAnalysisEstimatedPct(estimate.estimatedPct);
+        setAnalysisBalance(estimate.currentBalance);
+      } catch {
+        // Best-effort estimate for button label
+      }
+    }, 350);
+
+    return () => clearTimeout(timeout);
+  }, [activeTab, editor, token, uploadedFile]);
+
+  const analyzeWithFallback = async (endpoint: string, formData: FormData, authToken?: string): Promise<Response> => {
     const proxyEndpoint = endpoint;
     const directEndpoint = `${DIRECT_API_BASE}${endpoint}`;
     const targets = [proxyEndpoint, directEndpoint];
@@ -333,6 +379,7 @@ function ScreenshotSketchPage() {
       try {
         const response = await fetch(target, {
           method: 'POST',
+          headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
           body: formData,
         });
 
@@ -346,8 +393,29 @@ function ScreenshotSketchPage() {
         try {
           const errorJson = JSON.parse(errorText);
           errorDetail = errorJson.detail || errorJson.message || errorText;
+
+          if (response.status === 402) {
+            const paymentError: any = new Error(errorDetail || 'Payment required');
+            paymentError.response = {
+              status: 402,
+              data: errorJson,
+            };
+            throw paymentError;
+          }
         } catch {
           // Keep raw text when response is not JSON
+        }
+
+        if (response.status === 402) {
+          const paymentError: any = new Error(errorDetail || 'Payment required');
+          paymentError.response = {
+            status: 402,
+            data: {
+              message: 'Insufficient PCT balance',
+              detail: errorDetail,
+            },
+          };
+          throw paymentError;
         }
 
         if (response.status === 429) {
@@ -392,13 +460,35 @@ function ScreenshotSketchPage() {
       return;
     }
 
+    if (!token) {
+      alert('You must be logged in to run AI analysis.');
+      return;
+    }
+
     setIsAnalyzing(true);
+    setAnalysisError(null);
 
     try {
       const formData = new FormData();
       let endpoint = '/api/ai/screenshot/analyze';
+      const isScreenshotMode = activeTab === 'screenshot';
 
-      if (activeTab === 'screenshot') {
+      const estimate = isScreenshotMode
+        ? await workflowsApi.estimateScreenshotAnalyze(uploadedFile?.name || 'screenshot', token)
+        : await workflowsApi.estimateSketchAnalyze('sketch', token);
+
+      setAnalysisEstimatedPct(estimate.estimatedPct);
+      setAnalysisBalance(estimate.currentBalance);
+
+      if (!estimate.canAffordMinimum) {
+        setAnalysisError(
+          `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required.`,
+        );
+        setShowBuyCoins(true);
+        return;
+      }
+
+      if (isScreenshotMode) {
         formData.append('file', uploadedFile as File);
       } else {
         endpoint = '/api/ai/sketch/analyze';
@@ -408,7 +498,7 @@ function ScreenshotSketchPage() {
 
       console.log('📤 Request sent, waiting for response...');
 
-      const response = await analyzeWithFallback(endpoint, formData);
+      const response = await analyzeWithFallback(endpoint, formData, token);
       const data = (await response.json()) as WorkflowPreviewDto;
 
       const transformedResult: AnalysisResult = {
@@ -443,7 +533,13 @@ function ScreenshotSketchPage() {
       setAnalysisResult(transformedResult);
     } catch (error) {
       console.error('Analysis error:', error);
-      alert(`Failed to analyze: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      const payment = extractPaymentRequirement(error as any);
+      if (payment.isPaymentRequired) {
+        setAnalysisError(payment.detail || payment.message);
+        setShowBuyCoins(true);
+      } else {
+        setAnalysisError(`Failed to analyze: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
     } finally {
       setIsAnalyzing(false);
     }
@@ -757,6 +853,17 @@ function ScreenshotSketchPage() {
             <p className={styles.aiPageSubtitle}>
               Convert existing automations into editable n8n workflows in one flow.
             </p>
+            {analysisEstimatedPct !== null && (
+              <p className={styles.formHint} style={{ marginTop: 8 }}>
+                Estimated charge: {analysisEstimatedPct} PCT
+                {analysisBalance !== null ? ` • Balance: ${analysisBalance} PCT` : ''}
+              </p>
+            )}
+            {analysisError && (
+              <p className={styles.aiGlobalError} style={{ marginTop: 8 }}>
+                {analysisError}
+              </p>
+            )}
           </header>
 
           <div
@@ -970,12 +1077,21 @@ function ScreenshotSketchPage() {
                   cursor: canAnalyze ? 'pointer' : 'not-allowed',
                 }}
               >
-                {isAnalyzing ? 'Analyzing...' : 'Analyze & Generate'}
+                {isAnalyzing ? 'Analyzing...' : `Analyze & Generate • ${analysisEstimatedPct ?? analyzeFallbackRange} PCT`}
               </motion.button>
             </div>
           </div>
         </div>
       </div>
+
+      <BuyCoinsModal
+        isOpen={showBuyCoins}
+        onClose={() => setShowBuyCoins(false)}
+        onPurchaseComplete={async () => {
+          const balance = await getAccountBalance();
+          setAnalysisBalance(Number(balance.pctBalance || 0));
+        }}
+      />
     </div>
   );
 }

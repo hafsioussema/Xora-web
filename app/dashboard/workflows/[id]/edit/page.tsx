@@ -2,14 +2,20 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { useAuthStore } from '@/context/auth';
-import { workflowsApi, Workflow } from '@/lib/api/workflows';
+import { workflowsApi, Workflow, extractPaymentRequirement } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
 import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Brain } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
 import { WorkflowVersioning } from '@/components/workflow/WorkflowVersioning';
 import { WorkflowAnalysisModal } from './components/WorkflowAnalysisModal';
 import { generateWorkflowAnalysisPDF } from '@/lib/utils/pdf-generator';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import styles from './editor.module.css';
+
+const WORKFLOW_ANALYSIS_MIN_PCT = 6;
+const WORKFLOW_ANALYSIS_MAX_PCT = 20;
+const WORKFLOW_AI_EDIT_MIN_PCT = 5;
+const WORKFLOW_AI_EDIT_MAX_PCT = 18;
 
 export default function EditWorkflowPage() {
   const { token } = useAuthStore();
@@ -39,6 +45,9 @@ export default function EditWorkflowPage() {
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<any | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysisEstimatedPct, setAnalysisEstimatedPct] = useState<number | null>(null);
+  const [aiEditEstimatedPct, setAiEditEstimatedPct] = useState<number | null>(null);
+  const [showBuyCoins, setShowBuyCoins] = useState(false);
 
   // Versioning state
   const [versioningKey, setVersioningKey] = useState(0);
@@ -106,12 +115,82 @@ export default function EditWorkflowPage() {
     setAnalysisLoading(true);
     setAnalysisError(null);
     try {
+      const estimate = await workflowsApi.estimateAnalyzeWorkflow(id, token);
+      setAnalysisEstimatedPct(estimate.estimatedPct);
+      if (!estimate.canAffordMinimum) {
+        setAnalysisError(
+          `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required.`,
+        );
+        setShowAnalysisModal(true);
+        setShowBuyCoins(true);
+        return;
+      }
+
       const result = await workflowsApi.analyzeWorkflow(id, token);
       setAnalysisResult(result);
       setShowAnalysisModal(true);
     } catch (error: any) {
-      setAnalysisError(error?.response?.data?.message || error?.message || 'Analysis failed');
+      const payment = extractPaymentRequirement(error);
+      if (payment.isPaymentRequired) {
+        setAnalysisError(payment.detail || payment.message);
+        setShowBuyCoins(true);
+      } else {
+        setAnalysisError(error?.response?.data?.message || error?.message || 'Analysis failed');
+      }
       setShowAnalysisModal(true);
+    } finally {
+      setAnalysisLoading(false);
+    }
+  };
+
+  const handleApplyAllRecommendations = async () => {
+    if (!token || !id || !analysisResult) return;
+    setAnalysisLoading(true);
+    try {
+      const result = await workflowsApi.applyAllRecommendations(id, analysisResult.recommendations, token);
+
+      if (!result?.success || !result?.allIssuesResolved) {
+        const blockers = Array.isArray(result?.blockingIssues)
+          ? result.blockingIssues.slice(0, 3).map((issue: any) => `${issue.category}: ${issue.title}`).join(' | ')
+          : '';
+
+        const reason = blockers
+          ? `Apply-all failed gate. Remaining blockers: ${blockers}`
+          : (result?.errors?.[0] || 'Apply-all failed gate. Workflow was not accepted.');
+
+        setAssistantStatus('Apply-all did not pass validation');
+        setAnalysisError(reason);
+
+        if (result?.reanalysis) {
+          setAnalysisResult(result.reanalysis);
+        }
+
+        return;
+      }
+
+      setAnalysisError(null);
+      setAssistantStatus('All recommendations applied and verified!');
+      await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
+      setEditorRefreshKey((k) => k + 1);
+      setShowAnalysisModal(false);
+      setAnalysisResult(null);
+    } catch (error: any) {
+      setAnalysisError(error?.response?.data?.message || 'Failed to apply recommendations');
+    } finally {
+      setAnalysisLoading(false);
+    }
+  };
+
+  const handleApplySingleRecommendation = async (recommendation: any) => {
+    if (!token || !id) return;
+    setAnalysisLoading(true);
+    try {
+      await workflowsApi.applySingleRecommendation(id, recommendation, token);
+      setAssistantStatus('Recommendation applied!');
+      await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
+      setEditorRefreshKey((k) => k + 1);
+    } catch (error: any) {
+      setAnalysisError(error?.response?.data?.message || 'Failed to apply recommendation');
     } finally {
       setAnalysisLoading(false);
     }
@@ -132,6 +211,8 @@ export default function EditWorkflowPage() {
       try {
         const data = await workflowsApi.getWorkflow(id, token);
         setWorkflow(data);
+        const estimate = await workflowsApi.estimateAnalyzeWorkflow(id, token);
+        setAnalysisEstimatedPct(estimate.estimatedPct);
       } catch (error) {
         console.error('Failed to load workflow for editor:', error);
       } finally {
@@ -140,6 +221,24 @@ export default function EditWorkflowPage() {
     };
     fetchWorkflow();
   }, [id, token]);
+
+  useEffect(() => {
+    if (!token || !id || !instruction.trim()) {
+      setAiEditEstimatedPct(null);
+      return;
+    }
+
+    const timeout = setTimeout(async () => {
+      try {
+        const estimate = await workflowsApi.estimateAiEditWorkflow(id, instruction.trim(), token);
+        setAiEditEstimatedPct(estimate.estimatedPct);
+      } catch {
+        // Best-effort estimate for button label
+      }
+    }, 350);
+
+    return () => clearTimeout(timeout);
+  }, [id, instruction, token]);
 
   if (loading) {
     return (
@@ -184,17 +283,17 @@ export default function EditWorkflowPage() {
           className={styles.analyzeButton}
           onClick={handleAnalyzeWorkflow}
           disabled={analysisLoading || !workflow}
-          title="Analyze Workflow Vulnerabilities"
+          title="Analyze Workflow for Optimization"
         >
           {analysisLoading ? (
             <>
               <Loader2 size={14} className="animate-spin" />
-              Analyzing...
+              Optimizing...
             </>
           ) : (
             <>
               <Brain size={14} />
-              Analyze Workflow
+              Optimize Workflow • {analysisEstimatedPct ?? `${WORKFLOW_ANALYSIS_MIN_PCT}-${WORKFLOW_ANALYSIS_MAX_PCT}`} PCT
             </>
           )}
         </button>
@@ -234,6 +333,8 @@ export default function EditWorkflowPage() {
             setShowAnalysisModal(false);
             setAnalysisError(null);
           }}
+          onApplyAll={handleApplyAllRecommendations}
+          onApplySingle={handleApplySingleRecommendation}
           onGeneratePDF={handleGeneratePDF}
         />
 
@@ -342,6 +443,17 @@ export default function EditWorkflowPage() {
                         setAssistantStatus(null);
                         setAssistantPendingSuggestion(null);
                         try {
+                          const estimate = await workflowsApi.estimateAiEditWorkflow(id, instruction.trim(), token);
+                          setAiEditEstimatedPct(estimate.estimatedPct);
+                          if (!estimate.canAffordMinimum) {
+                            setAssistantStatus(
+                              `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required.`,
+                            );
+                            setShowBuyCoins(true);
+                            setEditorLoadingState(false);
+                            return;
+                          }
+
                           const res = await workflowsApi.aiEditWorkflow(id, { instruction: instruction.trim() }, token);
                           if (res.requiresConfirmation) {
                             setAssistantPendingSuggestion(res.suggestion || instruction.trim());
@@ -355,7 +467,13 @@ export default function EditWorkflowPage() {
                             setEditorLoadingState(false);
                           }
                         } catch (error: any) {
-                          setAssistantStatus(error?.response?.data?.message || error?.message || 'Failed');
+                          const payment = extractPaymentRequirement(error);
+                          if (payment.isPaymentRequired) {
+                            setAssistantStatus(payment.detail || payment.message);
+                            setShowBuyCoins(true);
+                          } else {
+                            setAssistantStatus(error?.response?.data?.message || error?.message || 'Failed');
+                          }
                           setEditorLoadingState(false);
                         } finally {
                           setAssistantLoading(false);
@@ -368,7 +486,7 @@ export default function EditWorkflowPage() {
                         </>
                       ) : (
                         <>
-                          <Zap size={14} /> Apply
+                          <Zap size={14} /> Apply • {aiEditEstimatedPct ?? `${WORKFLOW_AI_EDIT_MIN_PCT}-${WORKFLOW_AI_EDIT_MAX_PCT}`} PCT
                         </>
                       )}
                     </button>
@@ -382,6 +500,21 @@ export default function EditWorkflowPage() {
                           setAssistantLoading(true);
                           setEditorLoadingState(true);
                           try {
+                            const estimate = await workflowsApi.estimateAiEditWorkflow(
+                              id,
+                              assistantPendingSuggestion || '',
+                              token,
+                            );
+                            setAiEditEstimatedPct(estimate.estimatedPct);
+                            if (!estimate.canAffordMinimum) {
+                              setAssistantStatus(
+                                `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required.`,
+                              );
+                              setShowBuyCoins(true);
+                              setEditorLoadingState(false);
+                              return;
+                            }
+
                             await workflowsApi.aiEditWorkflow(id, { instruction: assistantPendingSuggestion, forceApply: true }, token);
                             setAssistantStatus('Applying changes...');
                             setAssistantPendingSuggestion(null);
@@ -390,14 +523,20 @@ export default function EditWorkflowPage() {
                             setEditorRefreshKey((k) => k + 1);
                             setEditorLoadingState(false);
                           } catch (error: any) {
-                            setAssistantStatus(error?.response?.data?.message || 'Failed');
+                            const payment = extractPaymentRequirement(error);
+                            if (payment.isPaymentRequired) {
+                              setAssistantStatus(payment.detail || payment.message);
+                              setShowBuyCoins(true);
+                            } else {
+                              setAssistantStatus(error?.response?.data?.message || 'Failed');
+                            }
                             setEditorLoadingState(false);
                           } finally {
                             setAssistantLoading(false);
                           }
                         }}
                       >
-                        <CheckCircle2 size={14} /> Yes
+                        <CheckCircle2 size={14} /> Yes • {aiEditEstimatedPct ?? `${WORKFLOW_AI_EDIT_MIN_PCT}-${WORKFLOW_AI_EDIT_MAX_PCT}`} PCT
                       </button>
                       <button
                         className={styles.floatingNoBtn}
@@ -418,6 +557,11 @@ export default function EditWorkflowPage() {
           )}
         </div>
       </div>
+
+      <BuyCoinsModal
+        isOpen={showBuyCoins}
+        onClose={() => setShowBuyCoins(false)}
+      />
     </div>
   );
 }

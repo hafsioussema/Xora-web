@@ -12,6 +12,8 @@ interface WorkflowAnalysisModalProps {
   result: any | null;
   error?: string | null;
   onClose: () => void;
+  onApplyAll: () => Promise<void>;
+  onApplySingle: (rec: any) => Promise<void>;
   onGeneratePDF: () => Promise<void>;
 }
 
@@ -21,9 +23,12 @@ export function WorkflowAnalysisModal({
   result,
   error,
   onClose,
+  onApplyAll,
+  onApplySingle,
   onGeneratePDF,
 }: WorkflowAnalysisModalProps) {
   const [currentView, setCurrentView] = useState<'summary' | 'carousel'>('summary');
+  const [applying, setApplying] = useState(false);
 
   if (!isOpen) return null;
 
@@ -38,7 +43,7 @@ export function WorkflowAnalysisModal({
           <button
             className={styles.analysisModalClose}
             onClick={onClose}
-            disabled={isLoading}
+            disabled={isLoading || applying}
             aria-label="Close workflow analysis modal"
             title="Close"
           >
@@ -58,7 +63,7 @@ export function WorkflowAnalysisModal({
                 Analyzing your workflow...
               </p>
               <p className={styles.analysisLoadingSubtext}>
-                Detecting vulnerabilities, checking resilience, and assessing risk posture
+                Detecting optimizations, checking performance, and assessing costs
               </p>
             </div>
           ) : result ? (
@@ -95,6 +100,7 @@ export function WorkflowAnalysisModal({
               ) : (
                 <RecommendationsCarousel
                   categorized={result.categorized}
+                  onApplySingle={onApplySingle}
                 />
               )}
             </>
@@ -120,16 +126,29 @@ export function WorkflowAnalysisModal({
             <button
               className={styles.analysisSecondaryBtn}
               onClick={onClose}
-              disabled={isLoading}
+              disabled={applying}
             >
               Close
             </button>
             <button
               className={styles.analysisPrimaryBtn}
-              onClick={onGeneratePDF}
-              disabled={result.recommendations.length === 0}
+              onClick={async () => {
+                setApplying(true);
+                try {
+                  await onApplyAll();
+                } finally {
+                  setApplying(false);
+                }
+              }}
+              disabled={applying || result.recommendations.length === 0}
             >
-              Download Vulnerability Report
+              {applying ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" /> Applying...
+                </>
+              ) : (
+                'Apply All Recommendations'
+              )}
             </button>
           </div>
         )}

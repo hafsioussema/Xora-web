@@ -1,41 +1,53 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Loader2 } from 'lucide-react';
 import styles from '../editor.module.css';
 
 interface RecommendationCardProps {
   recommendation: any;
+  onApply: (rec: any) => Promise<void>;
 }
 
 export function RecommendationCard({
   recommendation,
+  onApply,
 }: RecommendationCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const [applying, setApplying] = useState(false);
 
-  const getImpactClass = (impact: string) => {
-    switch (impact) {
-      case 'High':
-        return styles.impactHigh;
-      case 'Medium':
-        return styles.impactMedium;
-      case 'Low':
-        return styles.impactLow;
-      default:
-        return styles.impactDefault;
+  const handleApply = async () => {
+    setApplying(true);
+    try {
+      await onApply(recommendation);
+    } finally {
+      setApplying(false);
     }
   };
 
-  const getEffortClass = (effort: string) => {
+  const getImpactColor = (impact: string) => {
+    switch (impact) {
+      case 'High':
+        return '#ef4444';
+      case 'Medium':
+        return '#f59e0b';
+      case 'Low':
+        return '#3b82f6';
+      default:
+        return '#6b7280';
+    }
+  };
+
+  const getEffortColor = (effort: string) => {
     switch (effort) {
       case 'Easy':
-        return styles.effortEasy;
+        return '#10b981';
       case 'Medium':
-        return styles.effortMedium;
+        return '#f59e0b';
       case 'Hard':
-        return styles.effortHard;
+        return '#ef4444';
       default:
-        return styles.effortDefault;
+        return '#6b7280';
     }
   };
 
@@ -43,20 +55,26 @@ export function RecommendationCard({
     <div className={styles.recommendationCard}>
       {/* Card Header */}
       <div
-        className={`${styles.cardHeader} ${styles.cardHeaderClickable}`}
+        className={styles.cardHeader}
         onClick={() => setExpanded(!expanded)}
+        style={{ cursor: 'pointer' }}
       >
         <div className={styles.cardTitleSection}>
           <h3 className={styles.cardTitle}>{recommendation.title}</h3>
           <span
-            className={`${styles.cardBadge} ${getImpactClass(recommendation.impact)}`}
+            className={styles.cardBadge}
+            style={{ backgroundColor: `${getImpactColor(recommendation.impact)}20` }}
           >
             {recommendation.impact} Impact
           </span>
         </div>
         <ChevronDown
           size={20}
-          className={`${styles.cardChevron} ${expanded ? styles.cardChevronExpanded : styles.cardChevronCollapsed}`}
+          className={styles.cardChevron}
+          style={{
+            transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: 'transform 0.2s',
+          }}
         />
       </div>
 
@@ -71,7 +89,8 @@ export function RecommendationCard({
             <div className={styles.statBadge}>
               <span className={styles.statLabel}>Impact</span>
               <span
-                className={`${styles.statValue} ${getImpactClass(recommendation.impact)}`}
+                className={styles.statValue}
+                style={{ color: getImpactColor(recommendation.impact) }}
               >
                 {recommendation.impactScore}/10
               </span>
@@ -79,7 +98,8 @@ export function RecommendationCard({
             <div className={styles.statBadge}>
               <span className={styles.statLabel}>Effort</span>
               <span
-                className={`${styles.statValue} ${getEffortClass(recommendation.effort)}`}
+                className={styles.statValue}
+                style={{ color: getEffortColor(recommendation.effort) }}
               >
                 {recommendation.effort}
               </span>
@@ -115,10 +135,24 @@ export function RecommendationCard({
           {/* Actions */}
           <div className={styles.cardActions}>
             <button
+              className={styles.applyBtn}
+              onClick={handleApply}
+              disabled={applying}
+            >
+              {applying ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" /> Applying...
+                </>
+              ) : (
+                'Apply'
+              )}
+            </button>
+            <button
               className={styles.dismissBtn}
               onClick={() => setExpanded(false)}
+              disabled={applying}
             >
-              Close Details
+              Dismiss
             </button>
           </div>
         </div>

@@ -5,8 +5,10 @@ import { ScreenshotUploadModal } from './ScreenshotUploadModal';
 import { AnalysisPreviewModal } from './AnalysisPreviewModal';
 import { AnalysisCorrectionModal } from './AnalysisCorrectionModal';
 import { SketchEditorModal } from './SketchEditorModal';
-import { workflowsApi } from '@/lib/api/workflows';
+import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import { useAuthStore } from '@/context/auth';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import { useRouter } from 'next/navigation';
 
 interface DetectedWorkflowStep {
@@ -31,6 +33,7 @@ interface WorkflowCreationWrapperProps {
 export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationWrapperProps) {
   const router = useRouter();
   const { token } = useAuthStore();
+  const { getAccountBalance } = useHederaWeb3();
   
   // Modal visibility states
   const [showScreenshotUpload, setShowScreenshotUpload] = useState(false);
@@ -44,6 +47,9 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showBuyCoins, setShowBuyCoins] = useState(false);
+  const [estimatedPct, setEstimatedPct] = useState<number | null>(null);
+  const [currentBalance, setCurrentBalance] = useState<number | null>(null);
 
   // Upload screenshot and analyze
   const handleScreenshotAnalyze = async (file: File, notes: string) => {
@@ -56,6 +62,18 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
     setError(null);
 
     try {
+      const estimate = await workflowsApi.estimateScreenshotAnalyze(file.name || 'screenshot', token);
+      setEstimatedPct(estimate.estimatedPct);
+      setCurrentBalance(estimate.currentBalance);
+
+      if (!estimate.canAffordMinimum) {
+        setError(
+          `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required.`,
+        );
+        setShowBuyCoins(true);
+        return;
+      }
+
       const formData = new FormData();
       formData.append('file', file);
       formData.append('notes', notes);
@@ -69,7 +87,15 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
       });
 
       if (!response.ok) {
-        throw new Error('Failed to analyze screenshot');
+        const responseData = await response.json().catch(() => ({}));
+        const requestError: any = new Error(
+          responseData?.detail || responseData?.message || 'Failed to analyze screenshot',
+        );
+        requestError.response = {
+          status: response.status,
+          data: responseData,
+        };
+        throw requestError;
       }
 
       const analysis: AnalysisData = await response.json();
@@ -78,7 +104,13 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
       setShowAnalysisPreview(true);
     } catch (err) {
       console.error('Analysis error:', err);
-      setError(err instanceof Error ? err.message : 'Failed to analyze screenshot');
+      const payment = extractPaymentRequirement(err as any);
+      if (payment.isPaymentRequired) {
+        setError(payment.detail || payment.message);
+        setShowBuyCoins(true);
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to analyze screenshot');
+      }
     } finally {
       setIsAnalyzing(false);
     }
@@ -95,6 +127,18 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
     setError(null);
 
     try {
+      const estimate = await workflowsApi.estimateSketchAnalyze('sketch', token);
+      setEstimatedPct(estimate.estimatedPct);
+      setCurrentBalance(estimate.currentBalance);
+
+      if (!estimate.canAffordMinimum) {
+        setError(
+          `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required.`,
+        );
+        setShowBuyCoins(true);
+        return;
+      }
+
       const formData = new FormData();
       formData.append('file', sketchBlob, 'sketch.png');
 
@@ -107,7 +151,15 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
       });
 
       if (!response.ok) {
-        throw new Error('Failed to analyze sketch');
+        const responseData = await response.json().catch(() => ({}));
+        const requestError: any = new Error(
+          responseData?.detail || responseData?.message || 'Failed to analyze sketch',
+        );
+        requestError.response = {
+          status: response.status,
+          data: responseData,
+        };
+        throw requestError;
       }
 
       const analysis: AnalysisData = await response.json();
@@ -116,7 +168,13 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
       setShowAnalysisPreview(true);
     } catch (err) {
       console.error('Sketch analysis error:', err);
-      setError(err instanceof Error ? err.message : 'Failed to analyze sketch');
+      const payment = extractPaymentRequirement(err as any);
+      if (payment.isPaymentRequired) {
+        setError(payment.detail || payment.message);
+        setShowBuyCoins(true);
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to analyze sketch');
+      }
     } finally {
       setIsAnalyzing(false);
     }
@@ -262,8 +320,20 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
           }}
         >
           {error}
+          {estimatedPct !== null && currentBalance !== null
+            ? ` (Estimated: ${estimatedPct} PCT • Balance: ${currentBalance} PCT)`
+            : ''}
         </div>
       )}
+
+      <BuyCoinsModal
+        isOpen={showBuyCoins}
+        onClose={() => setShowBuyCoins(false)}
+        onPurchaseComplete={async () => {
+          const balance = await getAccountBalance();
+          setCurrentBalance(Number(balance.pctBalance || 0));
+        }}
+      />
 
       {/* Action Buttons */}
       <div style={{ display: 'flex', gap: '10px' }}>
