@@ -94,7 +94,7 @@ export const useAuthStore = create<AuthStore>()(
           const updatedUser = await apiService.updateProfile(data);
           set({ user: updatedUser, error: null });
         } catch (error) {
-          const msg = error instanceof Error ? error.message : 'Erreur lors de la mise à jour';
+          const msg = error instanceof Error ? error.message : 'Update failed';
           set({ error: msg });
           throw error;
         } finally {

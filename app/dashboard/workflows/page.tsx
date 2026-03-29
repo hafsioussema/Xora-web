@@ -6,7 +6,7 @@ import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter } from 'next/navigation';
 import {
     Plus, Bot, Calendar, ArrowRight, Loader2,
-    Zap, Activity, Shield, BarChart3, Trash2, Play, Pause, Key, Sparkles, LayoutTemplate, PenTool
+    Zap, Activity, Shield, BarChart3, Trash2, Play, Pause, Key, Sparkles, LayoutTemplate, PenTool, Image
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import styles from './workflows.module.css';
@@ -394,6 +394,20 @@ export default function WorkflowsPage() {
                                 <div>
                                     <div className={styles.creationOptionTitle}>Create from AI</div>
                                     <div className={styles.creationOptionText}>Describe your bot, then jump directly to the editor</div>
+                                </div>
+                            </button>
+
+                            <button
+                                className={styles.creationOption}
+                                onClick={() => {
+                                    setCreationModalOpen(false);
+                                    router.push('/dashboard/workflows/screenshot-sketch');
+                                }}
+                            >
+                                <div className={styles.creationOptionIcon}><Image size={18} /></div>
+                                <div>
+                                    <div className={styles.creationOptionTitle}>Upload or Sketch</div>
+                                    <div className={styles.creationOptionText}>Upload a screenshot or draw your workflow diagram</div>
                                 </div>
                             </button>
 

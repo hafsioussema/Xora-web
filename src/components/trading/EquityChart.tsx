@@ -24,6 +24,7 @@ export default function EquityChart({ data, trades = [], height = 300 }: EquityC
     const containerRef = useRef<HTMLDivElement>(null);
     const chartRef = useRef<any>(null);
     const areaSeriesRef = useRef<any>(null);
+    const drawdownSeriesRef = useRef<any>(null);
     const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
     const [chartReady, setChartReady] = useState(false);
@@ -102,6 +103,24 @@ export default function EquityChart({ data, trades = [], height = 300 }: EquityC
 
                 areaSeriesRef.current = areaSeries;
 
+                const drawdownSeries = typeof chart.addSeries === 'function' ? chart.addSeries(AreaSeries, {
+                    lineColor: 'rgba(239, 68, 68, 0.9)',
+                    topColor: 'rgba(239, 68, 68, 0.28)',
+                    bottomColor: 'rgba(239, 68, 68, 0.0)',
+                    lineWidth: 1,
+                    priceLineVisible: false,
+                    lastValueVisible: false,
+                }) : (chart as any).addAreaSeries({
+                    lineColor: 'rgba(239, 68, 68, 0.9)',
+                    topColor: 'rgba(239, 68, 68, 0.28)',
+                    bottomColor: 'rgba(239, 68, 68, 0.0)',
+                    lineWidth: 1,
+                    priceLineVisible: false,
+                    lastValueVisible: false,
+                });
+
+                drawdownSeriesRef.current = drawdownSeries;
+
                 // Handle resize
                 const resizeObserver = new ResizeObserver((entries) => {
                     if (entries.length === 0 || !chartRef.current || !containerRef.current) return;
@@ -164,6 +183,19 @@ export default function EquityChart({ data, trades = [], height = 300 }: EquityC
 
             if (uniqueData.length > 0) {
                 areaSeriesRef.current.setData(uniqueData);
+
+                if (drawdownSeriesRef.current) {
+                    let rollingPeak = Number.NEGATIVE_INFINITY;
+                    const drawdownZones = uniqueData.map((point) => {
+                        rollingPeak = Math.max(rollingPeak, point.value);
+                        const isDrawdown = point.value < rollingPeak;
+                        if (!isDrawdown) {
+                            return { time: point.time, value: NaN };
+                        }
+                        return { time: point.time, value: point.value };
+                    });
+                    drawdownSeriesRef.current.setData(drawdownZones);
+                }
 
                 if (typeof areaSeriesRef.current.setMarkers === 'function' && trades.length > 0) {
                     const markers = trades.flatMap((trade) => {

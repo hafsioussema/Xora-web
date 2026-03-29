@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2, X, Download } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import styles from '../editor.module.css';
 import { AnalysisSummary } from './AnalysisSummary';
 import { RecommendationsCarousel } from './RecommendationsCarousel';
@@ -12,8 +12,6 @@ interface WorkflowAnalysisModalProps {
   result: any | null;
   error?: string | null;
   onClose: () => void;
-  onApplyAll: () => Promise<void>;
-  onApplySingle: (rec: any) => Promise<void>;
   onGeneratePDF: () => Promise<void>;
 }
 
@@ -23,12 +21,9 @@ export function WorkflowAnalysisModal({
   result,
   error,
   onClose,
-  onApplyAll,
-  onApplySingle,
   onGeneratePDF,
 }: WorkflowAnalysisModalProps) {
   const [currentView, setCurrentView] = useState<'summary' | 'carousel'>('summary');
-  const [applying, setApplying] = useState(false);
 
   if (!isOpen) return null;
 
@@ -43,7 +38,9 @@ export function WorkflowAnalysisModal({
           <button
             className={styles.analysisModalClose}
             onClick={onClose}
-            disabled={isLoading || applying}
+            disabled={isLoading}
+            aria-label="Close workflow analysis modal"
+            title="Close"
           >
             <X size={20} />
           </button>
@@ -64,22 +61,15 @@ export function WorkflowAnalysisModal({
                 Detecting optimizations, checking performance, and assessing costs
               </p>
             </div>
-          ) : error ? (
-            // Error State
-            <div className={styles.analysisErrorState}>
-              <div className={styles.analysisErrorIcon}>⚠️</div>
-              <p className={styles.analysisErrorTitle}>Analysis Failed</p>
-              <p className={styles.analysisErrorMessage}>{error}</p>
-              <button
-                className={styles.analysisRetryBtn}
-                onClick={onClose}
-              >
-                Close
-              </button>
-            </div>
           ) : result ? (
             // Results State
             <>
+              {error && (
+                <div className={`${styles.analysisErrorMessage} ${styles.analysisInlineError}`}>
+                  {error}
+                </div>
+              )}
+
               {/* View Toggle */}
               <div className={styles.analysisViewToggle}>
                 <button
@@ -105,10 +95,22 @@ export function WorkflowAnalysisModal({
               ) : (
                 <RecommendationsCarousel
                   categorized={result.categorized}
-                  onApplySingle={onApplySingle}
                 />
               )}
             </>
+          ) : error ? (
+            // Error State
+            <div className={styles.analysisErrorState}>
+              <div className={styles.analysisErrorIcon}>⚠️</div>
+              <p className={styles.analysisErrorTitle}>Analysis Failed</p>
+              <p className={styles.analysisErrorMessage}>{error}</p>
+              <button
+                className={styles.analysisRetryBtn}
+                onClick={onClose}
+              >
+                Close
+              </button>
+            </div>
           ) : null}
         </div>
 
@@ -118,29 +120,8 @@ export function WorkflowAnalysisModal({
             <button
               className={styles.analysisSecondaryBtn}
               onClick={onClose}
-              disabled={applying}
             >
               Close
-            </button>
-            <button
-              className={styles.analysisPrimaryBtn}
-              onClick={async () => {
-                setApplying(true);
-                try {
-                  await onApplyAll();
-                } finally {
-                  setApplying(false);
-                }
-              }}
-              disabled={applying || result.recommendations.length === 0}
-            >
-              {applying ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" /> Applying...
-                </>
-              ) : (
-                'Apply All Recommendations'
-              )}
             </button>
           </div>
         )}

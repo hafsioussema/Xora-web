@@ -51,7 +51,10 @@ export default function RegisterPage() {
       console.error('Registration error:', error);
       const msg = error.message || "Unknown error";
 
-      if (msg.toLowerCase().includes('email') && msg.toLowerCase().includes('déjà')) {
+      if (
+        msg.toLowerCase().includes('email') &&
+        (msg.toLowerCase().includes('already') || msg.toLowerCase().includes('déjà'))
+      ) {
         toast.error('This email is already in use');
         setFieldError('email');
       } else {

@@ -1,29 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Loader2 } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import styles from '../editor.module.css';
 
 interface RecommendationCardProps {
   recommendation: any;
-  onApply: (rec: any) => Promise<void>;
 }
 
 export function RecommendationCard({
   recommendation,
-  onApply,
 }: RecommendationCardProps) {
   const [expanded, setExpanded] = useState(false);
-  const [applying, setApplying] = useState(false);
-
-  const handleApply = async () => {
-    setApplying(true);
-    try {
-      await onApply(recommendation);
-    } finally {
-      setApplying(false);
-    }
-  };
 
   const getImpactColor = (impact: string) => {
     switch (impact) {
@@ -135,24 +123,10 @@ export function RecommendationCard({
           {/* Actions */}
           <div className={styles.cardActions}>
             <button
-              className={styles.applyBtn}
-              onClick={handleApply}
-              disabled={applying}
-            >
-              {applying ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" /> Applying...
-                </>
-              ) : (
-                'Apply'
-              )}
-            </button>
-            <button
               className={styles.dismissBtn}
               onClick={() => setExpanded(false)}
-              disabled={applying}
             >
-              Dismiss
+              Collapse
             </button>
           </div>
         </div>

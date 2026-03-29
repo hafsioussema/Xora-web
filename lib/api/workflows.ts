@@ -80,6 +80,48 @@ export interface TemplatesResponse {
     };
 }
 
+export interface PctPricingEstimate {
+    success: boolean;
+    feature: string;
+    complexity: 'simple' | 'medium' | 'complex';
+    estimatedPct: number;
+    minimumPct: number;
+    maximumPct: number;
+    currentBalance: number;
+    canAffordMinimum: boolean;
+}
+
+export interface PaymentRequirement {
+    isPaymentRequired: boolean;
+    message: string;
+    detail?: string;
+    estimatedPct?: number;
+    minPct?: number;
+    maxPct?: number;
+}
+
+export function extractPaymentRequirement(error: any): PaymentRequirement {
+    const status = error?.response?.status;
+    const data = error?.response?.data || {};
+
+    if (status !== 402) {
+        return {
+            isPaymentRequired: false,
+            message: data?.message || error?.message || 'Request failed',
+            detail: data?.detail,
+        };
+    }
+
+    return {
+        isPaymentRequired: true,
+        message: data?.message || 'Insufficient PCT balance',
+        detail: data?.detail,
+        estimatedPct: data?.billing?.estimatedPct,
+        minPct: data?.billing?.minPct,
+        maxPct: data?.billing?.maxPct,
+    };
+}
+
 export const workflowsApi = {
     getWorkflows: async (token: string, withStats = false): Promise<Workflow[]> => {
         const url = withStats ? `${API_URL}/workflows?withStats=true` : `${API_URL}/workflows`;
@@ -188,6 +230,42 @@ export const workflowsApi = {
         return response.data;
     },
 
+    estimateAiGenerate: async (prompt: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.post(
+            `${API_URL}/ai/pricing/estimate`,
+            {
+                feature: 'workflow-generation',
+                signal: prompt,
+            },
+            { headers: { Authorization: `Bearer ${token}` } },
+        );
+        return response.data;
+    },
+
+    estimateScreenshotAnalyze: async (signal: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.post(
+            `${API_URL}/ai/pricing/estimate`,
+            {
+                feature: 'screenshot-analysis',
+                signal,
+            },
+            { headers: { Authorization: `Bearer ${token}` } },
+        );
+        return response.data;
+    },
+
+    estimateSketchAnalyze: async (signal: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.post(
+            `${API_URL}/ai/pricing/estimate`,
+            {
+                feature: 'sketch-analysis',
+                signal,
+            },
+            { headers: { Authorization: `Bearer ${token}` } },
+        );
+        return response.data;
+    },
+
     aiEditWorkflow: async (
         workflowId: string,
         data: { instruction: string; forceApply?: boolean },
@@ -222,6 +300,21 @@ export const workflowsApi = {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data.data;
+    },
+
+    estimateAnalyzeWorkflow: async (workflowId: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.get(`${API_URL}/workflows/${workflowId}/analyze/estimate`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    estimateAiEditWorkflow: async (workflowId: string, instruction: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.get(`${API_URL}/workflows/${workflowId}/ai-edit/estimate`, {
+            headers: { Authorization: `Bearer ${token}` },
+            params: { instruction },
+        });
+        return response.data;
     },
 
     applyAllRecommendations: async (
@@ -270,5 +363,122 @@ export const workflowsApi = {
         await axios.post(`${API_URL}/editor/session/revoke`, { sessionToken }, {
             headers: { Authorization: `Bearer ${token}` },
         });
+    },
+
+    // --- Screenshot/Sketch to Workflow Methods ---
+
+    validateImageQuality: async (file: File, token: string): Promise<{ quality: 'good' | 'fair' | 'poor'; warnings?: string[]; estimatedUsability: number }> => {
+        const formData = new FormData();
+        formData.append('file', file);
+        const response = await axios.post(`${API_URL}/ai/screenshot/validate-quality`, formData, {
+            headers: { 
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    analyzeScreenshot: async (file: File, notes?: string, token?: string): Promise<any> => {
+        const formData = new FormData();
+        formData.append('file', file);
+        if (notes) {
+            formData.append('notes', notes);
+        }
+        const response = await axios.post(`${API_URL}/ai/screenshot/analyze`, formData, {
+            headers: { 
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    },
+
+    analyzeSketch: async (sketchData: string, notes?: string, token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/sketch/analyze`,
+            { sketchData, notes },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    applyScreenshotCorrections: async (analysis: any, corrections: any[], token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/screenshot/apply-corrections`,
+            { analysis, userCorrections: corrections },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    applyScreenshotWorkflow: async (name: string, analysis: any, corrections?: any[], token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/ai/screenshot/apply`,
+            { name, analysis, corrections },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    // ════════════════════════════════════════════════════
+    // WORKFLOW VERSIONING
+    // ════════════════════════════════════════════════════
+
+    saveVersion: async (
+        workflowId: string,
+        workflowSnapshot: Record<string, any>,
+        message: string,
+        type: 'major' | 'minor' = 'minor',
+        token?: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/versions`,
+            {
+                workflowSnapshot,
+                message,
+                type,
+            },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    getVersionHistory: async (workflowId: string, token?: string): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    getSpecificVersion: async (workflowId: string, versionId: string, token?: string): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    restoreVersion: async (workflowId: string, versionId: string, token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId}/restore`,
+            {},
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    compareVersions: async (
+        workflowId: string,
+        versionId1: string,
+        versionId2: string,
+        token?: string
+    ): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId1}/${versionId2}/diff`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
     },
 };

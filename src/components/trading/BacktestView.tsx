@@ -1,9 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Loader2, FlaskConical, Trash2, Info, X, ChevronRight } from 'lucide-react';
-import { tradingApi } from '@/services/tradingApi';
+import {
+    tradingApi,
+    type BacktestCostStressResponse,
+    type BacktestReliabilityResponse,
+    type P0AnalyticsReference,
+} from '@/services/tradingApi';
+import {
+    isP0ApiUiConsistent,
+    validateP0ReferencePayload,
+} from '@/lib/trading/p0AnalyticsValidation';
 import styles from './trading.module.css';
 import AskInChatButton from './AskInChatButton';
 import BacktestForm from './BacktestForm';
@@ -12,6 +21,10 @@ import BacktestResultsList from './BacktestResultsList';
 import BacktestTradesList from './BacktestTradesList';
 import BacktestChart from './BacktestChart';
 import BacktestConfidenceTable from './BacktestConfidenceTable';
+import P0KpiEssentials from './P0KpiEssentials';
+import AnalyticsPerformanceIntelligence from './AnalyticsPerformanceIntelligence';
+import MonteCarloCard from './MonteCarloCard';
+import ProfitabilityHeatmap from './ProfitabilityHeatmap';
 
 export interface BacktestResult {
     id?: string;
@@ -20,6 +33,11 @@ export interface BacktestResult {
     symbol?: string;
     timeframe?: string;
     status?: string;
+    backtest_mode?: string;
+    fallback_used?: string[];
+    signal_source?: string;
+    data_points_used?: number;
+    predictions_used?: number;
     results?: {
         total_trades?: number;
         win_rate?: number;
@@ -48,6 +66,8 @@ export interface BacktestResult {
         entry_price?: number;
         exit_price?: number;
         pnl_pct?: number;
+        pnl_usd?: number;
+        equity_after?: number;
         exit_reason?: string;
         bars_held?: number;
         entry_confidence?: number;
@@ -90,16 +110,40 @@ export default function BacktestView() {
     const [stopLoss, setStopLoss] = useState('2.0');
     const [takeProfit, setTakeProfit] = useState('5.0');
     const [feeBps, setFeeBps] = useState('10');
+    const [slippageBps, setSlippageBps] = useState('0');
+    const [intrabarSequence, setIntrabarSequence] = useState<'auto' | 'conservative' | 'optimistic'>('auto');
+    const [showAdvanced, setShowAdvanced] = useState(false);
     const [coinAmount, setCoinAmount] = useState<string>('');
     const [walkForward, setWalkForward] = useState(true);
     const [running, setRunning] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [result, setResult] = useState<BacktestResult | null>(null);
     const [history, setHistory] = useState<BacktestResult[]>([]);
+    const [p0Reference, setP0Reference] = useState<P0AnalyticsReference | null>(null);
+    const [p0ApiUiConsistent, setP0ApiUiConsistent] = useState<boolean | null>(null);
     const [error, setError] = useState('');
     const [activeTooltip, setActiveTooltip] = useState<{ label: string; x: number; y: number } | null>(null);
     const [deleteModal, setDeleteModal] = useState<DeleteConfirmModal>({ isOpen: false, backtestId: null });
     const [showTrades, setShowTrades] = useState(false);
+    const [showNetMetrics, setShowNetMetrics] = useState(true);
+    const [reliabilityData, setReliabilityData] = useState<BacktestReliabilityResponse | null>(null);
+    const [costStressData, setCostStressData] = useState<BacktestCostStressResponse | null>(null);
+
+    // Progress feedback: elapsed timer + phase label
+    const [elapsedSec, setElapsedSec] = useState(0);
+    const [runPhase, setRunPhase] = useState<'idle' | 'backtest' | 'reliability' | 'done'>('idle');
+    const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+    useEffect(() => {
+        if (running) {
+            setElapsedSec(0);
+            timerRef.current = setInterval(() => setElapsedSec(s => s + 1), 1000);
+        } else {
+            if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+            setRunPhase('idle');
+        }
+        return () => { if (timerRef.current) clearInterval(timerRef.current); };
+    }, [running]);
 
     // Comparison state
     const [selectedToCompare, setSelectedToCompare] = useState<string[]>([]);
@@ -134,24 +178,52 @@ export default function BacktestView() {
         loadHistory();
     }, [timeframe]);
 
+    useEffect(() => {
+        const loadP0Reference = async () => {
+            try {
+                const payload = await tradingApi.getBacktestP0ReferenceAnalytics();
+                if (!validateP0ReferencePayload(payload)) {
+                    setP0ApiUiConsistent(false);
+                    return;
+                }
+                setP0Reference(payload);
+                setP0ApiUiConsistent(isP0ApiUiConsistent(payload));
+            } catch (err) {
+                console.error('Failed to load P0 reference analytics:', err);
+                setP0ApiUiConsistent(false);
+            }
+        };
+
+        loadP0Reference();
+    }, []);
+
     const runBacktest = async () => {
         setRunning(true);
         setError('');
+        setRunPhase('backtest');
         try {
+            const numericInitialCapital = Number(initialCapital) || 10000;
+            const numericStopLoss = parseFloat(stopLoss) || 2.0;
+            const numericTakeProfit = parseFloat(takeProfit) || 5.0;
+            const numericFeeBps = parseFloat(feeBps) || 10.0;
+            const numericSlippageBps = parseFloat(slippageBps) || 0.0;
+
             const res = await tradingApi.runBacktest({
                 strategy_name: strategy,
                 symbol,
                 timeframe,
                 walk_forward: walkForward,
                 parameters: {
-                    initial_capital: Number(initialCapital) || 10000,
-                    stop_loss_pct: parseFloat(stopLoss) || 2.0,
-                    take_profit_pct: parseFloat(takeProfit) || 5.0,
-                    fee_bps: parseFloat(feeBps) || 10.0,
+                    initial_capital: numericInitialCapital,
+                    stop_loss_pct: numericStopLoss,
+                    take_profit_pct: numericTakeProfit,
+                    fee_bps: numericFeeBps,
+                    slippage_bps: numericSlippageBps,
+                    intrabar_sequence: intrabarSequence,
                 },
             });
             // Check for 0-result backtest
-            if (res && res.metrics?.total_trades === 0) {
+            if (res && res.results?.total_trades === 0) {
                 setError(
                     '📭 The backtest completed but found 0 trades. This can happen when:\n' +
                     '• The market data is too short — click "Update Data" first to fetch more candles\n' +
@@ -160,6 +232,47 @@ export default function BacktestView() {
                 );
             }
             setResult(res);
+
+            setRunPhase('reliability');
+            try {
+                const [reliability, costStress] = await Promise.all([
+                    tradingApi.getBacktestReliability({
+                        strategy_name: strategy,
+                        symbol,
+                        timeframe,
+                        walk_forward: walkForward,
+                        parameters: {
+                            initial_capital: numericInitialCapital,
+                            stop_loss_pct: numericStopLoss,
+                            take_profit_pct: numericTakeProfit,
+                            fee_bps: numericFeeBps,
+                            slippage_bps: numericSlippageBps,
+                            intrabar_sequence: intrabarSequence,
+                        },
+                    }),
+                    tradingApi.runBacktestCostStress({
+                        strategy_name: strategy,
+                        symbol,
+                        timeframe,
+                        walk_forward: walkForward,
+                        parameters: {
+                            initial_capital: numericInitialCapital,
+                            stop_loss_pct: numericStopLoss,
+                            take_profit_pct: numericTakeProfit,
+                            fee_bps: numericFeeBps,
+                            slippage_bps: numericSlippageBps,
+                            intrabar_sequence: intrabarSequence,
+                        },
+                    }),
+                ]);
+                setReliabilityData(reliability || null);
+                setCostStressData(costStress || null);
+            } catch (extraErr) {
+                console.warn('Backtest reliability/cost data not available yet:', extraErr);
+                setReliabilityData(null);
+                setCostStressData(null);
+            }
+
             await loadHistory();
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Backtest failed';
@@ -255,9 +368,14 @@ export default function BacktestView() {
 
     // P&L calculation: Show result based on initial capital and strategy return
     let pnlDisplay = '';
+    const netRun = (costStressData?.runs || []).find((run) => Number(run.fee_multiplier) === 1);
+    const grossReturnEstimate = r && netRun?.metrics?.total_return_pct != null
+        ? Number(r.total_return_pct || 0) + Math.abs(Number(netRun.metrics.total_return_pct || 0) - Number(r.total_return_pct || 0))
+        : Number(r?.total_return_pct || 0);
+    const effectiveReturnPct = showNetMetrics ? Number(r?.total_return_pct || 0) : grossReturnEstimate;
+
     if (r && r.total_return_pct !== undefined) {
-        // Return percentage from backtest
-        const returnPct = r.total_return_pct || 0;
+        const returnPct = effectiveReturnPct;
         const finalValue = initialCapitalNum * (1 + returnPct / 100);
         const pnlUSDT = finalValue - initialCapitalNum;
         pnlDisplay = `With ${initialCapital} USDT initial capital: ${pnlUSDT > 0 ? '+' : ''}${pnlUSDT.toFixed(2)} USDT P&L (${returnPct.toFixed(2)}% return)`;
@@ -269,13 +387,13 @@ export default function BacktestView() {
         { label: 'Profit Factor', value: (r.profit_factor || 0).toFixed(2), positive: (r.profit_factor || 0) > 1 },
         { label: 'Sharpe Ratio', value: (r.sharpe_ratio || 0).toFixed(2), positive: (r.sharpe_ratio || 0) > 0 },
         { label: 'Sortino Ratio', value: `${((r as any).sortino_ratio || 0).toFixed(2)}`, positive: ((r as any).sortino_ratio || 0) > 0 },
-        { label: 'Total Return', value: `${(r.total_return_pct || 0).toFixed(2)}%`, positive: (r.total_return_pct || 0) > 0 },
+        { label: 'Total Return', value: `${effectiveReturnPct.toFixed(2)}%`, positive: effectiveReturnPct > 0 },
         { label: 'Annualized Return', value: `${((r as any).annualized_return_pct || 0).toFixed(2)}%`, positive: ((r as any).annualized_return_pct || 0) > 0 },
         { label: 'Max Drawdown', value: `${(r.max_drawdown_pct || 0).toFixed(2)}%`, positive: false },
         {
             label: 'Net Profit',
-            value: `${((r.final_equity || 0) - (Number(initialCapital) || 10000)).toFixed(2)}`,
-            positive: ((r.final_equity || 0) - (Number(initialCapital) || 10000)) > 0
+            value: `${(initialCapitalNum * (1 + effectiveReturnPct / 100) - initialCapitalNum).toFixed(2)}`,
+            positive: (initialCapitalNum * (1 + effectiveReturnPct / 100) - initialCapitalNum) > 0
         },
     ] : [];
 
@@ -289,6 +407,17 @@ export default function BacktestView() {
         { label: 'Final Equity', value: `${(r.final_equity || 0).toFixed(2)}`, positive: (r.final_equity || 0) >= initialCapitalNum },
         { label: 'Peak Equity', value: `${((r as any).peak_equity || 0).toFixed(2)}`, positive: true },
     ] : [];
+
+    const effectiveWinRate = r?.win_rate ?? p0Reference?.kpis.win_rate ?? 0;
+    const effectiveMaxDrawdownPct = r?.max_drawdown_pct ?? p0Reference?.kpis.max_drawdown_pct ?? 0;
+    const effectiveExpectancy = r?.expectancy ?? p0Reference?.kpis.expectancy ?? 0;
+    const effectiveProfitFactor = r?.profit_factor ?? p0Reference?.kpis.profit_factor ?? 0;
+    const kpiSourceLabel = r ? 'Live backtest result' : 'Fixed P0 reference dataset';
+
+    const displayEquityCurve =
+        (result?.equity_curve && result.equity_curve.length > 0)
+            ? result.equity_curve
+            : (p0Reference?.equity_curve || []);
 
     return (
         <>
@@ -309,6 +438,12 @@ export default function BacktestView() {
                     setTakeProfit={setTakeProfit}
                     feeBps={feeBps}
                     setFeeBps={setFeeBps}
+                    slippageBps={slippageBps}
+                    setSlippageBps={setSlippageBps}
+                    intrabarSequence={intrabarSequence}
+                    setIntrabarSequence={setIntrabarSequence}
+                    showAdvanced={showAdvanced}
+                    setShowAdvanced={setShowAdvanced}
                     walkForward={walkForward}
                     setWalkForward={setWalkForward}
                     running={running}
@@ -357,10 +492,51 @@ export default function BacktestView() {
                             animate={{ opacity: 1 }}
                             style={{ padding: 12 }}
                         >
-                            <div style={{ fontSize: '0.75rem', color: '#9ca3af', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ fontSize: '0.75rem', color: '#9ca3af', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                                 <span>📅 {new Date(result.created_at).toLocaleDateString()} at {new Date(result.created_at).toLocaleTimeString()}</span>
-                                <span style={{ opacity: 0.6 }}>#{result.backtest_id?.substring(0, 8)}</span>
+                                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                    {/* Backtest Mode Badge */}
+                                    {result.backtest_mode && (
+                                        <span style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 12,
+                                            fontSize: '0.65rem',
+                                            fontWeight: 600,
+                                            letterSpacing: '0.04em',
+                                            background: result.backtest_mode === 'strict'
+                                                ? 'rgba(34, 197, 94, 0.15)'
+                                                : 'rgba(251, 191, 36, 0.15)',
+                                            color: result.backtest_mode === 'strict' ? '#22c55e' : '#fbbf24',
+                                            border: `1px solid ${result.backtest_mode === 'strict' ? 'rgba(34, 197, 94, 0.3)' : 'rgba(251, 191, 36, 0.3)'}`,
+                                        }}>
+                                            {(result as any).backtest_mode === 'strict' ? '🔒 STRICT' : '🤖 ASSISTED'}
+                                        </span>
+                                    )}
+                                    {/* Fallback indicator */}
+                                    {result.fallback_used && result.fallback_used.length > 0 && (
+                                        <span style={{
+                                            padding: '2px 8px',
+                                            borderRadius: 12,
+                                            fontSize: '0.65rem',
+                                            fontWeight: 500,
+                                            background: 'rgba(251, 146, 60, 0.12)',
+                                            color: '#fb923c',
+                                            border: '1px solid rgba(251, 146, 60, 0.25)',
+                                        }}
+                                            title={`Fallbacks used: ${result.fallback_used.join(', ')}`}
+                                        >
+                                            ⚠ {(result as any).fallback_used.length} fallback{(result as any).fallback_used.length > 1 ? 's' : ''}
+                                        </span>
+                                    )}
+                                    <span style={{ opacity: 0.6 }}>#{result.backtest_id?.substring(0, 8)}</span>
+                                </div>
                             </div>
+
+                            {result.fallback_used && result.fallback_used.length > 0 && (
+                                <div style={{ marginTop: 6, fontSize: '0.76rem', color: '#fbbf24' }}>
+                                    Fallback path: {result.fallback_used.join(' -> ')}
+                                </div>
+                            )}
                         </motion.div>
                     )}
 
@@ -387,8 +563,14 @@ export default function BacktestView() {
                             animate={{ opacity: 1 }}
                         >
                             <div className={styles.cardHeader}>
-                                <span className={styles.cardTitle}>Running Simulation...</span>
+                                <span className={styles.cardTitle}>
+                                    {runPhase === 'reliability' ? 'Fetching reliability data…' : 'Running Simulation…'}
+                                </span>
+                                <span style={{ fontSize: '0.8rem', color: '#93c5fd', fontFamily: 'monospace' }}>
+                                    ⏱ {elapsedSec}s elapsed
+                                </span>
                             </div>
+
                             <div className={styles.metricsGrid}>
                                 {[...Array(8)].map((_, i) => (
                                     <div key={i} className={styles.metricCard} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 12px' }}>
@@ -408,6 +590,7 @@ export default function BacktestView() {
                         </motion.div>
                     )}
 
+
                     {r && !running && (
                         <BacktestMetrics
                             metrics={metrics}
@@ -420,13 +603,27 @@ export default function BacktestView() {
                         />
                     )}
 
-                    <BacktestChart data={result?.equity_curve || []} trades={result?.trades || []} />
+                    <P0KpiEssentials
+                        winRate={effectiveWinRate}
+                        maxDrawdownPct={effectiveMaxDrawdownPct}
+                        expectancy={effectiveExpectancy}
+                        profitFactor={effectiveProfitFactor}
+                        sourceLabel={kpiSourceLabel}
+                    />
 
-                    <BacktestConfidenceTable rows={(r as any)?.confidence_reliability || []} />
+                    <AnalyticsPerformanceIntelligence symbol={symbol} timeframe={timeframe} />
+
+
+
+                    <BacktestChart data={displayEquityCurve} trades={result?.trades || []} />
 
                     {result?.trades && result.trades.length > 0 && (
                         <BacktestTradesList trades={result.trades as any} />
                     )}
+
+                    {/* Profitability Heatmap */}
+                    <ProfitabilityHeatmap symbol={symbol} timeframe={timeframe} />
+
                 </div>
 
                 <BacktestResultsList
@@ -486,6 +683,44 @@ export default function BacktestView() {
                                                 </div>
                                             </div>
 
+                                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: -8, marginBottom: 16 }}>
+                                                {bt.backtest_mode && (
+                                                    <span style={{
+                                                        padding: '2px 8px',
+                                                        borderRadius: 999,
+                                                        fontSize: '0.65rem',
+                                                        fontWeight: 700,
+                                                        background: bt.backtest_mode === 'strict' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(251, 191, 36, 0.15)',
+                                                        color: bt.backtest_mode === 'strict' ? '#22c55e' : '#fbbf24',
+                                                    }}>
+                                                        {bt.backtest_mode === 'strict' ? 'STRICT ML' : 'ASSISTED'}
+                                                    </span>
+                                                )}
+                                                {(bt.fallback_used?.length || 0) > 0 && (
+                                                    <span style={{
+                                                        padding: '2px 8px',
+                                                        borderRadius: 999,
+                                                        fontSize: '0.65rem',
+                                                        fontWeight: 600,
+                                                        background: 'rgba(251, 146, 60, 0.12)',
+                                                        color: '#fb923c',
+                                                    }}>
+                                                        {bt.fallback_used?.length} fallback{bt.fallback_used?.length === 1 ? '' : 's'}
+                                                    </span>
+                                                )}
+                                                {bt.signal_source && (
+                                                    <span style={{
+                                                        padding: '2px 8px',
+                                                        borderRadius: 999,
+                                                        fontSize: '0.65rem',
+                                                        fontWeight: 600,
+                                                        background: 'rgba(59, 130, 246, 0.12)',
+                                                        color: '#93c5fd',
+                                                    }}>
+                                                        {bt.signal_source}
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                                                 <div>
                                                     <div style={{ fontSize: '0.75rem', color: '#9ca3af', marginBottom: 2 }}>Win Rate</div>

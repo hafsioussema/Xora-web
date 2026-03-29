@@ -13,6 +13,7 @@ import {
   CreateOfferRequest, FilterListingsParams, ListingsResponse,
   LiveNFTListing, LiveListingsResponse,
 } from '@/types/marketplace';
+import { ChatMessage } from '@/components/chat/types';
 
 // Multiple IPFS gateways to try in order
 const IPFS_GATEWAYS = [
@@ -470,6 +471,77 @@ class ApiService {
 
   isAuthenticated(): boolean {
     return this.getAccessToken() !== null;
+  }
+
+  /** Omni-Chain chat history (MongoDB-backed, JWT required) */
+  async getOmniChatHistory(): Promise<ChatMessage[]> {
+    const res = await this.api.get<{ messages: ChatMessage[] }>('/chat/history');
+    return res.data.messages ?? [];
+  }
+
+  async clearOmniChatHistory(): Promise<void> {
+    await this.api.delete('/chat/history');
+  }
+  /** ═══════════════════════════════════════════════════════════════
+   *  Chat Sessions (ChatGPT-style multiple conversations)
+   * ═══════════════════════════════════════════════════════════════ */
+
+  async listChatSessions(limit?: number, skip?: number) {
+    const params: Record<string, number> = {};
+    if (limit) params.limit = limit;
+    if (skip) params.skip = skip;
+    const res = await this.api.get('/chat/sessions', { params });
+    return res.data;
+  }
+
+  async createChatSession(title?: string) {
+    const res = await this.api.post('/chat/sessions', { title });
+    return res.data;
+  }
+
+  async getChatSession(sessionId: string) {
+    const res = await this.api.get(`/chat/sessions/${sessionId}`);
+    return res.data;
+  }
+
+  async renameChatSession(sessionId: string, title: string) {
+    const res = await this.api.patch(`/chat/sessions/${sessionId}`, { title });
+    return res.data;
+  }
+
+  async pinChatSession(sessionId: string, pinned: boolean) {
+    const res = await this.api.patch(`/chat/sessions/${sessionId}/pin`, { pinned });
+    return res.data;
+  }
+
+  async deleteChatSession(sessionId: string) {
+    const res = await this.api.delete(`/chat/sessions/${sessionId}`);
+    return res.data;
+  }
+
+  async deleteAllChatSessions() {
+    const res = await this.api.delete('/chat/sessions');
+    return res.data;
+  }
+
+  /** Send message with session support */
+  async sendChatMessage(message: string, sessionId?: string, history?: any[], contextCode?: string) {
+    const res = await this.api.post('/chat', { message, sessionId, history, contextCode });
+    return res.data;
+  }
+
+  async confirmChatAction(pendingConfirmationId: string, sessionId?: string, history?: any[]) {
+    const res = await this.api.post('/chat', { pendingConfirmationId, sessionId, history });
+    return res.data;
+  }
+
+  /** ═══════════════════════════════════════════════════════════════
+   *  Real-time Crypto News (via our backend)
+   * ═══════════════════════════════════════════════════════════════ */
+
+  async getCryptoNews(limit = 20, lang = 'EN') {
+    const res = await this.api.get('/news', { params: { limit, lang } });
+    return res.data;
   }
 }
 

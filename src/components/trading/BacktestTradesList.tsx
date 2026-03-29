@@ -11,6 +11,9 @@ interface Trade {
     entry_price?: number;
     exit_price?: number;
     pnl_pct?: number;
+    pnl_usd?: number;
+    entry_confidence?: number;
+    equity_after?: number;
     exit_reason?: string;
     bars_held?: number;
 }
@@ -54,6 +57,8 @@ export default function BacktestTradesList({ trades }: BacktestTradesListProps) 
                                     <th style={{ textAlign: 'right' }}>Entry Price</th>
                                     <th style={{ textAlign: 'right' }}>Exit Price</th>
                                     <th style={{ textAlign: 'right' }}>P&L (%)</th>
+                                    <th style={{ textAlign: 'right' }}>P&L ($)</th>
+                                    <th style={{ textAlign: 'right' }}>Conf.</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -81,6 +86,15 @@ export default function BacktestTradesList({ trades }: BacktestTradesListProps) 
                                             color: (trade.pnl_pct || 0) > 0 ? 'var(--semantic-success)' : 'var(--semantic-error)'
                                         }}>
                                             {((trade.pnl_pct || 0) > 0 ? '+' : '') + (trade.pnl_pct || 0).toFixed(2)}%
+                                        </td>
+                                        <td style={{
+                                            textAlign: 'right', fontFamily: 'monospace', fontSize: '0.8rem', fontWeight: 600,
+                                            color: (trade.pnl_usd ?? 0) > 0 ? 'var(--semantic-success)' : (trade.pnl_usd ?? 0) < 0 ? 'var(--semantic-error)' : '#9ca3af'
+                                        }}>
+                                            {trade.pnl_usd != null ? `${trade.pnl_usd >= 0 ? '+' : ''}$${Math.abs(trade.pnl_usd).toFixed(2)}` : '—'}
+                                        </td>
+                                        <td style={{ textAlign: 'right', fontFamily: 'monospace', fontSize: '0.75rem', color: '#9ca3af' }}>
+                                            {trade.entry_confidence != null ? `${(trade.entry_confidence * 100).toFixed(0)}%` : '—'}
                                         </td>
                                     </tr>
                                 ))}

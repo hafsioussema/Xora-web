@@ -1,26 +1,62 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
-import { workflowsApi } from '@/lib/api/workflows';
+import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Wand2, ArrowRight, Loader2, Bot, ChevronLeft } from 'lucide-react';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import styles from '../workflows.module.css';
+
+const AI_PROMPT_SUGGESTIONS = [
+    'Create a lead intake workflow: webhook capture, enrich company info, route high-value leads to sales, then send a summary to Slack.',
+    'Build a customer support triage flow that classifies incoming tickets, detects urgency, and sends escalations to the on-call channel.',
+    'Generate a content pipeline: collect ideas from a form, draft posts with AI, request approval, and schedule publishing automatically.',
+    'Design an invoice automation workflow: parse invoice emails, extract key fields, validate totals, and sync approved invoices to the database.',
+    'Create an onboarding workflow that sends welcome emails, provisions access in tools, and notifies the manager when setup is complete.',
+    'Build a monitoring workflow that checks API health every 5 minutes and sends alerts with incident context when failures are detected.',
+];
+
+const WORKFLOW_GENERATION_MIN_PCT = 10;
+const WORKFLOW_GENERATION_MAX_PCT = 45;
 
 export default function AIWorkflowCreationPage() {
     const router = useRouter();
     const { token } = useAuthStore();
+    const { getAccountBalance } = useHederaWeb3();
 
     const [prompt, setPrompt] = useState('');
-    const [platform, setPlatform] = useState<'telegram' | 'whatsapp' | 'discord' | 'all'>('all');
     const [generating, setGenerating] = useState(false);
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [estimatePct, setEstimatePct] = useState<number | null>(null);
+    const [currentBalance, setCurrentBalance] = useState<number | null>(null);
+    const [showBuyCoins, setShowBuyCoins] = useState(false);
     const [result, setResult] = useState<{ success: boolean; workflow: any; explanation: string; suggestedName: string } | null>(null);
 
     const canGenerate = useMemo(() => prompt.trim().length > 0 && !generating, [prompt, generating]);
+
+    useEffect(() => {
+        if (!token || !prompt.trim()) {
+            setEstimatePct(null);
+            return;
+        }
+
+        const timeout = setTimeout(async () => {
+            try {
+                const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
+                setEstimatePct(estimate.estimatedPct);
+                setCurrentBalance(estimate.currentBalance);
+            } catch {
+                // Best-effort estimate for button label
+            }
+        }, 350);
+
+        return () => clearTimeout(timeout);
+    }, [prompt, token]);
 
     const handleGenerate = async () => {
         if (!token || !prompt.trim()) return;
@@ -30,10 +66,21 @@ export default function AIWorkflowCreationPage() {
         setResult(null);
 
         try {
+            const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
+            setEstimatePct(estimate.estimatedPct);
+            setCurrentBalance(estimate.currentBalance);
+
+            if (!estimate.canAffordMinimum) {
+                setError(
+                    `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required for this action.`,
+                );
+                setShowBuyCoins(true);
+                return;
+            }
+
             const data = await workflowsApi.aiGenerate(
                 {
                     prompt,
-                    platform: platform === 'all' ? undefined : platform,
                 },
                 token,
             );
@@ -44,7 +91,13 @@ export default function AIWorkflowCreationPage() {
                 setError('Generation failed. Please try a different prompt.');
             }
         } catch (err: any) {
-            setError(err?.response?.data?.message || err?.message || 'Failed to generate workflow');
+            const payment = extractPaymentRequirement(err);
+            if (payment.isPaymentRequired) {
+                setError(payment.detail || payment.message);
+                setShowBuyCoins(true);
+            } else {
+                setError(err?.response?.data?.message || err?.message || 'Failed to generate workflow');
+            }
         } finally {
             setGenerating(false);
         }
@@ -107,26 +160,34 @@ export default function AIWorkflowCreationPage() {
                             <span>Workflow Brief</span>
                         </div>
 
-                        <div className={styles.aiPlatformRow}>
-                            {(['all', 'telegram', 'whatsapp', 'discord'] as const).map((p) => (
-                                <button
-                                    key={p}
-                                    className={`${styles.aiPlatformBtn} ${platform === p ? styles.aiPlatformBtnActive : ''}`}
-                                    onClick={() => setPlatform(p)}
-                                >
-                                    {p.toUpperCase()}
-                                </button>
-                            ))}
-                        </div>
-
                         <textarea
                             className={styles.aiPageTextarea}
-                            placeholder="Ex: Build a Telegram bot that classifies incoming requests, searches a knowledge base, and sends alerts for urgent issues."
+                            placeholder="Ex: Build a support triage workflow that classifies incoming requests, searches a knowledge base, and escalates urgent issues."
                             value={prompt}
                             onChange={(e) => setPrompt(e.target.value)}
                             rows={7}
                             disabled={generating || creating}
                         />
+
+                        <div className={styles.aiSuggestionsWrap}>
+                            <div className={styles.aiSuggestionsTitle}>
+                                <Sparkles size={13} />
+                                Suggested prompts
+                            </div>
+                            <div className={styles.aiSuggestionsGrid}>
+                                {AI_PROMPT_SUGGESTIONS.map((suggestion) => (
+                                    <button
+                                        key={suggestion}
+                                        type="button"
+                                        className={styles.aiSuggestionChip}
+                                        onClick={() => setPrompt(suggestion)}
+                                        disabled={generating || creating}
+                                    >
+                                        {suggestion}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
 
                         <button className={styles.aiPageGenerateBtn} onClick={handleGenerate} disabled={!canGenerate || creating}>
                             {generating ? (
@@ -137,10 +198,17 @@ export default function AIWorkflowCreationPage() {
                             ) : (
                                 <>
                                     <Wand2 size={18} />
-                                    Generate with AI
+                                    Generate with AI • {estimatePct ?? `${WORKFLOW_GENERATION_MIN_PCT}-${WORKFLOW_GENERATION_MAX_PCT}`} PCT
                                 </>
                             )}
                         </button>
+
+                        {estimatePct !== null && (
+                            <div className={styles.formHint}>
+                                Estimated charge: {estimatePct} PCT
+                                {currentBalance !== null ? ` • Balance: ${currentBalance} PCT` : ''}
+                            </div>
+                        )}
 
                     </section>
 
@@ -196,6 +264,15 @@ export default function AIWorkflowCreationPage() {
                 </div>
 
                 {error && <div className={styles.aiGlobalError}>{error}</div>}
+
+                <BuyCoinsModal
+                    isOpen={showBuyCoins}
+                    onClose={() => setShowBuyCoins(false)}
+                    onPurchaseComplete={async () => {
+                        const balance = await getAccountBalance();
+                        setCurrentBalance(Number(balance.pctBalance || 0));
+                    }}
+                />
             </div>
         </div>
     );

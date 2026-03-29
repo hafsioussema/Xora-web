@@ -648,6 +648,7 @@ export default function AuditPage() {
       if (result.pctNewBalance !== undefined) {
          setPctBalance(result.pctNewBalance);
       }
+      setAuditResult(result);  // ← STOCKER LE RÉSULTAT !
       toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} PCT`);
     } catch (err: any) {
       if (err.message && err.message.toLowerCase().includes('balance')) {
@@ -1718,7 +1719,7 @@ export default function AuditPage() {
                         const changedIdxs = changes.map((c, idx) => c.type !== 'same' ? idx : -1).filter(x => x >= 0);
                         if (changedIdxs.length === 0) return (
                           <div className={styles.suggestionNoChange}>
-                            <span>⚠️ L'IA n'a pas modifié le code. Essayez de relancer le fix.</span>
+                            <span>⚠️ The AI did not change the code. Try running the fix again.</span>
                             <button
                               className={styles.suggestionRetryBtn}
                               onClick={() => {

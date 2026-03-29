@@ -373,7 +373,7 @@ Output ONLY valid JSON, NO additional text.`;
         if (pctBalance < requiredCoins) {
           setInsufficientBalanceInfo({ required: requiredCoins, available: pctBalance });
           toast.error(
-            `Solde insuffisant : ${pctBalance} PCT disponibles, ${requiredCoins} PCT requis. Veuillez acheter des coins.`,
+            `Insufficient balance: ${pctBalance} PCT available, ${requiredCoins} PCT required. Please buy coins.`,
             { duration: 6000 }
           );
           setShowBuyCoins(true);
@@ -424,7 +424,7 @@ Output ONLY valid JSON, NO additional text.`;
                 const deductResult = await deductCoins(coinsUsed, 'contract-generation-partial');
                 if (deductResult.success) {
                   setPctBalance(deductResult.newBalance);
-                  toast.info(`💰 ${coinsUsed} PCT déduits — Nouveau solde : ${deductResult.newBalance} PCT`);
+                  toast.info(`💰 ${coinsUsed} PCT deducted — New balance: ${deductResult.newBalance} PCT`);
                 }
               }
               setIsProcessing(false);
@@ -468,19 +468,19 @@ Output ONLY valid JSON, NO additional text.`;
             if (deductResult.success) {
               setPctBalance(deductResult.newBalance);
               toast.success(
-                `💰 ${coinsUsed} PCT déduits de votre solde — Nouveau solde : ${deductResult.newBalance} PCT`,
+                `💰 ${coinsUsed} PCT deducted from your balance — New balance: ${deductResult.newBalance} PCT`,
                 { duration: 5000 }
               );
             } else if (deductResult.error?.includes('Insufficient')) {
               // Should not happen since we checked before, but handle gracefully
               toast.error(
-                `Solde insuffisant pour la déduction. Veuillez acheter des coins.`,
+                `Insufficient balance for deduction. Please buy coins.`,
                 { duration: 6000 }
               );
               setInsufficientBalanceInfo({ required: coinsUsed, available: deductResult.newBalance });
               setShowBuyCoins(true);
             } else {
-              toast.warning(`⚠️ La déduction a échoué : ${deductResult.error}. Le contrat a été généré.`);
+              toast.warning(`⚠️ Deduction failed: ${deductResult.error}. The contract was still generated.`);
             }
           }
 
@@ -600,7 +600,7 @@ Output ONLY valid JSON, NO additional text.`;
         onPurchaseComplete={() => {
           refreshPctBalance();
           setInsufficientBalanceInfo(null);
-          toast.success('Solde mis à jour ! Vous pouvez maintenant générer votre contrat.');
+          toast.success('Balance updated! You can now generate your contract.');
         }}
       />
 
@@ -618,7 +618,7 @@ Output ONLY valid JSON, NO additional text.`;
         }}>
           <AlertTriangle size={18} style={{ color: '#ef4444', flexShrink: 0 }} />
           <span>
-            <strong>Solde insuffisant :</strong> {insufficientBalanceInfo.available} PCT disponibles, {insufficientBalanceInfo.required} PCT requis.
+            <strong>Insufficient balance:</strong> {insufficientBalanceInfo.available} PCT available, {insufficientBalanceInfo.required} PCT required.
           </span>
           <button
             onClick={() => setShowBuyCoins(true)}
@@ -639,7 +639,7 @@ Output ONLY valid JSON, NO additional text.`;
             }}
           >
             <Coins size={14} />
-            Acheter des coins
+            Buy coins
           </button>
         </div>
       )}
@@ -657,7 +657,7 @@ Output ONLY valid JSON, NO additional text.`;
           fontSize: '12px',
         }}>
           <Coins size={14} style={{ color: '#a78bfa' }} />
-          <span style={{ color: 'rgba(255,255,255,0.5)' }}>Solde :</span>
+          <span style={{ color: 'rgba(255,255,255,0.5)' }}>Balance:</span>
           <span style={{ color: '#a78bfa', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
             {pctBalance.toLocaleString()} PCT
           </span>
@@ -675,7 +675,7 @@ Output ONLY valid JSON, NO additional text.`;
               marginLeft: '4px',
             }}
           >
-            + Acheter
+            + Buy
           </button>
         </div>
       )}
@@ -948,14 +948,14 @@ Output ONLY valid JSON, NO additional text.`;
                     <div className={`${styles.statChip} ${styles.purple}`}>
                       <Coins size={16} />
                       <span className={styles.statValue}>{generationCost.coinsUsed}</span>
-                      <span className={styles.statLabel}>Coins déduits</span>
+                      <span className={styles.statLabel}>Coins deducted</span>
                     </div>
                   )}
                   {wallet.isConnected && (
                     <div className={`${styles.statChip} ${styles.cyan}`}>
                       <Coins size={16} />
                       <span className={styles.statValue}>{pctBalance.toLocaleString()}</span>
-                      <span className={styles.statLabel}>Solde PCT</span>
+                      <span className={styles.statLabel}>PCT balance</span>
                     </div>
                   )}
                 </div>

@@ -259,10 +259,10 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
         setDiffStats(null);
       }, 10000);
       const parts: string[] = [];
-        if (stats.changed > 0) parts.push(`~${stats.changed} modifiée${stats.changed > 1 ? 's' : ''}`);
-        if (stats.added > 0) parts.push(`+${stats.added} ajoutée${stats.added > 1 ? 's' : ''}`);
-        if (stats.removed > 0) parts.push(`-${stats.removed} supprimée${stats.removed > 1 ? 's' : ''}`);
-        toast.success(`✅ Sauvegardé — ${parts.join(', ')}`);
+        if (stats.changed > 0) parts.push(`~${stats.changed} changed`);
+        if (stats.added > 0) parts.push(`+${stats.added} added`);
+        if (stats.removed > 0) parts.push(`-${stats.removed} removed`);
+        toast.success(`✅ Saved — ${parts.join(', ')}`);
       
     } else {
       toast.success('Code saved');
@@ -920,15 +920,15 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
           transition={{ duration: 0.2 }}
         >
           <span className={styles.diffBannerIcon}>⬡</span>
-          <span className={styles.diffBannerText}>Modifications enregistrées :</span>
+          <span className={styles.diffBannerText}>Saved changes:</span>
           {diffStats.added > 0 && (
-            <span className={styles.diffBadgeAdded}>+{diffStats.added} ligne{diffStats.added > 1 ? 's' : ''}</span>
+            <span className={styles.diffBadgeAdded}>+{diffStats.added} line{diffStats.added > 1 ? 's' : ''}</span>
           )}
           {diffStats.changed > 0 && (
-            <span className={styles.diffBadgeChanged}>~{diffStats.changed} modifiée{diffStats.changed > 1 ? 's' : ''}</span>
+            <span className={styles.diffBadgeChanged}>~{diffStats.changed} changed</span>
           )}
           {diffStats.removed > 0 && (
-            <span className={styles.diffBadgeRemoved}>-{diffStats.removed} supprimée{diffStats.removed > 1 ? 's' : ''}</span>
+            <span className={styles.diffBadgeRemoved}>-{diffStats.removed} removed</span>
           )}
           <button
             className={styles.diffBannerClose}
