@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
-import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Wand2, Brain } from 'lucide-react';
+import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Brain } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
 import { WorkflowVersioning } from '@/components/workflow/WorkflowVersioning';
 import { WorkflowAnalysisModal } from './components/WorkflowAnalysisModal';
@@ -121,8 +121,29 @@ export default function EditWorkflowPage() {
     if (!token || !id || !analysisResult) return;
     setAnalysisLoading(true);
     try {
-      await workflowsApi.applyAllRecommendations(id, analysisResult.recommendations, token);
-      setAssistantStatus('All recommendations applied!');
+      const result = await workflowsApi.applyAllRecommendations(id, analysisResult.recommendations, token);
+
+      if (!result?.success || !result?.allIssuesResolved) {
+        const blockers = Array.isArray(result?.blockingIssues)
+          ? result.blockingIssues.slice(0, 3).map((issue: any) => `${issue.category}: ${issue.title}`).join(' | ')
+          : '';
+
+        const reason = blockers
+          ? `Apply-all failed gate. Remaining blockers: ${blockers}`
+          : (result?.errors?.[0] || 'Apply-all failed gate. Workflow was not accepted.');
+
+        setAssistantStatus('Apply-all did not pass validation');
+        setAnalysisError(reason);
+
+        if (result?.reanalysis) {
+          setAnalysisResult(result.reanalysis);
+        }
+
+        return;
+      }
+
+      setAnalysisError(null);
+      setAssistantStatus('All recommendations applied and verified!');
       await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
       setEditorRefreshKey((k) => k + 1);
       setShowAnalysisModal(false);
@@ -175,7 +196,7 @@ export default function EditWorkflowPage() {
 
   if (loading) {
     return (
-      <div style={{ height: '100vh', display: 'flex', justifyContent: 'center', alignItems: 'center', background: '#09090b', color: '#fff' }}>
+      <div className={styles.loadingScreen}>
         <div className="animate-spin"><Activity size={32} color="#3b82f6" /></div>
       </div>
     );
@@ -185,7 +206,7 @@ export default function EditWorkflowPage() {
     return (
       <div className={styles.container}>
         <div className={styles.header}>
-          <button className={styles.backButton} onClick={() => router.back()}>
+          <button className={styles.backButton} onClick={() => router.back()} title="Go back" aria-label="Go back">
             <ArrowLeft size={18} />
           </button>
           <div className={styles.breadcrumbCurrent}>Workflow Not Found</div>
@@ -206,9 +227,9 @@ export default function EditWorkflowPage() {
           {isSyncing ? <Loader2 size={18} className="animate-spin" /> : <ArrowLeft size={18} />}
         </button>
         <div className={styles.breadcrumb}>
-          <span className={styles.breadcrumbLink} onClick={() => handleExit('/dashboard/workflows')} style={{cursor: 'pointer'}}>Workflows</span>
+          <span className={`${styles.breadcrumbLink} ${styles.breadcrumbClickable}`} onClick={() => handleExit('/dashboard/workflows')}>Workflows</span>
           <span className={styles.breadcrumbDivider}>/</span>
-          <span className={styles.breadcrumbLink} onClick={() => handleExit(`/dashboard/workflows/${id}`)} style={{cursor: 'pointer'}}>{workflow.name}</span>
+          <span className={`${styles.breadcrumbLink} ${styles.breadcrumbClickable}`} onClick={() => handleExit(`/dashboard/workflows/${id}`)}>{workflow.name}</span>
           <span className={styles.breadcrumbDivider}>/</span>
           <span className={styles.breadcrumbCurrent}>{isSyncing ? 'Syncing...' : 'Edit'}</span>
         </div>
