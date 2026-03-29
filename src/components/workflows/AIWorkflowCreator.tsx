@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
-import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import styles from '../../../app/dashboard/workflows/workflows.module.css';
 
 interface AIWorkflowCreatorProps {
