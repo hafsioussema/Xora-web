@@ -6,6 +6,374 @@
 
 import axios, { AxiosInstance } from 'axios';
 
+export interface P0AnalyticsReference {
+    dataset_id: string;
+    schema_version: string;
+    fixed_dataset: boolean;
+    kpis: {
+        win_rate: number;
+        max_drawdown_pct: number;
+        expectancy: number;
+        profit_factor: number;
+    };
+    equity_curve: Array<{
+        timestamp: string;
+        equity: number;
+        drawdown_pct: number;
+    }>;
+    validation_signature: string;
+}
+
+export interface RegimeComparisonItem {
+    regime: 'trending' | 'ranging' | 'high_volatility' | 'transitional';
+    count: number;
+    avg_total_return_pct: number;
+    avg_sharpe_ratio: number;
+    avg_sortino_ratio: number;
+    avg_win_rate: number;
+    avg_profit_factor: number;
+    avg_max_drawdown_pct: number;
+}
+
+export interface RegimeComparisonResponse {
+    status: 'ok';
+    count: number;
+    items: RegimeComparisonItem[];
+}
+
+export interface HeatmapBucket {
+    key: string | number;
+    count: number;
+    avg_pnl_pct: number;
+}
+
+export interface PerformanceHeatmapsResponse {
+    status: 'ok';
+    total_trades: number;
+    hour_of_day: HeatmapBucket[];
+    day_of_week: HeatmapBucket[];
+    timeframe: HeatmapBucket[];
+    asset: HeatmapBucket[];
+}
+
+export interface WeeklyAnalyticsReport {
+    report_id: string;
+    user_id: string;
+    period: {
+        start: string;
+        end: string;
+        lookback_days: number;
+    };
+    summary: {
+        total_backtests: number;
+        total_trades: number;
+        avg_total_return_pct: number;
+        avg_sharpe_ratio: number;
+        avg_win_rate: number;
+        avg_profit_factor: number;
+    };
+    best_backtest?: {
+        backtest_id?: string;
+        symbol?: string;
+        timeframe?: string;
+        total_return_pct: number;
+    } | null;
+    worst_backtest?: {
+        backtest_id?: string;
+        symbol?: string;
+        timeframe?: string;
+        total_return_pct: number;
+    } | null;
+    regime_comparison: RegimeComparisonItem[];
+    heatmaps: {
+        hour_of_day: HeatmapBucket[];
+        day_of_week: HeatmapBucket[];
+        timeframe: HeatmapBucket[];
+        asset: HeatmapBucket[];
+    };
+    generated_at: string;
+    trigger?: string;
+}
+
+export interface WeeklyAnalyticsReportsResponse {
+    status: 'ok';
+    count: number;
+    items: WeeklyAnalyticsReport[];
+}
+
+export interface DecisionOutcomeUpdatePayload {
+    outcome: 'pending' | 'profit' | 'loss' | 'neutral';
+    user_action?: 'accepted' | 'rejected' | 'modified' | 'expired';
+}
+
+export interface DecisionRecommendPayload {
+    symbol: string;
+    timeframe: string;
+    portfolio_value?: number;
+    current_exposure_pct?: number;
+    peak_portfolio_value?: number;
+    current_portfolio_value?: number;
+    risk_per_trade_pct?: number;
+    max_exposure_pct?: number;
+    max_drawdown_pct?: number;
+}
+
+export interface SignalQualityBucket {
+    signal_type: 'buy' | 'sell' | 'wait';
+    total: number;
+    closed: number;
+    pending: number;
+    wins: number;
+    losses: number;
+    neutral: number;
+    win_rate_closed: number;
+    avg_confidence: number;
+    avg_position_size_pct: number;
+}
+
+export interface SignalQualityReportResponse {
+    status: 'ok';
+    report: {
+        generated_at: string;
+        total_signals: number;
+        closed_signals: number;
+        wins: number;
+        losses: number;
+        neutral: number;
+        win_rate_closed: number;
+        buckets: SignalQualityBucket[];
+    };
+}
+
+export interface AdaptiveDecisionWeights {
+    prediction_weight: number;
+    risk_weight: number;
+    buy_sell_confidence_threshold: number;
+    wait_confidence_threshold: number;
+    position_size_multiplier: number;
+    per_action_multiplier: {
+        buy: number;
+        sell: number;
+        wait: number;
+    };
+    sample_size_closed: number;
+    updated_at: string;
+}
+
+export interface AdaptiveWeightsResponse {
+    status: 'ok';
+    weights: AdaptiveDecisionWeights;
+}
+
+export interface AdaptiveRecalibrationResponse {
+    status: 'ok' | 'insufficient_data';
+    updated_profiles?: number;
+    items?: AdaptiveDecisionWeights[];
+    trigger?: string;
+    lookback_days?: number;
+    message?: string;
+}
+
+export interface WorkedFailedPatternItem {
+    pattern: string;
+    occurrences: number;
+    wins: number;
+    losses: number;
+    neutral: number;
+    win_rate_closed: number;
+    avg_confidence: number;
+    example_decision_ids: string[];
+}
+
+export interface WhatWorkedFailedResponse {
+    status: 'ok';
+    period: {
+        days: number;
+        from: string;
+        to: string;
+    };
+    summary: {
+        total_closed_signals: number;
+        wins: number;
+        losses: number;
+        neutral: number;
+        win_rate_closed: number;
+    };
+    worked_patterns: WorkedFailedPatternItem[];
+    failed_patterns: WorkedFailedPatternItem[];
+}
+
+export interface DecisionHistoryResponse {
+    status: 'ok';
+    count: number;
+    items: Array<{
+        user_id: string;
+        recommendation: {
+            signal_id: string;
+            timestamp: string;
+            symbol: string;
+            timeframe: string;
+            action: 'buy' | 'sell' | 'wait';
+            confidence: number;
+            position_size_pct: number;
+            stop_loss?: number | null;
+            take_profit?: number | null;
+            reasons: string[];
+            risk_gate: {
+                status: 'pass' | 'adjusted' | 'blocked';
+                blocked_reasons: string[];
+                adjusted_fields: Record<string, string | number>;
+            };
+        };
+        user_action: 'accepted' | 'rejected' | 'modified' | 'expired';
+        outcome: 'pending' | 'profit' | 'loss' | 'neutral';
+        created_at: string;
+        updated_at: string;
+    }>;
+    next_cursor?: string | null;
+    has_more?: boolean;
+}
+
+export interface DecisionExplainabilityStandard {
+    decision_id: string;
+    symbol: string;
+    timeframe: string;
+    why_now: string[];
+    why_size: {
+        action: string;
+        position_size_pct: number;
+        rationale: string[];
+    };
+    why_risk: {
+        risk_gate_status: string;
+        blocked_reasons: string[];
+        adjusted_fields: Record<string, string | number>;
+    };
+    why_not_alternative?: string[];
+    generated_at: string;
+}
+
+export interface ConfidenceAlertPreferences {
+    enabled: boolean;
+    threshold: number;
+    comparator: 'gte' | 'lte';
+    include_wait: boolean;
+    symbol?: string | null;
+    timeframe?: string | null;
+    delivery_channels?: Array<'in_app' | 'email' | 'webhook'>;
+    email?: string | null;
+    webhook_url?: string | null;
+}
+
+export interface ConfidenceAlertItem {
+    decision_id: string;
+    symbol: string;
+    timeframe: string;
+    action: 'buy' | 'sell' | 'wait';
+    confidence: number;
+    threshold: number;
+    comparator: 'gte' | 'lte';
+    message: string;
+    delivery?: Array<{ channel: string; status: string; reason?: string }>;
+    timestamp: string;
+}
+
+export interface ConfidenceCalibrationBin {
+    confidence_range: string;
+    closed: number;
+    wins: number;
+    observed_win_rate: number;
+    avg_confidence: number;
+    calibration_gap: number;
+}
+
+export interface ConfidenceCalibrationResponse {
+    status: 'ok';
+    period: {
+        days: number;
+        from: string;
+        to: string;
+    };
+    report: {
+        generated_at: string;
+        total_closed_signals: number;
+        bins: ConfidenceCalibrationBin[];
+        avg_confidence: number;
+        observed_win_rate: number;
+        expected_calibration_error: number;
+    };
+}
+
+export interface ConfidenceDriftResponse {
+    status: 'ok';
+    monitor: {
+        generated_at: string;
+        baseline_window_days: number;
+        recent_window_days: number;
+        baseline_avg_confidence: number;
+        recent_avg_confidence: number;
+        baseline_win_rate: number;
+        recent_win_rate: number;
+        baseline_ece: number;
+        recent_ece: number;
+        confidence_shift: number;
+        win_rate_shift: number;
+        ece_shift: number;
+        drift_detected: boolean;
+    };
+    baseline_report: ConfidenceCalibrationResponse['report'];
+    recent_report: ConfidenceCalibrationResponse['report'];
+}
+
+export interface ConfidenceAlertDeliveryLogResponse {
+    status: 'ok';
+    count: number;
+    items: Array<{
+        alert_id: string;
+        decision_id: string;
+        user_id: string;
+        channel: string;
+        status: string;
+        reason: string;
+        symbol: string;
+        timeframe: string;
+        confidence: number;
+        threshold: number;
+        created_at: string;
+    }>;
+}
+
+export interface SandboxOrder {
+    order_id: string;
+    symbol: string;
+    side: 'buy' | 'sell';
+    status: 'pending' | 'partial' | 'filled' | 'rejected';
+    requested_amount: number;
+    filled_amount: number;
+    remaining_amount: number;
+    price?: number | null;
+    created_at?: string;
+    updated_at?: string;
+    reject_reason?: string;
+    execution?: {
+        market_price?: number;
+        fill_price?: number;
+        notional?: number;
+        fee_bps?: number;
+        fee_paid?: number;
+        slippage_bps?: number;
+        spread_bps?: number;
+        simulated_latency_ms?: number;
+    };
+}
+
+export interface SandboxOrdersResponse {
+    status: 'success';
+    count: number;
+    items: SandboxOrder[];
+    source: 'orders' | 'trades';
+}
+
 const runtimeHost =
     typeof window !== 'undefined' && window.location?.hostname
         ? window.location.hostname
@@ -434,6 +802,212 @@ class TradingApiService {
         return data;
     }
 
+    // ── Decisions / Feedback Loop (P1) ───────────────────────
+
+    /** PATCH /api/v1/decisions/outcome/{decision_id} */
+    async submitDecisionOutcome(
+        decisionId: string,
+        payload: DecisionOutcomeUpdatePayload,
+    ) {
+        const { data } = await this.api.patch(`/api/v1/decisions/outcome/${encodeURIComponent(decisionId)}`, payload);
+        return data;
+    }
+
+    /** POST /api/v1/decisions/recommend */
+    async recommendDecision(payload: DecisionRecommendPayload) {
+        const { data } = await this.api.post('/api/v1/decisions/recommend', {
+            portfolio_value: 10000,
+            current_exposure_pct: 0,
+            peak_portfolio_value: 10000,
+            current_portfolio_value: 10000,
+            risk_per_trade_pct: 2,
+            max_exposure_pct: 25,
+            max_drawdown_pct: 10,
+            ...payload,
+        });
+        return data;
+    }
+
+    /** GET /api/v1/decisions/signal-quality-report */
+    async getSignalQualityReport(params?: { symbol?: string; timeframe?: string }) {
+        const { data } = await this.api.get<SignalQualityReportResponse>('/api/v1/decisions/signal-quality-report', {
+            params,
+        });
+        return data;
+    }
+
+    /** POST /api/v1/decisions/adaptive-weights/recalibrate */
+    async recalibrateAdaptiveWeights(params?: { symbol?: string; timeframe?: string; lookbackDays?: number }) {
+        const { data } = await this.api.post<AdaptiveRecalibrationResponse>(
+            '/api/v1/decisions/adaptive-weights/recalibrate',
+            {},
+            {
+                params: {
+                    symbol: params?.symbol,
+                    timeframe: params?.timeframe,
+                    lookback_days: params?.lookbackDays ?? 30,
+                },
+            },
+        );
+        return data;
+    }
+
+    /** GET /api/v1/decisions/adaptive-weights */
+    async getAdaptiveWeights(params: { symbol: string; timeframe: string }) {
+        const { data } = await this.api.get<AdaptiveWeightsResponse>('/api/v1/decisions/adaptive-weights', {
+            params: {
+                symbol: params.symbol,
+                timeframe: params.timeframe,
+            },
+        });
+        return data;
+    }
+
+    /** GET /api/v1/decisions/what-worked-failed */
+    async getWhatWorkedFailed(params?: {
+        days?: number;
+        symbol?: string;
+        timeframe?: string;
+        limit?: number;
+    }) {
+        const { data } = await this.api.get<WhatWorkedFailedResponse>('/api/v1/decisions/what-worked-failed', {
+            params: {
+                days: params?.days ?? 30,
+                symbol: params?.symbol,
+                timeframe: params?.timeframe,
+                limit: params?.limit ?? 15,
+            },
+        });
+        return data;
+    }
+
+    /** GET /api/v1/decisions/history */
+    async getDecisionHistory(params?: { limit?: number; cursor?: string; symbol?: string; timeframe?: string }) {
+        const { data } = await this.api.get<DecisionHistoryResponse>('/api/v1/decisions/history', { params });
+        return data;
+    }
+
+    /** GET /api/v1/decisions/explainability/{decision_id} */
+    async getDecisionExplainability(decisionId: string) {
+        const { data } = await this.api.get<{ status: string; explainability: DecisionExplainabilityStandard }>(
+            `/api/v1/decisions/explainability/${encodeURIComponent(decisionId)}`,
+        );
+        return data;
+    }
+
+    /** GET /api/v1/decisions/confidence-alerts/preferences */
+    async getConfidenceAlertPreferences() {
+        const { data } = await this.api.get<{ status: string; preferences: ConfidenceAlertPreferences }>(
+            '/api/v1/decisions/confidence-alerts/preferences',
+        );
+        return data;
+    }
+
+    /** PUT /api/v1/decisions/confidence-alerts/preferences */
+    async updateConfidenceAlertPreferences(payload: ConfidenceAlertPreferences) {
+        const { data } = await this.api.put<{ status: string; preferences: ConfidenceAlertPreferences }>(
+            '/api/v1/decisions/confidence-alerts/preferences',
+            payload,
+        );
+        return data;
+    }
+
+    /** GET /api/v1/decisions/confidence-alerts */
+    async getConfidenceAlerts(limit: number = 20) {
+        const { data } = await this.api.get<{
+            status: string;
+            count: number;
+            items: ConfidenceAlertItem[];
+            preferences: ConfidenceAlertPreferences;
+        }>('/api/v1/decisions/confidence-alerts', { params: { limit } });
+        return data;
+    }
+
+    /** GET /api/v1/decisions/confidence-alerts/delivery-log */
+    async getConfidenceAlertDeliveryLog(limit: number = 100) {
+        const { data } = await this.api.get<ConfidenceAlertDeliveryLogResponse>(
+            '/api/v1/decisions/confidence-alerts/delivery-log',
+            { params: { limit } },
+        );
+        return data;
+    }
+
+    /** GET /api/v1/decisions/confidence/calibration */
+    async getConfidenceCalibration(params?: { days?: number; bins?: number; symbol?: string; timeframe?: string }) {
+        const { data } = await this.api.get<ConfidenceCalibrationResponse>('/api/v1/decisions/confidence/calibration', {
+            params: {
+                days: params?.days ?? 30,
+                bins: params?.bins ?? 10,
+                symbol: params?.symbol,
+                timeframe: params?.timeframe,
+            },
+        });
+        return data;
+    }
+
+    /** GET /api/v1/decisions/confidence/drift */
+    async getConfidenceDrift(params?: { days?: number; bins?: number; symbol?: string; timeframe?: string }) {
+        const { data } = await this.api.get<ConfidenceDriftResponse>('/api/v1/decisions/confidence/drift', {
+            params: {
+                days: params?.days ?? 60,
+                bins: params?.bins ?? 10,
+                symbol: params?.symbol,
+                timeframe: params?.timeframe,
+            },
+        });
+        return data;
+    }
+
+    /** GET /api/v1/backtest/analytics/p0-reference */
+    async getBacktestP0ReferenceAnalytics() {
+        const { data } = await this.api.get<P0AnalyticsReference>('/api/v1/backtest/analytics/p0-reference');
+        return data;
+    }
+
+    /** GET /api/v1/backtest/analytics/regimes */
+    async getBacktestRegimeComparison(params?: { symbol?: string; timeframe?: string; limit?: number }) {
+        const { data } = await this.api.get<RegimeComparisonResponse>('/api/v1/backtest/analytics/regimes', {
+            params: {
+                symbol: params?.symbol,
+                timeframe: params?.timeframe,
+                limit: params?.limit ?? 300,
+            },
+        });
+        return data;
+    }
+
+    /** GET /api/v1/backtest/analytics/heatmaps */
+    async getBacktestPerformanceHeatmaps(params?: { symbol?: string; timeframe?: string; limit?: number }) {
+        const { data } = await this.api.get<PerformanceHeatmapsResponse>('/api/v1/backtest/analytics/heatmaps', {
+            params: {
+                symbol: params?.symbol,
+                timeframe: params?.timeframe,
+                limit: params?.limit ?? 300,
+            },
+        });
+        return data;
+    }
+
+    /** POST /api/v1/backtest/analytics/weekly-report/generate */
+    async generateBacktestWeeklyReport(lookbackDays: number = 7) {
+        const { data } = await this.api.post<WeeklyAnalyticsReport>(
+            '/api/v1/backtest/analytics/weekly-report/generate',
+            {},
+            {
+                params: { lookback_days: lookbackDays },
+            }
+        );
+        return data;
+    }
+
+    /** GET /api/v1/backtest/analytics/weekly-reports */
+    async getBacktestWeeklyReports(limit: number = 20) {
+        const { data } = await this.api.get<WeeklyAnalyticsReportsResponse>('/api/v1/backtest/analytics/weekly-reports', {
+            params: { limit },
+        });
+        return data;
+    }
+
     /** DELETE /api/v1/backtest/results/{id} */
     async deleteBacktest(backtestId: string) {
         try {
@@ -717,6 +1291,13 @@ class TradingApiService {
         currentPrice?: number;
         strategyId?: string;
         signalId?: string;
+        timeframe?: string;
+        feeBps?: number;
+        slippageBps?: number;
+        spreadBps?: number;
+        simulateLatencyMs?: number;
+        allowPartial?: boolean;
+        partialFillRatio?: number;
     }, userId: string = 'default') {
         const { data } = await this.api.post('/api/v1/sandbox/order', {
             symbol: params.symbol || 'HBAR/USDT',
@@ -725,7 +1306,39 @@ class TradingApiService {
             current_price: params.currentPrice,
             strategy_id: params.strategyId,
             signal_id: params.signalId,
+            timeframe: params.timeframe,
+            fee_bps: params.feeBps,
+            slippage_bps: params.slippageBps,
+            spread_bps: params.spreadBps,
+            simulate_latency_ms: params.simulateLatencyMs,
+            allow_partial: params.allowPartial,
+            partial_fill_ratio: params.partialFillRatio,
         }, { params: this.userScopeParams(userId) });
+        return data;
+    }
+
+    /** GET /api/v1/sandbox/orders */
+    async getSandboxOrders(params?: {
+        limit?: number;
+        side?: 'buy' | 'sell';
+        status?: 'pending' | 'partial' | 'filled' | 'rejected';
+        symbol?: string;
+        sortBy?: 'created_at' | 'updated_at' | 'price' | 'amount' | 'filled_amount';
+        sortDir?: 'asc' | 'desc';
+        source?: 'orders' | 'trades';
+    }, userId: string = 'default') {
+        const { data } = await this.api.get<SandboxOrdersResponse>('/api/v1/sandbox/orders', {
+            params: {
+                ...this.userScopeParams(userId),
+                limit: params?.limit ?? 50,
+                side: params?.side,
+                status: params?.status,
+                symbol: params?.symbol,
+                sort_by: params?.sortBy,
+                sort_dir: params?.sortDir,
+                source: params?.source,
+            },
+        });
         return data;
     }
 

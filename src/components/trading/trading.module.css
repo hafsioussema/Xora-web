@@ -1741,6 +1741,10 @@ select.formInput option {
     .paramGrid {
         grid-template-columns: 1fr;
     }
+
+    .p0KpiGrid {
+        grid-template-columns: 1fr 1fr;
+    }
 }
 
 @media (max-width: 480px) {
@@ -1763,6 +1767,10 @@ select.formInput option {
     }
 
     .actionGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .p0KpiGrid {
         grid-template-columns: 1fr;
     }
 }
@@ -2386,4 +2394,16 @@ select.formInput option {
 
 .modalBtnDanger:hover {
     background: rgba(239, 68, 68, 0.2);
+}
+
+.p0KpiGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.p0KpiSource {
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
 }
