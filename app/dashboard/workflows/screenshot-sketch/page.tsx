@@ -15,6 +15,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
+import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 
 import {
   ArrowLeft,
@@ -69,7 +70,7 @@ interface WorkflowPreviewDto {
   analysis: AnalysisData;
   correctionsMade: boolean;
   suggestedIntegrations: string[];
-  analysisTier?: 'gemini' | 'moondream' | 'degraded' | string;
+  analysisTier?: string;
 }
 
 const MOCK_SIGNATURE_PAIRS = [
@@ -96,7 +97,7 @@ interface AnalysisResult {
     connections?: Record<string, any>;
   };
   sourceType?: 'screenshot' | 'sketch';
-  analysisTier?: 'gemini' | 'moondream' | 'degraded' | string;
+  analysisTier?: string;
   detectedServices: string[];
   qualityScore: number;
   ambiguities?: string[];
@@ -672,56 +673,26 @@ function ScreenshotSketchPage() {
 
                 <div style={{ marginBottom: 16 }}>
                   <div className={styles.reviewLabel} style={{ marginBottom: 6 }}>Analysis Tier</div>
-                  <div className={styles.reviewValue}>
-                    {analysisResult.analysisTier === 'gemini'
-                      ? 'Gemini'
-                      : analysisResult.analysisTier === 'moondream'
-                        ? 'Moondream Fallback'
-                        : 'Degraded Fallback'}
+                    <div className={styles.reviewValue}>
+                      {analysisResult.analysisTier || 'gemini-rag-direct'}
+                    </div>
                   </div>
-                </div>
 
                 <div>
                   <div className={styles.reviewLabel} style={{ marginBottom: 8 }}>
                     Workflow Preview ({analysisResult.workflow?.nodes?.length || 0} nodes)
                   </div>
-                  <div style={{ display: 'grid', gap: 8 }}>
-                    {(analysisResult.workflow?.nodes || []).map((node, idx) => (
-                      <div
-                        key={node.id}
-                        style={{
-                          background: 'rgba(255, 255, 255, 0.04)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderRadius: 10,
-                          padding: 12,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 12,
-                        }}
-                      >
-                        <div
-                          style={{
-                            background: 'var(--neon-cyan)',
-                            color: '#000',
-                            width: 28,
-                            height: 28,
-                            borderRadius: 6,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontWeight: 700,
-                            fontSize: 12,
-                          }}
-                        >
-                          {idx + 1}
-                        </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ fontSize: 12, color: 'var(--text-tertiary)', marginBottom: 3 }}>{node.type}</div>
-                          <div style={{ color: 'var(--text-primary)' }}>{node.name}</div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <N8nCanvasPreview
+                    workflowJson={
+                      analysisResult.previewPayload?.workflow || {
+                        name: 'Generated Workflow',
+                        nodes: analysisResult.workflow?.nodes || [],
+                        connections: analysisResult.workflow?.connections || {},
+                        settings: {},
+                      }
+                    }
+                    height={360}
+                  />
                 </div>
               </div>
 

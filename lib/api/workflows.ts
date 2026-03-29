@@ -327,4 +327,65 @@ export const workflowsApi = {
         );
         return response.data;
     },
+
+    // ════════════════════════════════════════════════════
+    // WORKFLOW VERSIONING
+    // ════════════════════════════════════════════════════
+
+    saveVersion: async (
+        workflowId: string,
+        workflowSnapshot: Record<string, any>,
+        message: string,
+        type: 'major' | 'minor' = 'minor',
+        token?: string
+    ): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/versions`,
+            {
+                workflowSnapshot,
+                message,
+                type,
+            },
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    getVersionHistory: async (workflowId: string, token?: string): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    getSpecificVersion: async (workflowId: string, versionId: string, token?: string): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    restoreVersion: async (workflowId: string, versionId: string, token?: string): Promise<any> => {
+        const response = await axios.post(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId}/restore`,
+            {},
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
+
+    compareVersions: async (
+        workflowId: string,
+        versionId1: string,
+        versionId2: string,
+        token?: string
+    ): Promise<any> => {
+        const response = await axios.get(
+            `${API_URL}/workflows/${workflowId}/versions/${versionId1}/${versionId2}/diff`,
+            { headers: { Authorization: `Bearer ${token}` } }
+        );
+        return response.data;
+    },
 };

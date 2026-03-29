@@ -6,6 +6,7 @@ import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
 import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Wand2, Brain } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
+import { WorkflowVersioning } from '@/components/workflow/WorkflowVersioning';
 import { WorkflowAnalysisModal } from './components/WorkflowAnalysisModal';
 import { generateWorkflowAnalysisPDF } from '@/lib/utils/pdf-generator';
 import styles from './editor.module.css';
@@ -38,6 +39,9 @@ export default function EditWorkflowPage() {
   const [analysisLoading, setAnalysisLoading] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<any | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+
+  // Versioning state
+  const [versioningKey, setVersioningKey] = useState(0);
 
   const handleExit = async (path: string) => {
     if (!token || !id) {
@@ -226,6 +230,22 @@ export default function EditWorkflowPage() {
             </>
           )}
         </button>
+
+        {/* Versioning Controls */}
+        <div className={styles.versioningControls}>
+          <WorkflowVersioning
+            key={versioningKey}
+            workflowId={id}
+            workflowName={workflow?.name || 'Workflow'}
+            currentWorkflow={workflow?.n8nWorkflowJson || {}}
+            token={token || ''}
+            onVersionRestored={() => {
+              setEditorRefreshKey((k) => k + 1);
+              setVersioningKey((k) => k + 1);
+            }}
+          />
+        </div>
+        
       </div>
 
       <div className={styles.editorContainer}>
