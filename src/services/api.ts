@@ -333,10 +333,34 @@ class ApiService {
   }
 
   /**
-   * Mark an NFT as minted on Solana
+   * Mark an NFT as minted on Solana (legacy client-side)
    */
   async markSolanaMinted(id: string, txHash: string): Promise<any> {
     const response = await this.api.patch(`/nft/${id}/solana-mint`, { txHash });
+    return response.data;
+  }
+
+  /**
+   * Mint an NFT on EVM (server-side)
+   */
+  async mintOnEvm(id: string): Promise<{
+    success: boolean;
+    txHash: string;
+    explorerUrl: string;
+  }> {
+    const response = await this.api.post(`/nft/${id}/evm-mint`);
+    return response.data;
+  }
+
+  /**
+   * Mint an NFT on Solana (server-side)
+   */
+  async mintOnSolanaServer(id: string): Promise<{
+    success: boolean;
+    txHash: string;
+    explorerUrl: string;
+  }> {
+    const response = await this.api.post(`/nft/${id}/solana-server-mint`);
     return response.data;
   }
 

@@ -13,6 +13,7 @@ import {
     Save, Share2, Link2, Copy, Loader2, FileDown, Rocket, Key
 } from 'lucide-react';
 import AnimatedBackground from '@/app/components/AnimatedBackground';
+import { useHederaWeb3 } from '@/context/hedera-web3';
 import UploadModal from './UploadModal';
 import AdvancedSettings, { HyperParams } from './AdvancedSettings';
 import TrainingProgress, { TrainingLog } from './TrainingProgress';
@@ -27,6 +28,7 @@ type Modality = 'image' | 'audio' | 'pose';
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3001') + '/api';
 
 export default function TeachablePage() {
+    const { deductCoins } = useHederaWeb3();
     // Models
     const classifier = useRef<knnClassifier.KNNClassifier | null>(null);
     const featureExtractor = useRef<mobilenet.MobileNet | null>(null);
@@ -293,6 +295,17 @@ export default function TeachablePage() {
         }
         if (!workerRef.current) {
             toast.error('Web worker not initialized.');
+            return;
+        }
+
+        try {
+            const result = await deductCoins(50, 'Teachable Advanced Training');
+            if (!result.success) {
+                toast.error(result.error || 'Insufficient PCT for Advanced Training. Please buy more.');
+                return;
+            }
+        } catch (err: any) {
+            toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
             return;
         }
 
@@ -578,6 +591,17 @@ export default function TeachablePage() {
         const totalSamples = classes.reduce((acc, c) => acc + c.count, 0);
         if (totalSamples === 0) {
             toast.error('Add some samples and train first!');
+            return;
+        }
+
+        try {
+            const result = await deductCoins(100, 'Teachable API Deployment');
+            if (!result.success) {
+                toast.error(result.error || 'Insufficient PCT to deploy. Please buy more.');
+                return;
+            }
+        } catch (err: any) {
+            toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
             return;
         }
 
@@ -911,7 +935,7 @@ export default function TeachablePage() {
                                         {isTraining ? (
                                             <><Loader2 size={18} className={styles.spinIcon} /> Training...</>
                                         ) : (
-                                            <><BrainCircuit size={18} /> Train Model</>
+                                            <><BrainCircuit size={18} /> Train Model (50 PCT)</>
                                         )}
                                     </button>
                                     {transferModel.current && !isTraining && (
@@ -985,7 +1009,7 @@ export default function TeachablePage() {
                                 )}
                                 <button className={`${styles.exportBtn} ${styles.exportBtnApi}`} onClick={deployAsApi} disabled={isDeploying}>
                                     {isDeploying ? <Loader2 size={16} className={styles.spinIcon} /> : <Key size={16} />}
-                                    Export as API
+                                    Export as API (100 PCT)
                                 </button>
                                 <button className={styles.exportBtn} onClick={() => toast.success('Smart Contract template generated! Deploy via Contracts page.')}>
                                     <Zap size={16} /> Link to Smart Contract

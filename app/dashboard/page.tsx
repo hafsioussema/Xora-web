@@ -15,7 +15,7 @@ import {
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
-import BuyCoinsModal from './BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
