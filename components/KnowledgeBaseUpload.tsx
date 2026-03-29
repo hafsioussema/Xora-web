@@ -62,7 +62,7 @@ export function KnowledgeBaseUpload({ workflowId, onUploadSuccess }: KnowledgeBa
 
     const handleUpload = async (filesToUpload: UploadingFile[]) => {
         if (!token) {
-            toast.error('Session expirée. Veuillez vous reconnecter.');
+            toast.error('Session expired. Please sign in again.');
             return;
         }
 
@@ -113,7 +113,7 @@ export function KnowledgeBaseUpload({ workflowId, onUploadSuccess }: KnowledgeBa
                 }
             }
         } catch (error: any) {
-            toast.error('Erreur lors de la configuration de la base de connaissances');
+            toast.error('Failed to configure the knowledge base');
             console.error(error);
         } finally {
             setIsUploading(false);

@@ -4,17 +4,21 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
-import { Bot, User, Code, ShieldAlert, Zap } from 'lucide-react';
+import Link from 'next/link';
+import { Bot, User, Code, ShieldAlert, Zap, Wallet } from 'lucide-react';
 import ReactDOM from 'react-dom';
 import styles from './AgentMessage.module.css';
 import type { ChatMessage } from './types';
 import AuditWidget from './widgets/AuditWidget';
+import MigrationWidget from './widgets/MigrationWidget';
 
 interface Props {
   message: ChatMessage;
+  onConfirmCost?: (pendingConfirmationId: string) => void;
+  isConfirmingCost?: boolean;
 }
 
-export default function AgentMessage({ message }: Props) {
+export default function AgentMessage({ message, onConfirmCost, isConfirmingCost }: Props) {
   const isUser = message.role === 'user';
   const router = useRouter();
   const [isWarping, setIsWarping] = useState(false);
@@ -114,6 +118,27 @@ export default function AgentMessage({ message }: Props) {
         </div>
 
         {/* If the message contains a Rich Web3 Widget (Tool Call) */}
+        {message.type === 'cost_confirm' && message.pendingConfirmationId && (
+          <div className={styles.costConfirmBox}>
+            <div className={styles.costConfirmActions}>
+              <button
+                type="button"
+                className={styles.costConfirmBtn}
+                disabled={!onConfirmCost || isConfirmingCost}
+                onClick={() => onConfirmCost?.(message.pendingConfirmationId!)}
+              >
+                {isConfirmingCost ? 'Running…' : 'Confirm and pay PCT'}
+              </button>
+              <Link
+                href={message.buyPctPath || '/smart-contract'}
+                className={styles.costConfirmLink}
+              >
+                <Wallet size={16} /> Buy PCT
+              </Link>
+            </div>
+          </div>
+        )}
+
         {message.type === 'tool_call' && message.tool && message.data && (
           <div className={styles.widgetArea}>
             {message.tool === 'auditContract' && (
@@ -141,6 +166,9 @@ export default function AgentMessage({ message }: Props) {
                     </>
                   )}
                </div>
+            )}
+            {message.tool === 'migrateContract' && (
+              <MigrationWidget data={message.data} />
             )}
           </div>
         )}

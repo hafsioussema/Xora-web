@@ -78,6 +78,56 @@
   margin-bottom: 0;
 }
 
+.costConfirmBox {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 193, 7, 0.35);
+  background: rgba(255, 193, 7, 0.06);
+}
+
+.costConfirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.costConfirmBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: linear-gradient(135deg, #00c896, #00a87a);
+  color: #04120c;
+}
+
+.costConfirmBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.costConfirmLink {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.55rem 1rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #e2e8f0;
+  text-decoration: none;
+}
+
+.costConfirmLink:hover {
+  border-color: rgba(0, 240, 255, 0.5);
+  color: #00f0ff;
+}
+
 .content a {
   color: #00f0ff;
   text-decoration: underline;
