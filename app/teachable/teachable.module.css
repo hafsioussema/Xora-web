@@ -1289,3 +1289,357 @@
     color: #eab308;
     line-height: 1.4;
 }
+
+/* ============================================
+   TOP BAR STYLES
+   ============================================ */
+
+.topBar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1.5rem;
+    background: rgba(13, 13, 32, 0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.projectSection {
+    flex: 0 0 auto;
+}
+
+.projectName {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    color: white;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.projectName:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(139, 92, 246, 0.5);
+}
+
+.projectLabel {
+    color: #94a3b8;
+    font-size: 0.75rem;
+}
+
+.projectValue {
+    font-weight: 600;
+    color: #f8fafc;
+}
+
+.projectInput {
+    background: rgba(0, 0, 0, 0.3);
+    border: 1px solid #8b5cf6;
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    color: white;
+    font-size: 0.9rem;
+    outline: none;
+    min-width: 200px;
+}
+
+.navSection {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.85rem;
+}
+
+.navLink {
+    color: #94a3b8;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.navLink:hover {
+    color: #00f0ff;
+}
+
+.navDivider {
+    color: rgba(255, 255, 255, 0.2);
+}
+
+.navLinkActive {
+    color: #8b5cf6;
+    font-weight: 600;
+}
+
+.walletSection {
+    flex: 0 0 auto;
+}
+
+.walletContainer {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.pctBadge {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(234, 179, 8, 0.1));
+    border: 1px solid rgba(234, 179, 8, 0.3);
+    border-radius: 20px;
+    padding: 0.4rem 0.8rem;
+}
+
+.pctIcon {
+    color: #eab308;
+}
+
+.pctBalance {
+    color: #eab308;
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.accountDropdown {
+    position: relative;
+}
+
+.accountButton {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 0.4rem 0.8rem;
+    color: white;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.accountButton:hover {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.accountId {
+    font-family: monospace;
+}
+
+.dropdownMenu {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 0.5rem;
+    min-width: 200px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.dropdownItem {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    word-break: break-all;
+}
+
+.dropdownItemLogout {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem;
+    background: none;
+    border: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    margin-top: 0.5rem;
+    color: #ef4444;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.dropdownItemLogout:hover {
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.connectButton {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: linear-gradient(135deg, #8b5cf6, #00f0ff);
+    border: none;
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    color: white;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.connectButton:hover {
+    opacity: 0.9;
+}
+
+/* Page Header (below topbar) */
+.pageHeader {
+    text-align: center;
+    margin-bottom: 2rem;
+    padding-top: 1rem;
+}
+
+/* ============================================
+   AUDIO COLLECTOR STYLES
+   ============================================ */
+
+.audioCollector {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(139, 92, 246, 0.2);
+    border-radius: 12px;
+}
+
+.audioVolumeBar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+}
+
+.audioVolumeBar svg {
+    color: #8b5cf6;
+}
+
+.volumeTrack {
+    flex: 1;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.volumeFill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.1s ease;
+}
+
+.volumeText {
+    font-size: 0.75rem;
+    color: #94a3b8;
+    min-width: 2.5rem;
+    text-align: right;
+}
+
+.waveformContainer {
+    width: 100%;
+    height: 40px;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.waveformSvg {
+    width: 100%;
+    height: 100%;
+}
+
+.waveformPlaceholder {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #94a3b8;
+    font-size: 0.8rem;
+}
+
+.micBtn {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    background: rgba(139, 92, 246, 0.2);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    border-radius: 8px;
+    color: #8b5cf6;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.micBtn:hover:not(:disabled) {
+    background: rgba(139, 92, 246, 0.3);
+}
+
+.micBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.micActive {
+    background: rgba(239, 68, 68, 0.2) !important;
+    border-color: rgba(239, 68, 68, 0.5) !important;
+    color: #ef4444 !important;
+}
+
+.audioControls {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.recording {
+    background: rgba(239, 68, 68, 0.2) !important;
+    border-color: rgba(239, 68, 68, 0.5) !important;
+    color: #ef4444 !important;
+}
+
+/* ============================================
+   POSE COLLECTOR STYLES
+   ============================================ */
+
+.poseCollector {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid rgba(139, 92, 246, 0.2);
+    border-radius: 12px;
+}
+
+.poseCanvas {
+    width: 100%;
+    max-width: 320px;
+    aspect-ratio: 4/3;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.skeletonOverlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}

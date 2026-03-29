@@ -96,7 +96,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
           // Initialize HashConnect with proper parameters
           hashConnect = new HashConnect(
-            ledgerId, // ledgerId - TESTNET to match HashPack testnet accounts
+            LedgerId.TESTNET, // ledgerId
             projectId, // projectId for WalletConnect
             metadata, // dApp metadata
             true // debug
@@ -566,6 +566,9 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         const data = await response.json();
 
         if (data.success) {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: data.pctBalance }));
+          }
           return { success: true, newBalance: data.pctBalance };
         } else {
           return { success: false, newBalance: data.pctBalance || 0, error: data.error };
