@@ -190,7 +190,7 @@ export default function EquityChart({ data, trades = [], height = 300 }: EquityC
                         rollingPeak = Math.max(rollingPeak, point.value);
                         const isDrawdown = point.value < rollingPeak;
                         if (!isDrawdown) {
-                            return { time: point.time, value: NaN };
+                            return { time: point.time } as any;
                         }
                         return { time: point.time, value: point.value };
                     });
