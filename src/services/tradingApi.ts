@@ -6,6 +6,13 @@
 
 import axios, { AxiosInstance } from 'axios';
 
+type RetryPolicy = {
+    maxRetries: number;
+    baseDelayMs: number;
+};
+
+type CircuitState = 'closed' | 'open' | 'half_open';
+
 export interface P0AnalyticsReference {
     dataset_id: string;
     schema_version: string;
@@ -460,6 +467,13 @@ const AUTH_API_BASE =
 class TradingApiService {
     private api: AxiosInstance;
     private readonly baseCandidates: string[];
+    private readonly retryPolicy: RetryPolicy;
+    private readonly circuitFailureThreshold: number;
+    private readonly circuitOpenMs: number;
+    private circuitState: CircuitState;
+    private circuitFailureCount: number;
+    private circuitOpenedAtMs: number;
+    private readonly inFlightHotRequests: Map<string, Promise<any>>;
 
     constructor() {
         // Ensure we use absolute URLs and don't let Next.js interfere
@@ -472,6 +486,16 @@ class TradingApiService {
             withCredentials: false,
         });
         this.baseCandidates = this.computeBaseCandidates(TRADING_API_BASE);
+        this.retryPolicy = {
+            maxRetries: 2,
+            baseDelayMs: 300,
+        };
+        this.circuitFailureThreshold = 5;
+        this.circuitOpenMs = 20_000;
+        this.circuitState = 'closed';
+        this.circuitFailureCount = 0;
+        this.circuitOpenedAtMs = 0;
+        this.inFlightHotRequests = new Map();
 
         this.api.interceptors.request.use((config) => {
             const token = this.getAccessToken();
@@ -529,6 +553,109 @@ class TradingApiService {
         return axios.isAxiosError(error) && !error.response;
     }
 
+    private isRetryableError(error: unknown): boolean {
+        if (!axios.isAxiosError(error)) return false;
+        if (!error.response) return true;
+        const status = error.response.status;
+        return status === 408 || status === 429 || status >= 500;
+    }
+
+    private jitteredBackoffDelay(attempt: number, baseDelayMs: number): number {
+        const exp = baseDelayMs * Math.pow(2, attempt - 1);
+        const jitter = Math.floor(Math.random() * baseDelayMs);
+        return exp + jitter;
+    }
+
+    private async sleep(ms: number): Promise<void> {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    private isCircuitCurrentlyOpen(): boolean {
+        if (this.circuitState !== 'open') return false;
+        const elapsed = Date.now() - this.circuitOpenedAtMs;
+        if (elapsed >= this.circuitOpenMs) {
+            this.circuitState = 'half_open';
+            return false;
+        }
+        return true;
+    }
+
+    private markCircuitSuccess(): void {
+        this.circuitState = 'closed';
+        this.circuitFailureCount = 0;
+        this.circuitOpenedAtMs = 0;
+    }
+
+    private markCircuitFailure(): void {
+        this.circuitFailureCount += 1;
+        if (this.circuitFailureCount >= this.circuitFailureThreshold) {
+            this.circuitState = 'open';
+            this.circuitOpenedAtMs = Date.now();
+        }
+    }
+
+    private async executeWithCircuitBreaker<T>(operation: () => Promise<T>): Promise<T> {
+        if (this.isCircuitCurrentlyOpen()) {
+            throw new Error('Trading API circuit breaker is open. Please retry shortly.');
+        }
+
+        try {
+            const result = await operation();
+            this.markCircuitSuccess();
+            return result;
+        } catch (error) {
+            if (this.isRetryableError(error)) {
+                this.markCircuitFailure();
+            }
+            throw error;
+        }
+    }
+
+    private async requestWithRetry<T>(operation: () => Promise<T>, policy: RetryPolicy): Promise<T> {
+        let attempt = 0;
+        let lastError: unknown;
+        while (attempt <= policy.maxRetries) {
+            attempt += 1;
+            try {
+                return await operation();
+            } catch (error) {
+                lastError = error;
+                const canRetry = attempt <= policy.maxRetries && this.isRetryableError(error);
+                if (!canRetry) {
+                    break;
+                }
+                const delayMs = this.jitteredBackoffDelay(attempt, policy.baseDelayMs);
+                await this.sleep(delayMs);
+            }
+        }
+        throw lastError;
+    }
+
+    private buildHotRequestKey(path: string, config?: Record<string, unknown>): string {
+        const params = (config?.params as Record<string, unknown> | undefined) || {};
+        return `${path}::${JSON.stringify(params)}`;
+    }
+
+    private async hotGetWithDedupe<T>(
+        path: string,
+        config?: Record<string, unknown>,
+    ): Promise<T> {
+        const key = this.buildHotRequestKey(path, config);
+        const existing = this.inFlightHotRequests.get(key);
+        if (existing) {
+            return existing as Promise<T>;
+        }
+
+        const requestPromise = this.executeWithCircuitBreaker(() =>
+            this.requestWithRetry(() => this.getWithFallback<T>(path, config), this.retryPolicy)
+        ).finally(() => {
+            this.inFlightHotRequests.delete(key);
+        });
+
+        this.inFlightHotRequests.set(key, requestPromise);
+        return requestPromise as Promise<T>;
+    }
+
     private async getWithFallback<T>(
         path: string,
         config?: Record<string, unknown>,
@@ -541,28 +668,33 @@ class TradingApiService {
         path: string,
         config?: Record<string, unknown>,
     ): Promise<T> {
-        try {
-            return await this.getWithFallback<T>(path, config);
-        } catch (error) {
-            if (!this.isNetworkError(error)) throw error;
-
-            for (const baseURL of this.baseCandidates) {
-                if (baseURL === TRADING_API_BASE) continue;
+        return this.executeWithCircuitBreaker(() =>
+            this.requestWithRetry(async () => {
                 try {
-                    const { data } = await axios.get<T>(`${baseURL}${path}`, {
-                        ...config,
-                        headers: {
-                            'Content-Type': 'application/json',
-                            Authorization: this.getAccessToken() ? `Bearer ${this.getAccessToken()}` : undefined,
-                        },
-                    });
-                    return data;
-                } catch (retryError) {
-                    if (!this.isNetworkError(retryError)) throw retryError;
+                    return await this.getWithFallback<T>(path, config);
+                } catch (error) {
+                    if (!this.isNetworkError(error)) throw error;
+
+                    for (const baseURL of this.baseCandidates) {
+                        if (baseURL === TRADING_API_BASE) continue;
+                        try {
+                            const token = this.getAccessToken();
+                            const { data } = await axios.get<T>(`${baseURL}${path}`, {
+                                ...config,
+                                headers: {
+                                    'Content-Type': 'application/json',
+                                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                                },
+                            });
+                            return data;
+                        } catch (retryError) {
+                            if (!this.isNetworkError(retryError)) throw retryError;
+                        }
+                    }
+                    throw error;
                 }
-            }
-            throw error;
-        }
+            }, this.retryPolicy)
+        );
     }
 
     private clearTokens(): void {
@@ -636,7 +768,7 @@ class TradingApiService {
         limit: number = 200
     ) {
         try {
-            const data = await this.getWithNetworkRetry<any[]>(`/api/v1/data/market/${this.encSym(symbol)}`, {
+            const data = await this.hotGetWithDedupe<any[]>(`/api/v1/data/market/${this.encSym(symbol)}`, {
                 params: { timeframe, limit },
                 timeout: 20000, // Candles are stored data — should be fast
             });
@@ -691,7 +823,7 @@ class TradingApiService {
     /** GET /api/v1/ml/predictions/{symbol}/latest */
     async getLatestPrediction(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
         try {
-            const data = await this.getWithNetworkRetry<any>(`/api/v1/ml/predictions/${this.encSym(symbol)}/latest`, {
+            const data = await this.hotGetWithDedupe<any>(`/api/v1/ml/predictions/${this.encSym(symbol)}/latest`, {
                 params: { timeframe },
                 timeout: 15000, // predictions should be fast (stored-first)
             });
@@ -736,7 +868,7 @@ class TradingApiService {
     /** GET /api/v1/explain/latest/{symbol} */
     async getLatestExplanation(symbol: string, timeframe: string = '1h') {
         try {
-            const { data } = await this.api.get(`/api/v1/explain/latest/${this.encSym(symbol)}`, {
+            const data = await this.hotGetWithDedupe<any>(`/api/v1/explain/latest/${this.encSym(symbol)}`, {
                 params: { timeframe },
                 timeout: 15000,
             });
@@ -778,7 +910,7 @@ class TradingApiService {
     /** GET /api/v1/risk/assessment/{symbol} */
     async getRiskAssessment(symbol: string, timeframe: string = '1h') {
         try {
-            const { data } = await this.api.get(`/api/v1/risk/assessment/${this.encSym(symbol)}`, {
+            const data = await this.hotGetWithDedupe<any>(`/api/v1/risk/assessment/${this.encSym(symbol)}`, {
                 params: { timeframe },
                 timeout: 15000,
             });
@@ -793,7 +925,7 @@ class TradingApiService {
     /** GET /api/v1/risk/alerts */
     async getAlerts(limit: number = 20) {
         try {
-            const { data } = await this.api.get('/api/v1/risk/alerts', {
+            const data = await this.hotGetWithDedupe<any[]>('/api/v1/risk/alerts', {
                 params: { limit },
                 timeout: 10000,
             });
@@ -1416,7 +1548,7 @@ class TradingApiService {
         source?: 'orders' | 'trades';
     }, userId: string = 'default'): Promise<SandboxOrdersResponse> {
         try {
-            const { data } = await this.api.get<SandboxOrdersResponse>('/api/v1/sandbox/orders', {
+            const data = await this.hotGetWithDedupe<SandboxOrdersResponse>('/api/v1/sandbox/orders', {
                 params: {
                     ...this.userScopeParams(userId),
                     limit: params?.limit ?? 50,
@@ -1558,7 +1690,7 @@ class TradingApiService {
 
     async healthCheck() {
         try {
-            const { data } = await this.api.get('/', { timeout: 5000 });
+            const data = await this.hotGetWithDedupe<any>('/', { timeout: 5000 });
             return data;
         } catch {
             return null;
