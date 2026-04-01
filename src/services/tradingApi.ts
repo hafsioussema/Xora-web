@@ -1414,20 +1414,30 @@ class TradingApiService {
         sortBy?: 'created_at' | 'updated_at' | 'price' | 'amount' | 'filled_amount';
         sortDir?: 'asc' | 'desc';
         source?: 'orders' | 'trades';
-    }, userId: string = 'default') {
-        const { data } = await this.api.get<SandboxOrdersResponse>('/api/v1/sandbox/orders', {
-            params: {
-                ...this.userScopeParams(userId),
-                limit: params?.limit ?? 50,
-                side: params?.side,
-                status: params?.status,
-                symbol: params?.symbol,
-                sort_by: params?.sortBy,
-                sort_dir: params?.sortDir,
-                source: params?.source,
-            },
-        });
-        return data;
+    }, userId: string = 'default'): Promise<SandboxOrdersResponse> {
+        try {
+            const { data } = await this.api.get<SandboxOrdersResponse>('/api/v1/sandbox/orders', {
+                params: {
+                    ...this.userScopeParams(userId),
+                    limit: params?.limit ?? 50,
+                    side: params?.side,
+                    status: params?.status,
+                    symbol: params?.symbol,
+                    sort_by: params?.sortBy,
+                    sort_dir: params?.sortDir,
+                    source: params?.source,
+                },
+                timeout: 10000,
+            });
+            return data;
+        } catch (error) {
+            if (axios.isAxiosError(error) && error.code === 'ECONNABORTED') {
+                console.warn('[tradingApi.getSandboxOrders] Timeout — returning empty');
+            } else {
+                console.error('[tradingApi.getSandboxOrders] Error:', error);
+            }
+            return { status: 'success', count: 0, items: [], source: 'orders' };
+        }
     }
 
     /** POST /api/v1/sandbox/account/reset */

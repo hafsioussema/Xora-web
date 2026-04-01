@@ -78,16 +78,8 @@ export default function DecisionEngineView({ symbol, timeframe, currentPrice }: 
                 />
             </div>
 
-            <div id="tour-decision-alerts">
-                <AlertsCard
-                    preferences={confidencePrefs}
-                    alerts={confidenceAlerts}
-                    deliveryLogs={confidenceDeliveryLog}
-                    loading={confidenceAlertsLoading}
-                    error={confidenceAlertsError}
-                    onSavePreferences={handleSaveConfidencePreferences}
-                />
-            </div>
+
+
 
             <SignalQualityReportCard
                 report={signalQualityReport}
