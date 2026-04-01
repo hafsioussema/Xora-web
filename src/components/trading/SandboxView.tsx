@@ -7,7 +7,7 @@ import {
     ArrowUpCircle, ArrowDownCircle, RotateCcw, DollarSign,
     HelpCircle, Activity, Zap
 } from 'lucide-react';
-import { tradingApi } from '@/services/tradingApi';
+import { tradingApi, type SandboxOrder } from '@/services/tradingApi';
 import styles from './trading.module.css';
 import AskInChatButton from './AskInChatButton';
 
@@ -34,11 +34,18 @@ interface Portfolio {
     }>;
 }
 
+type OrderSideFilter = 'all' | 'buy' | 'sell';
+type OrderStatusFilter = 'all' | 'pending' | 'partial' | 'filled' | 'rejected';
+type OrderSortBy = 'created_at' | 'updated_at' | 'price' | 'amount' | 'filled_amount';
+type OrderSortDir = 'asc' | 'desc';
+
 export interface SandboxPendingOrder {
     symbol: string;
     side: 'buy' | 'sell';
     quantity?: number;
     reason?: string;
+    strategyId?: string;
+    signalId?: string;
 }
 
 // ── Tooltip component ───────────────────────────────────────
@@ -92,16 +99,31 @@ export default function SandboxView({
     const [executing, setExecuting] = useState(false);
     const [message, setMessage] = useState('');
     const [resetting, setResetting] = useState(false);
+    const [orders, setOrders] = useState<SandboxOrder[]>([]);
+    const [ordersLoading, setOrdersLoading] = useState(false);
+    const [liveRefresh, setLiveRefresh] = useState(true);
 
-    const loadPortfolio = useCallback(async () => {
+    const [feeBps, setFeeBps] = useState(10);
+    const [slippageBps, setSlippageBps] = useState(5);
+    const [spreadBps, setSpreadBps] = useState(2);
+    const [latencyMs, setLatencyMs] = useState(0);
+    const [allowPartial, setAllowPartial] = useState(true);
+    const [partialFillRatio, setPartialFillRatio] = useState(0.6);
+
+    const [orderSideFilter, setOrderSideFilter] = useState<OrderSideFilter>('all');
+    const [orderStatusFilter, setOrderStatusFilter] = useState<OrderStatusFilter>('all');
+    const [orderSortBy, setOrderSortBy] = useState<OrderSortBy>('created_at');
+    const [orderSortDir, setOrderSortDir] = useState<OrderSortDir>('desc');
+
+    const loadPortfolio = useCallback(async (showLoading = true) => {
         try {
-            setLoading(true);
+            if (showLoading) setLoading(true);
             const data = await tradingApi.getSandboxAccount();
             setPortfolio(data);
         } catch (err) {
             console.error('Failed to load portfolio:', err);
         } finally {
-            setLoading(false);
+            if (showLoading) setLoading(false);
         }
     }, []);
 
@@ -109,13 +131,38 @@ export default function SandboxView({
         loadPortfolio();
     }, [loadPortfolio]);
 
-    // Auto-refresh portfolio every 15s
+    const loadOrders = useCallback(async (showLoading = true) => {
+        try {
+            if (showLoading) setOrdersLoading(true);
+            const data = await tradingApi.getSandboxOrders({
+                limit: 100,
+                symbol: currentSymbol,
+                side: orderSideFilter === 'all' ? undefined : orderSideFilter,
+                status: orderStatusFilter === 'all' ? undefined : orderStatusFilter,
+                sortBy: orderSortBy,
+                sortDir: orderSortDir,
+            });
+            setOrders(Array.isArray(data?.items) ? data.items : []);
+        } catch (err) {
+            console.error('Failed to load sandbox orders:', err);
+        } finally {
+            if (showLoading) setOrdersLoading(false);
+        }
+    }, [currentSymbol, orderSideFilter, orderStatusFilter, orderSortBy, orderSortDir]);
+
     useEffect(() => {
+        loadOrders();
+    }, [loadOrders]);
+
+    // Auto-refresh portfolio and blotter every 5s
+    useEffect(() => {
+        if (!liveRefresh) return;
         const interval = setInterval(() => {
-            loadPortfolio();
-        }, 15000);
+            loadPortfolio(false);
+            loadOrders(false);
+        }, 5000);
         return () => clearInterval(interval);
-    }, [loadPortfolio]);
+    }, [loadPortfolio, loadOrders, liveRefresh]);
 
     // Handle pending order from strategy
     useEffect(() => {
@@ -137,9 +184,20 @@ export default function SandboxView({
                 side: orderSide,
                 quantity: Number(orderQty),
                 currentPrice: currentPrice,
+                strategyId: activeStrategySource?.strategyId,
+                signalId: activeStrategySource?.signalId,
+                timeframe: '1h',
+                feeBps,
+                slippageBps,
+                spreadBps,
+                simulateLatencyMs: latencyMs,
+                allowPartial,
+                partialFillRatio,
             });
-            setMessage(`✅ ${orderSide.toUpperCase()} ${orderQty} ${currentSymbol.split('/')[0]} @ $${result.price?.toFixed(6) || '—'}`);
+            const statusSuffix = result.order_status === 'partial' ? ' (PARTIAL)' : '';
+            setMessage(`✅ ${orderSide.toUpperCase()} ${result.filled_amount ?? orderQty} ${currentSymbol.split('/')[0]} @ $${result.price?.toFixed(6) || '—'}${statusSuffix}`);
             await loadPortfolio();
+            await loadOrders();
             if (onClearPendingOrder) onClearPendingOrder();
         } catch (err: unknown) {
             const detail =
@@ -159,6 +217,7 @@ export default function SandboxView({
             await tradingApi.resetSandboxAccount();
             setMessage('🔄 Account reset to $10,000');
             await loadPortfolio();
+            await loadOrders();
         } catch {
             setMessage('❌ Reset failed');
         } finally {
@@ -229,6 +288,11 @@ export default function SandboxView({
 
     // Estimated cost/revenue for current order
     const estimatedCost = currentPrice ? Number(orderQty) * currentPrice : 0;
+    const activeStrategySource = pendingOrder
+        && pendingOrder.symbol === currentSymbol
+        && pendingOrder.side === orderSide
+        ? pendingOrder
+        : null;
 
     return (
         <div className={styles.backtestGrid} style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
@@ -489,6 +553,8 @@ export default function SandboxView({
                         </div>
                     )}
 
+
+
                     {/* % of balance buttons */}
                     <div>
                         <div style={{ fontSize: '0.65rem', color: '#9ca3af', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -592,69 +658,104 @@ export default function SandboxView({
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <TrendingUp size={18} style={{ color: '#8b5cf6' }} />
                         <div className={styles.cardTitle}>
-                            Trade History
-                            <Tooltip text="Your recent buy & sell orders" />
+                            Order Blotter
+                            <Tooltip text="Live order stream with filters, sorting and execution details" />
                         </div>
                     </div>
-                    <button
-                        onClick={loadPortfolio}
-                        style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: '#9ca3af',
-                            cursor: 'pointer',
-                            padding: 4,
-                        }}
-                    >
-                        <RefreshCw size={14} />
-                    </button>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <label style={{ fontSize: '0.68rem', color: '#9ca3af', display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <input
+                                type="checkbox"
+                                checked={liveRefresh}
+                                onChange={(e) => setLiveRefresh(e.target.checked)}
+                            />
+                            Live 5s
+                        </label>
+                        <button
+                            onClick={async () => {
+                                await loadOrders();
+                                await loadPortfolio();
+                            }}
+                            style={{
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#9ca3af',
+                                cursor: 'pointer',
+                                padding: 4,
+                            }}
+                        >
+                            <RefreshCw size={14} />
+                        </button>
+                    </div>
                 </div>
 
-                <div style={{ padding: '4px 0', maxHeight: 400, overflowY: 'auto' }}>
-                    {!portfolio?.trades?.length ? (
+
+
+                <div style={{ padding: '6px 0', maxHeight: 400, overflowY: 'auto' }}>
+                    {ordersLoading ? (
+                        <div style={{ padding: 24, textAlign: 'center', color: '#9ca3af', fontSize: '0.8rem' }}>
+                            <Loader2 size={16} className="spinning" style={{ marginBottom: 8 }} />
+                            Loading blotter...
+                        </div>
+                    ) : !orders.length ? (
                         <div style={{ padding: 24, textAlign: 'center', color: '#6b7280', fontSize: '0.8rem' }}>
                             <div style={{ marginBottom: 8, fontSize: '1.5rem' }}>📭</div>
-                            No trades yet. Place your first order!
+                            No orders match the current filters.
                             <div style={{ fontSize: '0.7rem', marginTop: 8, color: '#4b5563' }}>
-                                Tip: Start with a small BUY to learn how it works
+                                Tip: Clear filters or place a new order
                             </div>
                         </div>
                     ) : (
-                        portfolio.trades.slice().reverse().map((trade, i) => (
-                            <div
-                                key={i}
-                                style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    padding: '8px 16px',
-                                    borderBottom: '1px solid rgba(255,255,255,0.04)',
-                                }}
-                            >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                    {trade.action === 'buy' ? (
-                                        <ArrowUpCircle size={14} style={{ color: '#00ff87' }} />
-                                    ) : (
-                                        <ArrowDownCircle size={14} style={{ color: '#ff6b6b' }} />
-                                    )}
-                                    <div>
-                                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#e5e7eb' }}>
-                                            {trade.action.toUpperCase()} {trade.amount.toLocaleString('en-US')} {trade.symbol?.split('/')[0]}
-                                        </div>
-                                        <div style={{ fontSize: '0.65rem', color: '#9ca3af' }}>
-                                            @ ${trade.price?.toFixed(6)} • {trade.timestamp ? new Date(trade.timestamp).toLocaleTimeString() : ''}
+                        orders.map((rawOrder) => {
+                            // The backend might return Trade objects instead of Order objects depending on implementation
+                            const order = rawOrder as any;
+                            const side = (order.side || order.action || 'UNKNOWN').toLowerCase();
+                            const filledAmount = Number(order.filled_amount ?? order.amount ?? 0);
+                            const requestedAmount = Number(order.requested_amount ?? order.amount ?? 0);
+                            const price = Number(order.price ?? order.execution?.fill_price ?? order.price ?? 0);
+                            const timeStr = order.created_at || order.updated_at || order.timestamp || '';
+                            const fee = Number(order.execution?.fee_paid ?? order.fee ?? 0);
+                            const status = (order.status || (order.action ? 'filled' : 'UNKNOWN')).toLowerCase();
+
+                            return (
+                                <div
+                                    key={order.order_id || order.transaction_id || Math.random().toString()}
+                                    style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        padding: '8px 16px',
+                                        borderBottom: '1px solid rgba(255,255,255,0.04)',
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        {side === 'buy' ? (
+                                            <ArrowUpCircle size={14} style={{ color: '#00ff87' }} />
+                                        ) : (
+                                            <ArrowDownCircle size={14} style={{ color: '#ff6b6b' }} />
+                                        )}
+                                        <div>
+                                            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#e5e7eb' }}>
+                                                {side.toUpperCase()} {filledAmount.toLocaleString('en-US')} / {requestedAmount.toLocaleString('en-US')} {(order.symbol || currentSymbol).split('/')[0]}
+                                            </div>
+                                            <div style={{ fontSize: '0.65rem', color: '#9ca3af' }}>
+                                                @{` `}{price.toFixed(6)} • {timeStr ? new Date(timeStr).toLocaleTimeString() : ''} • fee {fee.toFixed(4)}
+                                            </div>
                                         </div>
                                     </div>
+                                    <div style={{
+                                        fontSize: '0.8rem',
+                                        fontWeight: 600,
+                                        color:
+                                            status === 'rejected' ? '#f97316'
+                                                : status === 'partial' ? '#fbbf24'
+                                                    : side === 'buy' ? '#00ff87' : '#ff6b6b',
+                                    }}>
+                                        {status.toUpperCase()}
+                                    </div>
                                 </div>
-                                <div style={{
-                                    fontSize: '0.8rem',
-                                    fontWeight: 600,
-                                    color: trade.action === 'buy' ? '#00ff87' : '#ff6b6b',
-                                }}>
-                                    ${((trade.amount || 0) * (trade.price || 0)).toFixed(2)}
-                                </div>
-                            </div>
-                        ))
+                            );
+                        })
                     )}
                 </div>
             </div>

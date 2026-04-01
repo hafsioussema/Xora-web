@@ -1,7 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { SecurityAuditResult, Vulnerability, auditContract } from '@/lib/api/integration';
+import { Coins } from 'lucide-react';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import { toast } from 'sonner';
 import styles from './SecurityAuditPanel.module.css';
 
 interface SecurityAuditPanelProps {
@@ -22,15 +26,70 @@ export default function SecurityAuditPanel({
   const [isAuditing, setIsAuditing] = useState(false);
   const [expandedVuln, setExpandedVuln] = useState<string | null>(null);
 
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [showBuyModal, setShowBuyModal] = useState(false);
+
+  const refreshPctBalance = useCallback(async () => {
+    try {
+      if (wallet?.isConnected) {
+        const bal = await getAccountBalance();
+        setPctBalance(Number(bal.pctBalance) || 0);
+      } else {
+        const token = localStorage.getItem('access_token');
+        if (token) {
+           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/auth/profile`, {
+             headers: { Authorization: `Bearer ${token}` }
+           });
+           const data = await res.json();
+           setPctBalance(Number(data.pctBalance) || 0);
+        }
+      }
+    } catch {
+      setPctBalance(0);
+    }
+  }, [wallet?.isConnected, getAccountBalance]);
+
+  useEffect(() => {
+    refreshPctBalance();
+  }, [refreshPctBalance, showBuyModal]);
+
   const handleRunAudit = async () => {
     if (!code) return;
+    
+    // Check balance
+    const lines = code.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(10, Math.ceil(lines * 0.10));
+    
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to audit this contract.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     setIsAuditing(true);
+    console.log('[Audit] Starting audit...', { contractName, lines, cost });
+    
     try {
       const result = await auditContract(code, contractName);
+      console.log('[Audit] Result received:', result);
+      
+      if (!result) {
+        throw new Error('No result returned from audit');
+      }
+      
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
+      toast.success(`Audit complete! Score: ${result.overallScore}/100`);
       setAudit(result);
       onAuditComplete?.(result);
-    } catch (error) {
-      console.error('Audit failed:', error);
+    } catch (error: any) {
+      console.error('[Audit] Error:', error);
+      if (error.message && error.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
+      toast.error(error.message || 'Audit failed');
     } finally {
       setIsAuditing(false);
     }
@@ -87,6 +146,9 @@ export default function SecurityAuditPanel({
 
   return (
     <div className={styles.auditPanel}>
+
+      <BuyCoinsModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
+
       {/* Header */}
       <div className={styles.auditHeader}>
         <div className={styles.auditTitle}>
@@ -97,6 +159,7 @@ export default function SecurityAuditPanel({
           className={styles.runAuditBtn}
           onClick={handleRunAudit}
           disabled={!code || isAuditing}
+          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
         >
           {isAuditing ? (
             <>
@@ -104,7 +167,14 @@ export default function SecurityAuditPanel({
               Auditing...
             </>
           ) : (
-            <>🔍 {audit ? 'Re-Audit' : 'Run Audit'}</>
+            <>
+              🔍 {audit ? 'Re-Audit' : 'Run Audit'}
+              {code && (
+                <span style={{ fontSize: '0.75rem', opacity: 0.8, backgroundColor: 'rgba(0,0,0,0.15)', padding: '2px 6px', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                  <Coins size={10} /> {Math.max(10, Math.ceil(code.split('\n').filter(l => l.trim()).length * 0.10))}
+                </span>
+              )}
+            </>
           )}
         </button>
       </div>
@@ -116,6 +186,16 @@ export default function SecurityAuditPanel({
           <div className={styles.loadingText}>
             Analyzing contract for vulnerabilities...
           </div>
+        </div>
+      )}
+
+      {/* Debug: Show raw audit state */}
+      {audit && (
+        <div style={{ padding: '10px', background: '#1a1a2e', borderRadius: '8px', marginBottom: '10px', fontSize: '12px', fontFamily: 'monospace' }}>
+          <div>Debug: Audit received</div>
+          <div>Score: {audit.overallScore}</div>
+          <div>Vulns: {audit.vulnerabilities?.length}</div>
+          <div>Badge: {audit.badge}</div>
         </div>
       )}
 

@@ -13,6 +13,7 @@ import {
   CreateOfferRequest, FilterListingsParams, ListingsResponse,
   LiveNFTListing, LiveListingsResponse,
 } from '@/types/marketplace';
+import { ChatMessage } from '@/components/chat/types';
 
 // Multiple IPFS gateways to try in order
 const IPFS_GATEWAYS = [
@@ -198,7 +199,25 @@ class ApiService {
     return response.data;
   }
 
-  
+
+  /**
+   * Créer le message SIWE (Sign-In with Ethereum)
+   */
+  private createSiweMessage({ address, nonce, statement }: { address: string; nonce: string; statement: string }): string {
+    const domain = typeof window !== 'undefined' ? window.location.host : 'localhost:3000';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    const message = new SiweMessage({
+      domain,
+      address,
+      statement,
+      uri: origin,
+      version: '1',
+      chainId: 1, // Ethereum mainnet by default
+      nonce,
+    });
+    return message.prepareMessage();
+  }
+
   /**
    * Connecter un wallet au compte existant (flux complet nonce + verify)
    */
@@ -253,8 +272,13 @@ class ApiService {
   /**
    * Générer des NFTs
    */
-  async generateNFT(request: NFTGenerationRequest): Promise<NFTGenerationResponse> {
-    const response = await this.api.post<NFTGenerationResponse>('/nft/generate', request);
+  async generateNFT(request: NFTGenerationRequest): Promise<any> {
+    const response = await this.api.post<any>('/nft/generate', request);
+    return response.data;
+  }
+
+  async getJobStatus(id: string): Promise<{ id: string, isCompleted: boolean, isFailed: boolean, failedReason?: string, result?: GeneratedNFT }> {
+    const response = await this.api.get(`/nft/jobs/${id}`);
     return response.data;
   }
 
@@ -285,14 +309,59 @@ class ApiService {
   /**
    * Mint an NFT on Hedera
    */
-  async mintNFT(id: string): Promise<{
+  async mintNFT(id: string, accountId?: string): Promise<{
     success: boolean;
     transactionHash: string;
     hederaTokenId: string;
     serialNumber: number;
     hashscanUrl: string;
+    transferredTo?: string | null;
   }> {
-    const response = await this.api.post(`/nft/${id}/mint`);
+    const response = await this.api.post(`/nft/${id}/mint`, accountId ? { accountId } : {});
+    return response.data;
+  }
+
+  /**
+   * Update NFT metadata and traits
+   */
+  async updateNFTMetadata(id: string, metadata: {
+    name?: string;
+    description?: string;
+    attributes?: Array<{ trait_type: string; value: string }>;
+  }): Promise<any> {
+    const response = await this.api.patch(`/nft/${id}/metadata`, metadata);
+    return response.data;
+  }
+
+  /**
+   * Mark an NFT as minted on Solana (legacy client-side)
+   */
+  async markSolanaMinted(id: string, txHash: string): Promise<any> {
+    const response = await this.api.patch(`/nft/${id}/solana-mint`, { txHash });
+    return response.data;
+  }
+
+  /**
+   * Mint an NFT on EVM (server-side)
+   */
+  async mintOnEvm(id: string): Promise<{
+    success: boolean;
+    txHash: string;
+    explorerUrl: string;
+  }> {
+    const response = await this.api.post(`/nft/${id}/evm-mint`);
+    return response.data;
+  }
+
+  /**
+   * Mint an NFT on Solana (server-side)
+   */
+  async mintOnSolanaServer(id: string): Promise<{
+    success: boolean;
+    txHash: string;
+    explorerUrl: string;
+  }> {
+    const response = await this.api.post(`/nft/${id}/solana-server-mint`);
     return response.data;
   }
 
@@ -402,6 +471,77 @@ class ApiService {
 
   isAuthenticated(): boolean {
     return this.getAccessToken() !== null;
+  }
+
+  /** Omni-Chain chat history (MongoDB-backed, JWT required) */
+  async getOmniChatHistory(): Promise<ChatMessage[]> {
+    const res = await this.api.get<{ messages: ChatMessage[] }>('/chat/history');
+    return res.data.messages ?? [];
+  }
+
+  async clearOmniChatHistory(): Promise<void> {
+    await this.api.delete('/chat/history');
+  }
+  /** ═══════════════════════════════════════════════════════════════
+   *  Chat Sessions (ChatGPT-style multiple conversations)
+   * ═══════════════════════════════════════════════════════════════ */
+
+  async listChatSessions(limit?: number, skip?: number) {
+    const params: Record<string, number> = {};
+    if (limit) params.limit = limit;
+    if (skip) params.skip = skip;
+    const res = await this.api.get('/chat/sessions', { params });
+    return res.data;
+  }
+
+  async createChatSession(title?: string) {
+    const res = await this.api.post('/chat/sessions', { title });
+    return res.data;
+  }
+
+  async getChatSession(sessionId: string) {
+    const res = await this.api.get(`/chat/sessions/${sessionId}`);
+    return res.data;
+  }
+
+  async renameChatSession(sessionId: string, title: string) {
+    const res = await this.api.patch(`/chat/sessions/${sessionId}`, { title });
+    return res.data;
+  }
+
+  async pinChatSession(sessionId: string, pinned: boolean) {
+    const res = await this.api.patch(`/chat/sessions/${sessionId}/pin`, { pinned });
+    return res.data;
+  }
+
+  async deleteChatSession(sessionId: string) {
+    const res = await this.api.delete(`/chat/sessions/${sessionId}`);
+    return res.data;
+  }
+
+  async deleteAllChatSessions() {
+    const res = await this.api.delete('/chat/sessions');
+    return res.data;
+  }
+
+  /** Send message with session support */
+  async sendChatMessage(message: string, sessionId?: string, history?: any[], contextCode?: string) {
+    const res = await this.api.post('/chat', { message, sessionId, history, contextCode });
+    return res.data;
+  }
+
+  async confirmChatAction(pendingConfirmationId: string, sessionId?: string, history?: any[]) {
+    const res = await this.api.post('/chat', { pendingConfirmationId, sessionId, history });
+    return res.data;
+  }
+
+  /** ═══════════════════════════════════════════════════════════════
+   *  Real-time Crypto News (via our backend)
+   * ═══════════════════════════════════════════════════════════════ */
+
+  async getCryptoNews(limit = 20, lang = 'EN') {
+    const res = await this.api.get('/news', { params: { limit, lang } });
+    return res.data;
   }
 }
 

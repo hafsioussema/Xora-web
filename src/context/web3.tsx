@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode } from 'react';
+import { ReactNode, useEffect } from 'react';
 import { createWeb3Modal } from '@web3modal/wagmi/react';
 import { WagmiProvider, createConfig, http } from 'wagmi';
 import { mainnet, sepolia, polygon, base } from 'wagmi/chains';
@@ -13,7 +13,7 @@ export const wagmiConfig = createConfig({
   chains: [mainnet, sepolia, polygon, base],
   transports: {
     [mainnet.id]: http(process.env.NEXT_PUBLIC_RPC_URL || 'https://eth.llamarpc.com'),
-    [sepolia.id]: http('https://rpc.sepolia.org'),
+    [sepolia.id]: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || 'https://ethereum-sepolia-rpc.publicnode.com'),
     [polygon.id]: http('https://polygon-rpc.com'),
     [base.id]: http('https://mainnet.base.org'),
   },
@@ -42,6 +42,22 @@ const queryClient = new QueryClient();
  * Provider Web3 englobant l'application
  */
 export function Web3Provider({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    // Override console.error to suppress the harmless WalletConnect expirer error
+    const originalConsoleError = console.error;
+    console.error = (...args: any[]) => {
+      const msg = args.map(a => (typeof a === 'string' ? a : JSON.stringify(a || ''))).join(' ');
+      if (msg.includes('No matching key') && msg.includes('expirer')) {
+        return; // Suppress WalletConnect error
+      }
+      originalConsoleError.apply(console, args);
+    };
+
+    return () => {
+      console.error = originalConsoleError;
+    };
+  }, []);
+
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>

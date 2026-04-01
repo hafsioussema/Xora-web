@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Wand2, ArrowRight, Loader2, Bot, ChevronLeft } from 'lucide-react';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 import { useHederaWeb3 } from '@/context/hedera-web3';
-import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import styles from '../workflows.module.css';
 
 const AI_PROMPT_SUGGESTIONS = [

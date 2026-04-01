@@ -4,17 +4,21 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
-import { Bot, User, Code, ShieldAlert, Zap } from 'lucide-react';
+import Link from 'next/link';
+import { Bot, User, Code, ShieldAlert, Zap, Wallet, Newspaper, ExternalLink, ChevronRight } from 'lucide-react';
 import ReactDOM from 'react-dom';
 import styles from './AgentMessage.module.css';
 import type { ChatMessage } from './types';
 import AuditWidget from './widgets/AuditWidget';
+import MigrationWidget from './widgets/MigrationWidget';
 
 interface Props {
   message: ChatMessage;
+  onConfirmCost?: (pendingConfirmationId: string) => void;
+  isConfirmingCost?: boolean;
 }
 
-export default function AgentMessage({ message }: Props) {
+export default function AgentMessage({ message, onConfirmCost, isConfirmingCost }: Props) {
   const isUser = message.role === 'user';
   const router = useRouter();
   const [isWarping, setIsWarping] = useState(false);
@@ -40,6 +44,13 @@ export default function AgentMessage({ message }: Props) {
         router.push('/audit');
       }, 1500);
     }
+  };
+
+  const handleOpenNews = () => {
+    setIsWarping(true);
+    setTimeout(() => {
+      router.push('/news');
+    }, 1500);
   };
 
   // Cyberpunk Warp Redirection Animation Overlay (portail)
@@ -114,6 +125,27 @@ export default function AgentMessage({ message }: Props) {
         </div>
 
         {/* If the message contains a Rich Web3 Widget (Tool Call) */}
+        {message.type === 'cost_confirm' && message.pendingConfirmationId && (
+          <div className={styles.costConfirmBox}>
+            <div className={styles.costConfirmActions}>
+              <button
+                type="button"
+                className={styles.costConfirmBtn}
+                disabled={!onConfirmCost || isConfirmingCost}
+                onClick={() => onConfirmCost?.(message.pendingConfirmationId!)}
+              >
+                {isConfirmingCost ? 'Running…' : 'Confirm and pay PCT'}
+              </button>
+              <Link
+                href={message.buyPctPath || '/smart-contract'}
+                className={styles.costConfirmLink}
+              >
+                <Wallet size={16} /> Buy PCT
+              </Link>
+            </div>
+          </div>
+        )}
+
         {message.type === 'tool_call' && message.tool && message.data && (
           <div className={styles.widgetArea}>
             {message.tool === 'auditContract' && (
@@ -142,6 +174,50 @@ export default function AgentMessage({ message }: Props) {
                   )}
                </div>
             )}
+            {message.tool === 'migrateContract' && (
+              <MigrationWidget data={message.data} />
+            )}
+          </div>
+        )}
+
+        {/* News Cards Display */}
+        {message.type === 'news' && message.newsData && (
+          <div className={styles.newsContainer}>
+            <div className={styles.newsGrid}>
+              {message.newsData.articles.map((article, idx) => (
+                <motion.a
+                  key={article.id}
+                  href={article.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.newsCard}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.1 }}
+                  whileHover={{ y: -4, scale: 1.02 }}
+                >
+                  {article.imageUrl && (
+                    <div className={styles.newsCardImage}>
+                      <img src={article.imageUrl} alt={article.title} />
+                    </div>
+                  )}
+                  <div className={styles.newsCardContent}>
+                    <span className={styles.newsCardSource}>{article.source}</span>
+                    <h4 className={styles.newsCardTitle}>{article.title}</h4>
+                    <p className={styles.newsCardSummary}>{article.summary}</p>
+                    <div className={styles.newsCardMeta}>
+                      <span>{article.publishedAt}</span>
+                      <ChevronRight size={14} />
+                    </div>
+                  </div>
+                </motion.a>
+              ))}
+            </div>
+            <button className={styles.newsButton} onClick={handleOpenNews}>
+              <Newspaper size={16} />
+              <span>View All News in AI News Hub</span>
+              <ExternalLink size={14} />
+            </button>
           </div>
         )}
       </div>

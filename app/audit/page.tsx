@@ -10,12 +10,14 @@ import {
   Search, Bug, Gauge, FileCheck, FileWarning, Sparkles, Wrench,
   Shield, Info, Clock, Code2, Hash, Pencil, Undo2, RotateCcw,
   Send, WandSparkles, RefreshCw, Save, Terminal, X,
-  GitCompare, ThumbsUp, ThumbsDown, ArrowRight, Rocket,
+  GitCompare, ThumbsUp, ThumbsDown, ArrowRight, Rocket, Coins,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability, FixedVulnRef } from '@/lib/api/integration';
 import { aiEdit, aiBatchFix, compileCheck, CompileCheckResult, EditResult, updateContractCode, compileFull, CompileFullResult } from '@/lib/api/editor';
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import { useHederaWeb3 } from '@/context/hedera-web3';
 import styles from './audit.module.css';
 
 /* ═══════════════════════════════════════════════════
@@ -203,6 +205,37 @@ export default function AuditPage() {
   const [isAuditing, setIsAuditing] = useState(false);
   const [auditResult, setAuditResult] = useState<SecurityAuditResult | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
+
+  // ── PCT state ──
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [showBuyModal, setShowBuyModal] = useState(false);
+
+  const refreshPctBalance = useCallback(async () => {
+    try {
+      if (wallet?.isConnected) {
+        const bal = await getAccountBalance();
+        setPctBalance(Number(bal.pctBalance) || 0);
+      } else {
+        // Fallback for non-wallet users if getAccountBalance supports it,
+        // otherwise just call the api directly
+        const token = localStorage.getItem('access_token');
+        if (token) {
+           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/auth/profile`, {
+             headers: { Authorization: `Bearer ${token}` }
+           });
+           const data = await res.json();
+           setPctBalance(Number(data.pctBalance) || 0);
+        }
+      }
+    } catch {
+      setPctBalance(0);
+    }
+  }, [wallet?.isConnected, getAccountBalance]);
+
+  useEffect(() => {
+    refreshPctBalance();
+  }, [refreshPctBalance, showBuyModal]);
 
   // ── UI state ──
   const [expandedVuln, setExpandedVuln] = useState<string | null>(null);
@@ -572,6 +605,17 @@ export default function AuditPage() {
     const nameMatch = code.match(/(?:contract|interface|library)\s+(\w+)/);
     const name = nameMatch?.[1] || 'Unknown';
     setContractName(name);
+
+    // Check balance before launching (Optimistic check, backend still verifies)
+    const lines = code.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(10, Math.ceil(lines * 0.10));
+    
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to audit this contract.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     setCodeToAudit(code);
     setIsAuditing(true);
     setAuditResult(null);
@@ -601,11 +645,17 @@ export default function AuditPage() {
       setAuditStage(4);
       await new Promise(r => setTimeout(r, stageDelays[4]));
 
-      setAuditResult(result);
-      toast.success(`Audit terminé — Score: ${result.overallScore}/100`);
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
+      setAuditResult(result);  // ← STOCKER LE RÉSULTAT !
+      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} PCT`);
     } catch (err: any) {
+      if (err.message && err.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
       setAuditError(err.message || 'Audit failed');
-      toast.error('Audit failed');
+      toast.error(err.message || 'Audit failed');
     } finally {
       setIsAuditing(false);
     }
@@ -721,6 +771,15 @@ export default function AuditPage() {
     const code = editableCode || codeToAudit;
     if (!code) return;
 
+    // Check Balance for AI Fix
+    const lines = code.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(5, Math.ceil(lines * 0.05));
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use Auto-Fix.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     // Enter edit mode automatically if not already
     if (!isEditMode) {
       setEditableCode(code);
@@ -761,8 +820,14 @@ export default function AuditPage() {
         suggestedCode: result.editedCode,
         explanation: result.explanation,
       });
-      toast.success(`AI suggestion ready for: ${vuln.title}`);
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
+      toast.success(`AI suggestion ready for: ${vuln.title} (Cost: ${cost} PCT)`);
     } catch (err: any) {
+      if (err.message && err.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
       toast.error(`Fix failed: ${err.message || 'Unknown error'}`);
     } finally {
       setAiFixLoading(null);
@@ -820,6 +885,15 @@ export default function AuditPage() {
     const code = editableCode || codeToAudit;
     if (!code) return;
 
+    // Check Balance for Custom AI Edit
+    const lines = code.split('\n').filter(l => l.trim()).length;
+    const cost = Math.max(5, Math.ceil(lines * 0.05));
+    if (pctBalance < cost) {
+      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use AI Edit.`);
+      setShowBuyModal(true);
+      return;
+    }
+
     if (!isEditMode) {
       setEditableCode(code);
       setPreEditCode(code);
@@ -841,13 +915,19 @@ export default function AuditPage() {
       setFixInstruction('');
       setCompileResult(null);
       if (preEditCode) setShowDiff(true);
-      toast.success('AI fix applied');
+      if (result.pctNewBalance !== undefined) {
+         setPctBalance(result.pctNewBalance);
+      }
+      toast.success(`AI fix applied (Cost: ${cost} PCT)`);
 
       // Persist custom fix to DB
       if (selectedContractId) {
         updateContractCode(selectedContractId, result.editedCode, contractName || undefined).catch(() => {});
       }
     } catch (err: any) {
+      if (err.message && err.message.toLowerCase().includes('balance')) {
+        setShowBuyModal(true);
+      }
       toast.error(`Fix failed: ${err.message || 'Unknown error'}`);
     } finally {
       setAiFixLoading(null);
@@ -1137,16 +1217,28 @@ export default function AuditPage() {
     <div className={styles.auditPage}>
       {/* ── Top Bar ── */}
       <div className={styles.topBar}>
-        <Link href="/dashboard" className={styles.homeBtn}>
-          <Home size={18} />
-          Dashboard
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 15 }}>
+          <Link href="/dashboard" className={styles.homeBtn}>
+            <Home size={18} />
+            Dashboard
+          </Link>
+          <div className={styles.topBarDivider} />
+          <div className={styles.balancePill}>
+            <Coins size={14} className={styles.balanceIcon} />
+            <span className={styles.balanceNum}>
+              {pctBalance !== null ? Math.floor(pctBalance).toLocaleString() : '...'}
+            </span>
+            <span className={styles.balanceLabel}>PCT</span>
+          </div>
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <ShieldAlert size={20} style={{ color: '#00f0ff' }} />
           <span className={styles.title}>Smart Contract Audit Hub</span>
         </div>
         <span className={styles.badge}>AUDITOR</span>
       </div>
+
+      <BuyCoinsModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
 
       {/* ── Pipeline ── */}
       {(isAuditing || auditResult) && (
@@ -1391,7 +1483,16 @@ export default function AuditPage() {
                     {isAuditing ? (
                       <><Loader2 size={18} className={styles.spinner} /> Auditing...</>
                     ) : (
-                      <><Play size={18} /> Launch Audit</>
+                      <div className="flex flex-col items-center">
+                        <div className="flex items-center gap-2">
+                           <Play size={18} /> Launch Audit
+                        </div>
+                        {pastedCode.trim() && (
+                          <span className={styles.auditCostBadge} style={{ fontSize: '0.75rem', opacity: 0.8, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <Coins size={12} /> {Math.max(10, Math.ceil(pastedCode.split('\n').filter(l => l.trim()).length * 0.10))} PCT
+                          </span>
+                        )}
+                      </div>
                     )}
                   </button>
                 </div>
@@ -1618,7 +1719,7 @@ export default function AuditPage() {
                         const changedIdxs = changes.map((c, idx) => c.type !== 'same' ? idx : -1).filter(x => x >= 0);
                         if (changedIdxs.length === 0) return (
                           <div className={styles.suggestionNoChange}>
-                            <span>⚠️ L'IA n'a pas modifié le code. Essayez de relancer le fix.</span>
+                            <span>⚠️ The AI did not change the code. Try running the fix again.</span>
                             <button
                               className={styles.suggestionRetryBtn}
                               onClick={() => {

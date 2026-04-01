@@ -1,15 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
-import { useDisconnect, useAccount, useBalance } from 'wagmi';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import { useDisconnect } from 'wagmi';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutGrid, ChevronDown, Wallet, User, Settings,
-    Sparkles, Compass, Box, Calendar, Code, Search, Trophy, ShoppingCart, LogOut
+    Sparkles, Compass, Box, Calendar, Code, Search, Trophy, ShoppingCart, LogOut,
+    Coins
 } from 'lucide-react';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import styles from './TopBar.module.css';
 
 export default function TopBar() {
@@ -17,21 +20,47 @@ export default function TopBar() {
     const pathname = usePathname();
     const { user, logout } = useAuthStore();
     const { disconnect } = useDisconnect();
-    const { address } = useAccount();
-    const { data: balance } = useBalance({
-        address: (user?.walletAddress as `0x${string}`) || address,
-    });
+    const { wallet: hederaWallet, connectWallet: connectHedera, disconnectWallet: disconnectHedera, getAccountBalance } = useHederaWeb3();
     const [profileOpen, setProfileOpen] = useState(false);
+    const [pctBalance, setPctBalance] = useState<string | null>(null);
+    const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
+
+    const refreshPctBalance = async () => {
+        if (hederaWallet?.isConnected) {
+            try {
+                const bal = await getAccountBalance();
+                setPctBalance(bal.pctBalance);
+            } catch {
+                setPctBalance('0');
+            }
+        }
+    };
+
+    useEffect(() => {
+        if (hederaWallet?.isConnected) {
+            refreshPctBalance();
+
+            const handlePctUpdate = (e: any) => {
+                if (e.detail !== undefined) {
+                    setPctBalance(e.detail.toString());
+                } else {
+                    refreshPctBalance();
+                }
+            };
+            
+            window.addEventListener('pct-balance-changed', handlePctUpdate);
+            return () => {
+                window.removeEventListener('pct-balance-changed', handlePctUpdate);
+            };
+        } else {
+            setPctBalance(null);
+        }
+    }, [hederaWallet?.isConnected, hederaWallet?.accountId]);
 
     const handleLogout = async () => {
         disconnect();
         await logout();
         router.replace('/auth/login');
-    };
-
-    const shortenAddress = (addr: string) => {
-        if (!addr) return '';
-        return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
     };
 
     const isActive = (path: string) => pathname === path;
@@ -103,36 +132,32 @@ export default function TopBar() {
                 </div>
 
                 <div className={styles.topBarRight}>
-                    <div className={styles.creditsBox}>
-                        <span className={styles.creditsValue}>{user?.credits || 0}</span>
-                        <span className={styles.creditsLabel}>Credits</span>
-                    </div>
-
-                    <div className={styles.divider} />
-
-                    {balance && (
-                        <>
-                            <div className={styles.balanceBox}>
-                                <span className={styles.balanceLabel}>Balance</span>
-                                <span className={styles.balanceValue}>
-                                    {parseFloat(balance.formatted).toFixed(4)} {balance.symbol}
-                                </span>
-                            </div>
-                        </>
-                    )}
-
-                    {user?.walletAddress || address ? (
-                        <div className={styles.walletChip}>
-                            <div className={styles.walletDot} />
-                            <span className={styles.walletAddress}>
-                                {shortenAddress(user?.walletAddress || address || '')}
-                            </span>
+                    {/* Hedera Wallet Bar */}
+                    {hederaWallet?.isConnected && hederaWallet?.accountId ? (
+                        <div className={styles.walletConnected}>
+                            <div className={styles.walletNetwork}>{hederaWallet.network === 'mainnet' ? 'MAINNET' : 'TESTNET'}</div>
+                            <div className={styles.walletAccountId}>{hederaWallet.accountId}</div>
+                            {pctBalance !== null && (
+                                <div className={styles.pctBalanceBadge}>
+                                    {pctBalance} PCT
+                                </div>
+                            )}
+                            <button className={styles.buyCoinsBtn} onClick={() => setBuyCoinsOpen(true)}>
+                                <Coins size={14} /> Buy
+                            </button>
+                            <button className={styles.walletDisconnectBtn} onClick={disconnectHedera} title="Disconnect">
+                                <LogOut size={14} />
+                            </button>
                         </div>
                     ) : (
-                        <div className={styles.walletEmpty}>
-                            <Wallet size={18} />
-                            <span>No Wallet</span>
-                        </div>
+                        <button
+                            className={styles.walletConnectBtn}
+                            onClick={() => connectHedera()}
+                            disabled={hederaWallet?.isConnecting}
+                        >
+                            <Wallet size={16} />
+                            {hederaWallet?.isConnecting ? 'Connecting...' : 'Connect Wallet'}
+                        </button>
                     )}
 
                     <div style={{ position: 'relative' }}>
@@ -154,12 +179,15 @@ export default function TopBar() {
                                         <div className={styles.profileEmail}>{user?.email}</div>
                                         <span className={styles.profileRole}>{user?.role || 'User'}</span>
                                     </div>
+
+                                    {/* Unified Wallets Section Removed */}
+
                                     <div className={styles.profileActions}>
                                         <button className={styles.profileAction}>
                                             <Settings size={16} /> Settings
                                         </button>
                                         <button className={styles.profileActionDanger} onClick={handleLogout}>
-                                            <LogOut size={16} /> Logout
+                                            <LogOut size={16} /> Logout / Disconnect All
                                         </button>
                                     </div>
                                 </motion.div>
@@ -168,6 +196,12 @@ export default function TopBar() {
                     </div>
                 </div>
             </div>
+
+            <BuyCoinsModal
+                isOpen={buyCoinsOpen}
+                onClose={() => setBuyCoinsOpen(false)}
+                onPurchaseComplete={refreshPctBalance}
+            />
         </header>
     );
 }

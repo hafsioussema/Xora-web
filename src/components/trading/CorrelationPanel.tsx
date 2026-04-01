@@ -115,7 +115,7 @@ export default function CorrelationPanel({ symbol }: CorrelationPanelProps) {
             <div className={styles.corrHeader} onClick={() => setIsExpanded(v => !v)}>
                 <div className={styles.corrHeaderLeft}>
                     <GitFork size={14} className={styles.corrIcon} />
-                    <span className={styles.corrTitle}>Correlation Engine</span>
+                    <span className={styles.corrTitle}>Correlation Snapshot</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <button
@@ -169,6 +169,7 @@ export default function CorrelationPanel({ symbol }: CorrelationPanelProps) {
                         </div>
 
                         <div className={styles.corrFooter}>
+                            Browser-side market data only, not an AI signal.{' '}
                             Based on 50 × 1h returns • {lastUpdated
                                 ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                                 : 'Loading...'}
