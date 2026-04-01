@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import {
     Camera, BrainCircuit, Zap, X, Trash2, Upload,
     Image as ImageIcon, Mic, User, Save, Share2, Link2,
-    Copy, Loader2, FileDown, Key, Video
+    Copy, Loader2, FileDown, Key, Video, CameraOff, Settings, List
 } from 'lucide-react';
 import AnimatedBackground from '@/app/components/AnimatedBackground';
 import { useHederaWeb3 } from '@/context/hedera-web3';
@@ -30,6 +30,7 @@ import ApiDeployModal from './ApiDeployModal';
 import TeachableTopBar from './TeachableTopBar';
 import AudioCollector from './AudioCollector';
 import PoseCollector from './PoseCollector';
+import PublishDatasetModal from './PublishDatasetModal';
 
 import styles from './teachable.module.css';
 
@@ -51,11 +52,13 @@ export default function TeachablePage() {
     const [isReady, setIsReady] = useState(false);
     const [isTraining, setIsTraining] = useState(false);
     const [isPredicting, setIsPredicting] = useState(false);
+    const [cameraEnabled, setCameraEnabled] = useState(false);
     const [modality, setModality] = useState<Modality>('image');
     const [trainingMode, setTrainingMode] = useState<'quick' | 'advanced'>('quick');
     const [projectName, setProjectName] = useState('My Teachable Model');
     const [uploadModal, setUploadModal] = useState<string | null>(null);
     const [showApiModal, setShowApiModal] = useState(false);
+    const [showPublishModal, setShowPublishModal] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isDeploying, setIsDeploying] = useState(false);
     const [shareLink, setShareLink] = useState<string | null>(null);
@@ -139,6 +142,32 @@ export default function TeachablePage() {
             if (requestRef.current) cancelAnimationFrame(requestRef.current);
             workerRef.current?.terminate();
         };
+    }, []);
+
+    // ─── Load Dataset from Marketplace ───
+    useEffect(() => {
+        try {
+            const stored = sessionStorage.getItem('loadDataset');
+            if (!stored) return;
+            sessionStorage.removeItem('loadDataset');
+
+            const data = JSON.parse(stored);
+            if (data.modality) setModality(data.modality);
+            if (data.name) setProjectName(data.name);
+
+            if (data.classes && Array.isArray(data.classes)) {
+                const loaded: typeof classes = data.classes.map((c: { name: string; samples: string[] }, i: number) => ({
+                    id: `class${Date.now()}_${i}`,
+                    name: c.name,
+                    count: c.samples.length,
+                    samples: c.samples,
+                    features: [],
+                }));
+                setClasses(loaded);
+            }
+        } catch (e) {
+            console.error('Failed to load dataset from marketplace:', e);
+        }
     }, []);
 
     // ─── Image: Add example ───
@@ -232,6 +261,8 @@ export default function TeachablePage() {
                     if (features) {
                         const featureData = features.dataSync() as Float32Array;
                         classifierRef.current?.addExample(features, classId);
+                        tensor.dispose();
+                        features.dispose();
                         setClasses(prev => prev.map(c => {
                             if (c.id === classId) {
                                 return {
@@ -727,10 +758,7 @@ export default function TeachablePage() {
         <div className={styles.page}>
             <AnimatedBackground />
             
-            <TeachableTopBar 
-                projectName={projectName} 
-                onProjectNameChange={setProjectName} 
-            />
+            <TeachableTopBar />
 
             <main className={styles.main}>
                 {/* Title and Modality Selector */}
@@ -761,6 +789,7 @@ export default function TeachablePage() {
                 <div className={styles.layout}>
                     {/* Left: Classes & Data Collection */}
                     <div className={styles.classesContainer}>
+                        <h2 className={styles.panelTitle}><List size={18} /> Classes</h2>
                         {classes.map((c, i) => (
                             <motion.div
                                 key={c.id}
@@ -868,28 +897,54 @@ export default function TeachablePage() {
                         </button>
                     </div>
 
-                    {/* Right: Preview & Inference */}
-                    <div className={styles.sidePanel}>
+                    {/* Center: Camera Input */}
+                    <div className={styles.cameraColumn}>
                         <div className={styles.panelCard}>
                             <h2 className={styles.panelTitle}><Video size={18} /> Camera Input</h2>
                             <div className={styles.webcamWrap}>
+                                <div className={styles.cameraToggle}>
+                                    <button
+                                        className={styles.cameraToggleBtn}
+                                        onClick={() => setCameraEnabled(!cameraEnabled)}
+                                        title={cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On'}
+                                    >
+                                        {cameraEnabled ? <Camera size={16} /> : <CameraOff size={16} />}
+                                        {cameraEnabled ? 'On' : 'Off'}
+                                    </button>
+                                </div>
                                 {!isReady && (
                                     <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, background: 'rgba(0,0,0,0.5)' }}>
                                         <span style={{ color: '#94a3b8' }}>Loading TensorFlow models...</span>
                                     </div>
                                 )}
-                                <Webcam
-                                    ref={webcamRef}
-                                    audio={false}
-                                    className={styles.webcam}
-                                    videoConstraints={{ facingMode: "user" }}
-                                    screenshotFormat="image/jpeg"
-                                />
+                                {cameraEnabled ? (
+                                    <Webcam
+                                        ref={webcamRef}
+                                        audio={false}
+                                        className={styles.webcam}
+                                        videoConstraints={{ facingMode: "user" }}
+                                        screenshotFormat="image/jpeg"
+                                    />
+                                ) : (
+                                    <div className={styles.cameraOffState}>
+                                        <CameraOff size={48} />
+                                        <p>Camera is off</p>
+                                        <button 
+                                            className={styles.cameraToggleBtnLarge}
+                                            onClick={() => setCameraEnabled(true)}
+                                        >
+                                            <Camera size={18} /> Turn Camera On
+                                        </button>
+                                    </div>
+                                )}
                             </div>
                         </div>
+                    </div>
 
-                        {/* Training Mode Toggle */}
+                    {/* Right: Model Training */}
+                    <div className={styles.trainingColumn}>
                         <div className={styles.panelCard}>
+                            <h2 className={styles.panelTitle}><Settings size={18} /> Control Panel</h2>
                             <div className={styles.modeToggle}>
                                 <button
                                     className={`${styles.modeBtn} ${trainingMode === 'quick' ? styles.modeBtnActive : ''}`}
@@ -913,9 +968,9 @@ export default function TeachablePage() {
                                 />
                             )}
 
-                            <h2 className={styles.panelTitle} style={{ marginTop: '1rem' }}>
-                                <BrainCircuit size={18} /> Model Training
-                            </h2>
+                            <h3 style={{ fontSize: '0.9rem', fontWeight: 600, color: '#94a3b8', margin: '1rem 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                <BrainCircuit size={16} /> Model Training Actions
+                            </h3>
 
                             {trainingMode === 'quick' ? (
                                 <button className={styles.trainBtn} onClick={togglePrediction} disabled={!isReady}>
@@ -1010,6 +1065,17 @@ export default function TeachablePage() {
                                 <button className={styles.exportBtn} onClick={() => toast.success('Smart Contract template generated! Deploy via Contracts page.')}>
                                     <Zap size={16} /> Link to Smart Contract
                                 </button>
+                                <button
+                                    className={`${styles.exportBtn}`}
+                                    style={{ background: 'rgba(16,185,129,0.12)', borderColor: 'rgba(16,185,129,0.3)', color: '#10b981' }}
+                                    onClick={() => {
+                                        const totalSamples = classes.reduce((a, c) => a + c.count, 0);
+                                        if (totalSamples === 0) { toast.error('Add some samples first!'); return; }
+                                        setShowPublishModal(true);
+                                    }}
+                                >
+                                    <Upload size={16} /> Publish to Marketplace
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1036,6 +1102,15 @@ export default function TeachablePage() {
                     isDeploying={isDeploying}
                 />
             )}
+
+            {/* Publish Dataset Modal */}
+            <PublishDatasetModal
+                isOpen={showPublishModal}
+                onClose={() => setShowPublishModal(false)}
+                classes={classes}
+                modality={modality}
+                projectName={projectName}
+            />
         </div>
     );
 }

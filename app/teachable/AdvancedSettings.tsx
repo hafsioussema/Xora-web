@@ -26,7 +26,7 @@ const LR_OPTIONS = [0.1, 0.01, 0.001, 0.0001, 0.00001];
 const BATCH_OPTIONS = [8, 16, 32, 64, 128];
 
 export default function AdvancedSettings({ params, onChange, disabled }: AdvancedSettingsProps) {
-    const [isOpen, setIsOpen] = useState(false);
+    const [isOpen, setIsOpen] = useState(true);
 
     const activePreset = PRESETS.find(
         p => p.params.epochs === params.epochs && p.params.learningRate === params.learningRate && p.params.batchSize === params.batchSize
@@ -34,22 +34,8 @@ export default function AdvancedSettings({ params, onChange, disabled }: Advance
 
     return (
         <div className={styles.advancedPanel}>
-            <button
-                className={styles.advancedToggle}
-                onClick={() => setIsOpen(!isOpen)}
-                disabled={disabled}
-            >
-                <div className={styles.advancedToggleLeft}>
-                    <Settings size={16} />
-                    <span>Advanced Settings</span>
-                    {activePreset && <span className={styles.presetBadge}>{activePreset.label}</span>}
-                </div>
-                {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </button>
-
-            {isOpen && (
-                <div className={styles.advancedBody}>
-                    {/* Presets */}
+            <div className={styles.advancedBody} style={{ marginTop: 0 }}>
+                {/* Presets */}
                     <div className={styles.presetsRow}>
                         {PRESETS.map(preset => (
                             <button
@@ -126,7 +112,6 @@ export default function AdvancedSettings({ params, onChange, disabled }: Advance
                         </div>
                     </div>
                 </div>
-            )}
         </div>
     );
 }
