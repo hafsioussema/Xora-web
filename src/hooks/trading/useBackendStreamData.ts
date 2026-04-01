@@ -17,6 +17,7 @@ export interface Candle {
 export interface UseBackendStreamDataReturn {
   candles: Candle[];
   currentPrice: number;
+  quoteVolume24h: number;
   loading: boolean;
   wsConnected: boolean;
   reconnectAttempts: number;
@@ -42,6 +43,7 @@ export const useBackendStreamData = ({
 }: UseBackendStreamDataOptions = {}): UseBackendStreamDataReturn => {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [currentPrice, setCurrentPrice] = useState(0);
+  const [quoteVolume24h, setQuoteVolume24h] = useState(0);
   const [loading, setLoading] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
   const [reconnectAttempts, setReconnectAttempts] = useState(0);
@@ -101,6 +103,28 @@ export const useBackendStreamData = ({
       if (transformed.length > 0) {
         setCurrentPrice(transformed[transformed.length - 1].close);
       }
+
+      // Fetch backend ticker snapshot and prefer quote volume over candle aggregation.
+      try {
+        const tickerUrl = `${apiBase}/api/v1/stream/price/${encodeURIComponent(symbol)}`;
+        const tickerResponse = await fetch(tickerUrl, {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
+            'Content-Type': 'application/json',
+          },
+        });
+        if (tickerResponse.ok) {
+          const ticker = await tickerResponse.json();
+          const quoteVol = Number(
+            ticker.quoteVolume ?? ticker.quote_volume ?? ticker.volume ?? 0
+          );
+          setQuoteVolume24h(Number.isFinite(quoteVol) ? quoteVol : 0);
+        }
+      } catch {
+        // Keep last known volume when ticker endpoint is unavailable.
+      }
+
       setError(undefined);
     } catch (err) {
       if (!isUnmountedRef.current) {
@@ -188,6 +212,12 @@ export const useBackendStreamData = ({
 
             if (message.type === 'price_update') {
               setCurrentPrice(Number(message.last) || 0);
+              const liveQuoteVol = Number(
+                message.quoteVolume ?? message.quote_volume ?? message.volume ?? 0
+              );
+              if (Number.isFinite(liveQuoteVol) && liveQuoteVol > 0) {
+                setQuoteVolume24h(liveQuoteVol);
+              }
 
               // Optionally update last candle if within same timeframe
               setCandles((prev) => {
@@ -263,6 +293,7 @@ export const useBackendStreamData = ({
   return {
     candles,
     currentPrice,
+    quoteVolume24h,
     loading,
     wsConnected,
     reconnectAttempts,

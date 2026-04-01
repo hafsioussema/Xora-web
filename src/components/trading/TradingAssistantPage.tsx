@@ -48,7 +48,7 @@ export default function TradingAssistantPage() {
     }, [setActiveTab]);
 
     // Real-time market data from backend WebSocket stream
-    const { candles, currentPrice, loading: chartLoading, wsConnected, reconnectAttempts, error: wsError } = useBackendStreamData({
+    const { candles, currentPrice, quoteVolume24h, loading: chartLoading, wsConnected, reconnectAttempts, error: wsError } = useBackendStreamData({
         symbol,
         timeframe,
         limit: 100,
@@ -128,7 +128,7 @@ export default function TradingAssistantPage() {
                     timeframe={timeframe}
                     currentPrice={currentPrice}
                     change24h={candles.length > 0 ? ((currentPrice - candles[0].open) / candles[0].open) * 100 : 0}
-                    volume24h={candles.reduce((acc, c) => acc + (c.volume || 0), 0)}
+                    volume24h={quoteVolume24h}
                     onSymbolChange={setSymbol}
                     onTimeframeChange={setTimeframe}
                     onRefresh={tradingData.refresh}
