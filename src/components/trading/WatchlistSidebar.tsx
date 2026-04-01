@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { TrendingUp, TrendingDown, Star, Activity, RefreshCw } from 'lucide-react';
 import styles from './trading.module.css';
+import { TradingLogger } from '@/lib/tradingLogger';
 
 interface WatchlistItem {
     symbol: string;
@@ -27,25 +28,28 @@ const FALLBACK_DATA: Record<string, WatchlistItem> = {
     'XRP/USDT': { symbol: 'XRP/USDT', price: 0.584, change24h: 0, volume24h: 0 },
 };
 
+const logger = TradingLogger.getInstance();
+
 export default function WatchlistSidebar({ currentSymbol, onSelectSymbol }: WatchlistSidebarProps) {
     const [items, setItems] = useState<WatchlistItem[]>(
         WATCH_PAIRS.map(s => ({ ...FALLBACK_DATA[s], loading: true }))
     );
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-    const exchangeRef = useRef<any>(null);
     const intervalRef = useRef<NodeJS.Timeout>();
 
     const fetchPrices = async () => {
         try {
-            if (!exchangeRef.current) {
-                const ccxt = await import('ccxt');
-                const BinanceClass = (ccxt as any).default?.binance || (ccxt as any).binance;
-                if (!BinanceClass) return;
-                exchangeRef.current = new BinanceClass({ enableRateLimit: true, timeout: 15000 });
-            }
+            const apiBase = process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8001';
 
             const tickers = await Promise.allSettled(
-                WATCH_PAIRS.map(sym => exchangeRef.current.fetchTicker(sym))
+                WATCH_PAIRS.map(sym => {
+                    const url = new URL(`${apiBase}/api/v1/stream/price/${encodeURIComponent(sym)}`);
+                    return fetch(url.toString(), {
+                        headers: {
+                            'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
+                        },
+                    }).then(r => r.json());
+                })
             );
 
             setItems(prev => prev.map((item, i) => {
@@ -54,16 +58,17 @@ export default function WatchlistSidebar({ currentSymbol, onSelectSymbol }: Watc
                     const t = result.value;
                     return {
                         symbol: item.symbol,
-                        price: t.last ?? item.price,
-                        change24h: t.percentage ?? item.change24h,
-                        volume24h: t.quoteVolume ?? item.volume24h,
+                        price: Number(t.last) || item.price,
+                        change24h: Number(t.change_pct) || item.change24h,
+                        volume24h: Number(t.volume) || item.volume24h,
                         loading: false,
                     };
                 }
                 return { ...item, loading: false };
             }));
             setLastUpdated(new Date());
-        } catch {
+        } catch (err) {
+            logger.error('watchlist_fetch_failed', { error: String(err) });
             setItems(prev => prev.map(i => ({ ...i, loading: false })));
         }
     };

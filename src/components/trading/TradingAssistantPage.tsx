@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot, Wallet, Zap, MessageCircle, RotateCcw, Brain } from 'lucide-react';
 import { useTradingData } from '@/hooks/trading/useTradingData';
-import { useCCXTData } from '@/hooks/trading/useCCXTData';
+import { useBackendStreamData } from '@/hooks/trading/useBackendStreamData';
 import TradingHeader from './TradingHeader';
 import PriceChartImproved from './PriceChartImproved';
 import PredictionCard from './PredictionCard';
@@ -47,12 +47,11 @@ export default function TradingAssistantPage() {
         setActiveTab('sandbox');
     }, [setActiveTab]);
 
-    // Real-time market data from Binance via CCXT
-    const { candles, currentPrice, loading: chartLoading, wsConnected, reconnectAttempts, error: wsError } = useCCXTData({
+    // Real-time market data from backend WebSocket stream
+    const { candles, currentPrice, loading: chartLoading, wsConnected, reconnectAttempts, error: wsError } = useBackendStreamData({
         symbol,
         timeframe,
         limit: 100,
-        exchange: 'binance',
     });
 
     // Traditional API data (predictions, risk, etc)
