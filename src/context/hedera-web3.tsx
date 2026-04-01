@@ -91,9 +91,16 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           // Using the projectId from NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID env var
           const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '748c69be564404cb925205b7ec8ad85c';
 
+          // Determine correct LedgerId based on current network
+          const ledgerId = wallet.network === 'mainnet' 
+            ? LedgerId.MAINNET 
+            : wallet.network === 'previewnet' 
+              ? LedgerId.PREVIEWNET 
+              : LedgerId.TESTNET;
+
           // Initialize HashConnect with proper parameters
           hashConnect = new HashConnect(
-            LedgerId.MAINNET, // ledgerId
+            ledgerId, // ledgerId based on selected network
             projectId, // projectId for WalletConnect
             metadata, // dApp metadata
             true // debug
@@ -246,29 +253,6 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       if (!accountId) {
         throw new Error('No wallet connected after pairing');
       }
-
-      // This generates the WC pairing string, sends postMessage to
-      // HashPack extension, and shows the QR modal as fallback.
-      await hashConnect.openPairingModal('dark', '#0d0f1a', '#00ff88', '#00ff88', '8px');
-
-      console.log('📝 [connectWallet] Modal opened. Approve the connection in HashPack...');
-
-      // Poll until the user approves in HashPack (up to 2 minutes)
-      const accountId = await new Promise<string>((resolve, reject) => {
-        let elapsed = 0;
-        const interval = setInterval(() => {
-          const connectedIds = hashConnect?.connectedAccountIds;
-          if (connectedIds && connectedIds.length > 0) {
-            clearInterval(interval);
-            resolve(connectedIds[0].toString());
-          }
-          elapsed += 500;
-          if (elapsed > 120000) {
-            clearInterval(interval);
-            reject(new Error('Pairing timed out. Please try again.'));
-          }
-        }, 500);
-      });
 
       setWallet(prev => ({
         ...prev,
