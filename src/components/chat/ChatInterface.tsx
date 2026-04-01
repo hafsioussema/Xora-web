@@ -12,7 +12,7 @@ import {
 import { tradingApi } from '@/services/tradingApi';
 import { useTradingStore } from '@/store/useTradingStore';
 import { useHederaWeb3 } from '@/context/hedera-web3';
-import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { toast } from 'sonner';
 import styles from './ChatInterface.module.css';
 

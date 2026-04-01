@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability, FixedVulnRef } from '@/lib/api/integration';
 import { aiEdit, aiBatchFix, compileCheck, CompileCheckResult, EditResult, updateContractCode, compileFull, CompileFullResult } from '@/lib/api/editor';
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
-import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import styles from './audit.module.css';
 

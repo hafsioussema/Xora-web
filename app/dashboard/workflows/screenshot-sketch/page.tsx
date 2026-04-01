@@ -17,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
-import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 
 import {

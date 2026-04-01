@@ -8,7 +8,7 @@ import { SketchEditorModal } from './SketchEditorModal';
 import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import { useAuthStore } from '@/context/auth';
 import { useHederaWeb3 } from '@/context/hedera-web3';
-import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { useRouter } from 'next/navigation';
 
 interface DetectedWorkflowStep {
