@@ -34,6 +34,7 @@ interface BacktestFormProps {
     error: string;
     totalReturnPct?: number;
     initialCapitalNum: number;
+    onShowHelp?: () => void;
 }
 
 const SYMBOL_GROUPS = [
@@ -86,7 +87,8 @@ export default function BacktestForm({
     running, refreshing,
     onRunBacktest, onRefreshMarketData,
     pnlDisplay, error,
-    totalReturnPct = 0, initialCapitalNum
+    totalReturnPct = 0, initialCapitalNum,
+    onShowHelp
 }: BacktestFormProps) {
     return (
         <div className={styles.card}>
@@ -100,6 +102,25 @@ export default function BacktestForm({
                         </div>
                     </div>
                 </div>
+                {onShowHelp && (
+                    <button
+                        onClick={onShowHelp}
+                        title="Help"
+                        style={{
+                            background: 'rgba(147, 197, 253, 0.1)',
+                            color: '#93c5fd',
+                            border: 'none',
+                            borderRadius: 6,
+                            padding: 6,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}
+                    >
+                        <HelpCircle size={14} />
+                    </button>
+                )}
             </div>
 
             {/* Beginner Explainer */}
