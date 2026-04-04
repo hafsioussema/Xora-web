@@ -51,8 +51,4 @@ MIGRATION_SUMMARY.md
 # local logs
 build_log.txt
 *.log
-<<<<<<< HEAD
 remove_logs.js
-=======
-remove_logs.js
->>>>>>> 03ed77bd11f13b993e02edcd05bf116e410e9f77
