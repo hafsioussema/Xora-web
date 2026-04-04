@@ -345,14 +345,14 @@ export const workflowsApi = {
 
     // --- Editor Session Methods ---
 
-    createEditorSession: async (workflowId: string, token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; n8nAuthCookie?: string }> => {
+    createEditorSession: async (workflowId: string, token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string }> => {
         const response = await axios.post(`${API_URL}/editor/session`, { workflowId }, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
     },
 
-    createAllWorkflowsSession: async (token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; workflowCount: number; n8nAuthCookie?: string }> => {
+    createAllWorkflowsSession: async (token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; workflowCount: number }> => {
         const response = await axios.post(`${API_URL}/editor/session/all`, {}, {
             headers: { Authorization: `Bearer ${token}` },
         });
