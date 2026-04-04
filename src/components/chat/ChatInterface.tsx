@@ -1005,7 +1005,7 @@ export default function ChatInterface() {
             <div className={styles.sidebar}>
                 <div className={styles.sidebarHeader}>
                     <span className={styles.sidebarTitle}>
-                        <FolderOpen style={{ width: 14, height: 14, color: '#60a5fa' }} />
+                        <FolderOpen style={{ width: 14, height: 14, color: 'var(--neon-cyan)' }} />
                         Chats
                     </span>
                     <button onClick={createNewChat} title='New Chat (Ctrl/Cmd+N)' className={styles.iconBtn}>
@@ -1229,7 +1229,7 @@ export default function ChatInterface() {
 
                             {msg.role === 'user' && (
                                 <div className={`${styles.avatarSmall} ${styles.avatarUser}`}>
-                                    <User style={{ width: 15, height: 15, color: '#9ca3af' }} />
+                                    <User style={{ width: 15, height: 15, color: 'var(--text-secondary)' }} />
                                 </div>
                             )}
                         </div>
