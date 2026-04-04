@@ -196,7 +196,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
             const signalTimestamps = [predictionGeneratedAt, riskGeneratedAt, explanationGeneratedAt]
                 .filter((value): value is Date => value instanceof Date)
                 .sort((a, b) => a.getTime() - b.getTime());
-            const oldestSignalTimestamp = signalTimestamps[0] ?? cached?.lastUpdated ?? null;
+            const latestSignalTimestamp = signalTimestamps[signalTimestamps.length - 1] ?? cached?.lastUpdated ?? null;
 
             const merged: TradingData = {
                 prediction: pred?.prediction || cached?.prediction || null,
@@ -215,7 +215,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 narrative: explain?.narrative || cached?.narrative || '',
                 candles: chartCandles,
                 alerts: scopedAlerts,
-                lastUpdated: oldestSignalTimestamp,
+                lastUpdated: latestSignalTimestamp,
                 predictionGeneratedAt,
                 riskGeneratedAt,
                 explanationGeneratedAt,

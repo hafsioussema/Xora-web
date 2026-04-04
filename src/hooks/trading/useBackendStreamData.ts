@@ -68,9 +68,32 @@ export const useBackendStreamData = ({
 
     try {
       const apiBase = process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8001';
-      const url = new URL(`${apiBase}/api/v1/data/candles/${encodeURIComponent(symbol)}`);
+      const url = new URL(`${apiBase}/api/v1/data/market/${encodeURIComponent(symbol)}`);
       url.searchParams.set('timeframe', timeframe);
       url.searchParams.set('limit', String(limit));
+
+      console.debug(`[useBackendStreamData] Fetching candles: ${url.toString()}`);
+     
+     // First, check if API is reachable
+     try {
+       const healthResponse = await fetch(`${apiBase}/`, {
+         method: 'GET',
+         headers: { 'Content-Type': 'application/json' },
+       });
+       if (!healthResponse.ok) {
+         throw new Error(`API health check returned ${healthResponse.status}: ${healthResponse.statusText}`);
+       }
+       console.debug(`[useBackendStreamData] API health check passed (${healthResponse.status})`);
+     } catch (healthError) {
+       console.warn(`[useBackendStreamData] API health check failed:`, healthError);
+       Logger.logError({
+         action: 'api_health_check_failed',
+         symbol,
+         apiBase,
+         error: healthError instanceof Error ? healthError.message : String(healthError),
+       });
+       throw new Error(`Backend API not reachable at ${apiBase}. Ensure the backend server is running on port 8001.`);
+     }
 
       const response = await fetch(url.toString(), {
         method: 'GET',
@@ -81,11 +104,13 @@ export const useBackendStreamData = ({
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
       const data = await response.json();
-      const rows = data.candles || [];
+      console.debug(`[useBackendStreamData] Received ${Array.isArray(data) ? data.length : data.candles?.length || 0} candles`);
+      // Backend returns array directly, not wrapped in object
+      const rows = Array.isArray(data) ? data : (data.candles || []);
 
       const transformed: Candle[] = rows.map((c: any) => ({
         timestamp: typeof c.timestamp === 'number' ? c.timestamp : new Date(c.timestamp).getTime(),
@@ -128,9 +153,13 @@ export const useBackendStreamData = ({
       setError(undefined);
     } catch (err) {
       if (!isUnmountedRef.current) {
-        const errorMsg = err instanceof Error ? err.message : 'Failed to fetch candles';
+        const errorMsg = err instanceof Error ? err.message : String(err || 'Failed to fetch candles');
         setError(errorMsg);
-        TradingLogger.logEvent('candles_fetch_failed', { symbol, timeframe, error: errorMsg }, 'error');
+        TradingLogger.logEvent(
+          'candles_fetch_failed',
+          { symbol, timeframe, error: errorMsg, timestamp: new Date().toISOString() },
+          'error'
+        );
       }
     } finally {
       if (!isUnmountedRef.current) setLoading(false);
@@ -191,7 +220,9 @@ export const useBackendStreamData = ({
       const token = localStorage.getItem('token') || '';
 
       try {
-        const ws = new WebSocket(`${wsUrl}?token=${encodeURIComponent(token)}`);
+        const fullWsUrl = `${wsUrl}?token=${encodeURIComponent(token)}`;
+        console.debug(`[useBackendStreamData] Connecting WebSocket: ${wsUrl}`);
+        const ws = new WebSocket(fullWsUrl);
 
         ws.onopen = () => {
           if (disposed) {
@@ -240,10 +271,17 @@ export const useBackendStreamData = ({
           }
         };
 
-        ws.onerror = (err) => {
+        ws.onerror = (event) => {
           if (!disposed) {
             setError('WebSocket connection error');
-            TradingLogger.logEvent('backend_stream_error', { symbol, error: String(err) }, 'error');
+            const errorDetail = event instanceof Event 
+              ? `WebSocket error: ${event.type}` 
+              : String(event);
+            TradingLogger.logEvent(
+              'backend_stream_error',
+              { symbol, error: errorDetail, wsUrl: wsUrl },
+              'error'
+            );
           }
         };
 
