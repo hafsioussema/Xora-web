@@ -11,12 +11,16 @@ interface GuidedTourProps {
 
 const TipBox = ({ children }: { children: React.ReactNode }) => (
     <div style={{
-        marginTop: 14, padding: '12px 14px', background: 'rgba(0, 240, 255, 0.08)',
-        borderRadius: '8px', borderLeft: '3px solid #00f0ff', fontSize: '0.85rem',
+        marginTop: 14,
+        padding: '12px 14px',
+        background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(14, 165, 233, 0.07))',
+        borderRadius: '10px',
+        border: '1px solid rgba(0, 240, 255, 0.35)',
+        fontSize: '0.85rem',
         display: 'flex', gap: 10, alignItems: 'flex-start'
     }}>
-        <Lightbulb size={18} style={{ color: '#00f0ff', flexShrink: 0, marginTop: 1 }} />
-        <div style={{ color: '#e5e7eb', lineHeight: 1.5 }}>
+        <Lightbulb size={18} style={{ color: '#67e8f9', flexShrink: 0, marginTop: 1 }} />
+        <div style={{ color: '#ecfeff', lineHeight: 1.5 }}>
             {children}
         </div>
     </div>
@@ -415,56 +419,73 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
             styles={{
                 options: {
                     zIndex: 10000,
-                    primaryColor: '#00f0ff', // matches app cyan
-                    backgroundColor: 'rgba(10, 11, 20, 0.95)',
-                    textColor: '#ffffff',
-                    arrowColor: 'rgba(10, 11, 20, 0.95)', // match tooltip bg
-                    overlayColor: 'rgba(0, 0, 0, 0.75)',
+                    primaryColor: '#00f0ff',
+                    backgroundColor: 'rgba(5, 8, 18, 0.96)',
+                    textColor: '#e5e7eb',
+                    arrowColor: 'rgba(5, 8, 18, 0.96)',
+                    overlayColor: 'rgba(1, 4, 12, 0.82)',
                 },
                 tooltip: {
-                    backgroundColor: 'rgba(10, 11, 20, 0.95)',
-                    border: '1px solid rgba(0, 240, 255, 0.3)', // cyan border
-                    borderRadius: '16px', // match app card radius
-                    boxShadow: '0 8px 32px rgba(0, 240, 255, 0.15)', // cyan glow
+                    backgroundColor: 'rgba(5, 8, 18, 0.96)',
+                    border: '1px solid rgba(0, 240, 255, 0.36)',
+                    borderRadius: '16px',
+                    boxShadow: '0 18px 40px rgba(2, 8, 23, 0.42), 0 0 0 1px rgba(0, 240, 255, 0.08)',
                     padding: '24px',
                     backdropFilter: 'blur(20px)',
-                    fontFamily: '"Inter", sans-serif',
+                    fontFamily: '"Space Grotesk", sans-serif',
+                },
+                spotlight: {
+                    borderRadius: '12px',
+                    boxShadow: '0 0 0 2px rgba(0, 240, 255, 0.35), 0 0 24px rgba(0, 240, 255, 0.25)',
                 },
                 buttonNext: {
-                    background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(139, 92, 246, 0.2))',
-                    border: '1px solid rgba(0, 240, 255, 0.4)',
-                    color: '#00f0ff',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    padding: '8px 16px',
-                    borderRadius: '8px',
+                    background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.24), rgba(14, 165, 233, 0.2))',
+                    border: '1px solid rgba(0, 240, 255, 0.5)',
+                    color: '#a5f3fc',
+                    fontSize: '0.8rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.03em',
+                    textTransform: 'uppercase',
+                    padding: '9px 14px',
+                    borderRadius: '10px',
                     outline: 'none',
-                    boxShadow: '0 0 10px rgba(0, 240, 255, 0.1)',
+                    boxShadow: '0 0 12px rgba(0, 240, 255, 0.14)',
                 },
                 buttonBack: {
                     color: '#9ca3af',
-                    fontSize: '0.85rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em',
+                    textTransform: 'uppercase',
                     marginRight: '12px',
                 },
                 buttonSkip: {
                     color: '#6b7280',
-                    fontSize: '0.85rem',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em',
+                    textTransform: 'uppercase',
                 },
                 tooltipContainer: {
                     textAlign: 'left' as const,
                 },
                 tooltipTitle: {
                     fontFamily: '"Space Grotesk", sans-serif',
-                    fontSize: '1.25rem',
+                    fontSize: '1.12rem',
                     fontWeight: 800,
-                    color: '#ffffff',
-                    marginBottom: '16px',
-                    letterSpacing: '-0.02em',
+                    color: '#ecfeff',
+                    marginBottom: '14px',
+                    letterSpacing: '-0.01em',
                 },
                 tooltipContent: {
                     padding: '0',
                     textAlign: 'left',
-                }
+                },
+                tooltipFooter: {
+                    marginTop: '16px',
+                    borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                    paddingTop: '12px',
+                },
             }}
         />
     );

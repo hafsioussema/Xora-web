@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowLeft, TrendingUp, BarChart3, FlaskConical, Bot, Wallet, Zap, MessageCircle, RotateCcw, Brain } from 'lucide-react';
 import { useTradingData } from '@/hooks/trading/useTradingData';
@@ -108,14 +109,23 @@ export default function TradingAssistantPage() {
             {/* Top Bar */}
             <header className={styles.topBar}>
                 <div className={styles.topBarInner}>
-                    <a href="/dashboard" className={styles.backLink}>
-                        <ArrowLeft size={16} />
-                        Dashboard
-                    </a>
-                    <div className={styles.pageTitle}>
-                        <TrendingUp size={18} className={styles.pageTitleIcon} />
-                        AI Trading Assistant
+                    <div className={styles.topBarLeft}>
+                        <Link href="/dashboard" className={styles.backLink}>
+                            <ArrowLeft size={16} />
+                            Dashboard
+                        </Link>
+                        <div className={styles.titleBlock}>
+                            <div className={styles.pageTitle}>
+                                <TrendingUp size={18} className={styles.pageTitleIcon} />
+                                AI Trading Assistant
+                            </div>
+                            <p className={styles.pageSubtitle}>Market intelligence and execution workspace</p>
+                        </div>
                     </div>
+                    <button id="tour-global-ask" type="button" className={styles.topBarAction} onClick={handleGlobalAskAI}>
+                        <MessageCircle size={14} />
+                        <span>Ask AI</span>
+                    </button>
                 </div>
 
             </header>
@@ -141,7 +151,8 @@ export default function TradingAssistantPage() {
                 {/* Tab Bar Container */}
                 <div id="tour-tab-bar" className={styles.tabBarHeader}>
                     {/* Tab Bar */}
-                    <div className={styles.tabBar} style={{ marginBottom: 0 }}>
+                    <div className={styles.tabBarShell}>
+                        <div className={styles.tabBar} style={{ marginBottom: 0 }}>
                         {tabs.map(tab => (
                             <button
                                 key={tab.id}
@@ -154,6 +165,7 @@ export default function TradingAssistantPage() {
                                 {tab.label}
                             </button>
                         ))}
+                        </div>
                     </div>
 
                     <button

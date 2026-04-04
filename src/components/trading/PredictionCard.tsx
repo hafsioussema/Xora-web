@@ -108,8 +108,20 @@ export default function PredictionCard({
                         </span>
                     )}
 
+                    {computedAtLabel && (
+                        <span className={styles.modelLabel}>{computedAtLabel}</span>
+                    )}
 
-
+                    {visibleReasons.length > 0 && (
+                        <div className={styles.predictionCardReasons}>
+                            {visibleReasons.map((reason, index) => (
+                                <div key={`${reason}-${index}`} className={styles.predictionCardReasonItem}>
+                                    <span className={styles.predictionCardReasonBullet}>•</span>
+                                    <span>{reason}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
 
                 </motion.div>
             )}
