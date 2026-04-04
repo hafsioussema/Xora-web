@@ -24,6 +24,9 @@ export interface TeachableClass {
   count: number;
   samples: string[];
   features?: Float32Array[];
+  audioUrls?: string[];
+  sampleQualities?: ('good' | 'fair' | 'poor')[];
+  isBackground?: boolean;
 }
 
 export interface ClassLabel {

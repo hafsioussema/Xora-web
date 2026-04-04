@@ -18,15 +18,15 @@ import styles from './nft-generator.module.css';
 
 
 const STYLE_OPTIONS = [
-    { id: 'none', label: 'None', type: 'none', icon: Ban },
-    { id: 'detailed', label: 'Detailed Textures', type: 'icon', icon: Grid },
-    { id: 'hdr', label: 'Enhance (HDR)', type: 'icon', icon: Wand2 },
-    { id: '3d-model', label: '3D Model', type: 'image', icon: ImageIcon, bgColor: 'bg-slate-800' },
-    { id: 'cinematic', label: 'Cinematic', type: 'image', icon: ImageIcon, bgColor: 'bg-indigo-900' },
-    { id: 'photographic', label: 'Photographic', type: 'image', icon: ImageIcon, bgColor: 'bg-slate-700' },
-    { id: 'analog-film', label: 'Analog Film', type: 'image', icon: ImageIcon, bgColor: 'bg-amber-900' },
-    { id: 'anime', label: 'Anime', type: 'image', icon: ImageIcon, bgColor: 'bg-pink-900' },
-    { id: 'comic-book', label: 'Comic Book', type: 'image', icon: ImageIcon, bgColor: 'bg-blue-900' },
+    { id: 'none', label: 'None', type: 'none', icon: Ban, image: null },
+    { id: 'detailed', label: 'Detailed Textures', type: 'image', icon: Grid, image: '/images/styles/detailed.png' },
+    { id: 'hdr', label: 'Enhance (HDR)', type: 'image', icon: Wand2, image: '/images/styles/hdr.png' },
+    { id: '3d-model', label: '3D Model', type: 'image', icon: ImageIcon, image: '/images/styles/3d-model.png', bgColor: 'bg-slate-800' },
+    { id: 'cinematic', label: 'Cinematic', type: 'image', icon: ImageIcon, image: '/images/styles/cinematic.png', bgColor: 'bg-indigo-900' },
+    { id: 'photographic', label: 'Photographic', type: 'image', icon: ImageIcon, image: '/images/styles/photographic.png', bgColor: 'bg-slate-700' },
+    { id: 'analog-film', label: 'Analog Film', type: 'image', icon: ImageIcon, image: '/images/styles/analog-film.png', bgColor: 'bg-amber-900' },
+    { id: 'anime', label: 'Anime', type: 'image', icon: ImageIcon, image: '/images/styles/anime.png', bgColor: 'bg-pink-900' },
+    { id: 'comic-book', label: 'Comic Book', type: 'image', icon: ImageIcon, image: '/images/styles/comic-book.png', bgColor: 'bg-blue-900' },
 ];
 
 export default function NftGenerator() {
@@ -612,14 +612,27 @@ export default function NftGenerator() {
                                             )}
 
                                             {/* Top visual area */}
-                                            <div className={`flex-1 flex items-center justify-center ${styleOption.type === 'image' ? styleOption.bgColor : ''}`}>
-                                                {styleOption.type !== 'image' && styleOption.icon && (
+                                            <div className={`flex-1 flex items-center justify-center overflow-hidden ${styleOption.bgColor || ''}`}>
+                                                {styleOption.type === 'none' && styleOption.icon && (
                                                     <styleOption.icon size={36} strokeWidth={1.5} className="text-slate-400 group-hover:text-slate-200 transition-colors" />
                                                 )}
-                                                {styleOption.type === 'image' && (
-                                                    <div className="w-full h-full opacity-60 group-hover:opacity-100 transition-opacity bg-gradient-to-br from-white/5 to-transparent flex items-center justify-center">
-                                                        <ImageIcon size={36} strokeWidth={1.5} className="text-white/20" />
-                                                    </div>
+                                                {styleOption.image && (
+                                                    <img
+                                                        src={styleOption.image}
+                                                        alt={styleOption.label}
+                                                        className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                                                        onError={(e) => {
+                                                            // Fallback to icon if image fails to load
+                                                            const target = e.target as HTMLImageElement;
+                                                            target.style.display = 'none';
+                                                            const parent = target.parentElement;
+                                                            if (parent && styleOption.icon) {
+                                                                const iconDiv = document.createElement('div');
+                                                                iconDiv.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
+                                                                parent.appendChild(iconDiv);
+                                                            }
+                                                        }}
+                                                    />
                                                 )}
                                             </div>
 

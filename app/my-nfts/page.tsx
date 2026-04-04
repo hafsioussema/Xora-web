@@ -396,13 +396,14 @@ export default function MyNFTsPage() {
                                                         href={`https://sepolia.etherscan.io/tx/${nft.web3TxHash}`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
+                                                        onClick={(e) => e.stopPropagation()}
                                                         className="w-full h-10 rounded-xl bg-[rgba(59,130,246,0.15)] border border-[rgba(59,130,246,0.3)] text-blue-400 font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:bg-[rgba(59,130,246,0.25)] transition-all uppercase backdrop-blur-md"
                                                     >
                                                         <Wallet size={14} /> LINKED TO EVM <ExternalLink size={12} className="opacity-70" />
                                                     </a>
                                                 ) : (
                                                     <button
-                                                        onClick={() => handleEvmMint(nft)}
+                                                        onClick={(e) => { e.stopPropagation(); handleEvmMint(nft); }}
                                                         disabled={evmMintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-blue-500 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(59,130,246,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-blue-400"
                                                     >
@@ -416,13 +417,14 @@ export default function MyNFTsPage() {
                                                         href={nft.hashscanUrl || '#'}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
+                                                        onClick={(e) => e.stopPropagation()}
                                                         className="w-full h-10 rounded-xl bg-[rgba(0,255,135,0.15)] border border-[rgba(0,255,135,0.3)] text-[#00ff87] font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:bg-[rgba(0,255,135,0.25)] transition-all uppercase backdrop-blur-md"
                                                     >
                                                         <Hexagon size={14} /> LINKED TO HEDERA <ExternalLink size={12} className="opacity-70" />
                                                     </a>
                                                 ) : (
                                                     <button
-                                                        onClick={() => handleMint(nft)}
+                                                        onClick={(e) => { e.stopPropagation(); handleMint(nft); }}
                                                         disabled={mintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-[#00ff87] text-black font-extrabold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(0,255,135,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-[#00f2ff]"
                                                     >
@@ -436,13 +438,14 @@ export default function MyNFTsPage() {
                                                         href={`https://explorer.solana.com/tx/${nft.solanaTxHash}?cluster=devnet`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
+                                                        onClick={(e) => e.stopPropagation()}
                                                         className="w-full h-10 rounded-xl bg-[rgba(168,85,247,0.15)] border border-[rgba(168,85,247,0.3)] text-purple-400 font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:bg-[rgba(168,85,247,0.25)] transition-all uppercase backdrop-blur-md"
                                                     >
                                                         <Wallet size={14} /> LINKED TO SOLANA <ExternalLink size={12} className="opacity-70" />
                                                     </a>
                                                 ) : (
                                                     <button
-                                                        onClick={() => handleSolanaMint(nft)}
+                                                        onClick={(e) => { e.stopPropagation(); handleSolanaMint(nft); }}
                                                         disabled={solanaMintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-purple-600 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(168,85,247,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-purple-400"
                                                     >

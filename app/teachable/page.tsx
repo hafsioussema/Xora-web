@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import {
     Camera, BrainCircuit, Zap, X, Trash2, Upload,
     Image as ImageIcon, Mic, User, Save, Share2, Link2,
-    Copy, Loader2, FileDown, Key, Video, CameraOff, Settings, List
+    Copy, Loader2, FileDown, Key, Video, CameraOff, Settings, List, Play, Info
 } from 'lucide-react';
 import AnimatedBackground from '@/app/components/AnimatedBackground';
 import { useHederaWeb3 } from '@/context/hedera-web3';
@@ -29,6 +29,7 @@ import TrainingProgress from './TrainingProgress';
 import ApiDeployModal from './ApiDeployModal';
 import TeachableTopBar from './TeachableTopBar';
 import AudioCollector from './AudioCollector';
+import AudioPreviewPanel from './AudioPreviewPanel';
 import PoseCollector from './PoseCollector';
 import PublishDatasetModal from './PublishDatasetModal';
 
@@ -144,7 +145,22 @@ export default function TeachablePage() {
         };
     }, []);
 
-    // ─── Load Dataset from Marketplace ───
+    // ─── Background Noise class for audio mode ───
+    useEffect(() => {
+        if (modality === 'audio') {
+            // Check if background noise class exists
+            const hasBackground = classes.some(c => c.isBackground);
+            if (!hasBackground) {
+                setClasses(prev => [
+                    { id: '_background', name: 'Background Noise', count: 0, samples: [], features: [], isBackground: true },
+                    ...prev
+                ]);
+            }
+        } else {
+            // Remove background noise class when switching away from audio
+            setClasses(prev => prev.filter(c => !c.isBackground));
+        }
+    }, [modality]);
     useEffect(() => {
         try {
             const stored = sessionStorage.getItem('loadDataset');
@@ -201,18 +217,29 @@ export default function TeachablePage() {
         }
     }, [isReady]);
 
-    // ─── Audio/Pose: Add raw-feature sample ───
-    const addRawSample = useCallback((classId: string, featureVec: Float32Array, thumbnail: string) => {
-        if (!classifierRef.current) return;
+    // ─── Audio/Pose: Add raw-feature samples (batch) ───
+    const addRawSamples = useCallback((classId: string, samples: { features: Float32Array; thumbnail: string; audioUrl: string; quality: 'good' | 'fair' | 'poor' }[]) => {
+        if (!classifierRef.current || samples.length === 0) return;
 
-        const tensor = tf.tensor2d([Array.from(featureVec)]);
-        classifierRef.current.addExample(tensor, classId);
+        samples.forEach(sample => {
+            const tensor = tf.tensor2d([Array.from(sample.features)]);
+            classifierRef.current?.addExample(tensor, classId);
+        });
 
         setClasses(prev => prev.map(c => {
             if (c.id === classId) {
-                const newSamples = thumbnail ? [thumbnail, ...c.samples] : c.samples;
-                const newFeatures = [...(c.features || []), new Float32Array(featureVec)];
-                return { ...c, count: c.count + 1, samples: newSamples, features: newFeatures };
+                const newSamples = samples.map(s => s.thumbnail).filter(Boolean);
+                const newFeatures = [...(c.features || []), ...samples.map(s => new Float32Array(s.features))];
+                const newAudioUrls = [...(c.audioUrls || []), ...samples.map(s => s.audioUrl).filter(Boolean)];
+                const newQualities = [...(c.sampleQualities || []), ...samples.map(s => s.quality)];
+                return { 
+                    ...c, 
+                    count: c.count + samples.length, 
+                    samples: [...newSamples, ...c.samples], 
+                    features: newFeatures, 
+                    audioUrls: newAudioUrls, 
+                    sampleQualities: newQualities 
+                };
             }
             return c;
         }));
@@ -298,6 +325,14 @@ export default function TeachablePage() {
             const featureIndex = newFeatures.length - 1 - sampleIndex;
             if (featureIndex >= 0) newFeatures.splice(featureIndex, 1);
 
+            // Remove corresponding audio URL and quality
+            const newAudioUrls = [...(classObj.audioUrls || [])];
+            const newQualities = [...(classObj.sampleQualities || [])];
+            const audioIndex = newAudioUrls.length - 1 - sampleIndex;
+            const qualityIndex = newQualities.length - 1 - sampleIndex;
+            if (audioIndex >= 0) newAudioUrls.splice(audioIndex, 1);
+            if (qualityIndex >= 0) newQualities.splice(qualityIndex, 1);
+
             try { classifierRef.current?.clearClass(classId); } catch (e) { /* ignore */ }
 
             // Rebuild KNN from remaining visual samples (for image mode)
@@ -320,9 +355,22 @@ export default function TeachablePage() {
                 });
             }
 
-            return prev.map(c => c.id === classId ? { ...c, samples: newSamples, count: newSamples.length, features: newFeatures } : c);
+            return prev.map(c => c.id === classId ? { ...c, samples: newSamples, count: newSamples.length, features: newFeatures, audioUrls: newAudioUrls, sampleQualities: newQualities } : c);
         });
     }, [modality]);
+
+    // ─── Play audio sample ───
+    const playAudioSample = useCallback((audioUrl: string) => {
+        if (!audioUrl) {
+            toast.info('No audio recording available for this sample');
+            return;
+        }
+        const audio = new Audio(audioUrl);
+        audio.play().catch(e => {
+            console.error('Error playing audio:', e);
+            toast.error('Could not play audio sample');
+        });
+    }, []);
 
     // ─── Hold-to-record ───
     const recordingInterval = useRef<NodeJS.Timeout | null>(null);
@@ -430,6 +478,11 @@ export default function TeachablePage() {
     };
 
     const removeClass = (classId: string) => {
+        // Prevent deletion of Background Noise class
+        if (classId === '_background') { 
+            toast.error('Background Noise class is required for audio models.'); 
+            return; 
+        }
         if (classes.length <= 1) { toast.error('You need at least one class.'); return; }
         try { classifierRef.current?.clearClass(classId); } catch (e) { /* ignore */ }
         setClasses(prev => prev.filter(c => c.id !== classId));
@@ -836,9 +889,12 @@ export default function TeachablePage() {
                                                 <AudioCollector
                                                     classId={c.id}
                                                     isReady={isReady}
-                                                    onSample={addRawSample}
+                                                    onSamples={addRawSamples}
                                                     isPredicting={isPredicting}
                                                     onPredictionFeatures={handleAudioPredictionFeatures}
+                                                    minSamples={c.isBackground ? 20 : 8}
+                                                    currentCount={c.count}
+                                                    isBackground={c.isBackground}
                                                 />
                                             </div>
                                         )}
@@ -848,16 +904,17 @@ export default function TeachablePage() {
                                                     classId={c.id}
                                                     isReady={isReady}
                                                     webcamVideo={webcamRef.current?.video || null}
-                                                    onSample={addRawSample}
+                                                    onSample={(classId, features, thumbnail) => addRawSamples(classId, [{ features, thumbnail, audioUrl: '', quality: 'good' }])}
                                                     isPredicting={isPredicting}
                                                     onPredictionFeatures={handlePosePredictionFeatures}
                                                 />
                                             </div>
                                         )}
                                         <button
-                                            className={styles.deleteClassBtn}
+                                            className={`${styles.deleteClassBtn} ${c.isBackground ? styles.disabledDeleteBtn : ''}`}
                                             onClick={() => removeClass(c.id)}
-                                            title="Delete Class"
+                                            title={c.isBackground ? 'Background Noise class cannot be deleted' : 'Delete Class'}
+                                            disabled={c.isBackground}
                                         >
                                             <Trash2 size={16} />
                                         </button>
@@ -866,18 +923,44 @@ export default function TeachablePage() {
                                 <div style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: '1rem' }}>
                                     {c.count} {modality === 'audio' ? 'audio' : modality === 'pose' ? 'pose' : 'image'} samples collected
                                 </div>
-                                {c.samples && c.samples.length > 0 && (
+                                {((modality === 'audio' && c.samples && c.samples.length > 0) || (modality !== 'audio' && c.samples && c.samples.length > 0)) && (
                                     <div className={styles.sampleGrid}>
-                                        {c.samples.map((src, idx) => (
-                                            <div key={idx} className={styles.sampleWrapper}>
-                                                <img src={src} className={styles.sampleImage} alt="sample" />
+                                        {(modality === 'audio' ? (c.samples || []) : c.samples).map((src, idx) => (
+                                            <div 
+                                                key={idx} 
+                                                className={modality === 'audio' ? styles.spectrogramThumbnail : styles.sampleWrapper}
+                                                onClick={() => {
+                                                    if (modality === 'audio' && c.audioUrls?.[idx]) {
+                                                        playAudioSample(c.audioUrls[idx]);
+                                                    }
+                                                }}
+                                                style={{ cursor: modality === 'audio' ? 'pointer' : 'default' }}
+                                                title={modality === 'audio' ? `Play sample #${idx + 1}` : undefined}
+                                            >
+                                                {modality === 'audio' ? (
+                                                    <img 
+                                                        src={src} 
+                                                        alt={`Spectrogram ${idx + 1}`}
+                                                        className={styles.spectrogramImg}
+                                                    />
+                                                ) : (
+                                                    <img src={src} className={styles.sampleImage} alt="sample" />
+                                                )}
                                                 <button
                                                     className={styles.deleteSampleBtn}
-                                                    onClick={() => removeExample(c.id, idx)}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        removeExample(c.id, idx);
+                                                    }}
                                                     title="Remove Sample"
                                                 >
                                                     <X size={12} strokeWidth={3} />
                                                 </button>
+                                                {modality === 'audio' && c.sampleQualities?.[idx] && (
+                                                    <div className={`${styles.qualityBadge} ${styles[`quality${c.sampleQualities[idx]}`]}`}>
+                                                        {c.sampleQualities[idx]}
+                                                    </div>
+                                                )}
                                             </div>
                                         ))}
                                     </div>
@@ -897,47 +980,102 @@ export default function TeachablePage() {
                         </button>
                     </div>
 
-                    {/* Center: Camera Input */}
+                    {/* Center: Camera/Audio/Pose Input */}
                     <div className={styles.cameraColumn}>
                         <div className={styles.panelCard}>
-                            <h2 className={styles.panelTitle}><Video size={18} /> Camera Input</h2>
-                            <div className={styles.webcamWrap}>
-                                <div className={styles.cameraToggle}>
-                                    <button
-                                        className={styles.cameraToggleBtn}
-                                        onClick={() => setCameraEnabled(!cameraEnabled)}
-                                        title={cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On'}
-                                    >
-                                        {cameraEnabled ? <Camera size={16} /> : <CameraOff size={16} />}
-                                        {cameraEnabled ? 'On' : 'Off'}
-                                    </button>
-                                </div>
-                                {!isReady && (
-                                    <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, background: 'rgba(0,0,0,0.5)' }}>
-                                        <span style={{ color: '#94a3b8' }}>Loading TensorFlow models...</span>
-                                    </div>
-                                )}
-                                {cameraEnabled ? (
-                                    <Webcam
-                                        ref={webcamRef}
-                                        audio={false}
-                                        className={styles.webcam}
-                                        videoConstraints={{ facingMode: "user" }}
-                                        screenshotFormat="image/jpeg"
+                            {modality === 'audio' ? (
+                                <>
+                                    <h2 className={styles.panelTitle}><Mic size={18} /> Audio Input</h2>
+                                    <AudioPreviewPanel 
+                                        isPredicting={isPredicting}
+                                        onPredictionFeatures={handleAudioPredictionFeatures}
+                                        predictions={predictions}
+                                        classes={classes.map(c => ({ id: c.id, name: c.name }))}
                                     />
-                                ) : (
-                                    <div className={styles.cameraOffState}>
-                                        <CameraOff size={48} />
-                                        <p>Camera is off</p>
-                                        <button 
-                                            className={styles.cameraToggleBtnLarge}
-                                            onClick={() => setCameraEnabled(true)}
-                                        >
-                                            <Camera size={18} /> Turn Camera On
-                                        </button>
+                                </>
+                            ) : modality === 'pose' ? (
+                                <>
+                                    <h2 className={styles.panelTitle}><User size={18} /> Pose Input</h2>
+                                    <div className={styles.webcamWrap}>
+                                        <div className={styles.cameraToggle}>
+                                            <button
+                                                className={styles.cameraToggleBtn}
+                                                onClick={() => setCameraEnabled(!cameraEnabled)}
+                                                title={cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On'}
+                                            >
+                                                {cameraEnabled ? <Camera size={16} /> : <CameraOff size={16} />}
+                                                {cameraEnabled ? 'On' : 'Off'}
+                                            </button>
+                                        </div>
+                                        {!isReady && (
+                                            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, background: 'rgba(0,0,0,0.5)' }}>
+                                                <span style={{ color: '#94a3b8' }}>Loading TensorFlow models...</span>
+                                            </div>
+                                        )}
+                                        {cameraEnabled ? (
+                                            <Webcam
+                                                ref={webcamRef}
+                                                audio={false}
+                                                className={styles.webcam}
+                                                videoConstraints={{ facingMode: "user" }}
+                                                screenshotFormat="image/jpeg"
+                                            />
+                                        ) : (
+                                            <div className={styles.cameraOffState}>
+                                                <CameraOff size={48} />
+                                                <p>Camera is off</p>
+                                                <button 
+                                                    className={styles.cameraToggleBtnLarge}
+                                                    onClick={() => setCameraEnabled(true)}
+                                                >
+                                                    <Camera size={18} /> Turn Camera On
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
-                                )}
-                            </div>
+                                </>
+                            ) : (
+                                <>
+                                    <h2 className={styles.panelTitle}><Video size={18} /> Camera Input</h2>
+                                    <div className={styles.webcamWrap}>
+                                        <div className={styles.cameraToggle}>
+                                            <button
+                                                className={styles.cameraToggleBtn}
+                                                onClick={() => setCameraEnabled(!cameraEnabled)}
+                                                title={cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On'}
+                                            >
+                                                {cameraEnabled ? <Camera size={16} /> : <CameraOff size={16} />}
+                                                {cameraEnabled ? 'On' : 'Off'}
+                                            </button>
+                                        </div>
+                                        {!isReady && (
+                                            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, background: 'rgba(0,0,0,0.5)' }}>
+                                                <span style={{ color: '#94a3b8' }}>Loading TensorFlow models...</span>
+                                            </div>
+                                        )}
+                                        {cameraEnabled ? (
+                                            <Webcam
+                                                ref={webcamRef}
+                                                audio={false}
+                                                className={styles.webcam}
+                                                videoConstraints={{ facingMode: "user" }}
+                                                screenshotFormat="image/jpeg"
+                                            />
+                                        ) : (
+                                            <div className={styles.cameraOffState}>
+                                                <CameraOff size={48} />
+                                                <p>Camera is off</p>
+                                                <button 
+                                                    className={styles.cameraToggleBtnLarge}
+                                                    onClick={() => setCameraEnabled(true)}
+                                                >
+                                                    <Camera size={18} /> Turn Camera On
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
 
@@ -972,8 +1110,29 @@ export default function TeachablePage() {
                                 <BrainCircuit size={16} /> Model Training Actions
                             </h3>
 
+                            {modality === 'audio' && (
+                                <div className={styles.audioRequirementsBox}>
+                                    <Info size={16} />
+                                    <div>
+                                        <p><strong>Audio Model Requirements:</strong></p>
+                                        <ul>
+                                            <li>Background Noise class: minimum 20 samples</li>
+                                            <li>Other classes: minimum 8 samples each</li>
+                                            <li>Longer recordings (10-20s) create more varied training data</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            )}
+
                             {trainingMode === 'quick' ? (
-                                <button className={styles.trainBtn} onClick={togglePrediction} disabled={!isReady}>
+                                <button 
+                                    className={styles.trainBtn} 
+                                    onClick={togglePrediction} 
+                                    disabled={!isReady || (modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)))}
+                                    title={modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)) 
+                                        ? 'Collect more samples before training' 
+                                        : 'Start live prediction'}
+                                >
                                     {isPredicting ? 'Stop Preview' : 'Train & Preview Live'}
                                 </button>
                             ) : (
@@ -981,7 +1140,10 @@ export default function TeachablePage() {
                                     <button
                                         className={styles.trainBtn}
                                         onClick={trainAdvanced}
-                                        disabled={!isReady || isTraining}
+                                        disabled={!isReady || isTraining || (modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)))}
+                                        title={modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)) 
+                                            ? 'Collect more samples before training' 
+                                            : 'Start advanced training (50 PCT)'}
                                     >
                                         {isTraining ? (
                                             <><Loader2 size={18} className={styles.spinIcon} /> Training...</>
