@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Joyride, { CallBackProps, STATUS, Step } from 'react-joyride';
+import { Joyride, STATUS, type EventData, type Step } from 'react-joyride';
 import { Lightbulb } from 'lucide-react';
 
 interface GuidedTourProps {
@@ -36,7 +36,7 @@ const CHAT_STEPS: Step[] = [
                 </TipBox>
             </div>
         ),
-        disableBeacon: true,
+        skipBeacon: true,
         placement: 'top',
     },
     {
@@ -88,7 +88,7 @@ const OVERVIEW_STEPS: Step[] = [
                 </p>
             </div>
         ),
-        disableBeacon: true,
+        skipBeacon: true,
         placement: 'bottom',
     },
     {
@@ -143,7 +143,7 @@ const BACKTEST_STEPS: Step[] = [
                 </TipBox>
             </div>
         ),
-        disableBeacon: true,
+        skipBeacon: true,
         placement: 'top',
     },
     {
@@ -172,7 +172,7 @@ const SANDBOX_STEPS: Step[] = [
                 </TipBox>
             </div>
         ),
-        disableBeacon: true,
+        skipBeacon: true,
         placement: 'bottom',
     },
     {
@@ -228,7 +228,7 @@ const STRAT_STEPS: Step[] = [
                 </TipBox>
             </div>
         ),
-        disableBeacon: true,
+        skipBeacon: true,
         placement: 'bottom',
     },
     {
@@ -286,7 +286,7 @@ const DECISION_STEPS: Step[] = [
                 </TipBox>
             </div>
         ),
-        disableBeacon: true,
+        skipBeacon: true,
         placement: 'bottom',
     },
     {
@@ -380,7 +380,7 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
         setTimeout(() => setRun(true), 100);
     }, [forcePlayTrigger, activeSteps]);
 
-    const handleJoyrideCallback = (data: CallBackProps) => {
+    const handleJoyrideEvent = (data: EventData) => {
         const { status } = data;
         const finishedStatuses: string[] = [STATUS.FINISHED, STATUS.SKIPPED];
 
@@ -404,23 +404,22 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
 
     return (
         <Joyride
-            callback={handleJoyrideCallback}
+            onEvent={handleJoyrideEvent}
             continuous
-            hideCloseButton
             run={run}
             scrollToFirstStep
-            showProgress
-            showSkipButton
             steps={steps}
+            options={{
+                showProgress: true,
+                buttons: ['back', 'skip', 'primary'],
+                zIndex: 10000,
+                primaryColor: '#00f0ff',
+                backgroundColor: 'rgba(10, 11, 20, 0.95)',
+                textColor: '#ffffff',
+                arrowColor: 'rgba(10, 11, 20, 0.95)',
+                overlayColor: 'rgba(0, 0, 0, 0.75)',
+            }}
             styles={{
-                options: {
-                    zIndex: 10000,
-                    primaryColor: '#00f0ff', // matches app cyan
-                    backgroundColor: 'rgba(10, 11, 20, 0.95)',
-                    textColor: '#ffffff',
-                    arrowColor: 'rgba(10, 11, 20, 0.95)', // match tooltip bg
-                    overlayColor: 'rgba(0, 0, 0, 0.75)',
-                },
                 tooltip: {
                     backgroundColor: 'rgba(10, 11, 20, 0.95)',
                     border: '1px solid rgba(0, 240, 255, 0.3)', // cyan border
@@ -430,7 +429,7 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
                     backdropFilter: 'blur(20px)',
                     fontFamily: '"Inter", sans-serif',
                 },
-                buttonNext: {
+                buttonPrimary: {
                     background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(139, 92, 246, 0.2))',
                     border: '1px solid rgba(0, 240, 255, 0.4)',
                     color: '#00f0ff',
