@@ -74,9 +74,9 @@ interface WebMakerState {
   confirmedAppName: string;
   projectFiles: ProjectFile[];
   activeFilePath: string | null;
-  /** Après au moins une génération IA réussie : les prochains prompts modifient le code sans repasser par l’analyse / ConfigModal. */
+  /** After at least one successful AI generation: further prompts edit code without re-running analysis / ConfigModal. */
   hasCompletedAiGeneration: boolean;
-  /** Modèle Gemini pour la génération / modification de code (liste blanche côté API). */
+  /** Gemini model for code generation / edits (allowlist enforced on the API). */
   codegenModelId: string;
 
   setViewMode: (mode: ViewMode) => void;
@@ -101,7 +101,7 @@ interface WebMakerState {
   updateProjectFile: (path: string, content: string, status: FileStatus) => void;
   setActiveFilePath: (path: string | null) => void;
   initProjectStructure: (arch: string, stack: string) => void;
-  /** Remplit ou synchronise l’arborescence IDE (mode Code) avec generatedCode. */
+  /** Fill or sync the IDE file tree (Code view) with generatedCode. */
   ensureProjectIdeFiles: () => void;
   setHasCompletedAiGeneration: (value: boolean) => void;
   setCodegenModelId: (id: string) => void;
@@ -123,11 +123,11 @@ export default function App() {
           PromptChain Studio
         </h1>
         <p className="text-gray-400 text-lg leading-relaxed">
-          Décrivez l'interface que vous souhaitez construire dans le panneau de gauche.
+          Describe the interface you want to build in the left panel.
         </p>
         <div className="mt-8 flex items-center justify-center gap-2 text-sm text-gray-500">
           <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-          Prêt à créer
+          Ready to build
         </div>
       </div>
     </div>
@@ -159,16 +159,27 @@ export const useWebMakerStore = create<WebMakerState>()(
         {
           id: 'welcome',
           role: 'assistant',
-          content: 'Bienvenue ! Décrivez simplement ce que vous voulez créer, même en une phrase courte. L\'IA analysera votre demande et construira une application complète automatiquement.',
+          content: 'Welcome! Describe what you want to build in a short sentence if you like. The AI will analyze your request and scaffold a full application automatically.',
           timestamp: Date.now(),
         }
       ],
       codeHistory: [{ code: DEFAULT_CODE, prompt: 'initial', timestamp: Date.now() }],
       historyIndex: 0,
 
-      setViewMode: (mode) => set({ viewMode: mode }),
+      setViewMode: (mode) =>
+        set((state) => {
+          if (state.isGenerating && mode !== 'code') {
+            return {};
+          }
+          return { viewMode: mode };
+        }),
       setDeviceFrame: (frame) => set({ deviceFrame: frame }),
-      setIsGenerating: (isGenerating) => set({ isGenerating }),
+      setIsGenerating: (isGenerating) =>
+        set((state) =>
+          isGenerating
+            ? { isGenerating: true, viewMode: 'code' as ViewMode }
+            : { isGenerating: false },
+        ),
       setIsAnalyzing: (isAnalyzing) => set({ isAnalyzing }),
       setConfigModalOpen: (open) => set({ configModalOpen: open }),
       setAnalysisConfig: (config) => set({ analysisConfig: config }),
@@ -311,7 +322,7 @@ export const useWebMakerStore = create<WebMakerState>()(
           {
             id: 'welcome',
             role: 'assistant',
-            content: 'Bienvenue ! Décrivez simplement ce que vous voulez créer, même en une phrase courte. L\'IA analysera votre demande et construira une application complète automatiquement.',
+            content: 'Welcome! Describe what you want to build in a short sentence if you like. The AI will analyze your request and scaffold a full application automatically.',
             timestamp: Date.now(),
           }
         ],

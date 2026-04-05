@@ -28,11 +28,11 @@ export default function App() {
           PromptChain Studio
         </h1>
         <p className="text-gray-400 text-lg leading-relaxed">
-          Décrivez l'interface que vous souhaitez construire dans le panneau de gauche.
+          Describe the interface you want to build in the left panel.
         </p>
         <div className="mt-8 flex items-center justify-center gap-2 text-sm text-gray-500">
           <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-          Prêt à créer
+          Ready to build
         </div>
       </div>
     </div>

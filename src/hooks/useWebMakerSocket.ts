@@ -107,10 +107,10 @@ export function useWebMakerSocket() {
 
       if (typeof data === 'string') {
         code = data;
-        description = 'Composant généré avec succès.';
+        description = 'Component generated successfully.';
       } else {
         code = data.code;
-        description = data.description || 'Composant généré avec succès.';
+        description = data.description || 'Component generated successfully.';
       }
 
       const lastUserMsg = useWebMakerStore.getState().messages
@@ -154,7 +154,7 @@ export function useWebMakerSocket() {
       const errorMessage: Message = {
         id: uuidv4(),
         role: 'assistant',
-        content: `Erreur : ${error}. Réessayez.`,
+        content: `Error: ${error}. Please try again.`,
         timestamp: Date.now(),
       };
       addMessage(errorMessage);

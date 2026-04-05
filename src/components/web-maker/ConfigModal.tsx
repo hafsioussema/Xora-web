@@ -17,16 +17,16 @@ type DbType = 'mongodb' | 'postgresql';
 
 const stackTiers = [
   { id: 'frontend' as StackTier, name: 'Frontend', desc: 'Next.js + React + Tailwind', icon: <Monitor size={20} />, badge: null },
-  { id: 'fullstack-api' as StackTier, name: 'Frontend + API', desc: '+ Serveur Express REST', icon: <Server size={20} />, badge: 'API' },
-  { id: 'fullstack-db' as StackTier, name: 'Full-Stack', desc: '+ Base de données + Docker', icon: <Database size={20} />, badge: 'DB' },
+  { id: 'fullstack-api' as StackTier, name: 'Frontend + API', desc: '+ Express REST server', icon: <Server size={20} />, badge: 'API' },
+  { id: 'fullstack-db' as StackTier, name: 'Full-Stack', desc: '+ Database + Docker', icon: <Database size={20} />, badge: 'DB' },
 ];
 
 const architectures = [
-  { id: 'flat' as Architecture, name: 'Flat', desc: 'Simple et direct', icon: <LayoutGrid size={18} /> },
-  { id: 'feature' as Architecture, name: 'Feature-Based', desc: 'Par fonctionnalité', icon: <Layers size={18} /> },
+  { id: 'flat' as Architecture, name: 'Flat', desc: 'Simple and direct', icon: <LayoutGrid size={18} /> },
+  { id: 'feature' as Architecture, name: 'Feature-Based', desc: 'By feature', icon: <Layers size={18} /> },
   { id: 'mvc' as Architecture, name: 'MVC', desc: 'Model-View-Controller', icon: <Box size={18} /> },
   { id: 'mvvm' as Architecture, name: 'MVVM', desc: 'Model-View-ViewModel', icon: <Hexagon size={18} /> },
-  { id: 'clean' as Architecture, name: 'Clean', desc: 'Séparation stricte', icon: <Sparkles size={18} /> },
+  { id: 'clean' as Architecture, name: 'Clean', desc: 'Strict layer separation', icon: <Sparkles size={18} /> },
 ];
 
 export function ConfigModal() {
@@ -95,8 +95,8 @@ export function ConfigModal() {
             exit={{ opacity: 0 }}
           >
             <Loader2 size={32} className="animate-spin" style={{ color: 'var(--neon-cyan)' }} />
-            <p className={styles.analyzingText}>Analyse en cours...</p>
-            <p className={styles.analyzingSub}>L&apos;IA comprend votre demande</p>
+            <p className={styles.analyzingText}>Analyzing...</p>
+            <p className={styles.analyzingSub}>The AI is understanding your request</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -127,7 +127,7 @@ export function ConfigModal() {
                     <span className={styles.configTypeBadge}>{analysisConfig.detectedType}</span>
                   </div>
                   <p className={styles.modalSub}>
-                    Configuration d&eacute;tect&eacute;e par l&apos;IA. Ces choix d&eacute;finissent l&apos;arborescence dans l&apos;&eacute;diteur et le ZIP &agrave; l&apos;export (une seule fois).
+                    Configuration detected by the AI. These choices define the file tree in the editor and the export ZIP (once at creation).
                   </p>
                 </div>
                 <button className={styles.modalCloseBtn} onClick={handleCancel}>
@@ -138,9 +138,9 @@ export function ConfigModal() {
               {/* Body */}
               <div className={styles.modalBody}>
                 {/* Stack */}
-                <div className={styles.sectionLabel}>1. Stack et structure du projet</div>
+                <div className={styles.sectionLabel}>1. Stack and project structure</div>
                 <p className={styles.exportHint} style={{ marginTop: 0, marginBottom: 14 }}>
-                  L&apos;IA g&eacute;n&egrave;re l&apos;interface React dans l&apos;&eacute;diteur. Avec API ou base de donn&eacute;es, le serveur et les mod&egrave;les sont assembl&eacute;s &agrave; l&apos;export ZIP.
+                  The AI generates the React UI in the editor. With API or database, the server and models are bundled in the ZIP export.
                 </p>
                 <div className={styles.stackGrid}>
                   {stackTiers.map((tier) => (
@@ -164,7 +164,7 @@ export function ConfigModal() {
                     animate={{ opacity: 1, height: 'auto' }}
                     className={styles.dbSection}
                   >
-                    <div className={styles.sectionLabel}>Base de donn&eacute;es</div>
+                    <div className={styles.sectionLabel}>Database</div>
                     <div className={styles.dbToggle}>
                       <button
                         className={`${styles.dbBtn} ${db === 'mongodb' ? styles.dbBtnActive : ''}`}
@@ -198,13 +198,13 @@ export function ConfigModal() {
                   ))}
                 </div>
 
-                <div className={styles.sectionLabel}>3. Mod&egrave;le Gemini (g&eacute;n&eacute;ration code)</div>
+                <div className={styles.sectionLabel}>3. Gemini model (code generation)</div>
                 <div className={styles.modalModelRow}>
                   <select
                     className={styles.modalModelSelect}
                     value={codegenModelId}
                     onChange={(e) => setCodegenModelId(e.target.value)}
-                    aria-label="Modèle Gemini pour la génération"
+                    aria-label="Gemini model for code generation"
                   >
                     {WEBMAKER_CODEGEN_MODELS.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -215,7 +215,7 @@ export function ConfigModal() {
                 </div>
 
                 {/* Features */}
-                <div className={styles.sectionLabel}>4. Fonctionnalit&eacute;s d&eacute;tect&eacute;es</div>
+                <div className={styles.sectionLabel}>4. Detected features</div>
                 <div className={styles.featuresSection}>
                   <div className={styles.featuresList}>
                     {features.map((feature, i) => (
@@ -237,7 +237,7 @@ export function ConfigModal() {
                   <textarea
                     value={extra}
                     onChange={(e) => setExtra(e.target.value)}
-                    placeholder="Ajouter des d&eacute;tails ou fonctionnalit&eacute;s suppl&eacute;mentaires..."
+                    placeholder="Add extra details or features..."
                     className={styles.extraInput}
                     rows={2}
                   />
@@ -247,11 +247,11 @@ export function ConfigModal() {
               {/* Footer */}
               <div className={styles.modalFooter}>
                 <button className={styles.secondaryBtn} onClick={handleCancel}>
-                  Annuler
+                  Cancel
                 </button>
                 <button className={styles.primaryBtn} onClick={handleGenerate}>
                   <Wand2 size={16} />
-                  G&eacute;n&eacute;rer l&apos;application
+                  Generate application
                 </button>
               </div>
             </motion.div>

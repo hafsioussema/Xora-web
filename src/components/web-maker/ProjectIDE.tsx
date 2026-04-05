@@ -13,9 +13,9 @@ import { findAppFilePath } from '@/src/lib/webMakerTemplates';
 import styles from '@/app/web-maker/web-maker.module.css';
 
 export interface ProjectIDEProps {
-  /** Hors génération : éditer le fichier App.tsx et synchroniser la preview. */
+  /** When not generating: edit App.tsx and sync the preview. */
   allowEditApp?: boolean;
-  /** Masquer la barre de progression (mode bureau / post-génération). */
+  /** Hide the progress bar (desktop / post-generation). */
   hideProgress?: boolean;
 }
 
@@ -100,7 +100,7 @@ export function ProjectIDE({ allowEditApp = false, hideProgress = false }: Proje
   const writingFile = projectFiles.find(f => f.status === 'writing');
   const isStreamingThisFile = activeFile?.status === 'writing';
 
-  /** Pendant la génération : suivre la fin du code dans Monaco (pas de scroll manuel). */
+  /** While generating: keep the end of the code in view in Monaco (no manual scroll). */
   useEffect(() => {
     if (!isStreamingThisFile) return;
     const ed = monacoRef.current;
@@ -116,7 +116,7 @@ export function ProjectIDE({ allowEditApp = false, hideProgress = false }: Proje
     return () => cancelAnimationFrame(id);
   }, [activeContent, isStreamingThisFile]);
 
-  /** Arborescence : garder le fichier actif / en écriture visible. */
+  /** File tree: keep the active / writing file visible. */
   useEffect(() => {
     const path = activeFilePath || writingFile?.path;
     if (!path) return;
@@ -139,7 +139,7 @@ export function ProjectIDE({ allowEditApp = false, hideProgress = false }: Proje
       <div className={styles.ideFileTree}>
         <div className={styles.ideFileTreeHeader}>
           <FolderOpen size={14} style={{ color: 'var(--neon-cyan)' }} />
-          <span className={styles.ideFileTreeTitle}>Projet</span>
+          <span className={styles.ideFileTreeTitle}>Project</span>
         </div>
         <div className={styles.ideFileTreeBody}>
           {folders.map((group) => (
@@ -219,7 +219,7 @@ export function ProjectIDE({ allowEditApp = false, hideProgress = false }: Proje
           {activeFile?.status === 'done' && (
             <span className={`${styles.ideEditorStatus} ${styles.ideEditorStatusDone}`}>
               <Check size={10} style={{ display: 'inline', marginRight: 4 }} />
-              {isAppEditable ? 'Éditable' : 'Done'}
+              {isAppEditable ? 'Editable' : 'Done'}
             </span>
           )}
         </div>

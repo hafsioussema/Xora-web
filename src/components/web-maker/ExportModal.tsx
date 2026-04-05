@@ -28,14 +28,14 @@ const stackTiers = [
   {
     id: 'fullstack-api' as StackTier,
     name: 'Frontend + API',
-    desc: '+ Serveur Express avec routes REST',
+    desc: '+ Express server with REST routes',
     icon: <Server size={20} />,
     badge: 'API',
   },
   {
     id: 'fullstack-db' as StackTier,
     name: 'Full-Stack',
-    desc: '+ Base de données, models, seed, Docker',
+    desc: '+ Database, models, seed, Docker',
     icon: <Database size={20} />,
     badge: 'DB',
   },
@@ -43,11 +43,11 @@ const stackTiers = [
 
 /* ─── Architectures ─── */
 const architectures = [
-  { id: 'flat' as Architecture, name: 'Flat', desc: 'Simple et direct', icon: <LayoutGrid size={18} /> },
-  { id: 'feature' as Architecture, name: 'Feature-Based', desc: 'Organisé par fonctionnalité', icon: <Layers size={18} /> },
+  { id: 'flat' as Architecture, name: 'Flat', desc: 'Simple and direct', icon: <LayoutGrid size={18} /> },
+  { id: 'feature' as Architecture, name: 'Feature-Based', desc: 'Organized by feature', icon: <Layers size={18} /> },
   { id: 'mvc' as Architecture, name: 'MVC', desc: 'Model-View-Controller', icon: <Box size={18} /> },
   { id: 'mvvm' as Architecture, name: 'MVVM', desc: 'Model-View-ViewModel', icon: <Hexagon size={18} /> },
-  { id: 'clean' as Architecture, name: 'Clean Architecture', desc: 'Séparation stricte des couches', icon: <Sparkles size={18} /> },
+  { id: 'clean' as Architecture, name: 'Clean Architecture', desc: 'Strict layer separation', icon: <Sparkles size={18} /> },
 ];
 
 /* ─── File tree generators ─── */
@@ -214,9 +214,9 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
             {/* Header */}
             <div className={styles.modalHeader}>
               <div>
-                <h2 className={styles.modalTitle}>Exporter le projet</h2>
+                <h2 className={styles.modalTitle}>Export project</h2>
                 <p className={styles.modalSub}>
-                  Le ZIP reprend la stack et l&apos;architecture choisies à la création. Ajustez le nom du dossier ou les options avancées si besoin.
+                  The ZIP uses the stack and architecture chosen at creation. Adjust the folder name or advanced options if needed.
                 </p>
               </div>
               <button className={styles.modalCloseBtn} onClick={onClose}>
@@ -226,20 +226,20 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
             {/* Body */}
             <div className={styles.modalBody}>
-              <div className={styles.sectionLabel}>Configuration d&apos;export</div>
+              <div className={styles.sectionLabel}>Export configuration</div>
               <div className={styles.exportSummary}>
                 <div>
-                  <strong>Stack :</strong> {stackTierLabel(confirmedStackSafe)}
+                  <strong>Stack:</strong> {stackTierLabel(confirmedStackSafe)}
                   {confirmedStackSafe === 'fullstack-db' && (
-                    <> · <strong>Base :</strong> {dbLabel(confirmedDbSafe)}</>
+                    <> · <strong>Database:</strong> {dbLabel(confirmedDbSafe)}</>
                   )}
                 </div>
                 <div>
-                  <strong>Architecture :</strong> {archLabel(confirmedArchSafe)}
+                  <strong>Architecture:</strong> {archLabel(confirmedArchSafe)}
                 </div>
               </div>
               <p className={styles.exportHint}>
-                Pas besoin de tout rechoisir : c&apos;est la même configuration que dans la fenêtre de démarrage. Ouvrez les options avancées seulement si vous voulez un ZIP différent (ex. frontend seul alors que le projet était full-stack).
+                You don&apos;t need to pick everything again: this matches the startup dialog. Open advanced options only if you want a different ZIP (e.g. frontend-only when the project was full-stack).
               </p>
 
               {!advancedOpen ? (
@@ -249,7 +249,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                   onClick={openAdvanced}
                 >
                   <ChevronRight size={16} aria-hidden />
-                  Options avancées (stack, architecture, base)
+                  Advanced options (stack, architecture, database)
                 </button>
               ) : (
                 <div className={styles.exportAdvancedBlock}>
@@ -259,10 +259,10 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                     onClick={() => setAdvancedOpen(false)}
                   >
                     <ChevronDown size={16} aria-hidden />
-                    Revenir au résumé (utiliser la config de création)
+                    Back to summary (use creation config)
                   </button>
 
-                  <div className={styles.sectionLabel}>Stack technique</div>
+                  <div className={styles.sectionLabel}>Technical stack</div>
                   <div className={styles.stackGrid}>
                     {stackTiers.map((tier) => (
                       <button
@@ -286,7 +286,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                       exit={{ opacity: 0, height: 0 }}
                       className={styles.dbSection}
                     >
-                      <div className={styles.sectionLabel}>Base de données</div>
+                      <div className={styles.sectionLabel}>Database</div>
                       <div className={styles.dbToggle}>
                         <button
                           type="button"
@@ -326,7 +326,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                 </div>
               )}
 
-              <div className={styles.sectionLabel}>Nom du dossier (ZIP)</div>
+              <div className={styles.sectionLabel}>Folder name (ZIP)</div>
               <div className={styles.projectNameRow}>
                 <input
                   type="text"
@@ -341,7 +341,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
               <div className={styles.fileTreeSection}>
                 <div className={styles.fileTreeTitle}>
                   <FolderTree size={12} style={{ display: 'inline', marginRight: 6 }} />
-                  Arborescence du projet
+                  Project file tree
                 </div>
                 <div className={styles.fileTree}>
                   {fileTree.map((line, i) => {
@@ -366,7 +366,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
             {/* Footer */}
             <div className={styles.modalFooter}>
               <button className={styles.secondaryBtn} onClick={onClose}>
-                Annuler
+                Cancel
               </button>
               <button
                 className={styles.primaryBtn}
@@ -379,8 +379,8 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                   <Download size={16} />
                 )}
                 {isExporting
-                  ? effectiveStack === 'frontend' ? 'Génération...' : 'Génération IA du backend...'
-                  : 'Télécharger ZIP'}
+                  ? effectiveStack === 'frontend' ? 'Generating...' : 'Generating backend with AI...'
+                  : 'Download ZIP'}
               </button>
             </div>
           </motion.div>

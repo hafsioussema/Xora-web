@@ -12,6 +12,24 @@ interface ChatPanelProps {
   onSendMessage: (message: string) => void;
 }
 
+const PROMPT_SUGGESTIONS: { prompt: string; label: string; icon: string }[] = [
+  { prompt: 'E-commerce application', label: 'E-commerce app', icon: '🛒' },
+  { prompt: 'Dashboard analytics SaaS', label: 'Analytics dashboard', icon: '📊' },
+  { prompt: 'Project management platform', label: 'Project management', icon: '📋' },
+  { prompt: 'Enterprise CRM', label: 'Enterprise CRM', icon: '🏢' },
+  { prompt: 'SaaS landing page with pricing and testimonials', label: 'SaaS landing page', icon: '🚀' },
+  { prompt: 'Personal portfolio with projects and contact form', label: 'Portfolio site', icon: '✨' },
+  { prompt: 'Restaurant menu and table booking UI', label: 'Restaurant / booking', icon: '🍽️' },
+  { prompt: 'Fitness tracker with workouts and progress charts', label: 'Fitness tracker', icon: '💪' },
+  { prompt: 'Crypto wallet dashboard with balances and history', label: 'Crypto dashboard', icon: '₿' },
+  { prompt: 'Social feed with posts, likes, and comments', label: 'Social feed', icon: '💬' },
+  { prompt: 'Real estate listings with map and filters', label: 'Real estate', icon: '🏠' },
+  { prompt: 'Learning platform with courses and progress', label: 'Online courses', icon: '📚' },
+  { prompt: 'Music player with playlist and queue', label: 'Music player', icon: '🎵' },
+  { prompt: 'Weather app with weekly forecast', label: 'Weather app', icon: '🌤️' },
+  { prompt: 'Invoice and billing admin for freelancers', label: 'Invoicing', icon: '🧾' },
+];
+
 export function ChatPanel({ onSendMessage }: ChatPanelProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState('');
@@ -64,7 +82,7 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
             <Wand2 size={18} />
           </div>
           <div>
-            <p className={styles.chatHeaderTitle}>Créateur UI</p>
+            <p className={styles.chatHeaderTitle}>UI Creator</p>
             <p className={styles.chatHeaderSub}>Describe & Generate</p>
           </div>
         </div>
@@ -82,9 +100,9 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
               <div className={styles.emptyIcon}>
                 <Wand2 size={28} />
               </div>
-              <h3 className={styles.emptyTitle}>Bienvenue au Web Creator</h3>
+              <h3 className={styles.emptyTitle}>Welcome to Web Creator</h3>
               <p className={styles.emptyDesc}>
-                Décrivez l&apos;interface que vous souhaitez créer et laissez l&apos;IA se charger du reste
+                Describe the interface you want to build and let the AI handle the rest
               </p>
             </motion.div>
           )}
@@ -140,47 +158,31 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
 
       {/* Input Area */}
       <div className={styles.inputArea}>
-        {!isGenerating && messages.length < 2 && (
+        {!isGenerating && !input.trim() && (
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             className={styles.suggestions}
           >
-            <button
-              className={styles.suggestionBtn}
-              onClick={() => handleSuggestion('Application e-commerce')}
-            >
-              <span className={styles.suggestionIcon}>🛒</span>
-              Application e-commerce
-            </button>
-            <button
-              className={styles.suggestionBtn}
-              onClick={() => handleSuggestion('Dashboard analytics SaaS')}
-            >
-              <span className={styles.suggestionIcon}>📊</span>
-              Dashboard analytics SaaS
-            </button>
-            <button
-              className={styles.suggestionBtn}
-              onClick={() => handleSuggestion('Plateforme de gestion de projets')}
-            >
-              <span className={styles.suggestionIcon}>📋</span>
-              Gestion de projets
-            </button>
-            <button
-              className={styles.suggestionBtn}
-              onClick={() => handleSuggestion('CRM pour entreprise')}
-            >
-              <span className={styles.suggestionIcon}>🏢</span>
-              CRM entreprise
-            </button>
+            <p className={styles.suggestionsHint}>Try an idea or describe your own</p>
+            {PROMPT_SUGGESTIONS.map(({ prompt, label, icon }) => (
+              <button
+                key={prompt}
+                type="button"
+                className={styles.suggestionBtn}
+                onClick={() => handleSuggestion(prompt)}
+              >
+                <span className={styles.suggestionIcon}>{icon}</span>
+                {label}
+              </button>
+            ))}
           </motion.div>
         )}
 
         <form onSubmit={handleSubmit}>
           <div className={styles.modelSelectRow}>
             <label className={styles.modelSelectLabel} htmlFor="webmaker-gemini-model">
-              Modèle Gemini
+              Gemini model
             </label>
             <select
               id="webmaker-gemini-model"
@@ -201,7 +203,7 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Décrivez votre interface..."
+              placeholder="Describe your interface..."
               disabled={isGenerating}
               rows={1}
               className={styles.inputField}
@@ -221,7 +223,7 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
         </form>
 
         <p className={styles.inputHint}>
-          <kbd>Enter</kbd> pour envoyer
+          <kbd>Enter</kbd> to send
         </p>
       </div>
     </div>

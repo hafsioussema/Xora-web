@@ -7,6 +7,7 @@ import {
   Undo2, Redo2, Monitor, Tablet, Smartphone, RotateCcw, FolderDown,
 } from 'lucide-react';
 import { useWebMakerStore, ViewMode, DeviceFrame } from '@/src/store/webMakerStore';
+import { findAppFilePath } from '@/src/lib/webMakerTemplates';
 import { ExportModal } from './ExportModal';
 import Link from 'next/link';
 import styles from '@/app/web-maker/web-maker.module.css';
@@ -20,18 +21,40 @@ export function WebMakerHeader({ onClose }: WebMakerHeaderProps) {
     viewMode, setViewMode,
     deviceFrame, setDeviceFrame,
     generatedCode,
+    projectFiles,
+    activeFilePath,
     undo, redo, canUndo, canRedo,
     reset,
+    isGenerating,
   } = useWebMakerStore();
 
   const [exportOpen, setExportOpen] = useState(false);
 
   const exportSingleFile = () => {
-    const blob = new Blob([generatedCode], { type: 'text/plain' });
+    let content = generatedCode;
+    let filename = 'App.js';
+
+    if (projectFiles.length > 0) {
+      const byActive =
+        activeFilePath && projectFiles.find((f) => f.path === activeFilePath);
+      if (byActive) {
+        content = byActive.content;
+        filename = activeFilePath.split('/').pop() || filename;
+      } else {
+        const appPath = findAppFilePath(projectFiles);
+        const byApp = appPath ? projectFiles.find((f) => f.path === appPath) : null;
+        if (byApp && appPath) {
+          content = byApp.content;
+          filename = appPath.split('/').pop() || filename;
+        }
+      }
+    }
+
+    const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'App.tsx';
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -82,16 +105,26 @@ export function WebMakerHeader({ onClose }: WebMakerHeaderProps) {
             animate={{ scale: 1, opacity: 1 }}
             transition={{ delay: 0.15 }}
           >
-            {viewModes.map(({ mode, icon, label }) => (
-              <button
-                key={mode}
-                onClick={() => setViewMode(mode)}
-                className={`${styles.viewBtn} ${viewMode === mode ? styles.viewBtnActive : ''}`}
-              >
-                {icon}
-                {label}
-              </button>
-            ))}
+            {viewModes.map(({ mode, icon, label }) => {
+              const lockedDuringGen = isGenerating && mode !== 'code';
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  disabled={lockedDuringGen}
+                  title={
+                    lockedDuringGen
+                      ? 'Available when generation finishes'
+                      : undefined
+                  }
+                  onClick={() => setViewMode(mode)}
+                  className={`${styles.viewBtn} ${viewMode === mode ? styles.viewBtnActive : ''} ${lockedDuringGen ? styles.viewBtnLocked : ''}`}
+                >
+                  {icon}
+                  {label}
+                </button>
+              );
+            })}
           </motion.div>
 
           {viewMode !== 'code' && (
@@ -121,7 +154,7 @@ export function WebMakerHeader({ onClose }: WebMakerHeaderProps) {
             onClick={undo}
             disabled={!canUndo()}
             className={styles.historyBtn}
-            title="Annuler (Ctrl+Z)"
+            title="Undo (Ctrl+Z)"
           >
             <Undo2 size={15} />
           </button>
@@ -129,7 +162,7 @@ export function WebMakerHeader({ onClose }: WebMakerHeaderProps) {
             onClick={redo}
             disabled={!canRedo()}
             className={styles.historyBtn}
-            title="Rétablir (Ctrl+Y)"
+            title="Redo (Ctrl+Y)"
           >
             <Redo2 size={15} />
           </button>
@@ -139,22 +172,27 @@ export function WebMakerHeader({ onClose }: WebMakerHeaderProps) {
           <button
             onClick={reset}
             className={styles.historyBtn}
-            title="Réinitialiser"
+            title="Reset"
           >
             <RotateCcw size={14} />
           </button>
 
-          <div className={styles.historyDivider} />
+          {viewMode === 'code' && (
+            <>
+              <div className={styles.historyDivider} />
+              <motion.button
+                whileHover={{ y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={exportSingleFile}
+                className={styles.historyBtn}
+                title="Download the file open in the editor"
+              >
+                <Download size={15} />
+              </motion.button>
+            </>
+          )}
 
-          <motion.button
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={exportSingleFile}
-            className={styles.historyBtn}
-            title="Exporter le fichier"
-          >
-            <Download size={15} />
-          </motion.button>
+          {viewMode !== 'code' && <div className={styles.historyDivider} />}
 
           <motion.button
             whileHover={{ y: -1 }}
@@ -163,7 +201,7 @@ export function WebMakerHeader({ onClose }: WebMakerHeaderProps) {
             className={styles.exportBtn}
           >
             <FolderDown size={15} />
-            Projet ZIP
+            Project ZIP
           </motion.button>
 
           {onClose && (
