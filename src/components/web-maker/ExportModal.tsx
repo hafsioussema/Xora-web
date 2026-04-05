@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Download, FolderTree, Layers, LayoutGrid,
   Box, Hexagon, Sparkles, Loader2,
-  Monitor, Server, Database,
+  Monitor, Server, Database, ChevronRight, ChevronDown,
 } from 'lucide-react';
 import { useWebMakerStore } from '@/src/store/webMakerStore';
 import styles from '@/app/web-maker/web-maker.module.css';
@@ -94,6 +94,18 @@ function getFileTree(arch: Architecture, stack: StackTier, db: DbType): string[]
   return [...rootFiles, '', ...frontendTree, ...backendTree];
 }
 
+function stackTierLabel(id: StackTier): string {
+  return stackTiers.find((t) => t.id === id)?.name ?? id;
+}
+
+function archLabel(id: Architecture): string {
+  return architectures.find((a) => a.id === id)?.name ?? id;
+}
+
+function dbLabel(id: DbType): string {
+  return id === 'mongodb' ? 'MongoDB' : 'PostgreSQL';
+}
+
 /* ─── Component ─── */
 interface ExportModalProps {
   isOpen: boolean;
@@ -103,16 +115,26 @@ interface ExportModalProps {
 export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   const {
     generatedCode,
-    confirmedStack, confirmedArch, confirmedDb, confirmedAppName,
+    confirmedStack,
+    confirmedArch,
+    confirmedDb,
+    confirmedAppName,
+    codegenModelId,
   } = useWebMakerStore();
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selectedStack, setSelectedStack] = useState<StackTier>('frontend');
   const [selectedArch, setSelectedArch] = useState<Architecture>('feature');
   const [selectedDb, setSelectedDb] = useState<DbType>('mongodb');
   const [projectName, setProjectName] = useState('my-promptchain-app');
   const [isExporting, setIsExporting] = useState(false);
 
+  const confirmedStackSafe = (confirmedStack as StackTier) || 'frontend';
+  const confirmedArchSafe = (confirmedArch as Architecture) || 'feature';
+  const confirmedDbSafe = (confirmedDb as DbType) || 'mongodb';
+
   useEffect(() => {
     if (isOpen) {
+      setAdvancedOpen(false);
       setSelectedStack((confirmedStack as StackTier) || 'frontend');
       setSelectedArch((confirmedArch as Architecture) || 'feature');
       setSelectedDb((confirmedDb as DbType) || 'mongodb');
@@ -120,10 +142,21 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
     }
   }, [isOpen, confirmedStack, confirmedArch, confirmedDb, confirmedAppName]);
 
+  const effectiveStack = advancedOpen ? selectedStack : confirmedStackSafe;
+  const effectiveArch = advancedOpen ? selectedArch : confirmedArchSafe;
+  const effectiveDb = advancedOpen ? selectedDb : confirmedDbSafe;
+
   const fileTree = useMemo(
-    () => getFileTree(selectedArch, selectedStack, selectedDb),
-    [selectedArch, selectedStack, selectedDb],
+    () => getFileTree(effectiveArch, effectiveStack, effectiveDb),
+    [effectiveArch, effectiveStack, effectiveDb],
   );
+
+  const openAdvanced = () => {
+    setSelectedStack(confirmedStackSafe);
+    setSelectedArch(confirmedArchSafe);
+    setSelectedDb(confirmedDbSafe);
+    setAdvancedOpen(true);
+  };
 
   const handleExport = async () => {
     setIsExporting(true);
@@ -133,10 +166,11 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: generatedCode,
-          architecture: selectedArch,
-          stackTier: selectedStack,
-          dbType: selectedDb,
+          architecture: effectiveArch,
+          stackTier: effectiveStack,
+          dbType: effectiveDb,
           projectName,
+          codegenModelId,
         }),
       });
 
@@ -181,7 +215,9 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
             <div className={styles.modalHeader}>
               <div>
                 <h2 className={styles.modalTitle}>Exporter le projet</h2>
-                <p className={styles.modalSub}>Configurez votre stack, architecture, et téléchargez</p>
+                <p className={styles.modalSub}>
+                  Le ZIP reprend la stack et l&apos;architecture choisies à la création. Ajustez le nom du dossier ou les options avancées si besoin.
+                </p>
               </div>
               <button className={styles.modalCloseBtn} onClick={onClose}>
                 <X size={16} />
@@ -190,69 +226,107 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
 
             {/* Body */}
             <div className={styles.modalBody}>
-              {/* Step 1: Stack Tier */}
-              <div className={styles.sectionLabel}>1. Stack technique</div>
-              <div className={styles.stackGrid}>
-                {stackTiers.map((tier) => (
-                  <button
-                    key={tier.id}
-                    className={`${styles.stackCard} ${selectedStack === tier.id ? styles.stackCardActive : ''}`}
-                    onClick={() => setSelectedStack(tier.id)}
-                  >
-                    <div className={styles.stackCardIcon}>{tier.icon}</div>
-                    <div className={styles.stackCardName}>{tier.name}</div>
-                    <div className={styles.stackCardDesc}>{tier.desc}</div>
-                    {tier.badge && <span className={styles.stackBadge}>{tier.badge}</span>}
-                  </button>
-                ))}
+              <div className={styles.sectionLabel}>Configuration d&apos;export</div>
+              <div className={styles.exportSummary}>
+                <div>
+                  <strong>Stack :</strong> {stackTierLabel(confirmedStackSafe)}
+                  {confirmedStackSafe === 'fullstack-db' && (
+                    <> · <strong>Base :</strong> {dbLabel(confirmedDbSafe)}</>
+                  )}
+                </div>
+                <div>
+                  <strong>Architecture :</strong> {archLabel(confirmedArchSafe)}
+                </div>
               </div>
+              <p className={styles.exportHint}>
+                Pas besoin de tout rechoisir : c&apos;est la même configuration que dans la fenêtre de démarrage. Ouvrez les options avancées seulement si vous voulez un ZIP différent (ex. frontend seul alors que le projet était full-stack).
+              </p>
 
-              {/* DB Choice (only for full-stack) */}
-              {selectedStack === 'fullstack-db' && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className={styles.dbSection}
+              {!advancedOpen ? (
+                <button
+                  type="button"
+                  className={styles.exportAdvancedToggle}
+                  onClick={openAdvanced}
                 >
-                  <div className={styles.sectionLabel}>Base de données</div>
-                  <div className={styles.dbToggle}>
-                    <button
-                      className={`${styles.dbBtn} ${selectedDb === 'mongodb' ? styles.dbBtnActive : ''}`}
-                      onClick={() => setSelectedDb('mongodb')}
-                    >
-                      <span className={styles.dbBtnIcon}>🍃</span>
-                      MongoDB
-                    </button>
-                    <button
-                      className={`${styles.dbBtn} ${selectedDb === 'postgresql' ? styles.dbBtnActive : ''}`}
-                      onClick={() => setSelectedDb('postgresql')}
-                    >
-                      <span className={styles.dbBtnIcon}>🐘</span>
-                      PostgreSQL
-                    </button>
+                  <ChevronRight size={16} aria-hidden />
+                  Options avancées (stack, architecture, base)
+                </button>
+              ) : (
+                <div className={styles.exportAdvancedBlock}>
+                  <button
+                    type="button"
+                    className={styles.exportAdvancedToggle}
+                    onClick={() => setAdvancedOpen(false)}
+                  >
+                    <ChevronDown size={16} aria-hidden />
+                    Revenir au résumé (utiliser la config de création)
+                  </button>
+
+                  <div className={styles.sectionLabel}>Stack technique</div>
+                  <div className={styles.stackGrid}>
+                    {stackTiers.map((tier) => (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        className={`${styles.stackCard} ${selectedStack === tier.id ? styles.stackCardActive : ''}`}
+                        onClick={() => setSelectedStack(tier.id)}
+                      >
+                        <div className={styles.stackCardIcon}>{tier.icon}</div>
+                        <div className={styles.stackCardName}>{tier.name}</div>
+                        <div className={styles.stackCardDesc}>{tier.desc}</div>
+                        {tier.badge && <span className={styles.stackBadge}>{tier.badge}</span>}
+                      </button>
+                    ))}
                   </div>
-                </motion.div>
+
+                  {selectedStack === 'fullstack-db' && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className={styles.dbSection}
+                    >
+                      <div className={styles.sectionLabel}>Base de données</div>
+                      <div className={styles.dbToggle}>
+                        <button
+                          type="button"
+                          className={`${styles.dbBtn} ${selectedDb === 'mongodb' ? styles.dbBtnActive : ''}`}
+                          onClick={() => setSelectedDb('mongodb')}
+                        >
+                          <span className={styles.dbBtnIcon}>🍃</span>
+                          MongoDB
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.dbBtn} ${selectedDb === 'postgresql' ? styles.dbBtnActive : ''}`}
+                          onClick={() => setSelectedDb('postgresql')}
+                        >
+                          <span className={styles.dbBtnIcon}>🐘</span>
+                          PostgreSQL
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  <div className={styles.sectionLabel}>Architecture</div>
+                  <div className={styles.archGrid}>
+                    {architectures.map((arch) => (
+                      <button
+                        key={arch.id}
+                        type="button"
+                        className={`${styles.archCard} ${selectedArch === arch.id ? styles.archCardActive : ''}`}
+                        onClick={() => setSelectedArch(arch.id)}
+                      >
+                        <div className={styles.archCardIcon}>{arch.icon}</div>
+                        <div className={styles.archCardName}>{arch.name}</div>
+                        <div className={styles.archCardDesc}>{arch.desc}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
 
-              {/* Step 2: Architecture */}
-              <div className={styles.sectionLabel}>2. Architecture</div>
-              <div className={styles.archGrid}>
-                {architectures.map((arch) => (
-                  <button
-                    key={arch.id}
-                    className={`${styles.archCard} ${selectedArch === arch.id ? styles.archCardActive : ''}`}
-                    onClick={() => setSelectedArch(arch.id)}
-                  >
-                    <div className={styles.archCardIcon}>{arch.icon}</div>
-                    <div className={styles.archCardName}>{arch.name}</div>
-                    <div className={styles.archCardDesc}>{arch.desc}</div>
-                  </button>
-                ))}
-              </div>
-
-              {/* Step 3: Project Name */}
-              <div className={styles.sectionLabel}>3. Nom du projet</div>
+              <div className={styles.sectionLabel}>Nom du dossier (ZIP)</div>
               <div className={styles.projectNameRow}>
                 <input
                   type="text"
@@ -305,7 +379,7 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                   <Download size={16} />
                 )}
                 {isExporting
-                  ? selectedStack === 'frontend' ? 'Génération...' : 'Génération AI du backend...'
+                  ? effectiveStack === 'frontend' ? 'Génération...' : 'Génération IA du backend...'
                   : 'Télécharger ZIP'}
               </button>
             </div>

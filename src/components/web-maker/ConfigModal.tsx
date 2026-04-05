@@ -126,7 +126,9 @@ export function ConfigModal() {
                     <span className={styles.configAppName}>{analysisConfig.appName}</span>
                     <span className={styles.configTypeBadge}>{analysisConfig.detectedType}</span>
                   </div>
-                  <p className={styles.modalSub}>Configuration d&eacute;tect&eacute;e par l&apos;IA. Ajustez si besoin.</p>
+                  <p className={styles.modalSub}>
+                    Configuration d&eacute;tect&eacute;e par l&apos;IA. Ces choix d&eacute;finissent l&apos;arborescence dans l&apos;&eacute;diteur et le ZIP &agrave; l&apos;export (une seule fois).
+                  </p>
                 </div>
                 <button className={styles.modalCloseBtn} onClick={handleCancel}>
                   <X size={16} />
@@ -136,7 +138,10 @@ export function ConfigModal() {
               {/* Body */}
               <div className={styles.modalBody}>
                 {/* Stack */}
-                <div className={styles.sectionLabel}>1. Stack technique</div>
+                <div className={styles.sectionLabel}>1. Stack et structure du projet</div>
+                <p className={styles.exportHint} style={{ marginTop: 0, marginBottom: 14 }}>
+                  L&apos;IA g&eacute;n&egrave;re l&apos;interface React dans l&apos;&eacute;diteur. Avec API ou base de donn&eacute;es, le serveur et les mod&egrave;les sont assembl&eacute;s &agrave; l&apos;export ZIP.
+                </p>
                 <div className={styles.stackGrid}>
                   {stackTiers.map((tier) => (
                     <button

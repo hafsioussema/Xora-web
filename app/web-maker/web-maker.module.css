@@ -1000,6 +1000,54 @@
   margin-top: 4px;
 }
 
+/* Export modal — résumé config (évite double choix de stack) */
+.exportSummary {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+.exportSummary strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.exportHint {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+  margin: -12px 0 20px;
+  line-height: 1.5;
+}
+
+.exportAdvancedToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  color: var(--neon-cyan);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.exportAdvancedToggle:hover {
+  color: #7fffd4;
+}
+
+.exportAdvancedBlock {
+  margin-bottom: 8px;
+}
+
 .modalModelRow {
   margin-bottom: 20px;
 }
