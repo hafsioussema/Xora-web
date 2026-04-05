@@ -186,15 +186,23 @@ export default function EquityChart({ data, trades = [], height = 300 }: EquityC
 
                 if (drawdownSeriesRef.current) {
                     let rollingPeak = Number.NEGATIVE_INFINITY;
-                    const drawdownZones = uniqueData.map((point) => {
-                        rollingPeak = Math.max(rollingPeak, point.value);
-                        const isDrawdown = point.value < rollingPeak;
-                        if (!isDrawdown) {
-                            return { time: point.time } as any;
-                        }
-                        return { time: point.time, value: point.value };
-                    });
-                    drawdownSeriesRef.current.setData(drawdownZones);
+                    const drawdownZones = uniqueData
+                        .map((point) => {
+                            rollingPeak = Math.max(rollingPeak, point.value);
+                            const isDrawdown = point.value < rollingPeak;
+                            if (!isDrawdown) {
+                                return null;
+                            }
+                            return { time: point.time, value: point.value };
+                        })
+                        .filter((p): p is { time: number; value: number } =>
+                            p !== null && Number.isFinite(p.value)
+                        );
+                    if (drawdownZones.length > 0) {
+                        drawdownSeriesRef.current.setData(drawdownZones);
+                    } else {
+                        drawdownSeriesRef.current.setData([]);
+                    }
                 }
 
                 if (typeof areaSeriesRef.current.setMarkers === 'function' && trades.length > 0) {

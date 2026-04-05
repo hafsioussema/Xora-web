@@ -2,21 +2,6 @@
 
 import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { toast } from 'sonner';
-import { LedgerId, TransferTransaction, Hbar, AccountId } from '@hashgraph/sdk';
-
-// Dynamic import for HashConnect (not compatible with Turbopack SSR)
-let HashConnectClass: any = null;
-
-if (typeof window !== 'undefined') {
-  try {
-    // This import only happens in browser
-    require('hashconnect').then?.((module: any) => {
-      HashConnectClass = module.HashConnect;
-    });
-  } catch (e) {
-    console.warn('HashConnect not available');
-  }
-}
 
 interface HederaWalletState {
   accountId: string | null;
@@ -60,6 +45,7 @@ interface HederaWeb3ContextType {
 const HederaWeb3Context = createContext<HederaWeb3ContextType | undefined>(undefined);
 
 let hashConnect: any = null;
+let hashConnectInitPromise: Promise<any> | null = null;
 
 export function HederaWeb3Provider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<HederaWalletState>({
@@ -70,16 +56,29 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     error: null,
   });
 
-  // Initialize HashConnect
   useEffect(() => {
-    const initHashConnect = async () => {
-      try {
-        if (!hashConnect && typeof window !== 'undefined') {
-          // Dynamic import for browser-side only
-          const { HashConnect } = await import('hashconnect');
-          HashConnectClass = HashConnect;
+    return () => {
+      hashConnectInitPromise = null;
+    };
+  }, []);
 
-          // Create metadata for the dApp
+  const initializeHashConnect = useCallback(async () => {
+    if (typeof window === 'undefined') {
+      return null;
+    }
+
+    try {
+      if (hashConnect) {
+        return hashConnect;
+      }
+
+      if (!hashConnectInitPromise) {
+        hashConnectInitPromise = (async () => {
+          const [{ HashConnect }, { LedgerId }] = await Promise.all([
+            import('hashconnect'),
+            import('@hashgraph/sdk'),
+          ]);
+
           const metadata = {
             name: 'PromptChain',
             description: 'AI-Powered Smart Contract Generation on Hedera',
@@ -87,13 +86,20 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             url: window.location.origin,
           };
 
-          // For development, use a test projectId. For production, register at https://cloud.walletconnect.com
-          // Using the projectId from NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID env var
           const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '748c69be564404cb925205b7ec8ad85c';
+          const instance = new HashConnect(LedgerId.TESTNET, projectId, metadata, true);
+          await instance.init();
+
+          // Determine correct LedgerId based on current network
+          const ledgerId = wallet.network === 'mainnet' 
+            ? LedgerId.MAINNET 
+            : wallet.network === 'previewnet' 
+              ? LedgerId.PREVIEWNET 
+              : LedgerId.TESTNET;
 
           // Initialize HashConnect with proper parameters
           hashConnect = new HashConnect(
-            LedgerId.TESTNET, // ledgerId
+            ledgerId, // ledgerId based on selected network
             projectId, // projectId for WalletConnect
             metadata, // dApp metadata
             true // debug
@@ -107,7 +113,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           hashConnect.pairingEvent.on((pairingData: any) => {
             console.log('✅ [HashConnect] Pairing event:', pairingData);
             if (pairingData?.accountIds?.length > 0) {
-              const accountId = pairingData.accountIds[0];
+              const accountId = pairingData.accountIds[0].toString();
               setWallet(prev => ({
                 ...prev,
                 accountId,
@@ -119,8 +125,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             }
           });
 
-          // Listen for disconnections
-          hashConnect.disconnectionEvent.on(() => {
+          instance.disconnectionEvent.on(() => {
             console.log('👋 [HashConnect] Disconnected');
             setWallet(prev => ({
               ...prev,
@@ -129,75 +134,34 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             }));
           });
 
-          // Check for existing connection
-          const connectedIds = hashConnect.connectedAccountIds;
-          if (connectedIds && connectedIds.length > 0) {
-            const accountId = connectedIds[0].toString();
-            console.log('✅ [HashConnect] Found existing connection:', accountId);
-            setWallet(prev => ({
-              ...prev,
-              accountId,
-              isConnected: true,
-            }));
-          }
-        }
-      } catch (error: any) {
-        console.error('❌ [HashConnect] Initialization failed:', error);
-        setWallet(prev => ({
-          ...prev,
-          error: error.message,
-        }));
+          console.log('✅ [HashConnect] Initialized and ready');
+          return instance;
+        })();
       }
-    };
 
-    initHashConnect();
-  }, []);
+      hashConnect = await hashConnectInitPromise;
 
-  // Check wallet on mount with retry logic
-  useEffect(() => {
-    let mounted = true;
-    let retries = 0;
-    const maxRetries = 20;
-
-    const checkWallet = async () => {
-      if (!mounted) return;
-
-      // Check for existing pairing
       const connectedIds = hashConnect?.connectedAccountIds;
-      if (connectedIds && connectedIds.length > 0) {
+      if (connectedIds?.length > 0) {
         const accountId = connectedIds[0].toString();
-        console.log('✅ [HederaWeb3] Found existing pairing:', accountId);
         setWallet(prev => ({
           ...prev,
           accountId,
           isConnected: true,
-        }));
-        return;
-      }
-
-      if (hashConnect && mounted) {
-        console.log('✅ [HederaWeb3] HashConnect available');
-        setWallet(prev => ({
-          ...prev,
           error: null,
         }));
-        return;
       }
 
-      if (retries < maxRetries && mounted) {
-        retries++;
-        if (retries % 4 === 0) {
-          console.log(`🔄 [HederaWeb3] Waiting for HashConnect... (${retries}/${maxRetries})`);
-        }
-        setTimeout(checkWallet, 500);
-      }
-    };
-
-    checkWallet();
-
-    return () => {
-      mounted = false;
-    };
+      return hashConnect;
+    } catch (error: any) {
+      hashConnectInitPromise = null;
+      console.error('❌ [HashConnect] Initialization failed:', error);
+      setWallet(prev => ({
+        ...prev,
+        error: error.message,
+      }));
+      throw error;
+    }
   }, []);
 
   const getHashConnectProvider = useCallback(() => {
@@ -213,34 +177,12 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     setWallet(prev => ({ ...prev, isConnecting: true, error: null }));
 
     try {
-      if (!hashConnect) {
+      const provider = await initializeHashConnect();
+      if (!provider) {
         throw new Error('HashConnect not initialized. Please refresh the page.');
       }
 
       console.log('📱 [connectWallet] Opening pairing modal...');
-
-      // This generates the WC pairing string, sends postMessage to
-      // HashPack extension, and shows the QR modal as fallback.
-      await hashConnect.openPairingModal('dark', '#0d0f1a', '#00ff88', '#00ff88', '8px');
-
-      console.log('📝 [connectWallet] Modal opened. Approve the connection in HashPack...');
-
-      // Poll until the user approves in HashPack (up to 2 minutes)
-      const accountId = await new Promise<string>((resolve, reject) => {
-        let elapsed = 0;
-        const interval = setInterval(() => {
-          const connectedIds = hashConnect?.connectedAccountIds;
-          if (connectedIds && connectedIds.length > 0) {
-            clearInterval(interval);
-            resolve(connectedIds[0].toString());
-          }
-          elapsed += 500;
-          if (elapsed > 120000) {
-            clearInterval(interval);
-            reject(new Error('Pairing timed out. Please try again.'));
-          }
-        }, 500);
-      });
 
       setWallet(prev => ({
         ...prev,
@@ -263,12 +205,13 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
       toast.error(`❌ ${errorMsg}`);
     }
-  }, []);
+  }, [initializeHashConnect]);
 
   const disconnectWallet = useCallback(async () => {
     try {
-      if (hashConnect) {
-        await hashConnect.disconnect();
+      const provider = hashConnect || await initializeHashConnect();
+      if (provider) {
+        await provider.disconnect();
       }
       setWallet({
         accountId: null,
@@ -282,7 +225,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       console.error('Disconnect error:', error);
       toast.error('Failed to disconnect');
     }
-  }, []);
+  }, [initializeHashConnect]);
 
   const associateToken = useCallback(async (tokenId: string): Promise<boolean> => {
     if (!wallet.isConnected || !wallet.accountId) {
@@ -290,12 +233,13 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       return false;
     }
 
-    if (!hashConnect) {
-      toast.error('HashConnect not initialized');
-      return false;
-    }
-
     try {
+      const provider = await initializeHashConnect();
+      if (!provider) {
+        toast.error('HashConnect not initialized');
+        return false;
+      }
+
       console.log(`[HederaWeb3] Associating token ${tokenId} to ${wallet.accountId}...`);
       toast.loading('Please approve Token Association in HashPack...', { id: 'hedera-associate' });
 
@@ -307,7 +251,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         .setTokenIds([HederaTokenId.fromString(tokenId)]);
 
       // Use HashConnect to send the transaction for the user to sign
-      const result = await hashConnect.sendTransaction(
+      const result = await provider.sendTransaction(
         AccountId.fromString(wallet.accountId),
         associateTx,
       );
@@ -329,7 +273,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       toast.error(`Association failed: ${msg}`, { id: 'hedera-associate' });
       return false;
     }
-  }, [wallet.isConnected, wallet.accountId]);
+  }, [wallet.isConnected, wallet.accountId, initializeHashConnect]);
 
   const getCollectionTokenId = useCallback(async (): Promise<string | null> => {
     try {
@@ -430,12 +374,15 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         return { success: false, error: 'Wallet not connected' };
       }
 
-      if (!hashConnect) {
-        toast.error('HashConnect not initialized');
-        return { success: false, error: 'HashConnect not initialized' };
-      }
-
       try {
+        const provider = await initializeHashConnect();
+        if (!provider) {
+          toast.error('HashConnect not initialized');
+          return { success: false, error: 'HashConnect not initialized' };
+        }
+
+        const { AccountId, TransferTransaction, Hbar } = await import('@hashgraph/sdk');
+
         // 1. Fetch treasury account from backend
         const treasuryRes = await fetch('http://localhost:3001/api/deployment/treasury');
         const treasuryData = await treasuryRes.json();
@@ -456,7 +403,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           .addHbarTransfer(receiverAccountId, new Hbar(amountHbar));
 
         // 3. Send via HashConnect — user approves in HashPack
-        const response = await hashConnect.sendTransaction(senderAccountId, transaction);
+        const response = await provider.sendTransaction(senderAccountId, transaction);
 
         console.log('✅ [purchaseTokens] HashPack response:', response);
 
@@ -505,7 +452,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         return { success: false, error: errorMsg };
       }
     },
-    [wallet.isConnected, wallet.accountId, wallet.network],
+    [wallet.isConnected, wallet.accountId, wallet.network, initializeHashConnect],
   );
 
   const deductCoins = useCallback(

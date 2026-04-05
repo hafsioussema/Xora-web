@@ -74,6 +74,11 @@ export function useDecisionEngineController(symbol: string, timeframe: string, c
     const [calibrationLoading, setCalibrationLoading] = useState(false);
     const [calibrationError, setCalibrationError] = useState('');
 
+    const isUnauthorizedError = (err: unknown): boolean => {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        return status === 401;
+    };
+
     const runDecision = async () => {
         setLoading(true);
         setError('');
@@ -112,7 +117,11 @@ export function useDecisionEngineController(symbol: string, timeframe: string, c
             }
         } catch (err) {
             console.error('Decision recommendation failed:', err);
-            setError('Decision engine unavailable for now.');
+            if (isUnauthorizedError(err)) {
+                setError('Session expired or missing login. Please sign in again.');
+            } else {
+                setError('Trade decision service is unavailable for now.');
+            }
         } finally {
             setLoading(false);
         }
@@ -221,6 +230,12 @@ export function useDecisionEngineController(symbol: string, timeframe: string, c
             return r.status === 'fulfilled' ? (r.value as T) : null;
         };
 
+        const rejectedStatus = (i: number): number | null => {
+            const r = results[i];
+            if (r.status !== 'rejected') return null;
+            return (r.reason as { response?: { status?: number } })?.response?.status ?? null;
+        };
+
         // Signal Quality
         const quality = val<{ report: SignalQualityReportResponse['report'] }>(0);
         if (quality) setSignalQualityReport(quality.report);
@@ -268,6 +283,7 @@ export function useDecisionEngineController(symbol: string, timeframe: string, c
         // Calibration
         const calibrationData = val<ConfidenceCalibrationResponse>(7);
         if (calibrationData) setCalibration(calibrationData);
+        else if (rejectedStatus(7) === 401) setCalibrationError('Confidence calibration requires an active login session.');
         else setCalibrationError('Confidence calibration unavailable.');
 
         // Drift

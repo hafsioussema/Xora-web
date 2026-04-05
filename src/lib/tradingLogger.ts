@@ -7,7 +7,18 @@ type TradingLogEvent = {
 };
 
 export class TradingLogger {
-  static logEvent(type: string, payload?: Record<string, unknown>, level: LogLevel = 'info') {
+  private static instance: TradingLogger | null = null;
+
+  private constructor() {}
+
+  static getInstance(): TradingLogger {
+    if (!TradingLogger.instance) {
+      TradingLogger.instance = new TradingLogger();
+    }
+    return TradingLogger.instance;
+  }
+
+  private logEventImpl(type: string, payload?: Record<string, unknown>, level: LogLevel = 'info') {
     const event: TradingLogEvent = {
       type,
       timestamp: new Date().toISOString(),
@@ -26,11 +37,24 @@ export class TradingLogger {
     console.log(message, event);
   }
 
+  private logPredictionImpl(prediction: string, confidence: number, modelType: string) {
+    this.logEventImpl('prediction', { prediction, confidence, modelType });
+  }
+
+  private logErrorImpl(context: string, error: string) {
+    this.logEventImpl('error', { context, error }, 'error');
+  }
+
+  // Static convenience methods (called throughout the codebase)
+  static logEvent(type: string, payload?: Record<string, unknown>, level: LogLevel = 'info') {
+    return TradingLogger.getInstance().logEventImpl(type, payload, level);
+  }
+
   static logPrediction(prediction: string, confidence: number, modelType: string) {
-    TradingLogger.logEvent('prediction', { prediction, confidence, modelType });
+    return TradingLogger.getInstance().logPredictionImpl(prediction, confidence, modelType);
   }
 
   static logError(context: string, error: string) {
-    TradingLogger.logEvent('error', { context, error }, 'error');
+    return TradingLogger.getInstance().logErrorImpl(context, error);
   }
 }
