@@ -1,23 +1,17 @@
 /* NFT Generator Page Styles */
 
-html {
-    scroll-behavior: smooth;
-}
-
-/* Design System Variables */
-:root {
-  --neon-cyan: #00f2ff;
-  --neon-green: #00ff87;
-  --neon-purple: #a855f7;
-  --text-primary: #ffffff;
-  --text-secondary: #94a3b8;
-  --text-tertiary: #64748b;
-  --bg-card: #111116;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(0, 242, 255, 0.25);
-}
-
 .container {
+    /* Design System Variables */
+    --neon-cyan: #00f2ff;
+    --neon-green: #00ff87;
+    --neon-purple: #a855f7;
+    --text-primary: #ffffff;
+    --text-secondary: #94a3b8;
+    --text-tertiary: #64748b;
+    --bg-card: #111116;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-hover: rgba(0, 242, 255, 0.25);
+
     min-height: calc(100vh - 64px);
     position: relative;
     background: transparent;
