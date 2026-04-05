@@ -7,7 +7,7 @@ import { useHederaWeb3 } from '@/context/hedera-web3';
 import {
     ChevronDown, ChevronUp, Type, Wand2, Plus,
     Loader2, Download, ExternalLink, Settings, Hexagon, CheckCircle2,
-    X, Ban, Grid, Image as ImageIcon, Check, Upload as UploadIcon, Wallet, Edit3, Trash2
+    X, Ban, Grid, Image as ImageIcon, Check, Upload as UploadIcon, Wallet, Edit3, Trash2, AlertTriangle
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiService, resolveImageUrl } from '@/services/api';
@@ -33,7 +33,7 @@ export default function NftGenerator() {
     const router = useRouter();
     const { user, setUser } = useAuthStore();
 
-    const [supply, setSupply] = useState(8);
+    const [supply, setSupply] = useState(1);
     const [prompt, setPrompt] = useState('');
     const [isGenerating, setIsGenerating] = useState(false);
     const [selectedModel, setSelectedModel] = useState({ name: 'Pollinations Flux', category: 'Free Provider', modelId: 'flux', provider: 'free' });
@@ -60,6 +60,18 @@ export default function NftGenerator() {
     // Image-to-Image State
     const [referenceImage, setReferenceImage] = useState<string | null>(null);
 
+    // Navigation warning modal state
+    const [showLeaveModal, setShowLeaveModal] = useState(false);
+    const [pendingUrl, setPendingUrl] = useState<string | null>(null);
+
+    // Transfer confirmation modal state
+    const [showTransferModal, setShowTransferModal] = useState(false);
+    const [transferringNft, setTransferringNft] = useState<GeneratedNFT | null>(null);
+
+    // Delete confirmation modal state
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [deletingNft, setDeletingNft] = useState<GeneratedNFT | null>(null);
+
     // Track dismissed NFTs in localStorage so they stay hidden on page return
     const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => {
         if (typeof window !== 'undefined') {
@@ -78,21 +90,32 @@ export default function NftGenerator() {
         });
     };
 
-    // Load user NFTs and credits on mount (filter out dismissed)
+    // Load user credits only (not NFTs) - generator shows only newly created NFTs in current session
     React.useEffect(() => {
-        loadUserData();
+        loadUserCredits();
     }, []);
 
-    const loadUserData = async () => {
+    // Block Next.js navigation when NFTs are untransferred
+    React.useEffect(() => {
+        if (generatedNFTs.length > 0) {
+            const handleClick = (e: MouseEvent) => {
+                const target = e.target as HTMLElement;
+                const anchor = target.closest('a');
+                if (anchor && anchor.href && !anchor.href.includes(window.location.pathname)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setPendingUrl(anchor.href);
+                    setShowLeaveModal(true);
+                }
+            };
+            document.addEventListener('click', handleClick, true);
+            return () => document.removeEventListener('click', handleClick, true);
+        }
+    }, [generatedNFTs]);
+
+    const loadUserCredits = async () => {
         try {
-            const [nfts, user] = await Promise.all([
-                apiService.getUserNFTs(),
-                apiService.getCurrentUser()
-            ]);
-            // Filter out NFTs that user has dismissed from generator
-            const stored = localStorage.getItem('generatorDismissedNfts');
-            const dismissed = stored ? new Set(JSON.parse(stored)) : new Set<string>();
-            setGeneratedNFTs(nfts.filter(n => !dismissed.has(n.id)));
+            const user = await apiService.getCurrentUser();
             if (user) {
                 setUser(user);
                 setUserCredits(user.credits || 0);
@@ -101,7 +124,6 @@ export default function NftGenerator() {
             }
         } catch (error: unknown) {
             console.error('Failed to load user data:', error);
-            setGeneratedNFTs([]);
             setUserCredits(0);
         }
     };
@@ -525,14 +547,25 @@ export default function NftGenerator() {
                                                 >
                                                     <Edit3 size={20} />
                                                 </button>
+                                                <button
+                                                    className={`${styles.overlayBtn}`}
+                                                    style={{ background: 'rgba(239,68,68,0.15)', borderColor: 'rgba(239,68,68,0.3)', color: '#ef4444' }}
+                                                    title="Delete NFT"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setDeletingNft(nft);
+                                                        setShowDeleteModal(true);
+                                                    }}
+                                                >
+                                                    <Trash2 size={20} />
+                                                </button>
                                             </div>
                                             <div className={styles.overlayActions}>
                                                 <button
-                                                    onClick={(e) => {
+                                                    onClick={async (e) => {
                                                         e.stopPropagation();
-                                                        dismissNft(nft.id);
-                                                        setGeneratedNFTs(prev => prev.filter(n => n.id !== nft.id));
-                                                        toast.success('Transferred to My NFTs.', { duration: 4000 });
+                                                        setTransferringNft(nft);
+                                                        setShowTransferModal(true);
                                                     }}
                                                     className={styles.actionBtnPrimary}
                                                     title="Move this NFT to your collection dashboard"
@@ -626,7 +659,7 @@ export default function NftGenerator() {
                                                             const target = e.target as HTMLImageElement;
                                                             target.style.display = 'none';
                                                             const parent = target.parentElement;
-                                                            if (parent && styleOption.icon) {
+                                                            if (parent) {
                                                                 const iconDiv = document.createElement('div');
                                                                 iconDiv.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
                                                                 parent.appendChild(iconDiv);
@@ -789,6 +822,364 @@ export default function NftGenerator() {
                                 Save Changes
                             </button>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Leave Page Warning Modal */}
+            {showLeaveModal && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
+                    <div style={{
+                        background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
+                        border: '1px solid rgba(139,92,246,0.25)',
+                        borderRadius: '24px',
+                        padding: '36px',
+                        width: '100%',
+                        maxWidth: '480px',
+                        boxShadow: '0 32px 96px rgba(0,0,0,0.6)',
+                        position: 'relative',
+                    }}>
+                        {/* Header */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <div style={{
+                                    width: 40, height: 40, borderRadius: '10px',
+                                    background: 'rgba(239,68,68,0.15)',
+                                    border: '1px solid rgba(239,68,68,0.3)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}>
+                                    <AlertTriangle size={18} style={{ color: '#f87171' }} />
+                                </div>
+                                <div>
+                                    <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 800, fontSize: '1.1rem', color: '#fff' }}>
+                                        Unsaved NFTs
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)' }}>Transfer to save them to your collection</div>
+                                </div>
+                            </div>
+                            <button onClick={() => { setShowLeaveModal(false); setPendingUrl(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}>
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        {/* Warning Box */}
+                        <div style={{
+                            display: 'flex', gap: '14px', alignItems: 'center',
+                            padding: '14px 16px',
+                            background: 'rgba(239,68,68,0.05)',
+                            border: '1px solid rgba(239,68,68,0.15)',
+                            borderRadius: '14px',
+                            marginBottom: '28px',
+                        }}>
+                            <div style={{ fontSize: '0.9rem', color: '#fff', lineHeight: 1.5 }}>
+                                You have <span style={{ fontWeight: 700 }}>{generatedNFTs.length} untransferred NFT{generatedNFTs.length > 1 ? 's' : ''}</span> in the generator.
+                                <br />
+                                <span style={{ color: '#f87171', fontWeight: 700 }}>If you leave now, they will be lost forever.</span>
+                            </div>
+                        </div>
+
+                        {/* Submit */}
+                        <button
+                            onClick={() => {
+                                setShowLeaveModal(false);
+                                setPendingUrl(null);
+                            }}
+                            style={{
+                                width: '100%',
+                                padding: '15px',
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #8b5cf6, #00f0ff)',
+                                border: 'none',
+                                color: '#fff',
+                                fontWeight: 800,
+                                fontSize: '0.95rem',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '10px',
+                                marginBottom: '12px',
+                            }}
+                        >
+                            Stay & Transfer
+                        </button>
+                        <button
+                            onClick={() => {
+                                setShowLeaveModal(false);
+                                if (pendingUrl) window.location.href = pendingUrl;
+                            }}
+                            style={{
+                                width: '100%',
+                                padding: '12px',
+                                borderRadius: '12px',
+                                background: 'transparent',
+                                border: 'none',
+                                color: 'rgba(255,255,255,0.35)',
+                                fontWeight: 600,
+                                fontSize: '0.9rem',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Leave Without Saving
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Transfer Confirmation Modal */}
+            {showTransferModal && transferringNft && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
+                    <div style={{
+                        background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
+                        border: '1px solid rgba(139,92,246,0.25)',
+                        borderRadius: '24px',
+                        padding: '36px',
+                        width: '100%',
+                        maxWidth: '480px',
+                        boxShadow: '0 32px 96px rgba(0,0,0,0.6)',
+                        position: 'relative',
+                    }}>
+                        {/* Header */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <div style={{
+                                    width: 40, height: 40, borderRadius: '10px',
+                                    background: 'rgba(34,197,94,0.15)',
+                                    border: '1px solid rgba(34,197,94,0.3)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}>
+                                    <Check size={18} style={{ color: '#4ade80' }} />
+                                </div>
+                                <div>
+                                    <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 800, fontSize: '1.1rem', color: '#fff' }}>
+                                        Transfer NFT
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)' }}>Move to your collection</div>
+                                </div>
+                            </div>
+                            <button onClick={() => { setShowTransferModal(false); setTransferringNft(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}>
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        {/* NFT Preview */}
+                        <div style={{
+                            display: 'flex', gap: '14px', alignItems: 'center',
+                            padding: '14px 16px',
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid rgba(255,255,255,0.06)',
+                            borderRadius: '14px',
+                            marginBottom: '28px',
+                        }}>
+                            <img
+                                src={transferringNft.imageUrl}
+                                alt=""
+                                style={{ width: 60, height: 60, borderRadius: '10px', objectFit: 'cover' }}
+                                onError={e => { (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=NFT&background=141428&color=8b5cf6`; }}
+                            />
+                            <div>
+                                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#fff', marginBottom: 3 }}>
+                                    {transferringNft.metadata?.name || (transferringNft.prompt?.slice(0, 40) + (transferringNft.prompt && transferringNft.prompt.length > 40 ? '...' : ''))}
+                                </div>
+                                <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.35)' }}>
+                                    {transferringNft.modelId} · AI Generated
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Info Box */}
+                        <div style={{
+                            padding: '14px 16px',
+                            background: 'rgba(34,197,94,0.05)',
+                            border: '1px solid rgba(34,197,94,0.15)',
+                            borderRadius: '14px',
+                            marginBottom: '28px',
+                        }}>
+                            <div style={{ fontSize: '0.9rem', color: '#fff', lineHeight: 1.5 }}>
+                                This NFT will be moved to <span style={{ color: '#4ade80', fontWeight: 700 }}>My NFTs</span> and saved permanently in your collection.
+                            </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <button
+                            onClick={async () => {
+                                try {
+                                    await apiService.transferNFTToCollection(transferringNft.id);
+                                    setGeneratedNFTs(prev => prev.filter(n => n.id !== transferringNft.id));
+                                    toast.success('Transferred to My NFTs.', { duration: 4000 });
+                                    setShowTransferModal(false);
+                                    setTransferringNft(null);
+                                } catch (err) {
+                                    toast.error('Failed to transfer');
+                                }
+                            }}
+                            style={{
+                                width: '100%',
+                                padding: '15px',
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                                border: 'none',
+                                color: '#fff',
+                                fontWeight: 800,
+                                fontSize: '0.95rem',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '10px',
+                                marginBottom: '12px',
+                            }}
+                        >
+                            <Check size={18} /> Confirm Transfer
+                        </button>
+                        <button
+                            onClick={() => {
+                                setShowTransferModal(false);
+                                setTransferringNft(null);
+                            }}
+                            style={{
+                                width: '100%',
+                                padding: '12px',
+                                borderRadius: '12px',
+                                background: 'transparent',
+                                border: 'none',
+                                color: 'rgba(255,255,255,0.35)',
+                                fontWeight: 600,
+                                fontSize: '0.9rem',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {showDeleteModal && deletingNft && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
+                    <div style={{
+                        background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
+                        border: '1px solid rgba(139,92,246,0.25)',
+                        borderRadius: '24px',
+                        padding: '36px',
+                        width: '100%',
+                        maxWidth: '480px',
+                        boxShadow: '0 32px 96px rgba(0,0,0,0.6)',
+                        position: 'relative',
+                    }}>
+                        {/* Header */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <div style={{
+                                    width: 40, height: 40, borderRadius: '10px',
+                                    background: 'rgba(239,68,68,0.15)',
+                                    border: '1px solid rgba(239,68,68,0.3)',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}>
+                                    <Trash2 size={18} style={{ color: '#f87171' }} />
+                                </div>
+                                <div>
+                                    <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 800, fontSize: '1.1rem', color: '#fff' }}>
+                                        Delete NFT
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)' }}>This action cannot be undone</div>
+                                </div>
+                            </div>
+                            <button onClick={() => { setShowDeleteModal(false); setDeletingNft(null); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}>
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        {/* NFT Preview */}
+                        <div style={{
+                            display: 'flex', gap: '14px', alignItems: 'center',
+                            padding: '14px 16px',
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid rgba(255,255,255,0.06)',
+                            borderRadius: '14px',
+                            marginBottom: '28px',
+                        }}>
+                            <img
+                                src={deletingNft.imageUrl}
+                                alt=""
+                                style={{ width: 60, height: 60, borderRadius: '10px', objectFit: 'cover' }}
+                                onError={e => { (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=NFT&background=141428&color=8b5cf6`; }}
+                            />
+                            <div>
+                                <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#fff', marginBottom: 3 }}>
+                                    {deletingNft.metadata?.name || (deletingNft.prompt?.slice(0, 40) + (deletingNft.prompt && deletingNft.prompt.length > 40 ? '...' : ''))}
+                                </div>
+                                <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.35)' }}>
+                                    {deletingNft.modelId} · AI Generated
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Warning Box */}
+                        <div style={{
+                            padding: '14px 16px',
+                            background: 'rgba(239,68,68,0.05)',
+                            border: '1px solid rgba(239,68,68,0.15)',
+                            borderRadius: '14px',
+                            marginBottom: '28px',
+                        }}>
+                            <div style={{ fontSize: '0.9rem', color: '#fff', lineHeight: 1.5 }}>
+                                This NFT will be <span style={{ color: '#f87171', fontWeight: 700 }}>permanently deleted</span>. This action cannot be reversed.
+                            </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <button
+                            onClick={async () => {
+                                try {
+                                    await apiService.deleteNFT(deletingNft.id);
+                                    setGeneratedNFTs(prev => prev.filter(n => n.id !== deletingNft.id));
+                                    toast.success('NFT deleted');
+                                    setShowDeleteModal(false);
+                                    setDeletingNft(null);
+                                } catch (err) {
+                                    toast.error('Failed to delete');
+                                }
+                            }}
+                            style={{
+                                width: '100%',
+                                padding: '15px',
+                                borderRadius: '12px',
+                                background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                                border: 'none',
+                                color: '#fff',
+                                fontWeight: 800,
+                                fontSize: '0.95rem',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '10px',
+                                marginBottom: '12px',
+                            }}
+                        >
+                            <Trash2 size={18} /> Confirm Delete
+                        </button>
+                        <button
+                            onClick={() => {
+                                setShowDeleteModal(false);
+                                setDeletingNft(null);
+                            }}
+                            style={{
+                                width: '100%',
+                                padding: '12px',
+                                borderRadius: '12px',
+                                background: 'transparent',
+                                border: 'none',
+                                color: 'rgba(255,255,255,0.35)',
+                                fontWeight: 600,
+                                fontSize: '0.9rem',
+                                cursor: 'pointer',
+                            }}
+                        >
+                            Cancel
+                        </button>
                     </div>
                 </div>
             )}
