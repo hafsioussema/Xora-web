@@ -11,6 +11,7 @@ import {
   Server, Database, Bot, Globe,
   Rocket, Coins, CalendarClock, Tag,
   ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft, Wallet,
+  Wand2,
 } from 'lucide-react';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { apiService } from '@/services/api';
@@ -35,6 +36,7 @@ const solutionCategories = [
       { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
       { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live', href: '/audit' },
       { icon: <ArrowRightLeft size={22} />, label: 'Cross-Chain Migration', desc: 'Migrate contracts between 16 blockchains', status: 'new', href: '/migrate' },
+      { icon: <Wand2 size={22} />, label: 'Web Maker', desc: 'Generate UI with AI (v0.dev style)', status: 'new', href: '/web-maker' },
     ],
   },
   {
