@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Joyride, { CallBackProps, STATUS, Step } from 'react-joyride';
 import { Lightbulb } from 'lucide-react';
+import { useTradingStore } from '@/store/useTradingStore';
 
 interface GuidedTourProps {
     activeTab: string;
@@ -349,20 +350,41 @@ const TOUR_SEEN_KEY_BY_TAB: Record<string, string> = {
     strategies: 'tour_seen_strategies',
 };
 
+const TOUR_DISMISSED_KEY = 'tour_seen_dismissed';
+
 export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTourProps) {
     const [run, setRun] = useState(false);
     const [steps, setSteps] = useState<Step[]>([]);
+    const [isHydrated, setIsHydrated] = useState(false);
+    const { tourDismissed, setTourDismissed } = useTradingStore();
     const activeSteps = TOUR_STEPS_BY_TAB[activeTab] ?? [];
     const seenKey = TOUR_SEEN_KEY_BY_TAB[activeTab];
 
-    // Check local storage and tab to decide if we should auto-start
+    // Initialize from localStorage on mount
     useEffect(() => {
-        if (!activeSteps.length || !seenKey) {
+        const wasDismissedLS = localStorage.getItem(TOUR_DISMISSED_KEY) === 'true';
+        if (wasDismissedLS && !tourDismissed) {
+            setTourDismissed(true);
+        }
+        setIsHydrated(true);
+    }, [tourDismissed, setTourDismissed]);
+
+    // Check store and tab to decide if we should auto-start
+    useEffect(() => {
+        if (!isHydrated || !activeSteps.length || !seenKey) {
             setRun(false);
             return;
         }
 
         setSteps(activeSteps);
+
+        // If user dismissed the tour globally (check both store and localStorage), don't auto-start anywhere
+        const wasDismissed = tourDismissed || localStorage.getItem(TOUR_DISMISSED_KEY) === 'true';
+        if (wasDismissed) {
+            setRun(false);
+            return;
+        }
+
         const hasSeen = localStorage.getItem(seenKey);
         if (!hasSeen) {
             localStorage.setItem(seenKey, 'true');
@@ -371,7 +393,7 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
         }
 
         setRun(false);
-    }, [activeTab, activeSteps, seenKey]);
+    }, [activeTab, activeSteps, seenKey, tourDismissed, isHydrated]);
 
     // Force play from external trigger
     useEffect(() => {
@@ -391,7 +413,9 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
         if (finishedStatuses.includes(status)) {
             setRun(false);
             if (status === STATUS.SKIPPED) {
-                // If the user clicks skip, mark ALL tours as seen so they don't pop up on other tabs
+                // Dismiss tour globally so it doesn't appear on other tabs
+                setTourDismissed(true);
+                localStorage.setItem(TOUR_DISMISSED_KEY, 'true');
                 Object.values(TOUR_SEEN_KEY_BY_TAB).forEach(key => {
                     localStorage.setItem(key, 'true');
                 });

@@ -108,38 +108,45 @@ export default function WatchlistSidebar({ currentSymbol, onSelectSymbol }: Watc
             </div>
 
             <div className={styles.watchlistContainer}>
-                {items.map((item) => {
-                    const isActive = item.symbol === currentSymbol;
-                    const isPositive = item.change24h >= 0;
+                <div className={styles.watchlistTickerViewport}>
+                    <div className={styles.watchlistTickerTrack}>
+                        {[...items, ...items].map((item, idx) => {
+                            const isActive = item.symbol === currentSymbol;
+                            const isPositive = item.change24h >= 0;
 
-                    return (
-                        <div
-                            key={item.symbol}
-                            className={`${styles.watchlistItem} ${isActive ? styles.watchlistItemActive : ''}`}
-                            onClick={() => onSelectSymbol(item.symbol)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(e) => e.key === 'Enter' && onSelectSymbol(item.symbol)}
-                        >
-                            <div className={styles.wlLeft}>
-                                <div className={styles.wlSymbol}>{item.symbol.replace('/USDT', '')}</div>
-                                <div className={styles.wlVol}>
-                                    {item.loading ? '...' : `Vol ${formatVolume(item.volume24h)}`}
-                                </div>
-                            </div>
+                            return (
+                                <div
+                                    key={`${item.symbol}-${idx}`}
+                                    className={`${styles.watchlistItem} ${isActive ? styles.watchlistItemActive : ''}`}
+                                    onClick={() => onSelectSymbol(item.symbol)}
+                                    role="button"
+                                    tabIndex={0}
+                                    onKeyDown={(e) => e.key === 'Enter' && onSelectSymbol(item.symbol)}
+                                >
+                                    <div className={styles.wlLeft}>
+                                        <div className={styles.wlSymbolRow}>
+                                            <div className={styles.wlSymbol}>{item.symbol.replace('/USDT', '')}</div>
+                                            <div className={`${styles.wlChange} ${isPositive ? styles.wlChangePos : styles.wlChangeNeg}`}>
+                                                {isPositive ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
+                                                {item.loading ? '—' : `${Math.abs(item.change24h ?? 0).toFixed(2)}%`}
+                                            </div>
+                                        </div>
 
-                            <div className={styles.wlRight}>
-                                <div className={styles.wlPrice}>
-                                    {item.loading ? '—' : `$${formatPrice(item.price)}`}
+                                        <div className={styles.wlMiniMeta}>
+                                            {item.loading ? '—' : `$${formatPrice(item.price)}`}
+                                        </div>
+                                    </div>
+
+                                    <div className={styles.wlRight}>
+                                        <div className={styles.wlVol}>
+                                            {item.loading ? '...' : `Vol ${formatVolume(item.volume24h)}`}
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className={`${styles.wlChange} ${isPositive ? styles.wlChangePos : styles.wlChangeNeg}`}>
-                                    {isPositive ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
-                                    {item.loading ? '—' : `${Math.abs(item.change24h ?? 0).toFixed(2)}%`}
-                                </div>
-                            </div>
-                        </div>
-                    );
-                })}
+                            );
+                        })}
+                    </div>
+                </div>
             </div>
 
             <div className={styles.watchlistFooter}>
