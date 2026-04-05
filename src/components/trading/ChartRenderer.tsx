@@ -7,7 +7,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { Candle } from '@/hooks/trading/useCCXTData';
+import type { Candle } from '@/hooks/trading/useBackendStreamData';
 
 interface ChartRendererProps {
   candles: Candle[];

@@ -52,21 +52,49 @@ export default function CorrelationPanel({ symbol }: CorrelationPanelProps) {
         setItems(pairs.map(s => ({ symbol: s, correlation: 0, loading: true })));
 
         try {
-            const ccxt = await import('ccxt');
-            const BinanceClass = (ccxt as any).default?.binance || (ccxt as any).binance;
-            if (!BinanceClass) return;
-            const exchange = new BinanceClass({ enableRateLimit: true, timeout: 20000 });
+            const apiBase = process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8001';
+            const token = localStorage.getItem('token') || '';
 
-            // Fetch base symbol candles
-            const baseOHLCV = await exchange.fetchOHLCV(symbol, '1h', undefined, CANDLE_LIMIT);
-            const baseReturns = baseOHLCV.slice(1).map((c: any[], i: number) =>
+            // Fetch base symbol candles from backend API
+            const baseResponse = await fetch(
+                `${apiBase}/api/v1/data/candles/${encodeURIComponent(symbol)}?timeframe=1h&limit=${CANDLE_LIMIT}`,
+                { headers: { 'Authorization': `Bearer ${token}` } }
+            );
+            if (!baseResponse.ok) throw new Error('Failed to fetch base candles');
+            
+            const baseData = await baseResponse.json();
+            const baseOHLCV = baseData.candles?.map((c: any) => [
+                new Date(c.time).getTime(),
+                c.open,
+                c.high,
+                c.low,
+                c.close,
+                c.volume,
+            ]) || [];
+
+            const baseReturns = baseOHLCV.slice(1).map((c: number[], i: number) =>
                 ((c[4] - baseOHLCV[i][4]) / baseOHLCV[i][4])
             );
 
             const corrs = await Promise.allSettled(
                 pairs.map(async (pair) => {
-                    const ohlcv = await exchange.fetchOHLCV(pair, '1h', undefined, CANDLE_LIMIT);
-                    const returns = ohlcv.slice(1).map((c: any[], i: number) =>
+                    const response = await fetch(
+                        `${apiBase}/api/v1/data/candles/${encodeURIComponent(pair)}?timeframe=1h&limit=${CANDLE_LIMIT}`,
+                        { headers: { 'Authorization': `Bearer ${token}` } }
+                    );
+                    if (!response.ok) return 0;
+                    
+                    const pairData = await response.json();
+                    const ohlcv = pairData.candles?.map((c: any) => [
+                        new Date(c.time).getTime(),
+                        c.open,
+                        c.high,
+                        c.low,
+                        c.close,
+                        c.volume,
+                    ]) || [];
+
+                    const returns = ohlcv.slice(1).map((c: number[], i: number) =>
                         ((c[4] - ohlcv[i][4]) / ohlcv[i][4])
                     );
                     return pearsonCorrelation(baseReturns, returns);
@@ -75,7 +103,7 @@ export default function CorrelationPanel({ symbol }: CorrelationPanelProps) {
 
             setItems(pairs.map((pair, i) => ({
                 symbol: pair,
-                correlation: corrs[i].status === 'fulfilled' ? corrs[i].value : 0,
+                correlation: corrs[i].status === 'fulfilled' ? (corrs[i] as any).value : 0,
                 loading: false,
             })));
             setLastUpdated(new Date());

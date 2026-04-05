@@ -7,7 +7,7 @@ import {
     TrendingUp, ShieldAlert,
     MessageCircle, BarChart3, DollarSign,
     Copy, Pencil, Trash2, Plus, FolderOpen, Star,
-    Search, ChevronDown, AlertTriangle, Check, Coins
+    Search, ChevronDown, AlertTriangle, Check, Coins, Clock
 } from 'lucide-react';
 import { tradingApi } from '@/services/tradingApi';
 import { useTradingStore } from '@/store/useTradingStore';
@@ -357,6 +357,7 @@ export default function ChatInterface() {
     const [unreadCount, setUnreadCount] = useState(0);
     const [copiedToast, setCopiedToast] = useState(false);
     const [suggestedPrompts, setSuggestedPrompts] = useState<PendingSuggestion[]>([]);
+    const [showHistorySidebar, setShowHistorySidebar] = useState(false);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messageListRef = useRef<HTMLDivElement>(null);
@@ -1002,11 +1003,14 @@ export default function ChatInterface() {
         <div className={styles.root}>
             <BuyCoinsModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
             {/* â•â•â•â•â•â•â•â• SIDEBAR â•â•â•â•â•â•â•â• */}
-            <div className={styles.sidebar}>
+            <div className={styles.sidebar} style={{
+                flex: showHistorySidebar ? '0 0 280px' : '0 0 240px',
+                transition: 'flex 0.2s ease'
+            }}>
                 <div className={styles.sidebarHeader}>
                     <span className={styles.sidebarTitle}>
-                        <FolderOpen style={{ width: 14, height: 14, color: '#60a5fa' }} />
-                        Chats
+                        <FolderOpen style={{ width: 14, height: 14, color: 'var(--neon-cyan)' }} />
+                        {showHistorySidebar ? 'Chat History' : 'Chats'}
                     </span>
                     <button onClick={createNewChat} title='New Chat (Ctrl/Cmd+N)' className={styles.iconBtn}>
                         <Plus style={{ width: 16, height: 16 }} />
@@ -1095,10 +1099,29 @@ export default function ChatInterface() {
                             <Bot style={{ width: 18, height: 18, color: '#fff' }} />
                         </div>
                         <div className={styles.chatHeaderInfo}>
-                            <h3>MarketMind AI</h3>
-                            <p><span className={styles.onlineDot} /> Powered by Ollama</p>
+                            <h3>AI Trading Chat</h3>
+                            <p><span className={styles.onlineDot} /> Ask anything about markets</p>
                         </div>
                     </div>
+                    <button
+                        onClick={() => setShowHistorySidebar(!showHistorySidebar)}
+                        title='Toggle chat history'
+                        className={styles.iconBtn}
+                        style={{
+                            color: showHistorySidebar ? '#93c5fd' : '#6b7280',
+                            background: showHistorySidebar ? 'rgba(147, 197, 253, 0.1)' : 'transparent',
+                            padding: '6px 12px',
+                            borderRadius: '6px',
+                            fontSize: '0.75rem',
+                            fontWeight: 500,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '4px'
+                        }}
+                    >
+                        <Clock style={{ width: 14, height: 14 }} />
+                        History
+                    </button>
                 </div>
 
                 {hasRecentFallback && (
@@ -1229,7 +1252,7 @@ export default function ChatInterface() {
 
                             {msg.role === 'user' && (
                                 <div className={`${styles.avatarSmall} ${styles.avatarUser}`}>
-                                    <User style={{ width: 15, height: 15, color: '#9ca3af' }} />
+                                    <User style={{ width: 15, height: 15, color: 'var(--text-secondary)' }} />
                                 </div>
                             )}
                         </div>

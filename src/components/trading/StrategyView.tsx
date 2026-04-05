@@ -420,9 +420,9 @@ export default function StrategyView({
     const selectedPendingSignals = signals.filter(sig => sig.status === 'pending').length;
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className={styles.strategyViewRoot}>
             {/* ── Predefined Strategy Templates ─────────────────── */}
-            <div id="tour-strategy-templates" className={styles.card}>
+            <div id="tour-strategy-templates" className={`${styles.card} ${styles.strategyTemplatesCard}`}>
                 <div
                     className={styles.cardHeader}
                     onClick={() => setShowTemplates(!showTemplates)}
@@ -453,26 +453,12 @@ export default function StrategyView({
                             exit={{ height: 0, opacity: 0 }}
                             style={{ overflow: 'hidden' }}
                         >
-                            <div style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(3, 1fr)',
-                                gap: 10,
-                                padding: '12px 16px',
-                            }}>
+                            <div className={styles.strategyTemplatesGrid}>
                                 {PREDEFINED_STRATEGIES.map(tpl => (
                                     <motion.div
                                         key={tpl.id}
                                         whileHover={{ scale: 1.02 }}
-                                        style={{
-                                            background: 'rgba(255,255,255,0.03)',
-                                            borderRadius: 10,
-                                            padding: '14px 16px',
-                                            border: '1px solid rgba(255,255,255,0.06)',
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: 8,
-                                            cursor: 'default',
-                                        }}
+                                        className={styles.strategyTemplateItem}
                                     >
                                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -486,18 +472,15 @@ export default function StrategyView({
                                             </div>
                                         </div>
 
-                                        <div style={{ fontSize: '0.72rem', color: '#9ca3af', lineHeight: 1.4 }}>
+                                        <div className={styles.strategyTemplateDescription}>
                                             {tpl.description}
                                         </div>
 
-                                        <div style={{
-                                            fontSize: '0.65rem', color: '#6b7280', fontStyle: 'italic',
-                                            padding: '4px 8px', background: 'rgba(255,255,255,0.02)', borderRadius: 4,
-                                        }}>
+                                        <div className={styles.strategyTemplateWhy}>
                                             💡 {tpl.whyItWorks}
                                         </div>
 
-                                        <div style={{ display: 'flex', gap: 8, fontSize: '0.6rem', color: '#9ca3af' }}>
+                                        <div className={styles.strategyTemplateMetaRow}>
                                             <span>TP: {tpl.exit_rules.take_profit_pct as number}%</span>
                                             <span>SL: {tpl.exit_rules.stop_loss_pct as number}%</span>
                                             <span>Risk: {tpl.position_sizing.risk_percent as number}%</span>
@@ -506,21 +489,7 @@ export default function StrategyView({
                                         <button
                                             onClick={() => handleCreateFromTemplate(tpl)}
                                             disabled={actionLoading === tpl.id}
-                                            style={{
-                                                marginTop: 'auto',
-                                                padding: '6px 12px',
-                                                borderRadius: 6,
-                                                cursor: 'pointer',
-                                                fontWeight: 700,
-                                                fontSize: '0.75rem',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                gap: 4,
-                                                background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2))',
-                                                color: '#93c5fd',
-                                                border: '1px solid rgba(59, 130, 246, 0.3)',
-                                            }}
+                                            className={styles.strategyUseTemplateBtn}
                                         >
                                             {actionLoading === tpl.id ? (
                                                 <Loader2 size={12} className="spinning" />
@@ -538,9 +507,9 @@ export default function StrategyView({
             </div>
 
             {/* ── My Strategies + Detail ──────────────────────── */}
-            <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: 16, minHeight: 400 }}>
+            <div className={styles.strategySplitLayout}>
                 {/* Left: Strategy List */}
-                <div id="tour-strategy-list" className={styles.card} style={{ display: 'flex', flexDirection: 'column' }}>
+                <div id="tour-strategy-list" className={`${styles.card} ${styles.strategyListCard}`}>
                     <div className={styles.cardHeader}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <Zap size={18} style={{ color: '#f59e0b' }} />
@@ -552,25 +521,14 @@ export default function StrategyView({
                         <div style={{ display: 'flex', gap: 6 }}>
                             <button
                                 onClick={loadStrategies}
-                                style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 4 }}
+                                className={styles.strategyIconButton}
                             >
                                 <RefreshCw size={14} />
                             </button>
                             <button
                                 id="tour-strategy-custom"
                                 onClick={() => setShowCreate(!showCreate)}
-                                style={{
-                                    background: 'rgba(59, 130, 246, 0.15)',
-                                    color: '#93c5fd',
-                                    border: '1px solid rgba(59,130,246,0.3)',
-                                    borderRadius: 6,
-                                    padding: '4px 10px',
-                                    fontSize: '0.7rem',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: 4,
-                                }}
+                                className={styles.strategyCustomBtn}
                             >
                                 <Plus size={12} /> Custom
                             </button>
@@ -649,7 +607,7 @@ export default function StrategyView({
                     </AnimatePresence>
 
                     {/* Strategy list */}
-                    <div style={{ flex: 1, overflowY: 'auto' }}>
+                    <div className={styles.strategyListScroller}>
                         {loading ? (
                             <div style={{ padding: 40, textAlign: 'center', color: '#9ca3af' }}>
                                 <Loader2 size={20} className="spinning" style={{ margin: '0 auto 8px' }} />
@@ -666,13 +624,7 @@ export default function StrategyView({
                                 <div
                                     key={s.strategy_id}
                                     onClick={() => setSelectedId(s.strategy_id === selectedId ? null : s.strategy_id)}
-                                    style={{
-                                        padding: '10px 16px',
-                                        cursor: 'pointer',
-                                        borderBottom: '1px solid rgba(255,255,255,0.04)',
-                                        background: selectedId === s.strategy_id ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
-                                        transition: 'background 0.15s',
-                                    }}
+                                    className={`${styles.strategyListItem} ${selectedId === s.strategy_id ? styles.strategyListItemActive : ''}`}
                                 >
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -714,13 +666,7 @@ export default function StrategyView({
                                 initial={{ opacity: 0 }}
                                 animate={{ opacity: 1 }}
                                 exit={{ opacity: 0 }}
-                                style={{
-                                    padding: '6px 16px',
-                                    fontSize: '0.75rem',
-                                    color: message.startsWith('❌') ? '#ff6b6b' : '#00ff87',
-                                    background: message.startsWith('❌') ? 'rgba(239,68,68,0.05)' : 'rgba(16,185,129,0.05)',
-                                    borderTop: '1px solid rgba(255,255,255,0.06)',
-                                }}
+                                className={`${styles.strategyMessageBar} ${message.startsWith('❌') ? styles.strategyMessageError : styles.strategyMessageSuccess}`}
                             >
                                 {message}
                             </motion.div>
@@ -731,8 +677,8 @@ export default function StrategyView({
                 {/* Right: Strategy Detail */}
                 <div id="tour-strategy-detail" className={styles.card}>
                     {!selected ? (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#6b7280', fontSize: '0.9rem' }}>
-                            <div style={{ textAlign: 'center' }}>
+                        <div className={styles.strategyDetailEmptyWrap}>
+                            <div className={styles.strategyDetailEmptyInner}>
                                 <Target size={32} style={{ margin: '0 auto 12px', opacity: 0.4 }} />
                                 <div>Select a strategy to view details</div>
                                 <div style={{ fontSize: '0.7rem', marginTop: 6, color: '#4b5563' }}>
@@ -759,7 +705,7 @@ export default function StrategyView({
                                         {selected.symbol} • {selected.timeframe || '1h'} • v{(selected as any).version || 1}
                                     </div>
                                 </div>
-                                <div style={{ display: 'flex', gap: 6 }}>
+                                <div className={styles.strategyDetailActions}>
                                     <button
                                         onClick={() => handleToggle(selected)}
                                         disabled={actionLoading === selected.strategy_id}
@@ -778,18 +724,12 @@ export default function StrategyView({
                                     <button
                                         onClick={() => handleEvaluate(selected.strategy_id)}
                                         disabled={!!actionLoading}
-                                        style={{
-                                            padding: '4px 10px', borderRadius: 6, fontSize: '0.7rem', cursor: 'pointer',
-                                            display: 'flex', alignItems: 'center', gap: 4,
-                                            background: 'rgba(59,130,246,0.15)',
-                                            color: '#93c5fd',
-                                            border: '1px solid rgba(59,130,246,0.3)',
-                                        }}
+                                        className={styles.strategyEvaluateBtn}
                                     >
                                         <Zap size={12} /> Evaluate
                                     </button>
                                     <button onClick={() => handleClone(selected.strategy_id)} disabled={!!actionLoading}
-                                        style={{ padding: '4px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: '#9ca3af', cursor: 'pointer' }}
+                                        className={styles.strategyIconButton}
                                     >
                                         <Copy size={12} />
                                     </button>
@@ -814,7 +754,7 @@ export default function StrategyView({
                                     {explainRules(selected.entry_rules || {})}
                                 </div>
 
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                                <div className={styles.strategyRulesGrid}>
                                     <div style={{ background: 'rgba(59,130,246,0.08)', borderRadius: 8, padding: '10px 12px', border: '1px solid rgba(59,130,246,0.15)' }}>
                                         <div style={{ fontSize: '0.6rem', color: '#93c5fd', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4, fontWeight: 600 }}>
                                             Entry Rules
@@ -856,13 +796,13 @@ export default function StrategyView({
 
                             {/* Signals */}
                             <div style={{ padding: '12px 16px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                                <div className={styles.strategySignalsHeader}>
                                     <div style={{ fontSize: '0.7rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 600 }}>
                                         Signals ({signals.length})
                                         <Tooltip text="Trade signals generated when market conditions match your rules" />
                                     </div>
                                     <button onClick={() => loadSignals(selected.strategy_id)}
-                                        style={{ background: 'transparent', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: 4 }}
+                                        className={styles.strategyIconButton}
                                     >
                                         <RefreshCw size={12} />
                                     </button>
@@ -890,7 +830,7 @@ export default function StrategyView({
                                         </div>
                                     </div>
                                 ) : (
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 300, overflowY: 'auto' }}>
+                                    <div className={styles.strategySignalsList}>
                                         {signals.map(sig => (
                                             <div key={sig.signal_id} style={{
                                                 padding: '8px 12px', borderRadius: 8,

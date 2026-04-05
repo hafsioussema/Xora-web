@@ -8,6 +8,7 @@ import { TradingLogger } from '@/lib/tradingLogger';
 export interface TradingData {
     prediction: string | null;
     confidence: number;
+    historicalWinRate: number | null;
     modelType: string;
     indicators: any;
     reasons: string[];
@@ -57,6 +58,7 @@ function readCachedTradingData(symbol: string, timeframe: string): TradingData |
         return {
             prediction: parsed?.prediction || null,
             confidence: typeof parsed?.confidence === 'number' ? parsed.confidence : 0,
+            historicalWinRate: typeof parsed?.historicalWinRate === 'number' ? parsed.historicalWinRate : null,
             modelType: parsed?.modelType || '',
             indicators: parsed?.indicators || null,
             reasons: Array.isArray(parsed?.reasons) ? parsed.reasons : [],
@@ -117,6 +119,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 return {
                     prediction: cached?.prediction || null,
                     confidence: cached?.confidence || 0,
+                    historicalWinRate: cached?.historicalWinRate ?? null,
                     modelType: cached?.modelType || '',
                     indicators: cached?.indicators || null,
                     reasons: cached?.reasons || [],
@@ -139,13 +142,14 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 };
             }
 
-            const [predResult, riskResult, explainResult, candlesResult, alertsResult] =
+            const [predResult, riskResult, explainResult, candlesResult, alertsResult, qualityResult] =
                 await Promise.allSettled([
                     tradingApi.getLatestPrediction(symbol, timeframe),
                     tradingApi.getRiskAssessment(symbol, timeframe),
                     tradingApi.getLatestExplanation(symbol, timeframe),
                     tradingApi.getCandles(symbol, timeframe, 200),
                     tradingApi.getAlerts(20),
+                    tradingApi.getSignalQualityReport({ symbol, timeframe }),
                 ]);
 
             const pred = predResult.status === 'fulfilled' ? predResult.value : null;
@@ -153,6 +157,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
             const explain = explainResult.status === 'fulfilled' ? explainResult.value : null;
             const primaryCandles = candlesResult.status === 'fulfilled' ? candlesResult.value : [];
             const alerts = alertsResult.status === 'fulfilled' ? alertsResult.value : cached?.alerts || [];
+            const quality = qualityResult.status === 'fulfilled' ? qualityResult.value : null;
             const fallbackCandles =
                 Array.isArray(primaryCandles) && primaryCandles.length > 0
                     ? []
@@ -196,11 +201,14 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
             const signalTimestamps = [predictionGeneratedAt, riskGeneratedAt, explanationGeneratedAt]
                 .filter((value): value is Date => value instanceof Date)
                 .sort((a, b) => a.getTime() - b.getTime());
-            const oldestSignalTimestamp = signalTimestamps[0] ?? cached?.lastUpdated ?? null;
+            const latestSignalTimestamp = signalTimestamps[signalTimestamps.length - 1] ?? cached?.lastUpdated ?? null;
 
             const merged: TradingData = {
                 prediction: pred?.prediction || cached?.prediction || null,
                 confidence: typeof pred?.confidence === 'number' ? pred.confidence : (cached?.confidence || 0),
+                historicalWinRate: typeof quality?.report?.win_rate_closed === 'number'
+                    ? quality.report.win_rate_closed * 100
+                    : cached?.historicalWinRate ?? null,
                 modelType: pred?.model_type || cached?.modelType || '',
                 indicators: pred?.indicators || cached?.indicators || null,
                 reasons: pred?.reasons || cached?.reasons || [],
@@ -215,7 +223,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 narrative: explain?.narrative || cached?.narrative || '',
                 candles: chartCandles,
                 alerts: scopedAlerts,
-                lastUpdated: oldestSignalTimestamp,
+                lastUpdated: latestSignalTimestamp,
                 predictionGeneratedAt,
                 riskGeneratedAt,
                 explanationGeneratedAt,
@@ -250,6 +258,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
 
     const safeData = data || {
         prediction: null, confidence: 0, modelType: '', indicators: null, reasons: [],
+        historicalWinRate: null,
         riskScore: 0, riskLevel: 'unknown', positionSizing: null, stopLoss: null,
         allocation: null, drawdown: null, featureImportances: [], factors: [],
         narrative: '', candles: [], alerts: [], backendOnline: false, lastUpdated: null,

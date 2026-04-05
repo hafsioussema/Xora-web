@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Loader2, FlaskConical, Trash2, Info, X, ChevronRight } from 'lucide-react';
+import { Play, Loader2, FlaskConical, Trash2, Info, X, ChevronRight, HelpCircle } from 'lucide-react';
 import {
     tradingApi,
     type BacktestCostStressResponse,
@@ -128,6 +128,8 @@ export default function BacktestView() {
     const [showNetMetrics, setShowNetMetrics] = useState(true);
     const [reliabilityData, setReliabilityData] = useState<BacktestReliabilityResponse | null>(null);
     const [costStressData, setCostStressData] = useState<BacktestCostStressResponse | null>(null);
+    const [showHelp, setShowHelp] = useState(false);
+    const [activeResultTab, setActiveResultTab] = useState<'overview' | 'detailed' | 'trades' | 'analysis'>('overview');
 
     // Progress feedback: elapsed timer + phase label
     const [elapsedSec, setElapsedSec] = useState(0);
@@ -544,6 +546,23 @@ export default function BacktestView() {
                         <div className={styles.card}>
                             <div className={styles.cardHeader}>
                                 <span className={styles.cardTitle}>Results</span>
+                                <button
+                                    onClick={() => setShowHelp(true)}
+                                    title="Help"
+                                    style={{
+                                        background: 'rgba(147, 197, 253, 0.1)',
+                                        color: '#93c5fd',
+                                        border: 'none',
+                                        borderRadius: 6,
+                                        padding: 6,
+                                        cursor: 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                    }}
+                                >
+                                    <HelpCircle size={14} />
+                                </button>
                             </div>
                             <div style={{ padding: 20, textAlign: 'center', color: '#9ca3af' }}>
                                 <p style={{ fontSize: '0.9rem', marginBottom: 10 }}>
@@ -593,8 +612,8 @@ export default function BacktestView() {
 
                     {r && !running && (
                         <BacktestMetrics
-                            metrics={metrics}
-                            advancedMetrics={advancedMetrics}
+                            metrics={metrics.slice(0, 6)}
+                            advancedMetrics={[]}
                             validationWarnings={(r as any)?.validation_warnings}
                             confidenceReliability={(r as any)?.confidence_reliability || []}
                             activeTooltip={activeTooltip}
@@ -603,26 +622,82 @@ export default function BacktestView() {
                         />
                     )}
 
-                    <P0KpiEssentials
-                        winRate={effectiveWinRate}
-                        maxDrawdownPct={effectiveMaxDrawdownPct}
-                        expectancy={effectiveExpectancy}
-                        profitFactor={effectiveProfitFactor}
-                        sourceLabel={kpiSourceLabel}
-                    />
+                    {r && !running && (
+                        <div>
+                            {/* Tab Navigation */}
+                            <div style={{
+                                display: 'flex',
+                                gap: 8,
+                                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                                paddingBottom: 12,
+                                marginBottom: 16,
+                                overflow: 'auto'
+                            }}>
+                                {[
+                                    { key: 'overview', label: 'Overview' },
+                                    { key: 'detailed', label: 'Metrics' },
+                                    { key: 'trades', label: 'Trades' },
+                                    { key: 'analysis', label: 'Analysis' }
+                                ].map((tab) => (
+                                    <button
+                                        key={tab.key}
+                                        onClick={() => setActiveResultTab(tab.key as any)}
+                                        style={{
+                                            padding: '6px 14px',
+                                            fontSize: '0.82rem',
+                                            fontWeight: activeResultTab === tab.key ? 600 : 500,
+                                            color: activeResultTab === tab.key ? '#93c5fd' : '#9ca3af',
+                                            border: 'none',
+                                            background: activeResultTab === tab.key ? 'rgba(147, 197, 253, 0.08)' : 'transparent',
+                                            borderRadius: '4px',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s ease',
+                                            borderBottom: activeResultTab === tab.key ? '2px solid #93c5fd' : '2px solid transparent'
+                                        }}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
 
-                    <AnalyticsPerformanceIntelligence symbol={symbol} timeframe={timeframe} />
+                            {/* Tab Content */}
+                            {activeResultTab === 'overview' && (
+                                <div style={{ display: 'grid', gap: 16 }}>
+                                    <BacktestChart data={displayEquityCurve} trades={result?.trades || []} />
+                                    <P0KpiEssentials
+                                        winRate={effectiveWinRate}
+                                        maxDrawdownPct={effectiveMaxDrawdownPct}
+                                        expectancy={effectiveExpectancy}
+                                        profitFactor={effectiveProfitFactor}
+                                        sourceLabel={kpiSourceLabel}
+                                    />
+                                </div>
+                            )}
 
+                            {activeResultTab === 'detailed' && (
+                                <BacktestMetrics
+                                    metrics={metrics}
+                                    advancedMetrics={advancedMetrics}
+                                    validationWarnings={(r as any)?.validation_warnings}
+                                    confidenceReliability={(r as any)?.confidence_reliability || []}
+                                    activeTooltip={activeTooltip}
+                                    setActiveTooltip={setActiveTooltip}
+                                    METRIC_EXPLANATIONS={METRIC_EXPLANATIONS}
+                                />
+                            )}
 
+                            {activeResultTab === 'trades' && result?.trades && result.trades.length > 0 && (
+                                <BacktestTradesList trades={result.trades as any} />
+                            )}
 
-                    <BacktestChart data={displayEquityCurve} trades={result?.trades || []} />
-
-                    {result?.trades && result.trades.length > 0 && (
-                        <BacktestTradesList trades={result.trades as any} />
+                            {activeResultTab === 'analysis' && (
+                                <div style={{ display: 'grid', gap: 16 }}>
+                                    <AnalyticsPerformanceIntelligence symbol={symbol} timeframe={timeframe} />
+                                    <ProfitabilityHeatmap symbol={symbol} timeframe={timeframe} />
+                                </div>
+                            )}
+                        </div>
                     )}
-
-                    {/* Profitability Heatmap */}
-                    <ProfitabilityHeatmap symbol={symbol} timeframe={timeframe} />
 
                 </div>
 
@@ -635,6 +710,143 @@ export default function BacktestView() {
                     handleDelete={handleDelete as any}
                 />
             </div>
+
+            {/* Help Modal */}
+            {showHelp && (
+                <div
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(0,0,0,0.7)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1000,
+                    }}
+                    onClick={() => setShowHelp(false)}
+                >
+                    <div
+                        style={{
+                            background: '#1a1d29',
+                            border: '1px solid rgba(255,255,255,0.1)',
+                            borderRadius: 12,
+                            padding: 24,
+                            maxWidth: 480,
+                            width: '90%',
+                            maxHeight: '80vh',
+                            overflowY: 'auto',
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                            <h3 style={{ margin: 0, color: '#f3f4f6', fontSize: '1.1rem' }}>Backtest Guide</h3>
+                            <button
+                                onClick={() => setShowHelp(false)}
+                                style={{
+                                    background: 'transparent',
+                                    border: 'none',
+                                    color: '#6b7280',
+                                    cursor: 'pointer',
+                                    padding: 4,
+                                }}
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <div style={{ marginBottom: 24 }}>
+                            <h4 style={{ color: '#93c5fd', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+                                What is Backtesting?
+                            </h4>
+                            <p style={{ color: '#9ca3af', fontSize: '0.8rem', lineHeight: 1.5, margin: 0 }}>
+                                Backtesting simulates trading a strategy on historical data to see how it would have performed. 
+                                It helps validate your strategy before risking real money. Results include win rate, return, 
+                                drawdowns, and other key metrics.
+                            </p>
+                        </div>
+
+                        <div style={{ marginBottom: 24 }}>
+                            <h4 style={{ color: '#93c5fd', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+                                Key Metrics Explained
+                            </h4>
+                            <div style={{ marginBottom: 12 }}>
+                                <span style={{ fontWeight: 600, color: '#e5e7eb', fontSize: '0.85rem' }}>Win Rate</span>
+                                <p style={{ color: '#9ca3af', fontSize: '0.8rem', lineHeight: 1.5, margin: '4px 0 0 0' }}>
+                                    Percentage of trades that were profitable. Above 50% with positive returns is generally good.
+                                </p>
+                            </div>
+                            <div style={{ marginBottom: 12 }}>
+                                <span style={{ fontWeight: 600, color: '#e5e7eb', fontSize: '0.85rem' }}>Profit Factor</span>
+                                <p style={{ color: '#9ca3af', fontSize: '0.8rem', lineHeight: 1.5, margin: '4px 0 0 0' }}>
+                                    Ratio of gross profit to gross loss. Values above 1.0 mean the strategy is profitable.
+                                </p>
+                            </div>
+                            <div style={{ marginBottom: 12 }}>
+                                <span style={{ fontWeight: 600, color: '#e5e7eb', fontSize: '0.85rem' }}>Max Drawdown</span>
+                                <p style={{ color: '#9ca3af', fontSize: '0.8rem', lineHeight: 1.5, margin: '4px 0 0 0' }}>
+                                    Largest percentage drop from peak to trough. Lower is better - indicates risk level.
+                                </p>
+                            </div>
+                            <div style={{ marginBottom: 12 }}>
+                                <span style={{ fontWeight: 600, color: '#e5e7eb', fontSize: '0.85rem' }}>Sharpe Ratio</span>
+                                <p style={{ color: '#9ca3af', fontSize: '0.8rem', lineHeight: 1.5, margin: '4px 0 0 0' }}>
+                                    Risk-adjusted return measure. Above 1.0 is good, above 2.0 is excellent.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div style={{ marginBottom: 24 }}>
+                            <h4 style={{ color: '#93c5fd', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+                                Backtest Modes
+                            </h4>
+                            <div style={{ marginBottom: 16 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                                    <span style={{
+                                        padding: '2px 6px',
+                                        borderRadius: 999,
+                                        fontSize: '0.62rem',
+                                        fontWeight: 700,
+                                        background: 'rgba(34, 197, 94, 0.15)',
+                                        color: '#22c55e',
+                                    }}>STRICT ML</span>
+                                    <span style={{ fontWeight: 600, color: '#e5e7eb', fontSize: '0.85rem' }}>Strict ML Mode</span>
+                                </div>
+                                <p style={{ color: '#9ca3af', fontSize: '0.8rem', lineHeight: 1.5, margin: 0 }}>
+                                    Uses only machine learning models for predictions. Trades are executed based purely on ML signals without technical indicator fallback.
+                                </p>
+                            </div>
+                            <div style={{ marginBottom: 16 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                                    <span style={{
+                                        padding: '2px 6px',
+                                        borderRadius: 999,
+                                        fontSize: '0.62rem',
+                                        fontWeight: 700,
+                                        background: 'rgba(251, 191, 36, 0.15)',
+                                        color: '#fbbf24',
+                                    }}>ASSISTED</span>
+                                    <span style={{ fontWeight: 600, color: '#e5e7eb', fontSize: '0.85rem' }}>Assisted Mode</span>
+                                </div>
+                                <p style={{ color: '#9ca3af', fontSize: '0.8rem', lineHeight: 1.5, margin: 0 }}>
+                                    Combines ML with technical indicators (RSI, MACD, Bollinger) as fallback when ML is uncertain.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h4 style={{ color: '#93c5fd', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 12 }}>
+                                Common Pitfalls
+                            </h4>
+                            <p style={{ color: '#9ca3af', fontSize: '0.8rem', lineHeight: 1.5, margin: 0 }}>
+                                • <strong>Overfitting:</strong> Strategy works perfectly on past data but fails in live trading<br />
+                                • <strong>Look-ahead bias:</strong> Using future information not available at decision time<br />
+                                • <strong>Survivorship bias:</strong> Only testing on assets that survived (ignoring delisted ones)<br />
+                                • <strong>Transaction costs:</strong> Not accounting for fees and slippage properly
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Comparison Modal */}
             <AnimatePresence>

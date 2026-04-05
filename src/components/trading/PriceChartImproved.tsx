@@ -13,7 +13,7 @@
 import { useMemo, useState } from 'react';
 import { BarChart3, Info, TrendingUp, Activity } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import type { Candle } from '@/hooks/trading/useCCXTData';
+import type { Candle } from '@/hooks/trading/useBackendStreamData';
 import styles from './trading.module.css';
 
 // Dynamically import ChartRenderer (browser-only component)

@@ -90,7 +90,27 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           const instance = new HashConnect(LedgerId.TESTNET, projectId, metadata, true);
           await instance.init();
 
-          instance.pairingEvent.on((pairingData: any) => {
+          // Determine correct LedgerId based on current network
+          const ledgerId = wallet.network === 'mainnet' 
+            ? LedgerId.MAINNET 
+            : wallet.network === 'previewnet' 
+              ? LedgerId.PREVIEWNET 
+              : LedgerId.TESTNET;
+
+          // Initialize HashConnect with proper parameters
+          hashConnect = new HashConnect(
+            ledgerId, // ledgerId based on selected network
+            projectId, // projectId for WalletConnect
+            metadata, // dApp metadata
+            true // debug
+          );
+
+          // Initialize HashConnect first
+          await hashConnect.init();
+          console.log('✅ [HashConnect] Initialized and ready');
+
+          // Listen for pairing events (when wallet connects)
+          hashConnect.pairingEvent.on((pairingData: any) => {
             console.log('✅ [HashConnect] Pairing event:', pairingData);
             if (pairingData?.accountIds?.length > 0) {
               const accountId = pairingData.accountIds[0].toString();
@@ -163,29 +183,6 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }
 
       console.log('📱 [connectWallet] Opening pairing modal...');
-
-      // This generates the WC pairing string, sends postMessage to
-      // HashPack extension, and shows the QR modal as fallback.
-      await provider.openPairingModal('dark', '#0d0f1a', '#00ff88', '#00ff88', '8px');
-
-      console.log('📝 [connectWallet] Modal opened. Approve the connection in HashPack...');
-
-      // Poll until the user approves in HashPack (up to 2 minutes)
-      accountId = await new Promise<string>((resolve, reject) => {
-        let elapsed = 0;
-        const interval = setInterval(() => {
-          const connectedIds = provider?.connectedAccountIds;
-          if (connectedIds && connectedIds.length > 0) {
-            clearInterval(interval);
-            resolve(connectedIds[0].toString());
-          }
-          elapsed += 500;
-          if (elapsed > 120000) {
-            clearInterval(interval);
-            reject(new Error('Pairing timed out. Please try again.'));
-          }
-        }, 500);
-      });
 
       setWallet(prev => ({
         ...prev,
