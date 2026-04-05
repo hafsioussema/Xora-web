@@ -162,6 +162,16 @@ class ApiService {
     return response.data;
   }
 
+  async deleteNFT(id: string): Promise<{ success: boolean }> {
+    const response = await this.api.delete<{ success: boolean }>(`/nft/${id}`);
+    return response.data;
+  }
+
+  async transferNFTToCollection(id: string): Promise<{ success: boolean }> {
+    const response = await this.api.post<{ success: boolean }>(`/nft/${id}/transfer`);
+    return response.data;
+  }
+
   async deleteContract(contractId: string): Promise<void> {
     await this.api.delete(`/contracts/${contractId}`);
   }
