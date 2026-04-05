@@ -129,6 +129,7 @@ export default function BacktestView() {
     const [reliabilityData, setReliabilityData] = useState<BacktestReliabilityResponse | null>(null);
     const [costStressData, setCostStressData] = useState<BacktestCostStressResponse | null>(null);
     const [showHelp, setShowHelp] = useState(false);
+    const [activeResultTab, setActiveResultTab] = useState<'overview' | 'detailed' | 'trades' | 'analysis'>('overview');
 
     // Progress feedback: elapsed timer + phase label
     const [elapsedSec, setElapsedSec] = useState(0);
@@ -611,8 +612,8 @@ export default function BacktestView() {
 
                     {r && !running && (
                         <BacktestMetrics
-                            metrics={metrics}
-                            advancedMetrics={advancedMetrics}
+                            metrics={metrics.slice(0, 6)}
+                            advancedMetrics={[]}
                             validationWarnings={(r as any)?.validation_warnings}
                             confidenceReliability={(r as any)?.confidence_reliability || []}
                             activeTooltip={activeTooltip}
@@ -621,26 +622,82 @@ export default function BacktestView() {
                         />
                     )}
 
-                    <P0KpiEssentials
-                        winRate={effectiveWinRate}
-                        maxDrawdownPct={effectiveMaxDrawdownPct}
-                        expectancy={effectiveExpectancy}
-                        profitFactor={effectiveProfitFactor}
-                        sourceLabel={kpiSourceLabel}
-                    />
+                    {r && !running && (
+                        <div>
+                            {/* Tab Navigation */}
+                            <div style={{
+                                display: 'flex',
+                                gap: 8,
+                                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                                paddingBottom: 12,
+                                marginBottom: 16,
+                                overflow: 'auto'
+                            }}>
+                                {[
+                                    { key: 'overview', label: 'Overview' },
+                                    { key: 'detailed', label: 'Metrics' },
+                                    { key: 'trades', label: 'Trades' },
+                                    { key: 'analysis', label: 'Analysis' }
+                                ].map((tab) => (
+                                    <button
+                                        key={tab.key}
+                                        onClick={() => setActiveResultTab(tab.key as any)}
+                                        style={{
+                                            padding: '6px 14px',
+                                            fontSize: '0.82rem',
+                                            fontWeight: activeResultTab === tab.key ? 600 : 500,
+                                            color: activeResultTab === tab.key ? '#93c5fd' : '#9ca3af',
+                                            border: 'none',
+                                            background: activeResultTab === tab.key ? 'rgba(147, 197, 253, 0.08)' : 'transparent',
+                                            borderRadius: '4px',
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s ease',
+                                            borderBottom: activeResultTab === tab.key ? '2px solid #93c5fd' : '2px solid transparent'
+                                        }}
+                                    >
+                                        {tab.label}
+                                    </button>
+                                ))}
+                            </div>
 
-                    <AnalyticsPerformanceIntelligence symbol={symbol} timeframe={timeframe} />
+                            {/* Tab Content */}
+                            {activeResultTab === 'overview' && (
+                                <div style={{ display: 'grid', gap: 16 }}>
+                                    <BacktestChart data={displayEquityCurve} trades={result?.trades || []} />
+                                    <P0KpiEssentials
+                                        winRate={effectiveWinRate}
+                                        maxDrawdownPct={effectiveMaxDrawdownPct}
+                                        expectancy={effectiveExpectancy}
+                                        profitFactor={effectiveProfitFactor}
+                                        sourceLabel={kpiSourceLabel}
+                                    />
+                                </div>
+                            )}
 
+                            {activeResultTab === 'detailed' && (
+                                <BacktestMetrics
+                                    metrics={metrics}
+                                    advancedMetrics={advancedMetrics}
+                                    validationWarnings={(r as any)?.validation_warnings}
+                                    confidenceReliability={(r as any)?.confidence_reliability || []}
+                                    activeTooltip={activeTooltip}
+                                    setActiveTooltip={setActiveTooltip}
+                                    METRIC_EXPLANATIONS={METRIC_EXPLANATIONS}
+                                />
+                            )}
 
+                            {activeResultTab === 'trades' && result?.trades && result.trades.length > 0 && (
+                                <BacktestTradesList trades={result.trades as any} />
+                            )}
 
-                    <BacktestChart data={displayEquityCurve} trades={result?.trades || []} />
-
-                    {result?.trades && result.trades.length > 0 && (
-                        <BacktestTradesList trades={result.trades as any} />
+                            {activeResultTab === 'analysis' && (
+                                <div style={{ display: 'grid', gap: 16 }}>
+                                    <AnalyticsPerformanceIntelligence symbol={symbol} timeframe={timeframe} />
+                                    <ProfitabilityHeatmap symbol={symbol} timeframe={timeframe} />
+                                </div>
+                            )}
+                        </div>
                     )}
-
-                    {/* Profitability Heatmap */}
-                    <ProfitabilityHeatmap symbol={symbol} timeframe={timeframe} />
 
                 </div>
 

@@ -8,6 +8,9 @@ import styles from './trading.module.css';
 interface PredictionCardProps {
     prediction: string | null;
     confidence: number;
+    historicalWinRate: number | null;
+    indicators: Record<string, unknown> | null;
+    timeframe: string;
     modelType: string;
     loading: boolean;
     reasons?: string[] | null;
@@ -30,6 +33,9 @@ function formatComputedAt(value?: Date | null): string | null {
 export default function PredictionCard({
     prediction,
     confidence,
+    historicalWinRate,
+    indicators,
+    timeframe,
     modelType,
     loading,
     reasons,
@@ -95,6 +101,10 @@ export default function PredictionCard({
                     <ConfidenceGauge value={confidence} direction={prediction || 'neutral'} />
 
                     <div className={styles.regimeBadge}>
+                        <strong>Win Rate:</strong> {historicalWinRate !== null && Number.isFinite(historicalWinRate) ? `${historicalWinRate.toFixed(1)}%` : 'N/A'}
+                    </div>
+
+                    <div className={styles.regimeBadge}>
                         <strong>Market State (trend context):</strong> {narrative ? 'TRENDING' : 'ANALYZING'}
                     </div>
 
@@ -114,7 +124,7 @@ export default function PredictionCard({
 
                     {visibleReasons.length > 0 && (
                         <div className={styles.predictionCardReasons}>
-                            {visibleReasons.map((reason, index) => (
+                            {visibleReasons.slice(0, 1).map((reason, index) => (
                                 <div key={`${reason}-${index}`} className={styles.predictionCardReasonItem}>
                                     <span className={styles.predictionCardReasonBullet}>•</span>
                                     <span>{reason}</span>

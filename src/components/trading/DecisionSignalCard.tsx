@@ -28,6 +28,7 @@ export interface DecisionSignalCardData {
 
 interface DecisionSignalCardProps {
     recommendation: DecisionSignalCardData | null;
+    historicalWinRate: number | null;
     loading: boolean;
     error?: string;
     portfolioValue?: number;
@@ -66,6 +67,7 @@ function reasonTooltip(reason: string): string | null {
 
 export default function DecisionSignalCard({
     recommendation,
+    historicalWinRate,
     loading,
     error,
     portfolioValue,
@@ -136,16 +138,10 @@ export default function DecisionSignalCard({
                         </div>
                     </div>
 
-                    <div style={{ fontSize: '0.8rem', color: '#9ca3af', display: 'flex', gap: 16, borderTop: '1px solid rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.05)', padding: '10px 0' }}>
-                        <div><strong>SL:</strong> {recommendation.stop_loss ?? '-'}</div>
-                        <div><strong>TP:</strong> {recommendation.take_profit ?? '-'}</div>
-                        <div style={{ marginLeft: 'auto', opacity: 0.6 }}>ID: {recommendation.signal_id.slice(-6)}</div>
-                    </div>
-
                     <div>
-                        <div style={{ color: '#9ca3af', fontSize: '0.72rem', marginBottom: 8, letterSpacing: '0.05em' }}>PRIMARY RATIONALE</div>
+                        <div style={{ color: '#9ca3af', fontSize: '0.72rem', marginBottom: 8, letterSpacing: '0.05em' }}>TOP REASON</div>
                         <div style={{ display: 'grid', gap: 8 }}>
-                            {recommendation.reasons.slice(0, 6).map((reason, idx) => {
+                            {recommendation.reasons.slice(0, 1).map((reason, idx) => {
                                 const tltp = reasonTooltip(reason);
                                 return (
                                     <div key={`${recommendation.signal_id}-reason-${idx}`} style={{
@@ -174,6 +170,14 @@ export default function DecisionSignalCard({
                         </div>
                     </div>
 
+                    <div style={{ fontSize: '0.75rem', color: '#9ca3af', display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 }}>
+                        <div style={{ display: 'flex', gap: 12 }}>
+                            <div><strong>SL:</strong> {recommendation.stop_loss ?? '-'}</div>
+                            <div><strong>TP:</strong> {recommendation.take_profit ?? '-'}</div>
+                        </div>
+                        <div style={{ opacity: 0.6 }}>ID: {recommendation.signal_id.slice(-6)}</div>
+                    </div>
+
                     {recommendation.risk_gate.blocked_reasons?.length > 0 && (
                         <div style={{ color: '#fca5a5', fontSize: '0.8rem', background: 'rgba(239, 68, 68, 0.1)', padding: '10px 12px', borderRadius: 6, display: 'flex', gap: 8 }}>
                             <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -185,29 +189,28 @@ export default function DecisionSignalCard({
                     )}
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-                        <div style={{ color: '#9ca3af', fontSize: '0.72rem', letterSpacing: '0.05em' }}>OUTCOME TRACKING</div>
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                            <button className={styles.refreshBtn} style={{ borderColor: '#22c55e', color: '#22c55e', background: 'rgba(34, 197, 94, 0.05)' }} onClick={() => handleAction('profit', () => onMarkOutcome('profit'))} disabled={!!actionLoading}>
-                                {actionLoading === 'profit' ? '...' : <CheckCircle2 size={14} />} Mark Profit
+                        <div style={{ color: '#9ca3af', fontSize: '0.72rem', letterSpacing: '0.05em', marginBottom: 4 }}>ACTIONS</div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <button className={styles.refreshBtn} style={{ borderColor: '#22c55e', color: '#22c55e', background: 'rgba(34, 197, 94, 0.05)', fontSize: '0.75rem', padding: '4px 10px' }} onClick={() => handleAction('profit', () => onMarkOutcome('profit'))} disabled={!!actionLoading} title="Mark as profitable trade">
+                                {actionLoading === 'profit' ? '...' : <CheckCircle2 size={12} />} Profit
                             </button>
-                            <button className={styles.refreshBtn} style={{ borderColor: '#ef4444', color: '#ef4444', background: 'rgba(239, 68, 68, 0.05)' }} onClick={() => handleAction('loss', () => onMarkOutcome('loss'))} disabled={!!actionLoading}>
-                                {actionLoading === 'loss' ? '...' : <XCircle size={14} />} Mark Loss
+                            <button className={styles.refreshBtn} style={{ borderColor: '#ef4444', color: '#ef4444', background: 'rgba(239, 68, 68, 0.05)', fontSize: '0.75rem', padding: '4px 10px' }} onClick={() => handleAction('loss', () => onMarkOutcome('loss'))} disabled={!!actionLoading} title="Mark as losing trade">
+                                {actionLoading === 'loss' ? '...' : <XCircle size={12} />} Loss
                             </button>
-                            <button className={styles.refreshBtn} style={{ borderColor: '#f59e0b', color: '#f59e0b', background: 'rgba(245, 158, 11, 0.05)' }} onClick={() => handleAction('neutral', () => onMarkOutcome('neutral'))} disabled={!!actionLoading}>
-                                {actionLoading === 'neutral' ? '...' : <MinusCircle size={14} />} Neutral
+                            <button className={styles.refreshBtn} style={{ borderColor: '#f59e0b', color: '#f59e0b', background: 'rgba(245, 158, 11, 0.05)', fontSize: '0.75rem', padding: '4px 10px' }} onClick={() => handleAction('neutral', () => onMarkOutcome('neutral'))} disabled={!!actionLoading} title="Mark as neutral outcome">
+                                {actionLoading === 'neutral' ? '...' : <MinusCircle size={12} />} Neutral
                             </button>
-                        </div>
-                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-                            <button className={styles.refreshBtn} onClick={() => handleAction('outcomes', () => onCheckOutcomes && onCheckOutcomes())} disabled={!!actionLoading || !onCheckOutcomes}>
-                                {actionLoading === 'outcomes' ? 'Checking...' : <History size={14} />} Check Outcomes
+                            <button className={styles.refreshBtn} style={{ fontSize: '0.75rem', padding: '4px 10px', marginLeft: 'auto' }} onClick={() => handleAction('outcomes', () => onCheckOutcomes && onCheckOutcomes())} disabled={!!actionLoading || !onCheckOutcomes} title="Auto-check outcomes database">
+                                {actionLoading === 'outcomes' ? 'Checking...' : <History size={12} />} Check
                             </button>
                             <button
                                 className={styles.refreshBtn}
-                                style={{ background: 'rgba(139, 92, 246, 0.1)', color: '#c4b5fd', borderColor: 'rgba(139, 92, 246, 0.3)' }}
+                                style={{ background: 'rgba(139, 92, 246, 0.1)', color: '#c4b5fd', borderColor: 'rgba(139, 92, 246, 0.3)', fontSize: '0.75rem', padding: '4px 10px' }}
                                 onClick={() => handleAction('sandbox', () => onExecuteSandbox())}
                                 disabled={!!actionLoading || recommendation.action === 'wait'}
+                                title="Test this trade in Sandbox"
                             >
-                                {actionLoading === 'sandbox' ? 'Sending...' : <PlaySquare size={14} />} Execute in Sandbox
+                                {actionLoading === 'sandbox' ? '...' : <PlaySquare size={12} />} Sandbox
                             </button>
                         </div>
                     </div>

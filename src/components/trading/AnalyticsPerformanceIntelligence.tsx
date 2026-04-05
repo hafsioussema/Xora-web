@@ -92,7 +92,10 @@ export default function AnalyticsPerformanceIntelligence({ symbol, timeframe }: 
         setGenerating(true);
         setError('');
         try {
-            await tradingApi.generateBacktestWeeklyReport(7);
+            const report = await tradingApi.generateBacktestWeeklyReport(7);
+            if (report?.trigger === 'fallback') {
+                setError('Backend weekly-report generation is unavailable right now; showing the latest available or local fallback report.');
+            }
             await load();
         } catch (e) {
             console.error('Failed to generate weekly report:', e);
