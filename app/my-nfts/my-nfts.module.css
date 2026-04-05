@@ -192,10 +192,18 @@
 }
 
 .filterPillActive {
-    composes: filterPill;
+    border-radius: 100px;
+    border: 1px solid var(--neon-cyan);
     background: var(--neon-cyan);
-    border-color: var(--neon-cyan);
     color: #000;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    padding: 8px 16px;
     box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
 }
 
@@ -254,14 +262,11 @@
 
 /* Status Badge */
 .statusBadge {
-    position: absolute;
-    top: 12px;
-    right: 12px;
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 12px;
-    border-radius: 8px;
+    padding: 4px 10px;
+    border-radius: 6px;
     backdrop-filter: blur(12px);
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.6rem;
@@ -271,17 +276,40 @@
 }
 
 .statusMinted {
-    composes: statusBadge;
-    background: rgba(0, 255, 135, 0.1);
-    border: 1px solid rgba(0, 255, 135, 0.25);
-    color: var(--neon-green);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    backdrop-filter: blur(12px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: rgba(0, 255, 135, 0.2);
+    border: 1px solid rgba(0, 255, 135, 0.4);
+    color: #00ff87;
+    text-shadow: 0 0 8px rgba(0, 255, 135, 0.5);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .statusDraft {
-    composes: statusBadge;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    backdrop-filter: blur(12px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .statusDot {
@@ -291,14 +319,89 @@
 }
 
 .statusDotMinted {
-    composes: statusDot;
     background: var(--neon-green);
     box-shadow: 0 0 8px rgba(0, 255, 135, 0.5);
 }
 
 .statusDotDraft {
-    composes: statusDot;
     background: var(--text-tertiary);
+}
+
+/* Chain-specific status badges */
+.statusHedera {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    backdrop-filter: blur(12px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: rgba(0, 255, 135, 0.2);
+    border: 1px solid rgba(0, 255, 135, 0.4);
+    color: #00ff87;
+    text-shadow: 0 0 8px rgba(0, 255, 135, 0.5);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.statusEvm {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    backdrop-filter: blur(12px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: rgba(59, 130, 246, 0.25);
+    border: 1px solid rgba(59, 130, 246, 0.5);
+    color: #60a5fa;
+    text-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.statusSolana {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    backdrop-filter: blur(12px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: rgba(168, 85, 247, 0.25);
+    border: 1px solid rgba(168, 85, 247, 0.5);
+    color: #a78bfa;
+    text-shadow: 0 0 8px rgba(168, 85, 247, 0.5);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.statusMulti {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    backdrop-filter: blur(12px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: rgba(0, 242, 255, 0.25);
+    border: 1px solid rgba(0, 242, 255, 0.5);
+    color: #22d3ee;
+    text-shadow: 0 0 8px rgba(0, 242, 255, 0.5);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 /* Hover Overlay */
@@ -356,7 +459,19 @@
 }
 
 .mintBtn {
-    composes: overlayActionBtn;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 100px;
+    border: none;
+    font-weight: 800;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
     background: var(--neon-cyan);
     color: #000;
 }
@@ -366,7 +481,19 @@
 }
 
 .viewChainBtn {
-    composes: overlayActionBtn;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 100px;
+    border: none;
+    font-weight: 800;
+    font-size: 0.7rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
     background: var(--neon-green);
     color: #000;
 }
@@ -563,12 +690,20 @@
 }
 
 .statValueDefault {
-    composes: statValue;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
     color: white;
 }
 
 .statValueGreen {
-    composes: statValue;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 4px;
     color: var(--neon-green);
 }
 
