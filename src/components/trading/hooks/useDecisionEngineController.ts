@@ -120,7 +120,7 @@ export function useDecisionEngineController(symbol: string, timeframe: string, c
             if (isUnauthorizedError(err)) {
                 setError('Session expired or missing login. Please sign in again.');
             } else {
-                setError('Decision engine unavailable for now.');
+                setError('Trade decision service is unavailable for now.');
             }
         } finally {
             setLoading(false);

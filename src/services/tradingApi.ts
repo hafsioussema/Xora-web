@@ -1210,14 +1210,59 @@ class TradingApiService {
 
     /** POST /api/v1/backtest/analytics/weekly-report/generate */
     async generateBacktestWeeklyReport(lookbackDays: number = 7) {
-        const { data } = await this.api.post<WeeklyAnalyticsReport>(
-            '/api/v1/backtest/analytics/weekly-report/generate',
-            {},
-            {
-                params: { lookback_days: lookbackDays },
+        try {
+            const { data } = await this.api.post<WeeklyAnalyticsReport>(
+                '/api/v1/backtest/analytics/weekly-report/generate',
+                {},
+                {
+                    params: { lookback_days: lookbackDays },
+                }
+            );
+            return data;
+        } catch (error) {
+            console.warn('[tradingApi.generateBacktestWeeklyReport] Generate endpoint unavailable, falling back to latest report.', error);
+
+            try {
+                const latest = await this.getBacktestWeeklyReports(1);
+                const item = latest?.items?.[0];
+                if (item) return item;
+            } catch (fallbackError) {
+                console.warn('[tradingApi.generateBacktestWeeklyReport] Fallback weekly reports unavailable.', fallbackError);
             }
-        );
-        return data;
+
+            const now = new Date();
+            const start = new Date(now);
+            start.setDate(start.getDate() - lookbackDays);
+
+            return {
+                report_id: `local-fallback-${now.getTime()}`,
+                user_id: 'default',
+                period: {
+                    start: start.toISOString(),
+                    end: now.toISOString(),
+                    lookback_days: lookbackDays,
+                },
+                summary: {
+                    total_backtests: 0,
+                    total_trades: 0,
+                    avg_total_return_pct: 0,
+                    avg_sharpe_ratio: 0,
+                    avg_win_rate: 0,
+                    avg_profit_factor: 0,
+                },
+                best_backtest: null,
+                worst_backtest: null,
+                regime_comparison: [],
+                heatmaps: {
+                    hour_of_day: [],
+                    day_of_week: [],
+                    timeframe: [],
+                    asset: [],
+                },
+                generated_at: now.toISOString(),
+                trigger: 'fallback',
+            };
+        }
     }
 
     /** GET /api/v1/backtest/analytics/weekly-reports */
