@@ -226,7 +226,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       console.log('📝 [connectWallet] Modal opened. Approve the connection in HashPack...');
 
       // Poll until the user approves in HashPack (up to 2 minutes)
-      const accountId = await new Promise<string>((resolve, reject) => {
+      accountId = await new Promise<string>((resolve, reject) => {
         let elapsed = 0;
         const interval = setInterval(() => {
           const connectedIds = hashConnect?.connectedAccountIds;
