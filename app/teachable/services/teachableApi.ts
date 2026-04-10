@@ -1,4 +1,8 @@
-import type { SaveProjectPayload, DeployApiPayload, DeployApiResponse, HyperParams, ClassLabel } from '../types';
+import type {
+  SaveProjectPayload, DeployApiPayload, DeployApiResponse, HyperParams, ClassLabel,
+  BrowseDatasetsFilters, BrowseDatasetsResponse, DatasetListing, PublishDatasetPayload,
+  UseDatasetResponse,
+} from '../types';
 
 // API URL Configuration
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3001') + '/api';
@@ -171,6 +175,129 @@ export const teachableApi = {
     return apiFetch(`/teachable/shared/${shareToken}`, {
       method: 'GET',
     }, null);
+  },
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Dataset Marketplace
+  // ════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Browse / search datasets (public)
+   */
+  browseDatasets: async (
+    filters: BrowseDatasetsFilters
+  ): Promise<BrowseDatasetsResponse> => {
+    const params = new URLSearchParams();
+    if (filters.search) params.set('search', filters.search);
+    if (filters.modality) params.set('modality', filters.modality);
+    if (filters.category) params.set('category', filters.category);
+    if (filters.sort) params.set('sort', filters.sort);
+    if (filters.page) params.set('page', String(filters.page));
+    if (filters.limit) params.set('limit', String(filters.limit));
+    const qs = params.toString();
+    return apiFetch(`/teachable/datasets${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    }, null);
+  },
+
+  /**
+   * Get dataset detail (public)
+   */
+  getDatasetDetail: async (
+    datasetId: string
+  ): Promise<DatasetListing> => {
+    return apiFetch(`/teachable/datasets/${datasetId}`, {
+      method: 'GET',
+    }, null);
+  },
+
+  /**
+   * Publish a dataset (auth required)
+   */
+  publishDataset: async (
+    payload: PublishDatasetPayload,
+    token: string | null
+  ): Promise<{ _id: string; name: string; message: string }> => {
+    return apiFetch('/teachable/datasets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }, token);
+  },
+
+  /**
+   * Use / download a dataset (auth required)
+   */
+  useDataset: async (
+    datasetId: string,
+    token: string | null
+  ): Promise<UseDatasetResponse> => {
+    return apiFetch(`/teachable/datasets/${datasetId}/use`, {
+      method: 'POST',
+    }, token);
+  },
+
+  /**
+   * Confirm paid dataset purchase (auth required)
+   */
+  confirmDatasetPurchase: async (
+    datasetId: string,
+    token: string | null
+  ): Promise<UseDatasetResponse> => {
+    return apiFetch(`/teachable/datasets/${datasetId}/confirm-purchase`, {
+      method: 'POST',
+    }, token);
+  },
+
+  /**
+   * Rate a dataset (auth required)
+   */
+  rateDataset: async (
+    datasetId: string,
+    score: number,
+    comment: string | undefined,
+    token: string | null
+  ): Promise<{ rating: number; ratingCount: number }> => {
+    return apiFetch(`/teachable/datasets/${datasetId}/rate`, {
+      method: 'POST',
+      body: JSON.stringify({ score, comment }),
+    }, token);
+  },
+
+  /**
+   * Get my published datasets (auth required)
+   */
+  getMyDatasets: async (
+    token: string | null
+  ): Promise<DatasetListing[]> => {
+    return apiFetch('/teachable/datasets/my/list', {
+      method: 'GET',
+    }, token);
+  },
+
+  /**
+   * Update a dataset (auth required)
+   */
+  updateDataset: async (
+    datasetId: string,
+    payload: { name?: string; description?: string; category?: string; tags?: string[]; price?: number },
+    token: string | null
+  ): Promise<DatasetListing> => {
+    return apiFetch(`/teachable/datasets/${datasetId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }, token);
+  },
+
+  /**
+   * Delete a dataset (auth required)
+   */
+  deleteDataset: async (
+    datasetId: string,
+    token: string | null
+  ): Promise<{ message: string }> => {
+    return apiFetch(`/teachable/datasets/${datasetId}`, {
+      method: 'DELETE',
+    }, token);
   },
 };
 

@@ -90,39 +90,93 @@ export default function DecisionWhatWorkedFailedCard({
                         </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                        <div style={{ border: '1px solid rgba(34,197,94,0.22)', borderRadius: 8, padding: 8 }}>
-                            <div style={{ color: '#22c55e', fontSize: '0.76rem', fontWeight: 700, marginBottom: 6 }}>
-                                Patterns That Worked
+                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 16 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 8px rgba(34,197,94,0.6)' }} />
+                                <span style={{ color: '#e5e7eb', fontSize: '0.9rem', fontWeight: 600 }}>Top Performing Patterns</span>
                             </div>
-                            {(dashboard.worked_patterns || []).slice(0, 8).map((item) => (
-                                <div key={`w-${item.pattern}`} style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: '6px 0' }}>
-                                    <div style={{ color: '#e5e7eb', fontSize: '0.74rem', fontWeight: 600 }}>{item.pattern}</div>
-                                    <div style={{ color: '#9ca3af', fontSize: '0.7rem' }}>
-                                        n={item.occurrences} | WR {pct(item.win_rate_closed)} | Avg conf {pct(item.avg_confidence)}
+                            
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                {(dashboard.worked_patterns || []).slice(0, 2).map((item) => (
+                                    <div key={`w-${item.pattern}`} style={{ 
+                                        background: 'linear-gradient(145deg, rgba(34,197,94,0.08) 0%, rgba(255,255,255,0.02) 100%)', 
+                                        border: '1px solid rgba(34,197,94,0.15)', 
+                                        borderRadius: '8px', 
+                                        padding: '12px',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '10px'
+                                    }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                            <span style={{ color: '#e5e7eb', fontSize: '0.85rem', fontWeight: 600, lineHeight: 1.3 }}>{item.pattern}</span>
+                                            <span style={{ background: 'rgba(255,255,255,0.1)', color: '#d1d5db', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 500, whiteSpace: 'nowrap', marginLeft: 8 }}>
+                                                {item.occurrences} Trades
+                                            </span>
+                                        </div>
+                                        
+                                        <div style={{ display: 'flex', gap: '20px' }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                                <span style={{ fontSize: '0.65rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Win Rate</span>
+                                                <span style={{ fontSize: '1.1rem', color: '#22c55e', fontWeight: 700 }}>{pct(item.win_rate_closed)}</span>
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                                <span style={{ fontSize: '0.65rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Avg Conf</span>
+                                                <span style={{ fontSize: '1.1rem', color: '#e5e7eb', fontWeight: 700 }}>{pct(item.avg_confidence)}</span>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
-                            {(!dashboard.worked_patterns || dashboard.worked_patterns.length === 0) && (
-                                <div style={{ color: '#9ca3af', fontSize: '0.76rem' }}>No recurring winning patterns found.</div>
-                            )}
+                                ))}
+                                {(!dashboard.worked_patterns || dashboard.worked_patterns.length === 0) && (
+                                    <div style={{ color: '#9ca3af', fontSize: '0.8rem', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px dashed rgba(255,255,255,0.1)' }}>
+                                        No recurring winning patterns found.
+                                    </div>
+                                )}
+                            </div>
                         </div>
 
-                        <div style={{ border: '1px solid rgba(239,68,68,0.22)', borderRadius: 8, padding: 8 }}>
-                            <div style={{ color: '#ef4444', fontSize: '0.76rem', fontWeight: 700, marginBottom: 6 }}>
-                                Patterns That Failed
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', boxShadow: '0 0 8px rgba(239,68,68,0.6)' }} />
+                                <span style={{ color: '#e5e7eb', fontSize: '0.9rem', fontWeight: 600 }}>Underperforming Patterns</span>
                             </div>
-                            {(dashboard.failed_patterns || []).slice(0, 8).map((item) => (
-                                <div key={`f-${item.pattern}`} style={{ borderTop: '1px solid rgba(255,255,255,0.06)', padding: '6px 0' }}>
-                                    <div style={{ color: '#e5e7eb', fontSize: '0.74rem', fontWeight: 600 }}>{item.pattern}</div>
-                                    <div style={{ color: '#9ca3af', fontSize: '0.7rem' }}>
-                                        n={item.occurrences} | WR {pct(item.win_rate_closed)} | Avg conf {pct(item.avg_confidence)}
+                            
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                {(dashboard.failed_patterns || []).slice(0, 2).map((item) => (
+                                    <div key={`f-${item.pattern}`} style={{ 
+                                        background: 'linear-gradient(145deg, rgba(239,68,68,0.08) 0%, rgba(255,255,255,0.02) 100%)', 
+                                        border: '1px solid rgba(239,68,68,0.15)', 
+                                        borderRadius: '8px', 
+                                        padding: '12px',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '10px'
+                                    }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                            <span style={{ color: '#e5e7eb', fontSize: '0.85rem', fontWeight: 600, lineHeight: 1.3 }}>{item.pattern}</span>
+                                            <span style={{ background: 'rgba(255,255,255,0.1)', color: '#d1d5db', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 500, whiteSpace: 'nowrap', marginLeft: 8 }}>
+                                                {item.occurrences} Trades
+                                            </span>
+                                        </div>
+                                        
+                                        <div style={{ display: 'flex', gap: '20px' }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                                <span style={{ fontSize: '0.65rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Win Rate</span>
+                                                <span style={{ fontSize: '1.1rem', color: '#ef4444', fontWeight: 700 }}>{pct(item.win_rate_closed)}</span>
+                                            </div>
+                                            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                                <span style={{ fontSize: '0.65rem', color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Avg Conf</span>
+                                                <span style={{ fontSize: '1.1rem', color: '#e5e7eb', fontWeight: 700 }}>{pct(item.avg_confidence)}</span>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
-                            {(!dashboard.failed_patterns || dashboard.failed_patterns.length === 0) && (
-                                <div style={{ color: '#9ca3af', fontSize: '0.76rem' }}>No recurring losing patterns found.</div>
-                            )}
+                                ))}
+                                {(!dashboard.failed_patterns || dashboard.failed_patterns.length === 0) && (
+                                    <div style={{ color: '#9ca3af', fontSize: '0.8rem', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px dashed rgba(255,255,255,0.1)' }}>
+                                        No recurring losing patterns found.
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
 

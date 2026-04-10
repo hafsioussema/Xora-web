@@ -57,20 +57,23 @@
   height: 82vh;
   width: 100%;
   position: relative;
-  background: #0a0b0e;
-  border-radius: 16px;
+  background:
+    radial-gradient(1200px 420px at 82% -22%, rgba(0,240,255,0.08), transparent 52%),
+    radial-gradient(900px 340px at -20% 118%, rgba(139,92,246,0.08), transparent 55%),
+    rgba(10, 12, 24, 0.88);
+  border-radius: 18px;
   overflow: hidden;
-  border: 1px solid rgba(255,255,255,0.06);
-  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 18px 42px rgba(2, 8, 23, 0.38);
+  font-family: 'Space Grotesk', sans-serif;
 }
 
 /* ═══════ SIDEBAR ═══════════════════════════════════════════ */
 
 .sidebar {
-  width: 260px;
-  border-right: 1px solid rgba(255,255,255,0.06);
-  background: #0c0d10;
+  width: 272px;
+  border-right: 1px solid rgba(255,255,255,0.08);
+  background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015));
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -78,7 +81,7 @@
 
 .sidebarHeader {
   height: 56px;
-  border-bottom: 1px solid rgba(255,255,255,0.06);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -86,9 +89,10 @@
 }
 
 .sidebarTitle {
-  color: #fff;
+  color: var(--text-primary);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: 0.02em;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -97,7 +101,7 @@
 .iconBtn {
   background: transparent;
   border: none;
-  color: #9ca3af;
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 4px;
   border-radius: 6px;
@@ -108,8 +112,8 @@
 }
 
 .iconBtn:hover {
-  background: rgba(255,255,255,0.06);
-  color: #d1d5db;
+  background: rgba(0,240,255,0.08);
+  color: var(--neon-cyan);
 }
 
 /* ─── Search ─── */
@@ -120,18 +124,18 @@
 
 .searchInput {
   width: 100%;
-  background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,255,255,0.06);
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
   border-radius: 8px;
   padding: 7px 10px 7px 30px;
-  color: #d1d5db;
+  color: var(--text-primary);
   font-size: 12px;
   outline: none;
   transition: border-color 0.2s;
 }
 
 .searchInput:focus {
-  border-color: rgba(99,102,241,0.4);
+  border-color: rgba(0,240,255,0.45);
 }
 
 .searchInput::placeholder {
@@ -206,12 +210,12 @@
 }
 
 .sessionItemActive {
-  background: rgba(99,102,241,0.08) !important;
-  border-color: rgba(99,102,241,0.2);
+  background: rgba(0,240,255,0.09) !important;
+  border-color: rgba(0,240,255,0.32);
 }
 
 .sessionItemActive::before {
-  background: #6366f1;
+  background: var(--neon-cyan);
 }
 
 .sessionBtn {
@@ -331,12 +335,12 @@
 
 .chatHeader {
   height: 56px;
-  border-bottom: 1px solid rgba(255,255,255,0.06);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
-  background: rgba(255,255,255,0.02);
+  background: rgba(255,255,255,0.025);
 }
 
 .chatHeaderLeft {
@@ -349,11 +353,11 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: linear-gradient(135deg, rgba(0,240,255,0.92), rgba(14,165,233,0.78));
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 0 20px rgba(99,102,241,0.2);
+  box-shadow: 0 0 20px rgba(0,240,255,0.2);
 }
 
 .chatHeaderInfo h3 {
@@ -364,7 +368,7 @@
 }
 
 .chatHeaderInfo p {
-  color: #6b7280;
+  color: var(--text-tertiary);
   font-size: 11px;
   margin: 0;
   display: flex;
@@ -430,7 +434,7 @@
   padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   scroll-behavior: smooth;
   position: relative;
 }
@@ -479,7 +483,7 @@
 }
 
 .avatarAssistant {
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: linear-gradient(135deg, rgba(0,240,255,0.86), rgba(14,165,233,0.76));
 }
 
 .avatarUser {
@@ -563,16 +567,17 @@
 }
 
 .bubbleUser {
-  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  background: linear-gradient(135deg, rgba(0,240,255,0.28), rgba(14,165,233,0.2));
   color: #fff;
+  border: 1px solid rgba(0,240,255,0.35);
   border-bottom-right-radius: 6px;
-  box-shadow: 0 2px 12px rgba(79,70,229,0.25);
+  box-shadow: 0 4px 16px rgba(0,240,255,0.16);
 }
 
 .bubbleAssistant {
-  background: rgba(255,255,255,0.04);
+  background: rgba(255,255,255,0.035);
   color: #e5e7eb;
-  border: 1px solid rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
   border-bottom-left-radius: 6px;
 }
 
@@ -893,8 +898,8 @@
   gap: 10px;
   padding: 13px 16px;
   border-radius: 12px;
-  background: rgba(255,255,255,0.03);
-  border: 1px solid rgba(255,255,255,0.06);
+  background: rgba(255,255,255,0.025);
+  border: 1px solid rgba(255,255,255,0.08);
   color: #d1d5db;
   font-size: 13px;
   font-weight: 500;
@@ -921,10 +926,10 @@
 }
 
 .quickCard:hover {
-  background: rgba(99,102,241,0.08);
-  border-color: rgba(99,102,241,0.25);
+  background: rgba(0,240,255,0.07);
+  border-color: rgba(0,240,255,0.3);
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(99,102,241,0.1);
+  box-shadow: 0 4px 16px rgba(0,240,255,0.12);
 }
 
 .quickCard:hover::before {
@@ -932,7 +937,7 @@
 }
 
 .quickCardIcon {
-  color: #818cf8;
+  color: var(--neon-cyan);
   flex-shrink: 0;
 }
 
@@ -962,8 +967,8 @@
 .suggestionChip {
   padding: 8px 12px;
   border-radius: 999px;
-  border: 1px solid rgba(99,102,241,0.22);
-  background: rgba(99,102,241,0.08);
+  border: 1px solid rgba(0,240,255,0.28);
+  background: rgba(0,240,255,0.08);
   color: #d1d5db;
   font-size: 12px;
   cursor: pointer;
@@ -971,15 +976,15 @@
 }
 
 .suggestionChip:hover {
-  background: rgba(99,102,241,0.16);
-  border-color: rgba(129,140,248,0.4);
+  background: rgba(0,240,255,0.16);
+  border-color: rgba(0,240,255,0.48);
   transform: translateY(-1px);
 }
 
 .inputBar {
   padding: 12px 16px;
-  border-top: 1px solid rgba(255,255,255,0.06);
-  background: rgba(255,255,255,0.02);
+  border-top: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.025);
 }
 
 .editBanner {
@@ -1002,13 +1007,13 @@
 
 .textarea {
   flex: 1;
-  background: rgba(0,0,0,0.3);
-  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(5,8,18,0.55);
+  border: 1px solid rgba(255,255,255,0.12);
   border-radius: 14px;
   padding: 12px 16px;
   color: #fff;
   font-size: 14px;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Space Grotesk', sans-serif;
   outline: none;
   resize: none;
   min-height: 44px;
@@ -1018,8 +1023,8 @@
 }
 
 .textarea:focus {
-  border-color: rgba(99,102,241,0.4);
-  box-shadow: 0 0 0 3px rgba(99,102,241,0.08);
+  border-color: rgba(0,240,255,0.45);
+  box-shadow: 0 0 0 3px rgba(0,240,255,0.12);
 }
 
 .textarea::placeholder {
@@ -1041,12 +1046,13 @@
 }
 
 .sendBtnActive {
-  background: linear-gradient(135deg, #4f46e5, #6366f1);
-  box-shadow: 0 4px 16px rgba(79,70,229,0.3);
+  background: linear-gradient(135deg, rgba(0,240,255,0.3), rgba(14,165,233,0.28));
+  border: 1px solid rgba(0,240,255,0.45);
+  box-shadow: 0 4px 16px rgba(0,240,255,0.24);
 }
 
 .sendBtnActive:hover {
-  box-shadow: 0 6px 24px rgba(79,70,229,0.45);
+  box-shadow: 0 6px 24px rgba(0,240,255,0.34);
   transform: translateY(-1px);
 }
 
@@ -1252,7 +1258,7 @@
   font-weight: 600;
 }
 
-.emptyState {
+.portfolioContent .emptyState {
   text-align: center;
   color: #4b5563;
   font-size: 12px;

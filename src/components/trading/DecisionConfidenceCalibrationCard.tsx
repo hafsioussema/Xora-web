@@ -167,7 +167,7 @@ export default function DecisionConfidenceCalibrationCard({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {calibration.report.bins.map((bin) => (
+                                    {calibration.report.bins.filter(b => b.closed > 0).map((bin) => (
                                         <tr key={bin.confidence_range} style={{ borderTop: '1px solid rgba(255,255,255,0.04)', transition: 'background 0.15s' }}>
                                             <td style={{ padding: '10px', color: '#e5e7eb', fontWeight: 600 }}>{bin.confidence_range}</td>
                                             <td style={{ padding: '10px', color: '#d1d5db', textAlign: 'center' }}>{bin.closed}</td>

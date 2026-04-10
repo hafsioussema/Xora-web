@@ -90,7 +90,27 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           const instance = new HashConnect(LedgerId.TESTNET, projectId, metadata, true);
           await instance.init();
 
-          instance.pairingEvent.on((pairingData: any) => {
+          // Determine correct LedgerId based on current network
+          const ledgerId = wallet.network === 'mainnet' 
+            ? LedgerId.MAINNET 
+            : wallet.network === 'previewnet' 
+              ? LedgerId.PREVIEWNET 
+              : LedgerId.TESTNET;
+
+          // Initialize HashConnect with proper parameters
+          hashConnect = new HashConnect(
+            ledgerId, // ledgerId based on selected network
+            projectId, // projectId for WalletConnect
+            metadata, // dApp metadata
+            true // debug
+          );
+
+          // Initialize HashConnect first
+          await hashConnect.init();
+          console.log('✅ [HashConnect] Initialized and ready');
+
+          // Listen for pairing events (when wallet connects)
+          hashConnect.pairingEvent.on((pairingData: any) => {
             console.log('✅ [HashConnect] Pairing event:', pairingData);
             if (pairingData?.accountIds?.length > 0) {
               const accountId = pairingData.accountIds[0].toString();
