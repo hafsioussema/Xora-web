@@ -184,6 +184,29 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
       console.log('📱 [connectWallet] Opening pairing modal...');
 
+      // This generates the WC pairing string, sends postMessage to
+      // HashPack extension, and shows the QR modal as fallback.
+      await provider.openPairingModal('dark', '#0d0f1a', '#00ff88', '#00ff88', '8px');
+
+      console.log('📝 [connectWallet] Modal opened. Approve the connection in HashPack...');
+
+      // Poll until the user approves in HashPack (up to 2 minutes)
+      const accountId = await new Promise<string>((resolve, reject) => {
+        let elapsed = 0;
+        const interval = setInterval(() => {
+          const connectedIds = provider?.connectedAccountIds;
+          if (connectedIds && connectedIds.length > 0) {
+            clearInterval(interval);
+            resolve(connectedIds[0].toString());
+          }
+          elapsed += 500;
+          if (elapsed > 120000) {
+            clearInterval(interval);
+            reject(new Error('Pairing timed out. Please try again.'));
+          }
+        }, 500);
+      });
+
       setWallet(prev => ({
         ...prev,
         accountId,
