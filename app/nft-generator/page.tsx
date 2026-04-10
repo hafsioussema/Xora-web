@@ -182,19 +182,24 @@ export default function NftGenerator() {
 
         setIsGenerating(true);
         try {
-            // Deduct PCT cost first
-            const cost = collectionMode === 'single' ? 10 : 10 * supply;
-            try {
-                const result = await deductCoins(cost, `NFT Generation x${collectionMode === 'single' ? 1 : supply}`);
-                if (!result.success) {
-                    toast.error(result.error || 'Insufficient PCT to generate. Please buy more.');
+            // Calculate cost: free model = 0 PCT, premium models = 10 PCT per item
+            const isFreeModel = selectedModel.provider === 'free';
+            const cost = isFreeModel ? 0 : (collectionMode === 'single' ? 10 : 10 * supply);
+
+            // Deduct PCT cost first (only for premium models)
+            if (cost > 0) {
+                try {
+                    const result = await deductCoins(cost, `NFT Generation x${collectionMode === 'single' ? 1 : supply}`);
+                    if (!result.success) {
+                        toast.error(result.error || 'Insufficient PCT to generate. Please buy more.');
+                        setIsGenerating(false);
+                        return;
+                    }
+                } catch (err: any) {
+                    toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
                     setIsGenerating(false);
                     return;
                 }
-            } catch (err: any) {
-                toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
-                setIsGenerating(false);
-                return;
             }
 
             const response = await apiService.generateNFT({
@@ -338,7 +343,9 @@ export default function NftGenerator() {
                                                 Generating...
                                             </>
                                         ) : (
-                                            `Generate (${collectionMode === 'single' ? 10 : 10 * supply} PCT)`
+                                            selectedModel.provider === 'free'
+                                                ? 'Generate (Free)'
+                                                : `Generate (${collectionMode === 'single' ? 10 : 10 * supply} PCT)`
                                         )}
                                     </button>
                                 </div>
