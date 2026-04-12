@@ -100,15 +100,13 @@ export default function SmartContractPage() {
 
   // Fetch PCT balance when wallet connects or after purchases
   const refreshPctBalance = useCallback(async () => {
-    if (wallet.isConnected && wallet.accountId) {
-      try {
-        const bal = await getAccountBalance();
-        setPctBalance(Number(bal.pctBalance) || 0);
-      } catch {
-        setPctBalance(0);
-      }
+    try {
+      const bal = await getAccountBalance();
+      setPctBalance(Number(bal.pctBalance) || 0);
+    } catch {
+      setPctBalance(0);
     }
-  }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
+  }, [getAccountBalance]);
 
   useEffect(() => {
     refreshPctBalance();
@@ -645,40 +643,38 @@ Output ONLY valid JSON, NO additional text.`;
       )}
 
       {/* PCT Balance Indicator */}
-      {wallet.isConnected && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: '8px',
-          padding: '6px 20px',
-          background: 'rgba(0,0,0,0.15)',
-          borderBottom: '1px solid rgba(255,255,255,0.04)',
-          fontSize: '12px',
-        }}>
-          <Coins size={14} style={{ color: '#a78bfa' }} />
-          <span style={{ color: 'rgba(255,255,255,0.5)' }}>Balance:</span>
-          <span style={{ color: '#a78bfa', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
-            {pctBalance.toLocaleString()} PCT
-          </span>
-          <button
-            onClick={() => setShowBuyCoins(true)}
-            style={{
-              padding: '2px 10px',
-              borderRadius: '6px',
-              border: '1px solid rgba(0,240,255,0.2)',
-              background: 'rgba(0,240,255,0.06)',
-              color: 'rgba(0,240,255,0.8)',
-              fontSize: '10px',
-              fontWeight: 600,
-              cursor: 'pointer',
-              marginLeft: '4px',
-            }}
-          >
-            + Buy
-          </button>
-        </div>
-      )}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: '8px',
+        padding: '6px 20px',
+        background: 'rgba(0,0,0,0.15)',
+        borderBottom: '1px solid rgba(255,255,255,0.04)',
+        fontSize: '12px',
+      }}>
+        <Coins size={14} style={{ color: '#a78bfa' }} />
+        <span style={{ color: 'rgba(255,255,255,0.5)' }}>Balance:</span>
+        <span style={{ color: '#a78bfa', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
+          {pctBalance.toLocaleString()} PCT
+        </span>
+        <button
+          onClick={() => setShowBuyCoins(true)}
+          style={{
+            padding: '2px 10px',
+            borderRadius: '6px',
+            border: '1px solid rgba(0,240,255,0.2)',
+            background: 'rgba(0,240,255,0.06)',
+            color: 'rgba(0,240,255,0.8)',
+            fontSize: '10px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            marginLeft: '4px',
+          }}
+        >
+          + Buy
+        </button>
+      </div>
 
       {/* Top Bar - Home & Pipeline Stepper */}
       <div className={styles.topBar}>
@@ -951,13 +947,11 @@ Output ONLY valid JSON, NO additional text.`;
                       <span className={styles.statLabel}>Coins deducted</span>
                     </div>
                   )}
-                  {wallet.isConnected && (
-                    <div className={`${styles.statChip} ${styles.cyan}`}>
-                      <Coins size={16} />
-                      <span className={styles.statValue}>{pctBalance.toLocaleString()}</span>
-                      <span className={styles.statLabel}>PCT balance</span>
-                    </div>
-                  )}
+                  <div className={`${styles.statChip} ${styles.cyan}`}>
+                    <Coins size={16} />
+                    <span className={styles.statValue}>{pctBalance.toLocaleString()}</span>
+                    <span className={styles.statLabel}>PCT balance</span>
+                  </div>
                 </div>
                 <div className={styles.quickActions}>
                   <button

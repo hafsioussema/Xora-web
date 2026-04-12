@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -10,11 +10,7 @@ import { useHederaWeb3 } from '@/context/hedera-web3';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import styles from './teachable.module.css';
 
-interface TeachableTopBarProps {
-    // Props can be extended in the future
-}
-
-export default function TeachableTopBar(_props: TeachableTopBarProps) {
+export default function TeachableTopBar() {
     const router = useRouter();
     const pathname = usePathname();
     const { user, logout } = useAuthStore();
@@ -33,37 +29,37 @@ export default function TeachableTopBar(_props: TeachableTopBarProps) {
     const isMyModels = pathname === '/teachable/models' || pathname?.startsWith('/teachable/models');
     const isDataset = pathname === '/teachable/dataset';
 
-    // Fetch PCT balance when wallet is connected
-    useEffect(() => {
-        const fetchBalance = async () => {
-            if (wallet.isConnected) {
-                try {
-                    const bal = await getAccountBalance();
-                    setPctBalance(bal.pctBalance);
-                } catch {
-                    setPctBalance('0');
-                }
-            } else {
-                setPctBalance(null);
-            }
-        };
+    const fetchBalance = useCallback(async () => {
+        try {
+            const bal = await getAccountBalance();
+            setPctBalance(bal.pctBalance);
+        } catch {
+            setPctBalance('0');
+        }
+    }, [getAccountBalance]);
 
-        fetchBalance();
+    // Fetch PCT balance for authenticated user
+    useEffect(() => {
+        const initialRefresh = window.setTimeout(() => {
+            void fetchBalance();
+        }, 0);
 
         // Listen for balance updates
-        const handlePctUpdate = (e: any) => {
-            if (e.detail !== undefined) {
-                setPctBalance(e.detail.toString());
+        const handlePctUpdate = (e: Event) => {
+            const event = e as CustomEvent<number | string | undefined>;
+            if (event.detail !== undefined) {
+                setPctBalance(event.detail.toString());
             } else {
-                fetchBalance();
+                void fetchBalance();
             }
         };
 
         window.addEventListener('pct-balance-changed', handlePctUpdate);
         return () => {
+            window.clearTimeout(initialRefresh);
             window.removeEventListener('pct-balance-changed', handlePctUpdate);
         };
-    }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
+    }, [wallet.isConnected, wallet.accountId, fetchBalance]);
 
     return (
         <header className={styles.topBar}>
@@ -137,14 +133,21 @@ export default function TeachableTopBar(_props: TeachableTopBarProps) {
                             </button>
                         </div>
                     ) : (
-                        <button
-                            className={styles.walletConnectBtn}
-                            onClick={() => connectWallet()}
-                            disabled={wallet.isConnecting}
-                        >
-                            <Wallet size={16} />
-                            {wallet.isConnecting ? 'Connecting...' : 'Connect Wallet'}
-                        </button>
+                        <>
+                            {pctBalance !== null && (
+                                <div className={styles.pctBalanceBadge}>
+                                    {pctBalance} PCT
+                                </div>
+                            )}
+                            <button
+                                className={styles.walletConnectBtn}
+                                onClick={() => connectWallet()}
+                                disabled={wallet.isConnecting}
+                            >
+                                <Wallet size={16} />
+                                {wallet.isConnecting ? 'Connecting...' : 'Connect Wallet'}
+                            </button>
+                        </>
                     )}
 
                     {/* User Profile */}
@@ -190,9 +193,7 @@ export default function TeachableTopBar(_props: TeachableTopBarProps) {
                 isOpen={buyCoinsOpen}
                 onClose={() => setBuyCoinsOpen(false)}
                 onPurchaseComplete={() => {
-                    if (wallet.isConnected) {
-                        getAccountBalance().then(bal => setPctBalance(bal.pctBalance));
-                    }
+                    void fetchBalance();
                 }}
             />
         </header>

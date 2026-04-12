@@ -86,7 +86,7 @@ export default function MigratePage() {
   const [showSourceChains, setShowSourceChains] = useState(false);
 
   // PCT Integration
-  const { wallet, getAccountBalance } = useHederaWeb3();
+  const { getAccountBalance } = useHederaWeb3();
   const [pctBalance, setPctBalance] = useState<number>(0);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
   const [insufficientBalanceInfo, setInsufficientBalanceInfo] = useState<{ required: number; available: number } | null>(null);
@@ -96,15 +96,13 @@ export default function MigratePage() {
 
   // Fetch PCT balance
   const refreshPctBalance = useCallback(async () => {
-    if (wallet.isConnected && wallet.accountId) {
-      try {
-        const bal = await getAccountBalance();
-        setPctBalance(Number(bal.pctBalance) || 0);
-      } catch {
-        setPctBalance(0);
-      }
+    try {
+      const bal = await getAccountBalance();
+      setPctBalance(Number(bal.pctBalance) || 0);
+    } catch {
+      setPctBalance(0);
     }
-  }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
+  }, [getAccountBalance]);
 
   useEffect(() => {
     refreshPctBalance();
@@ -366,12 +364,10 @@ export default function MigratePage() {
         <span className={styles.title}>⚡ Cross-Chain Migration Engine</span>
         <span className={styles.badge}>16 CHAINS</span>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
-          {wallet.isConnected && (
-            <div className={styles.balancePill} onClick={() => setShowBuyCoins(true)}>
-              <Coins size={14} className={styles.coinIcon} />
-              <span>{pctBalance.toLocaleString()} PCT</span>
-            </div>
-          )}
+          <div className={styles.balancePill} onClick={() => setShowBuyCoins(true)}>
+            <Coins size={14} className={styles.coinIcon} />
+            <span>{pctBalance.toLocaleString()} PCT</span>
+          </div>
         </div>
       </div>
 

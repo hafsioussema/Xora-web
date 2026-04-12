@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -104,24 +104,35 @@ export default function DashboardPage() {
   }, []);
 
   // Fetch PCT balance when wallet connects
-  const refreshPctBalance = async () => {
-    if (wallet.isConnected) {
-      try {
-        const bal = await getAccountBalance();
-        setPctBalance(bal.pctBalance);
-      } catch {
-        setPctBalance('0');
-      }
+  const refreshPctBalance = useCallback(async () => {
+    try {
+      const bal = await getAccountBalance();
+      setPctBalance(bal.pctBalance);
+    } catch {
+      setPctBalance('0');
     }
-  };
+  }, [getAccountBalance]);
 
   useEffect(() => {
-    if (wallet.isConnected) {
-      refreshPctBalance();
-    } else {
-      setPctBalance(null);
-    }
-  }, [wallet.isConnected, wallet.accountId]);
+    const initialRefresh = window.setTimeout(() => {
+      void refreshPctBalance();
+    }, 0);
+
+    const handlePctUpdate = (e: Event) => {
+      const event = e as CustomEvent<number | string | undefined>;
+      if (event.detail !== undefined) {
+        setPctBalance(event.detail.toString());
+      } else {
+        void refreshPctBalance();
+      }
+    };
+
+    window.addEventListener('pct-balance-changed', handlePctUpdate);
+    return () => {
+      window.clearTimeout(initialRefresh);
+      window.removeEventListener('pct-balance-changed', handlePctUpdate);
+    };
+  }, [wallet.isConnected, wallet.accountId, refreshPctBalance]);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -220,18 +231,25 @@ export default function DashboardPage() {
                 </button>
               </div>
             ) : (
-              <button
-                className={styles.walletConnectBtn}
-                onClick={() => connectWallet('testnet')}
-                disabled={wallet.isConnecting}
-              >
-                {wallet.isConnecting ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  <Wallet size={16} />
+              <>
+                {pctBalance !== null && (
+                  <span className={styles.pctBalanceBadge}>
+                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} PCT
+                  </span>
                 )}
-                {wallet.isConnecting ? 'Connecting...' : 'Connect Wallet'}
-              </button>
+                <button
+                  className={styles.walletConnectBtn}
+                  onClick={() => connectWallet('testnet')}
+                  disabled={wallet.isConnecting}
+                >
+                  {wallet.isConnecting ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <Wallet size={16} />
+                  )}
+                  {wallet.isConnecting ? 'Connecting...' : 'Connect Wallet'}
+                </button>
+              </>
             )}
 
             <button className={styles.iconBtn} aria-label="Notifications">
