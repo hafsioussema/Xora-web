@@ -518,19 +518,34 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
   );
 
   const getAccountBalance = useCallback(async () => {
-    if (!wallet.isConnected || !wallet.accountId) {
-      return { hbarBalance: '0', pctBalance: '0' };
-    }
-
     try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+
+      if (!wallet.isConnected || !wallet.accountId) {
+        if (!token) {
+          return { hbarBalance: '0', pctBalance: '0' };
+        }
+
+        const profileRes = await fetch('http://localhost:3001/api/users/me', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (!profileRes.ok) {
+          return { hbarBalance: '0', pctBalance: '0' };
+        }
+
+        const profileData = await profileRes.json();
+        const pctFromProfile = profileData?.pctBalance ?? profileData?.user?.pctBalance ?? 0;
+
+        return { hbarBalance: '0', pctBalance: String(pctFromProfile) };
+      }
+
       // Fetch HBAR balance from Hedera mirror node (public)
       const baseUrl = wallet.network === 'mainnet'
         ? 'https://mainnet-public.mirrornode.hedera.com'
         : 'https://testnet.mirrornode.hedera.com';
 
       // Fetch HBAR from mirror node + PCT from authenticated user profile
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-
       const fetchPromises: Promise<Response>[] = [
         fetch(`${baseUrl}/api/v1/accounts/${wallet.accountId}`),
       ];
@@ -562,7 +577,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         const pctData = await pctRes.json();
         // /users/me returns { pctBalance } on the user object
         // /deployment/pct-balance/:id returns { pctBalance } too
-        pctBalance = String(pctData.pctBalance || 0);
+        pctBalance = String(pctData?.pctBalance ?? pctData?.user?.pctBalance ?? 0);
       }
 
       return { hbarBalance, pctBalance };
