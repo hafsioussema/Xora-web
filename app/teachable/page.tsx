@@ -597,10 +597,13 @@ export default function TeachablePage() {
             return;
         }
         try {
-            const result = await deductCoins(50, 'Teachable Advanced Training');
+            const result = await apiService.deductTeachableTraining();
             if (!result.success) {
                 toast.error(result.error || 'Insufficient PCT for Advanced Training.');
                 return;
+            }
+            if (result.pctBalance !== undefined) {
+                window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.pctBalance }));
             }
         } catch (err: any) {
             toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
@@ -726,16 +729,8 @@ export default function TeachablePage() {
             return;
         }
 
-        try {
-            const result = await deductCoins(100, 'Teachable API Deployment');
-            if (!result.success) {
-                toast.error(result.error || 'Insufficient PCT to deploy. Please buy more.');
-                return;
-            }
-        } catch (err: any) {
-            toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
-            return;
-        }
+        // Cost logic is now handled fully on the backend
+        // Wait for deployment backend response to process the cost.
 
         setIsDeploying(true);
         setShowApiModal(true);
@@ -792,8 +787,16 @@ export default function TeachablePage() {
                 }),
             });
 
-            if (!res.ok) throw new Error('Deployment failed');
+            if (!res.ok) {
+                // Read exact backned error message
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.message || 'Deployment failed. Insufficient PCT?');
+            }
             const data = await res.json();
+
+            if (data.pctBalance !== undefined) {
+                window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: data.pctBalance }));
+            }
 
             setDeployedApiKey(data.apiKey);
             setDeployedEndpoint(`${API_URL}${data.endpoint}`);

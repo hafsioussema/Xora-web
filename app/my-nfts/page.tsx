@@ -99,19 +99,14 @@ export default function MyNFTsPage() {
 
         setMintingId(nft.id);
         try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `hedera-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'Hedera NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `hedera-mint-${nft.id}` });
-                return;
-            }
-
             const accountId = hederaWallet.accountId;
             toast.loading('Minting & transferring NFT to your wallet...', { id: `hedera-mint-${nft.id}` });
 
             const result = await apiService.mintNFT(nft.id, accountId || undefined);
             if (result.success) {
+                if (result.pctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.pctBalance }));
+                }
                 const wasTransferred = !!result.transferredTo;
                 toast.success(
                     <div>
@@ -153,18 +148,13 @@ export default function MyNFTsPage() {
 
         setEvmMintingId(nft.id);
         try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `evm-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'EVM NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `evm-mint-${nft.id}` });
-                return;
-            }
-
             toast.loading('Minting NFT on EVM (server-side)...', { id: `evm-mint-${nft.id}` });
             const result = await apiService.mintOnEvm(nft.id);
 
             if (result.success) {
+                if (result.pctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.pctBalance }));
+                }
                 toast.success(
                     <div>
                         <p className="font-semibold">NFT Minted on EVM! 🎉</p>
@@ -197,18 +187,13 @@ export default function MyNFTsPage() {
 
         setSolanaMintingId(nft.id);
         try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `solana-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'Solana NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `solana-mint-${nft.id}` });
-                return;
-            }
-
             toast.loading('Minting NFT on Solana (server-side)...', { id: `solana-mint-${nft.id}` });
             const result = await apiService.mintOnSolanaServer(nft.id);
 
             if (result.success) {
+                if (result.pctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.pctBalance }));
+                }
                 toast.success(
                     <div>
                         <p className="font-semibold">NFT Minted on Solana! 🎉</p>

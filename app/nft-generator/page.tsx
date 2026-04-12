@@ -1,21 +1,41 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import {
-    ChevronDown, ChevronUp, Type, Wand2, Plus,
-    Loader2, Download, ExternalLink, Settings, Hexagon, CheckCircle2,
-    X, Ban, Grid, Image as ImageIcon, Check, Upload as UploadIcon, Wallet, Edit3, Trash2, AlertTriangle
+    ChevronDown, ChevronUp, Wand2, Plus, Paperclip,
+    Loader2, Download, Settings,
+    X, Ban, Grid, Image as ImageIcon, Check, Edit3, Trash2, AlertTriangle,
+    Sparkles, ArrowUp, PanelLeft, MessageSquare, ChevronRight, Trash, MoreHorizontal,
+    Brain, Bot, User, History, MoreVertical, Send, Wand2 as MagicIcon
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { apiService, resolveImageUrl } from '@/services/api';
+import { apiService } from '@/services/api';
 import { GeneratedNFT } from '@/types/nft';
 import TopBar from '@/app/components/TopBar';
+import AnimatedBackground from '@/app/components/AnimatedBackground';
 import styles from './nft-generator.module.css';
 
 
+type ChatMessage = {
+    id: string;
+    role: 'user' | 'assistant';
+    text: string;
+    timestamp: string;
+    imageUrl?: string | null;
+    nftId?: string | null;
+};
+
+type SavedChat = {
+    id: string;
+    title: string;
+    date: string;
+    messages: ChatMessage[];
+    generatedNFTs: GeneratedNFT[];
+    createdAt: number;
+};
 
 const STYLE_OPTIONS = [
     { id: 'none', label: 'None', type: 'none', icon: Ban, image: null },
@@ -29,6 +49,13 @@ const STYLE_OPTIONS = [
     { id: 'comic-book', label: 'Comic Book', type: 'image', icon: ImageIcon, image: '/images/styles/comic-book.png', bgColor: 'bg-blue-900' },
 ];
 
+const MODEL_OPTIONS = [
+    { name: 'Pollinations Flux', category: 'Free', modelId: 'flux', provider: 'free' },
+    { name: 'Gemini 2.5 Flash', category: 'Premium (BYOK)', modelId: 'gemini-2.5-flash-image', provider: 'gemini' },
+    { name: 'OpenAI DALL-E 3', category: 'Premium (BYOK)', modelId: 'dall-e-3', provider: 'openai' },
+    { name: 'Fal.ai Flux', category: 'Premium (BYOK)', modelId: 'fal-ai/flux/schnell', provider: 'fal' },
+];
+
 export default function NftGenerator() {
     const router = useRouter();
     const { user, setUser } = useAuthStore();
@@ -40,12 +67,25 @@ export default function NftGenerator() {
     const [apiKey, setApiKey] = useState('');
     const [generatedNFTs, setGeneratedNFTs] = useState<GeneratedNFT[]>([]);
     const [userCredits, setUserCredits] = useState(0);
+    const [messageHistory, setMessageHistory] = useState<ChatMessage[]>([]);
+    const chatFeedRef = useRef<HTMLDivElement | null>(null);
 
     const [isStyleModalOpen, setIsStyleModalOpen] = useState(false);
     const [selectedStyle, setSelectedStyle] = useState('none');
 
     // Hedera Wallet
     const { wallet: hederaWallet, associateToken, connectWallet: connectHedera, deductCoins } = useHederaWeb3();
+
+    // Sidebar & History
+    const [showHistory, setShowHistory] = useState(false);
+    const [chatHistory, setChatHistory] = useState<SavedChat[]>([]);
+    const [currentChatId, setCurrentChatId] = useState<string>(() => {
+        if (typeof window !== 'undefined') {
+            return localStorage.getItem('nftGeneratorCurrentChatId') || '';
+        }
+        return '';
+    });
+    const [hoveredChatId, setHoveredChatId] = useState<string | null>(null);
 
     // Collection Mode
     const [collectionMode, setCollectionMode] = useState<'single' | 'collection'>('single');
@@ -81,6 +121,135 @@ export default function NftGenerator() {
         return new Set<string>();
     });
 
+    // Load chat history from localStorage
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const stored = localStorage.getItem('nftGeneratorChatHistory');
+            if (stored) {
+                try {
+                    const parsed = JSON.parse(stored);
+                    setChatHistory(parsed);
+                } catch (e) {
+                    console.error('Failed to parse chat history:', e);
+                }
+            }
+        }
+    }, []);
+
+    // Save chat history to localStorage whenever it changes
+    // Strip base64 data URIs to avoid exceeding the ~5MB localStorage quota
+    useEffect(() => {
+        if (typeof window !== 'undefined' && chatHistory.length > 0) {
+            try {
+                // Keep only the 20 most recent chats
+                const trimmed = chatHistory.slice(0, 20);
+                // Strip base64 image data from messages and NFTs before persisting
+                const lightweight = trimmed.map(chat => ({
+                    ...chat,
+                    messages: chat.messages.map((m: any) => ({
+                        ...m,
+                        imageUrl: m.imageUrl?.startsWith('data:') ? '' : m.imageUrl,
+                    })),
+                    generatedNFTs: chat.generatedNFTs.map((n: any) => ({
+                        ...n,
+                        imageUrl: n.imageUrl?.startsWith('data:') ? '' : n.imageUrl,
+                    })),
+                }));
+                localStorage.setItem('nftGeneratorChatHistory', JSON.stringify(lightweight));
+            } catch (e) {
+                console.warn('localStorage quota exceeded, pruning old chats...');
+                // Emergency prune: keep only 5 most recent chats
+                try {
+                    const pruned = chatHistory.slice(0, 5).map(chat => ({
+                        ...chat,
+                        messages: chat.messages.map((m: any) => ({
+                            ...m,
+                            imageUrl: m.imageUrl?.startsWith('data:') ? '' : m.imageUrl,
+                        })),
+                        generatedNFTs: chat.generatedNFTs.map((n: any) => ({
+                            ...n,
+                            imageUrl: n.imageUrl?.startsWith('data:') ? '' : n.imageUrl,
+                        })),
+                    }));
+                    localStorage.setItem('nftGeneratorChatHistory', JSON.stringify(pruned));
+                } catch {
+                    // Last resort: clear chat history entirely
+                    localStorage.removeItem('nftGeneratorChatHistory');
+                }
+            }
+        }
+    }, [chatHistory]);
+
+    // Save current chat ID
+    useEffect(() => {
+        if (typeof window !== 'undefined' && currentChatId) {
+            localStorage.setItem('nftGeneratorCurrentChatId', currentChatId);
+        }
+    }, [currentChatId]);
+
+    // Load current chat on mount
+    useEffect(() => {
+        if (typeof window !== 'undefined' && currentChatId) {
+            const chat = chatHistory.find(c => c.id === currentChatId);
+            if (chat) {
+                setMessageHistory(chat.messages);
+                setGeneratedNFTs(chat.generatedNFTs);
+            }
+        }
+    }, []);
+
+    // Auto-save current chat when messages or NFTs change
+    const currentChatIdRef = React.useRef(currentChatId);
+    currentChatIdRef.current = currentChatId;
+
+    useEffect(() => {
+        if (messageHistory.length === 0) {
+            // Don't save empty chats
+            if (currentChatIdRef.current) {
+                setCurrentChatId('');
+                localStorage.removeItem('nftGeneratorCurrentChatId');
+            }
+            return;
+        }
+
+        const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        
+        // Generate title from first user message
+        const firstUserMessage = messageHistory.find(m => m.role === 'user');
+        let title = 'New Chat';
+        if (firstUserMessage) {
+            title = firstUserMessage.text.slice(0, 30) + (firstUserMessage.text.length > 30 ? '...' : '');
+        }
+
+        // Count actual NFTs in the message stream (messages with imageUrl)
+        const nftCount = messageHistory.filter(m => m.imageUrl || m.nftId).length;
+
+        setChatHistory(prev => {
+            const chatId = currentChatIdRef.current || `chat_${Date.now()}`;
+            const existingIndex = prev.findIndex(c => c.id === chatId);
+            const chatData: SavedChat = {
+                id: chatId,
+                title: `${title}`,
+                date: dateStr,
+                messages: messageHistory,
+                generatedNFTs,
+                createdAt: existingIndex >= 0 ? prev[existingIndex].createdAt : Date.now(),
+            };
+
+            if (existingIndex >= 0) {
+                // Update existing
+                const updated = [...prev];
+                updated[existingIndex] = chatData;
+                return updated;
+            } else {
+                // New chat — set the ID synchronously via ref to prevent duplicates
+                currentChatIdRef.current = chatId;
+                setCurrentChatId(chatId);
+                return [chatData, ...prev];
+            }
+        });
+    }, [messageHistory, generatedNFTs]);
+
     const dismissNft = (id: string) => {
         setDismissedIds(prev => {
             const next = new Set(prev);
@@ -94,6 +263,12 @@ export default function NftGenerator() {
     React.useEffect(() => {
         loadUserCredits();
     }, []);
+
+    React.useEffect(() => {
+        if (chatFeedRef.current) {
+            chatFeedRef.current.scrollTop = chatFeedRef.current.scrollHeight;
+        }
+    }, [messageHistory, generatedNFTs, isGenerating]);
 
     // Block Next.js navigation when NFTs are untransferred
     React.useEffect(() => {
@@ -126,6 +301,20 @@ export default function NftGenerator() {
             console.error('Failed to load user data:', error);
             setUserCredits(0);
         }
+    };
+
+    const addAssistantMessage = (text: string, imageUrl?: string | null, nftId?: string | null) => {
+        setMessageHistory(prev => [
+            ...prev,
+            {
+                id: `assistant-${Date.now()}-${prev.length}`,
+                role: 'assistant',
+                text,
+                timestamp: new Date().toISOString(),
+                imageUrl: imageUrl || null,
+                nftId: nftId || null,
+            },
+        ]);
     };
 
     const handleDownload = async (nft: GeneratedNFT) => {
@@ -161,6 +350,12 @@ export default function NftGenerator() {
                         const newNft = status.result;
                         if (newNft) {
                             setGeneratedNFTs(prev => [newNft, ...prev]);
+                            // Add an assistant message that includes the generated image to make the UI conversational
+                            addAssistantMessage(
+                                `Here is an NFT I generated from "${newNft.prompt || 'your prompt'}".`,
+                                newNft.imageUrl,
+                                newNft.id
+                            );
                         }
                         pending.splice(i, 1);
                     } else if (status.isFailed) {
@@ -180,30 +375,34 @@ export default function NftGenerator() {
             return;
         }
 
+        const trimmedPrompt = prompt.trim();
+        setMessageHistory(prev => [
+            ...prev,
+            {
+                id: `user-${Date.now()}-${prev.length}`,
+                role: 'user',
+                text: trimmedPrompt,
+                timestamp: new Date().toISOString(),
+            },
+        ]);
+        setPrompt('');
         setIsGenerating(true);
         try {
-            // Calculate cost: free model = 0 PCT, premium models = 10 PCT per item
-            const isFreeModel = selectedModel.provider === 'free';
-            const cost = isFreeModel ? 0 : (collectionMode === 'single' ? 10 : 10 * supply);
+            // Cost logic is now fully handled by the backend
+            // The request will fail with a 400 error if there isn't enough PCT balance.
 
-            // Deduct PCT cost first (only for premium models)
-            if (cost > 0) {
-                try {
-                    const result = await deductCoins(cost, `NFT Generation x${collectionMode === 'single' ? 1 : supply}`);
-                    if (!result.success) {
-                        toast.error(result.error || 'Insufficient PCT to generate. Please buy more.');
-                        setIsGenerating(false);
-                        return;
-                    }
-                } catch (err: any) {
-                    toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
-                    setIsGenerating(false);
-                    return;
-                }
+            // Auto-chain context: If no manual reference image is provided, grab the last generated NFT
+            // and pass its database ID so the backend can look up the image directly (no IPFS needed)
+            let chainReferenceImage = referenceImage;
+            if (!chainReferenceImage && generatedNFTs.length > 0) {
+                // Always use nft:// protocol — backend looks up the image from MongoDB directly
+                // This avoids unreliable IPFS gateway fetches
+                chainReferenceImage = `nft://${generatedNFTs[0].id}`;
+                console.log('[Generator] Auto-chained via DB lookup:', chainReferenceImage);
             }
 
             const response = await apiService.generateNFT({
-                prompt,
+                prompt: trimmedPrompt,
                 modelId: selectedModel.modelId,
                 supply,
                 styles: selectedStyle !== 'none' ? [STYLE_OPTIONS.find(s => s.id === selectedStyle)?.label || ''] : [],
@@ -211,13 +410,16 @@ export default function NftGenerator() {
                 singleImage: collectionMode === 'single',
                 provider: selectedModel.provider,
                 apiKey: apiKey.trim() || undefined,
-                referenceImage: referenceImage || undefined
+                referenceImage: chainReferenceImage || undefined
             });
 
             if (response.success && response.jobIds) {
                 setUserCredits(response.remainingCredits);
                 if (user) {
-                    setUser({ ...user, credits: response.remainingCredits });
+                    setUser({ ...user, credits: response.remainingCredits, pctBalance: response.remainingCredits });
+                }
+                if (response.remainingCredits !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: response.remainingCredits }));
                 }
                 toast.success(`Queued ${response.jobIds.length} NFTs for generation! (Check back in a few seconds)`);
                 // Start tracking the jobs in background
@@ -259,352 +461,595 @@ export default function NftGenerator() {
     };
 
     return (
-        <div className="min-h-screen font-sans dark text-slate-100 bg-transparent">
-            {/* Shared Top Bar */}
+        <div className="h-screen bg-[#050510] text-[#f0f0f0] font-sans flex flex-col overflow-hidden selection:bg-[#00f0ff]/30">
+            {/* Animated Background */}
+            <AnimatedBackground />
+
             <TopBar />
 
-            <main className={styles.container}>
-                {/* Ambient Background Orbs - matching my-nfts theme */}
-                <div className={styles.bgOrb1} />
-                <div className={styles.bgOrb2} />
+            {/* Main Layout with Fixed Left Sidebar */}
+            <div className="flex flex-1 min-h-0 relative z-10 pt-20">
+                {/* ─── LEFT SIDEBAR: History ─── */}
+                <aside className={`${showHistory ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 lg:sticky lg:top-20 transition-transform duration-300 ease-in-out fixed left-0 top-20 bottom-0 w-72 h-[calc(100vh-64px)] bg-[#050510]/95 backdrop-blur-xl border-r border-[#25d1f4]/15 flex flex-col overflow-hidden shrink-0 z-40`}>
+                    <div style={{ padding: '24px 24px 0 24px', marginBottom: '24px' }}>
+                        <h2 className="font-display text-[#00f0ff] font-bold text-xl flex items-center gap-2 uppercase tracking-tighter">
+                            <History size={20} />
+                            History
+                        </h2>
+                        <p className="text-[10px] text-[#94a3b8] uppercase tracking-widest mt-1">Previous Generations</p>
+                    </div>
+                    <div style={{ padding: '0 16px' }} className="flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-2">
+                        {/* New Chat Button */}
+                        <button
+                            onClick={() => {
+                                setMessageHistory([]);
+                                setGeneratedNFTs([]);
+                                setCurrentChatId('');
+                                setPrompt('');
+                                localStorage.removeItem('nftGeneratorCurrentChatId');
+                                if (window.innerWidth < 1024) setShowHistory(false);
+                            }}
+                            style={{ padding: '12px 16px' }}
+                            className={`w-full flex items-center gap-3 rounded-xl transition-all ${
+                                !currentChatId && messageHistory.length === 0
+                                    ? 'bg-gradient-to-r from-[#00f0ff]/10 to-transparent border-l-2 border-[#00f0ff] text-[#00f0ff]'
+                                    : 'text-[#94a3b8] hover:bg-[#111f22] hover:text-[#f0f0f0] border border-transparent hover:border-[#25d1f4]/10'
+                            }`}
+                        >
+                            <Plus size={16} />
+                            <span className="text-sm font-medium">New Chat</span>
+                        </button>
 
-                {/* Content Container */}
-                <div className={styles.contentWrapper}>
-                    <h1 className={styles.pageTitle}>
-                        Generate <br />
-                        <span className={styles.nftBadgeWrapper}>
-                            <span className={styles.nftBadgeText}>NFT</span>
-                        </span>
-                        with AI.
-                    </h1>
-                    <p className={styles.subtitle}>
-                        Create and mint NFT artwork on Hedera in seconds
-                    </p>
+                        {/* Chat History */}
+                        {chatHistory.map((chat) => {
+                            const firstImage = chat.messages.find(m => m.imageUrl)?.imageUrl;
+                            const nftCount = chat.messages.filter(m => m.role === 'assistant' && m.imageUrl).length;
+                            return (
+                                <div
+                                    key={chat.id}
+                                    className={`group relative p-3 rounded-xl cursor-pointer transition-all ${
+                                        currentChatId === chat.id
+                                            ? 'bg-gradient-to-r from-[#00f0ff]/10 to-transparent border-l-2 border-[#00f0ff]'
+                                            : 'hover:bg-[#111f22] border border-transparent hover:border-[#25d1f4]/10'
+                                    }`}
+                                    onClick={() => {
+                                        setCurrentChatId(chat.id);
+                                        setMessageHistory(chat.messages);
+                                        setGeneratedNFTs(chat.generatedNFTs);
+                                        if (window.innerWidth < 1024) setShowHistory(false);
+                                    }}
+                                    onMouseEnter={() => setHoveredChatId(chat.id)}
+                                    onMouseLeave={() => setHoveredChatId(null)}
+                                >
+                                    <div className="flex gap-3">
+                                        {firstImage ? (
+                                            <img src={firstImage} alt="" className={`w-12 h-12 rounded-lg object-cover border ${currentChatId === chat.id ? 'border-[#00f0ff]/30' : 'border-[#25d1f4]/20 opacity-60 group-hover:opacity-100'} transition-all`} />
+                                        ) : (
+                                            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${currentChatId === chat.id ? 'bg-[#00f0ff]/10' : 'bg-[#0f0f2e]'} border border-[#25d1f4]/20`}>
+                                                <ImageIcon size={18} className="text-[#94a3b8]/50" />
+                                            </div>
+                                        )}
+                                        <div className="flex-1 min-w-0">
+                                            <p className={`text-xs font-medium truncate ${currentChatId === chat.id ? 'text-[#f0f0f0]' : 'text-[#94a3b8] group-hover:text-[#f0f0f0]'}`}>{chat.title}</p>
+                                            <p className="text-[10px] text-[#00f0ff]/70 mt-1 uppercase tracking-tighter">{chat.date} · {nftCount} NFT{nftCount !== 1 ? 's' : ''}</p>
+                                        </div>
+                                    </div>
+                                    {(hoveredChatId === chat.id || currentChatId === chat.id) && (
+                                        <button
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setChatHistory(prev => prev.filter(c => c.id !== chat.id));
+                                                if (currentChatId === chat.id) {
+                                                    setMessageHistory([]);
+                                                    setGeneratedNFTs([]);
+                                                    setCurrentChatId('');
+                                                    localStorage.removeItem('nftGeneratorCurrentChatId');
+                                                }
+                                                toast.success('Chat deleted');
+                                            }}
+                                            className="absolute top-2 right-2 p-1.5 text-[#94a3b8] hover:text-red-400 rounded-lg hover:bg-black/40 transition-colors opacity-0 group-hover:opacity-100"
+                                            title="Delete chat"
+                                        >
+                                            <Trash size={12} />
+                                        </button>
+                                    )}
+                                </div>
+                            );
+                        })}
 
-                    <div className={styles.controlsContainer}>
-                        <div className={`relative group ${styles.inputGroup}`}>
-                            <div className={styles.glowBorder}></div>
-                            <div className={styles.inputBox}>
-                                <textarea
-                                    className={styles.textarea}
-                                    placeholder="A collection of cute cyberpunk robots..."
-                                    value={prompt}
-                                    onChange={(e) => setPrompt(e.target.value)}
-                                    disabled={isGenerating}
-                                ></textarea>
+                        {chatHistory.length === 0 && (
+                            <div style={{ padding: '32px 16px' }} className="text-center">
+                                <p className="text-xs text-[#94a3b8]/60">No chat history yet</p>
+                                <p className="text-[11px] text-[#25d1f4] mt-1">Start generating NFTs to save conversations</p>
+                            </div>
+                        )}
+                    </div>
 
-                                {/* Reference Image Preview */}
-                                {referenceImage && (
-                                    <div className="absolute top-3 right-3 w-16 h-16 rounded-lg border border-white/20 overflow-hidden group/ref z-10">
-                                        <img src={referenceImage} alt="Reference" className="w-full h-full object-cover" />
-                                        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover/ref:opacity-100 transition-opacity flex items-center justify-center">
-                                            <button
-                                                onClick={() => setReferenceImage(null)}
-                                                className="p-1 hover:text-red-400 text-white transition-colors"
-                                            >
-                                                <X size={14} />
-                                            </button>
+                    {/* Clear History Button */}
+                    {chatHistory.length > 0 && (
+                        <div style={{ padding: '16px', marginTop: '16px' }} className="border-t border-[#25d1f4]/15">
+                            <button
+                                onClick={() => {
+                                    setChatHistory([]);
+                                    setMessageHistory([]);
+                                    setGeneratedNFTs([]);
+                                    setCurrentChatId('');
+                                    localStorage.removeItem('nftGeneratorChatHistory');
+                                    localStorage.removeItem('nftGeneratorCurrentChatId');
+                                    toast.success('History cleared');
+                                }}
+                                className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#25d1f4]/10 text-[#94a3b8] hover:text-[#00f0ff] hover:border-[#00f0ff]/30 transition-all text-xs font-bold uppercase tracking-widest"
+                                style={{ padding: '10px 0' }}
+                            >
+                                <Trash size={14} />
+                                Clear History
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Mobile close button */}
+                    <button
+                        onClick={() => setShowHistory(false)}
+                        className="lg:hidden absolute top-4 right-4 p-2 text-[#94a3b8] hover:text-white"
+                    >
+                        <X size={20} />
+                    </button>
+                </aside>
+
+                {/* Mobile sidebar overlay */}
+                {showHistory && (
+                    <div
+                        className="lg:hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-30"
+                        onClick={() => setShowHistory(false)}
+                    />
+                )}
+
+                {/* ─── MAIN CONTENT AREA ─── */}
+                <main className="flex-1 flex flex-col min-w-0">
+                    {/* Hero Section */}
+                    <section style={{ padding: '32px 32px 16px 32px' }} className="relative overflow-hidden shrink-0">
+                        <div className="absolute top-0 right-0 -z-10 w-full h-full pointer-events-none">
+                            <div className="absolute top-[-20%] right-[-10%] w-[400px] h-[400px] bg-[#00f0ff]/5 rounded-full blur-[100px]"></div>
+                        </div>
+                        <div className="max-w-5xl mx-auto">
+                            <h1 className="font-display text-3xl md:text-4xl font-black tracking-tighter text-[#f0f0f0] mb-2 uppercase">
+                                Neural <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] to-[#8b5cf6]">Architect</span> Interface
+                            </h1>
+                            <p className="text-[#94a3b8] text-sm font-light tracking-wide flex items-center gap-2">
+                                <span className="w-2 h-2 bg-[#00f0ff] rounded-full animate-pulse"></span>
+                                ACTIVE SESSION: PROMPT-TO-NFT PIPELINE
+                            </p>
+                        </div>
+                    </section>
+
+                    {/* Conversational Interface & Parameters Grid */}
+                    <section style={{ padding: '16px 32px' }} className="flex-1 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 min-h-0">
+                        {/* Chat Interface */}
+                        <div className="lg:col-span-8 flex flex-col bg-[#0a0a1a] rounded-3xl border border-[#25d1f4]/10 overflow-hidden relative shadow-2xl min-h-0">
+                            {/* Chat Header */}
+                            <div style={{ padding: '16px 24px' }} className="bg-[#111f22]/80 backdrop-blur-md border-b border-[#25d1f4]/10 flex items-center justify-between shrink-0">
+                                <div className="flex items-center gap-3">
+                                    {/* Mobile menu toggle */}
+                                    <button
+                                        onClick={() => setShowHistory(true)}
+                                        className="lg:hidden p-2 text-[#94a3b8] hover:text-[#00f0ff] rounded-lg hover:bg-[#0f0f2e] transition-colors"
+                                    >
+                                        <PanelLeft size={18} />
+                                    </button>
+                                    <div className="w-8 h-8 bg-[#00f0ff]/20 rounded-full flex items-center justify-center">
+                                        <Brain size={14} className="text-[#00f0ff]" />
+                                    </div>
+                                    <div>
+                                        <p className="text-sm font-bold text-[#f0f0f0]">Neural Assistant</p>
+                                        <p className="text-[10px] text-[#94a3b8] uppercase tracking-widest">v2.4 Core</p>
+                                    </div>
+                                </div>
+                                <div className="flex gap-2">
+                                    <button className="p-2 text-[#94a3b8] hover:text-[#00f0ff] transition-colors rounded-lg hover:bg-[#0f0f2e]">
+                                        <History size={18} />
+                                    </button>
+                                    <button className="p-2 text-[#94a3b8] hover:text-[#00f0ff] transition-colors rounded-lg hover:bg-[#0f0f2e]">
+                                        <MoreVertical size={18} />
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Chat Stream - Scrollable */}
+                            <div style={{ padding: '24px' }} className="flex-1 overflow-y-auto flex flex-col gap-6 custom-scrollbar min-h-0" ref={chatFeedRef}>
+                                {/* Empty State */}
+                                {messageHistory.length === 0 && !isGenerating && (
+                                    <div className="flex flex-col items-center justify-center min-h-[300px] gap-5">
+                                        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#00f0ff]/20 to-[#8b5cf6]/20 border border-[#00f0ff]/20 flex items-center justify-center">
+                                            <Sparkles size={28} className="text-[#00f0ff]" />
+                                        </div>
+                                        <h2 className="font-display text-2xl font-bold text-[#f0f0f0]">
+                                            Ready when you are.
+                                        </h2>
+                                        <p className="text-[#94a3b8] text-sm">Describe any image and I&apos;ll generate it as an NFT.</p>
+                                        <div className="flex flex-wrap items-center justify-center gap-2">
+                                            {['Cyberpunk character', 'Abstract art', 'Pixel art dragon', 'Neon landscape'].map((s) => (
+                                                <button
+                                                    key={s}
+                                                    onClick={() => setPrompt(s)}
+                                                    className="bg-[#0f0f2e] hover:bg-[#00f0ff]/10 hover:text-[#00f0ff] border border-[#25d1f4]/20 hover:border-[#00f0ff]/30 rounded-full transition-all text-xs text-[#94a3b8]"
+                                                    style={{ padding: '8px 16px' }}
+                                                >
+                                                    {s}
+                                                </button>
+                                            ))}
                                         </div>
                                     </div>
                                 )}
 
-                                <div className={styles.actionRow}>
-                                    <span className="px-2 py-0.5 text-[10px] font-bold bg-blue-600 text-white rounded">NEW</span>
+                                {/* Messages */}
+                                {messageHistory.map((message, index) => {
+                                    const prev = messageHistory[index - 1];
+                                    const showMeta = !prev || prev.role !== message.role;
+                                    const isUser = message.role === 'user';
 
-                                    {/* Image Upload Button */}
-                                    <label className="p-2 text-slate-400 hover:text-[#00f2ff] cursor-pointer transition-colors" title="Upload Reference Image">
-                                        <ImageIcon size={20} />
-                                        <input
-                                            type="file"
-                                            accept="image/*"
-                                            className="hidden"
+                                    return (
+                                        <div key={message.id} className={`flex gap-4 max-w-[90%] ${isUser ? 'flex-row-reverse ml-auto' : ''}`}>
+                                            {showMeta && (
+                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                                    isUser ? 'bg-[rgba(255,255,255,0.05)]' : 'bg-[#00f0ff]/10'
+                                                }`}>
+                                                    {isUser ? <User size={14} className="text-[#94a3b8]" /> : <Bot size={14} className="text-[#00f0ff]" />}
+                                                </div>
+                                            )}
+                                            {!showMeta && <div className="w-8 shrink-0" />}
+
+                                            <div className={`flex-1 ${isUser ? 'text-right' : 'text-left'}`}>
+                                                {showMeta && (
+                                                    <span className="text-[10px] text-[#94a3b8] uppercase tracking-wider mb-1 block">
+                                                        {isUser ? 'You' : 'Neural Assistant'} · {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                    </span>
+                                                )}
+                                                <div className={`inline-block text-left ${
+                                                    isUser
+                                                        ? 'bg-[#00f0ff]/10 rounded-2xl rounded-tr-none border border-[#00f0ff]/20'
+                                                        : ''
+                                                }`}
+                                                style={isUser ? { padding: '16px' } : undefined}
+                                                >
+                                                    {message.imageUrl && !isUser ? (
+                                                        <div className="flex flex-col gap-3">
+                                                            <div className="group/img relative max-w-sm rounded-2xl overflow-hidden border border-[#25d1f4]/20 shadow-xl" style={{ boxShadow: '0 0 20px rgba(129, 236, 255, 0.15)' }}>
+                                                                <img
+                                                                    src={message.imageUrl}
+                                                                    alt={message.text || 'Generated NFT'}
+                                                                    className="w-full h-auto object-cover transition-transform duration-700 group-hover/img:scale-105"
+                                                                />
+                                                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover/img:opacity-100 transition-opacity p-4 flex flex-col justify-end">
+                                                                    <div className="flex justify-between items-center">
+                                                                        <span className="text-white text-xs font-bold drop-shadow-md">Generated NFT</span>
+                                                                        <div className="flex items-center" style={{ gap: '8px' }}>
+                                                                            <button onClick={() => {
+                                                                                const targetId = message.nftId || message.id;
+                                                                                const existingNft = generatedNFTs.find(n => n.id === targetId);
+                                                                                const originalPrompt = existingNft?.prompt || message.text || '';
+                                                                                setEditingNftId(targetId);
+                                                                                setNftName(existingNft?.metadata?.name || 'Generated NFT');
+                                                                                setNftDescription(existingNft?.metadata?.description || originalPrompt);
+                                                                                setNftTraits(existingNft?.metadata?.attributes || []);
+                                                                                setIsTraitModalOpen(true);
+                                                                            }} className="bg-white/20 hover:bg-[#00f0ff] rounded-lg text-white transition-colors backdrop-blur-md" style={{ padding: '6px' }} title="Edit Metadata">
+                                                                                <Edit3 size={14} />
+                                                                            </button>
+                                                                            <button onClick={() => {
+                                                                                const targetId = message.nftId || message.id;
+                                                                                const existingNft = generatedNFTs.find(n => n.id === targetId);
+                                                                                setTransferringNft({
+                                                                                    id: targetId,
+                                                                                    imageUrl: message.imageUrl!,
+                                                                                    prompt: existingNft?.prompt || message.text,
+                                                                                    metadata: existingNft?.metadata || {
+                                                                                        name: 'Generated NFT',
+                                                                                        description: existingNft?.prompt || message.text
+                                                                                    }
+                                                                                } as GeneratedNFT);
+                                                                                setShowTransferModal(true);
+                                                                            }} className="bg-white/20 hover:bg-[#00f0ff] rounded-lg text-white transition-colors backdrop-blur-md" style={{ padding: '6px' }} title="Transfer NFT">
+                                                                                <Send size={14} />
+                                                                            </button>
+                                                                            <button onClick={() => {
+                                                                                const a = document.createElement('a');
+                                                                                a.href = message.imageUrl!;
+                                                                                a.download = `nft-${Date.now()}.png`;
+                                                                                a.click();
+                                                                            }} className="bg-white/20 hover:bg-[#00f0ff] rounded-lg text-white transition-colors backdrop-blur-md" style={{ padding: '6px' }} title="Download">
+                                                                                <Download size={14} />
+                                                                            </button>
+                                                                            <button onClick={() => {
+                                                                                setDeletingNft({
+                                                                                    id: message.nftId || message.id,
+                                                                                    imageUrl: message.imageUrl!,
+                                                                                    prompt: message.text,
+                                                                                } as GeneratedNFT);
+                                                                                setShowDeleteModal(true);
+                                                                            }} className="bg-white/20 hover:bg-red-500 rounded-lg text-white transition-colors backdrop-blur-md" style={{ padding: '6px' }} title="Delete">
+                                                                                <Trash2 size={14} />
+                                                                            </button>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                            {message.text && (
+                                                                <p className="text-sm text-[#94a3b8]">{message.text}</p>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <p className="text-sm leading-relaxed text-[#f0f0f0] bg-[#0f0f2e]/50 rounded-2xl rounded-tl-none border border-[#25d1f4]/10" style={{ padding: '16px' }}>{message.text}</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+
+                                {/* Typing Indicator */}
+                                {isGenerating && (
+                                    <div className="flex gap-4 max-w-[90%]">
+                                        <div className="w-8 h-8 rounded-lg bg-[#00f0ff]/10 flex items-center justify-center shrink-0">
+                                            <Bot size={14} className="text-[#00f0ff]" />
+                                        </div>
+                                        <div className="flex-1">
+                                            <span className="text-[10px] text-[#94a3b8] uppercase tracking-wider mb-1 block">Neural Assistant · Now</span>
+                                            <div className="bg-[#0f0f2e]/50 border border-[#25d1f4]/10 rounded-2xl rounded-tl-none" style={{ padding: '16px' }}>
+                                                <p className="text-sm text-[#94a3b8] mb-3">Crafting your NFT...</p>
+                                                <div className="flex items-center gap-2">
+                                                    <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: '0ms' }} />
+                                                    <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: '150ms' }} />
+                                                    <div className="w-2 h-2 rounded-full bg-[#00f0ff] animate-bounce" style={{ animationDelay: '300ms' }} />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Chat Input Area */}
+                            <div style={{ padding: '16px' }} className="bg-[#111f22]/60 backdrop-blur-xl border-t border-[#25d1f4]/10 shrink-0">
+                                <div className="max-w-4xl mx-auto flex flex-col gap-3">
+                                    {/* Quick Actions */}
+                                    <div className="flex flex-wrap gap-2">
+                                        <button
+                                            onClick={() => setIsStyleModalOpen(true)}
+                                            className="bg-[rgba(255,255,255,0.05)] hover:bg-[#00f0ff]/20 hover:text-[#00f0ff] text-[#94a3b8] text-[10px] font-medium rounded-full border border-[#25d1f4]/10 transition-all flex items-center gap-1"
+                                            style={{ padding: '6px 12px' }}
+                                        >
+                                            <Sparkles size={12} />
+                                            {selectedStyle !== 'none' ? STYLE_OPTIONS.find(s => s.id === selectedStyle)?.label : 'Style'}
+                                        </button>
+                                        {referenceImage && (
+                                            <div className="flex items-center gap-2 bg-[rgba(255,255,255,0.05)] px-3 py-1.5 rounded-full border border-[#25d1f4]/10">
+                                                <img src={referenceImage} alt="Ref" className="w-5 h-5 rounded object-cover" />
+                                                <span className="text-[10px] text-[#94a3b8]">Reference</span>
+                                                <button onClick={() => setReferenceImage(null)} className="text-[#94a3b8] hover:text-red-400">
+                                                    <X size={12} />
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Input */}
+                                    <div className="relative flex items-center">
+                                        <textarea
+                                            style={{ padding: '14px 80px 14px 16px' }}
+                                            className="w-full bg-[#0f0f2e]/50 border border-[#25d1f4]/20 focus:border-[#00f0ff] focus:ring-1 focus:ring-[#00f0ff]/20 rounded-2xl text-sm text-[#f0f0f0] placeholder:text-[#94a3b8]/40 resize-none max-h-32 transition-all custom-scrollbar"
+                                            placeholder="Describe the NFT you want to generate..."
+                                            value={prompt}
                                             onChange={(e) => {
-                                                const file = e.target.files?.[0];
-                                                if (file) {
-                                                    const reader = new FileReader();
-                                                    reader.onloadend = () => setReferenceImage(reader.result as string);
-                                                    reader.readAsDataURL(file);
+                                                setPrompt(e.target.value);
+                                                e.target.style.height = 'auto';
+                                                e.target.style.height = e.target.scrollHeight + 'px';
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' && !e.shiftKey) {
+                                                    e.preventDefault();
+                                                    handleGenerate();
                                                 }
                                             }}
+                                            disabled={isGenerating}
+                                            rows={1}
                                         />
-                                    </label>
-
-                                    <button className="p-2 text-slate-400 hover:text-[#00f2ff]">
-                                        <Wand2 size={20} />
-                                    </button>
-                                    <button
-                                        className={styles.generateBtn}
-                                        onClick={handleGenerate}
-                                        disabled={isGenerating}
-                                    >
-                                        {isGenerating ? (
-                                            <>
-                                                <Loader2 size={16} className="animate-spin mr-2" />
-                                                Generating...
-                                            </>
-                                        ) : (
-                                            selectedModel.provider === 'free'
-                                                ? 'Generate (Free)'
-                                                : `Generate (${collectionMode === 'single' ? 10 : 10 * supply} PCT)`
-                                        )}
-                                    </button>
+                                        <div className="absolute right-2 flex items-center gap-1">
+                                            <label style={{ padding: '8px' }} className="text-[#94a3b8] hover:text-[#00f0ff] transition-colors cursor-pointer rounded-lg hover:bg-[#00f0ff]/10">
+                                                <Paperclip size={18} />
+                                                <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                                                    const file = e.target.files?.[0];
+                                                    if (file) {
+                                                        const reader = new FileReader();
+                                                        reader.onloadend = () => setReferenceImage(reader.result as string);
+                                                        reader.readAsDataURL(file);
+                                                    }
+                                                }} />
+                                            </label>
+                                            <button
+                                                onClick={handleGenerate}
+                                                style={{ padding: '12px 16px' }}
+                                                className={`rounded-xl flex items-center justify-center transition-all ${
+                                                    prompt.trim() && !isGenerating
+                                                        ? 'bg-gradient-to-br from-[#00f0ff] to-[#06b6d4] text-[#001217] shadow-lg shadow-[#00f0ff]/20 hover:scale-105 active:scale-95'
+                                                        : 'bg-[#0f0f2e] text-[#94a3b8] cursor-not-allowed'
+                                                }`}
+                                            >
+                                                {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+                                            </button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
-                        {selectedModel.provider !== 'free' && (
-                            <div className="mt-4 animate-in fade-in slide-in-from-top-2 duration-300">
-                                <div className="flex items-center gap-3 bg-[#111116] border border-amber-500/50 hover:border-amber-400 transition-colors px-4 py-3 rounded-xl w-full max-w-2xl shadow-[0_0_15px_rgba(245,158,11,0.1)]">
-                                    <div className="text-amber-500">
-                                        <Settings size={20} />
-                                    </div>
-                                    <input
-                                        type="password"
-                                        placeholder={`Enter your ${selectedModel.provider.toUpperCase()} API Key`}
-                                        value={apiKey}
-                                        onChange={(e) => setApiKey(e.target.value)}
-                                        className="bg-transparent flex-1 text-[15px] font-medium text-slate-300 border-none outline-none placeholder:text-slate-500 placeholder:font-normal"
-                                    />
+                        {/* Parameters Sidebar */}
+                        <div className="lg:col-span-4 flex flex-col gap-6 flex flex-col h-full overflow-y-auto custom-scrollbar">
+                            {/* Cost Summary */}
+                            <div className={`${styles.sidebarCard} shrink-0`}>
+                                <div className="flex items-center justify-between text-sm mb-3">
+                                    <span className="text-[#94a3b8]">Generation Cost</span>
+                                    <span className={selectedModel.provider === 'free' ? 'text-green-400 font-bold' : 'text-amber-400 font-bold'}>
+                                        {selectedModel.provider === 'free' ? 'FREE' : `${collectionMode === 'single' ? 10 : 10 * supply} PCT`}
+                                    </span>
                                 </div>
+                                {generatedNFTs.length > 0 && (
+                                    <div className="flex items-center justify-between text-sm pt-3 border-t border-[#25d1f4]/10">
+                                        <span className="text-[#94a3b8]">Generated</span>
+                                        <span className="text-[#f0f0f0] font-medium">{generatedNFTs.length} NFT{generatedNFTs.length !== 1 ? 's' : ''}</span>
+                                    </div>
+                                )}
                             </div>
-                        )}
 
-                        <div className={styles.footerControls}>
-                            <div className="flex flex-wrap items-stretch gap-4">
-                                <div className="relative group">
-                                    <button className={styles.controlBtn}>
-                                        <span className="text-slate-500">{collectionMode === 'single' ? 'SINGLE IMAGE' : 'COLLECTION'}</span>
-                                        <ChevronDown size={14} className="group-hover:rotate-180 transition-transform" />
-                                    </button>
-                                    <div className="absolute bottom-full left-0 mb-1 w-64 bg-[#1a1a2e]/90 backdrop-blur-xl border border-white/[0.08] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 origin-bottom scale-95 group-hover:scale-100">
-                                        <div className="py-1.5 flex flex-col">
-                                            <button onClick={() => setCollectionMode('single')} className={`flex flex-col px-4 py-2.5 hover:bg-white/[0.06] transition-colors text-left rounded-lg mx-1.5 ${collectionMode === 'single' ? 'bg-white/[0.04]' : ''}`}>
-                                                <span className={`text-[13px] font-semibold ${collectionMode === 'single' ? 'text-[#00f2ff]' : 'text-white'}`}>Single NFT Image</span>
-                                                <span className="text-[11px] text-slate-500 mt-0.5">Generates 1 image</span>
-                                            </button>
-                                            <button onClick={() => setCollectionMode('collection')} className={`flex flex-col px-4 py-2.5 hover:bg-white/[0.06] transition-colors text-left rounded-lg mx-1.5 ${collectionMode === 'collection' ? 'bg-white/[0.04]' : ''}`}>
-                                                <span className={`text-[13px] font-semibold ${collectionMode === 'collection' ? 'text-[#00f2ff]' : 'text-white'}`}>Multi-NFT Collection</span>
-                                                <span className="text-[11px] text-slate-500 mt-0.5">Generates {supply} unique variations</span>
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="relative group">
-                                    <div className={styles.controlBtn}>
-                                        <span className="text-slate-500">SUPPLY</span>
-                                        <div className="flex items-center gap-2">
-                                            <input
-                                                type="number"
-                                                value={supply}
-                                                onChange={handleSupplyChange}
-                                                className="w-12 text-center bg-transparent text-white border-none outline-none appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                                                min="1"
-                                                max="10000"
-                                            />
-                                            <div className="flex flex-col gap-0.5">
+                            {/* Parameters Panel */}
+                            <div className={`${styles.sidebarCard} shrink-0`}>
+                                <h3 className="font-display text-sm font-bold text-[#00f0ff] mb-6 flex items-center gap-2 uppercase tracking-wider">
+                                    <Settings size={14} />
+                                    Parameters
+                                </h3>
+                                <div className="flex flex-col gap-6">
+                                    {/* Model */}
+                                    <div className="flex flex-col gap-2">
+                                        <label className="text-[10px] text-[#94a3b8] uppercase tracking-widest font-medium">Model Version</label>
+                                        <div className="flex flex-col gap-1.5">
+                                            {MODEL_OPTIONS.map((model) => (
                                                 <button
-                                                    onClick={incrementSupply}
-                                                    className="p-1 hover:text-[#00f2ff] transition-colors hover:bg-white/5 rounded"
-                                                >
-                                                    <ChevronUp size={14} />
-                                                </button>
-                                                <button
-                                                    onClick={decrementSupply}
-                                                    className="p-1 hover:text-[#00f2ff] transition-colors hover:bg-white/5 rounded"
-                                                >
-                                                    <ChevronDown size={14} />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-[280px] bg-[#32323a] text-slate-100 text-[15px] font-medium leading-snug px-4 py-3 rounded-lg shadow-[0_10px_40px_rgba(0,0,0,0.5)] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 pointer-events-none text-left">
-                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 border-[8px] border-transparent border-b-[#32323a]"></div>
-                                        Defines how many NFT copies will be generated in a single batch.
-                                    </div>
-                                </div>
-                                <div className="relative group">
-                                    <button className={styles.controlBtn}>
-                                        <span className="text-slate-500">MODEL</span>
-                                        <span className="text-white">{selectedModel.name}</span>
-                                        <ChevronDown size={14} className="group-hover:rotate-180 transition-transform" />
-                                    </button>
-                                    <div className="absolute bottom-full left-0 mb-1 w-64 bg-[#1a1a2e]/90 backdrop-blur-xl border border-white/[0.08] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.5)] opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 origin-bottom scale-95 group-hover:scale-100">
-                                        <div className="py-2 flex flex-col gap-1">
-                                            {[
-                                                { name: 'Pollinations Flux', category: 'Free', modelId: 'flux', provider: 'free' },
-                                                { name: 'Gemini 2.5 Flash', category: 'Premium (BYOK)', modelId: 'gemini-2.5-flash-image', provider: 'gemini' },
-                                                { name: 'OpenAI DALL-E 3', category: 'Premium (BYOK)', modelId: 'dall-e-3', provider: 'openai' },
-                                                { name: 'Fal.ai Flux', category: 'Premium (BYOK)', modelId: 'fal-ai/flux/schnell', provider: 'fal' },
-                                            ].map((model) => (
-                                                <div
-                                                    key={model.name}
-                                                    className={`cursor-pointer flex flex-col px-4 py-2 hover:bg-white/[0.06] transition-colors text-left ${selectedModel.name === model.name ? 'bg-white/[0.04]' : ''}`}
+                                                    key={model.modelId} style={{ padding: '12px 16px' }}
                                                     onClick={() => setSelectedModel(model)}
+                                                    className={`w-full rounded-lg text-xs flex items-center justify-between gap-2 transition-all ${
+                                                        selectedModel.modelId === model.modelId
+                                                            ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30'
+                                                            : 'bg-[#0f0f2e] text-[#94a3b8] border border-transparent hover:border-[#25d1f4]/30'
+                                                    }`}
                                                 >
-                                                    <span className={`text-[15px] font-semibold ${selectedModel.name === model.name ? 'text-[#00f2ff]' : 'text-white'}`}>{model.name}</span>
-                                                    <span className={`text-[13px] mt-0.5 font-medium ${model.provider === 'free' ? 'text-green-500' : 'text-amber-500'}`}>{model.category}</span>
-                                                </div>
+                                                    <span className="truncate">{model.name}</span>
+                                                    <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded shrink-0 ${model.provider === 'free' ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-400'}`}>
+                                                        {model.provider === 'free' ? 'FREE' : 'PRO'}
+                                                    </span>
+                                                </button>
                                             ))}
                                         </div>
                                     </div>
-                                </div>
-                                <div className="relative group/style">
-                                    <button
-                                        className={styles.controlBtn}
-                                        onClick={() => setIsStyleModalOpen(true)}
-                                    >
-                                        ADD STYLES <Plus size={14} />
-                                    </button>
-                                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-[260px] bg-[#32323a] text-slate-100 text-[15px] font-medium leading-snug px-4 py-3 rounded-lg shadow-[0_10px_40px_rgba(0,0,0,0.5)] opacity-0 invisible group-hover/style:opacity-100 group-hover/style:visible transition-all duration-200 z-50 pointer-events-none text-left">
-                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 border-[8px] border-transparent border-b-[#32323a]"></div>
-                                        Enhances the artwork by applying a predefined artistic style.
-                                    </div>
-                                </div>
-                                <div className="relative group/steps">
-                                    <button className={styles.controlBtn}>
-                                        2 STEPS <Plus size={14} />
-                                    </button>
-                                    <div className="absolute top-full left-1/2 -translate-x-1/2 mt-3 w-[220px] bg-[#32323a] text-slate-100 text-[15px] font-medium leading-snug px-4 py-3 rounded-lg shadow-[0_10px_40px_rgba(0,0,0,0.5)] opacity-0 invisible group-hover/steps:opacity-100 group-hover/steps:visible transition-all duration-200 z-50 pointer-events-none text-left">
-                                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 border-[8px] border-transparent border-b-[#32323a]"></div>
-                                        Controls processing steps to enhance detail and quality.
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
 
-                {/* Results Section */}
-                {generatedNFTs.length > 0 && (
-                    <div id="nft-results" style={{ paddingLeft: '5vw', paddingRight: '5vw', maxWidth: '1600px', margin: '0 auto' }} className="w-full py-16 relative z-30">
-                        <div className="flex items-center justify-between mb-8 pl-2">
-                            <h2 className="text-3xl font-bold text-white font-['Space_Grotesk']">
-                                Generated <span className="text-[#00f2ff]">Results</span>
-                            </h2>
-                            <div className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-full px-4 py-1.5">
-                                <span className="w-2 h-2 rounded-full bg-[#00f2ff] animate-pulse"></span>
-                                <span className="font-mono text-sm tracking-wide text-slate-300">{generatedNFTs.length} ITEMS</span>
-                            </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-8">
-                            {generatedNFTs.map((nft) => (
-                                <div key={nft.id} className={styles.nftCard}>
-                                    <div className={styles.nftImageWrap}>
-                                        <img
-                                            src={nft.imageUrl}
-                                            alt={nft.prompt}
-                                            className={styles.nftImage}
-                                        />
-                                        <div className={styles.nftImageGradient} />
-
-                                        {/* Status Badges */}
-                                        <div className="absolute top-3 right-3 flex flex-wrap justify-end max-w-[80%] gap-2 z-10">
-                                            {/* Hedera Badge */}
-                                            {nft.isDeployed && (
-                                                <div className={styles.statusHedera}>
-                                                    <div className={styles.statusDot} style={{ background: 'var(--neon-green)', boxShadow: '0 0 8px rgba(0,255,135,0.8)' }} />
-                                                    HEDERA
-                                                </div>
-                                            )}
-                                            {/* EVM Badge */}
-                                            {nft.web3Minted && (
-                                                <div className={styles.statusEvm}>
-                                                    <div className={styles.statusDot} style={{ background: '#3b82f6', boxShadow: '0 0 8px rgba(59,130,246,0.8)' }} />
-                                                    EVM
-                                                </div>
-                                            )}
-                                            {/* Solana Badge */}
-                                            {nft.solanaMinted && (
-                                                <div className={styles.statusSolana}>
-                                                    <div className={styles.statusDot} style={{ background: 'var(--neon-purple)', boxShadow: '0 0 8px rgba(168,85,247,0.8)' }} />
-                                                    SOLANA
-                                                </div>
-                                            )}
-                                            {/* Draft Badge */}
-                                            {!nft.isDeployed && !nft.web3Minted && !nft.solanaMinted && (
-                                                <div className={styles.statusDraft}>
-                                                    <div className={styles.statusDot} />
-                                                    DRAFT
-                                                </div>
-                                            )}
+                                    {/* API Key */}
+                                    {selectedModel.provider !== 'free' && (
+                                        <div className="flex flex-col gap-2">
+                                            <label className="text-[10px] text-[#94a3b8] uppercase tracking-widest font-medium">API Key</label>
+                                            <div style={{ padding: '8px 12px' }} className="flex items-center gap-2 bg-amber-500/10 border border-amber-500/25 rounded-lg text-[#f0f0f0]">
+                                                <Settings size={14} className="text-amber-400 shrink-0" />
+                                                <input
+                                                    type="password"
+                                                    placeholder={`${selectedModel.provider.toUpperCase()} Key`}
+                                                    value={apiKey}
+                                                    onChange={(e) => setApiKey(e.target.value)}
+                                                    className="flex-1 bg-transparent text-xs text-[#f0f0f0] outline-none placeholder:text-[#94a3b8]/50"
+                                                />
+                                            </div>
                                         </div>
+                                    )}
 
-                                        {/* Hover Overlay */}
-                                        <div className={styles.nftOverlay}>
-                                            <div className="flex gap-4 mb-8">
-                                                <button
-                                                    className={`${styles.overlayBtn} ${styles.overlayBtnBlue}`}
-                                                    title="Download"
-                                                    onClick={(e) => { e.stopPropagation(); handleDownload(nft); }}
-                                                >
-                                                    <Download size={20} />
-                                                </button>
-                                                <button
-                                                    className={`${styles.overlayBtn} ${styles.overlayBtnCyan}`}
-                                                    title="Edit Traits & Metadata"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        setEditingNftId(nft.id);
-                                                        setNftName(nft.metadata?.name || '');
-                                                        setNftDescription(nft.metadata?.description || '');
-                                                        setNftTraits(nft.metadata?.attributes || []);
-                                                        setIsTraitModalOpen(true);
-                                                    }}
-                                                >
-                                                    <Edit3 size={20} />
-                                                </button>
-                                                <button
-                                                    className={`${styles.overlayBtn}`}
-                                                    style={{ background: 'rgba(239,68,68,0.15)', borderColor: 'rgba(239,68,68,0.3)', color: '#ef4444' }}
-                                                    title="Delete NFT"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        setDeletingNft(nft);
-                                                        setShowDeleteModal(true);
-                                                    }}
-                                                >
-                                                    <Trash2 size={20} />
-                                                </button>
-                                            </div>
-                                            <div className={styles.overlayActions}>
-                                                <button
-                                                    onClick={async (e) => {
-                                                        e.stopPropagation();
-                                                        setTransferringNft(nft);
-                                                        setShowTransferModal(true);
-                                                    }}
-                                                    className={styles.actionBtnPrimary}
-                                                    title="Move this NFT to your collection dashboard"
-                                                >
-                                                    <Check size={14} /> TRANSFER TO MY NFTs
-                                                </button>
-                                            </div>
+                                    {/* Mode */}
+                                    <div className="flex flex-col gap-2">
+                                        <label className="text-[10px] text-[#94a3b8] uppercase tracking-widest font-medium">Collection Mode</label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <button
+                                                onClick={() => setCollectionMode('single')} style={{ padding: '10px 0' }}
+                                                className={`rounded-lg text-xs font-medium transition-all ${
+                                                    collectionMode === 'single'
+                                                        ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30'
+                                                        : 'bg-[#0f0f2e] text-[#94a3b8] border border-transparent hover:border-[#25d1f4]/30'
+                                                }`}
+                                            >
+                                                Single
+                                            </button>
+                                            <button
+                                                onClick={() => setCollectionMode('collection')} style={{ padding: '10px 0' }}
+                                                className={`rounded-lg text-xs font-medium transition-all ${
+                                                    collectionMode === 'collection'
+                                                        ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30'
+                                                        : 'bg-[#0f0f2e] text-[#94a3b8] border border-transparent hover:border-[#25d1f4]/30'
+                                                }`}
+                                            >
+                                                Collection
+                                            </button>
                                         </div>
                                     </div>
 
-                                    <div className={styles.nftContent}>
-                                        <h3 className={styles.nftTitle}>
-                                            {nft.metadata?.name || (nft.prompt ? (nft.prompt.length > 30 ? nft.prompt.substring(0, 30) + '...' : nft.prompt) : 'Untitled NFT')}
-                                        </h3>
-                                        <p className={styles.nftPrompt}>
-                                            {nft.metadata?.description || nft.prompt}
-                                        </p>
-                                        <div className={styles.nftMeta}>
-                                            <div className={styles.nftDate}>
-                                                <span>{new Date(nft.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                                    {/* Supply */}
+                                    {collectionMode === 'collection' && (
+                                        <div className="flex flex-col gap-2">
+                                            <label className="text-[10px] text-[#94a3b8] uppercase tracking-widest font-medium">Supply</label>
+                                            <div className="flex items-center gap-2">
+                                                <button onClick={decrementSupply} style={{ padding: '8px' }} className="text-[#94a3b8] hover:text-white hover:bg-[#0f0f2e] rounded-lg transition-colors">
+                                                    <ChevronDown size={14} />
+                                                </button>
+                                                <input
+                                                    type="number"
+                                                    value={supply}
+                                                    onChange={handleSupplyChange}
+                                                    style={{ padding: '8px 12px' }}
+                                                    className="flex-1 bg-[#0f0f2e] border border-[#25d1f4]/20 rounded-lg text-center text-sm text-[#f0f0f0] outline-none focus:border-[#00f0ff]/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                    min="1"
+                                                    max="10000"
+                                                />
+                                                <button onClick={incrementSupply} style={{ padding: '8px' }} className="text-[#94a3b8] hover:text-white hover:bg-[#0f0f2e] rounded-lg transition-colors">
+                                                    <ChevronUp size={14} />
+                                                </button>
                                             </div>
-                                            <span className={styles.nftLabel}>
-                                                AI GENERATED
+                                        </div>
+                                    )}
+
+                                    {/* Style */}
+                                    <div className="flex flex-col gap-2">
+                                        <label className="text-[10px] text-[#94a3b8] uppercase tracking-widest font-medium">Style Preset</label>
+                                        <button
+                                            onClick={() => setIsStyleModalOpen(true)} style={{ padding: '12px 16px' }}
+                                            className={`w-full flex items-center justify-between rounded-lg text-xs transition-all border ${
+                                                selectedStyle !== 'none'
+                                                    ? 'bg-[#00f0ff]/10 text-[#00f0ff] border-[#00f0ff]/30'
+                                                    : 'bg-[#0f0f2e] text-[#94a3b8] border-transparent hover:border-[#25d1f4]/30'
+                                            }`}
+                                        >
+                                            <span className="flex items-center gap-2">
+                                                <Sparkles size={12} />
+                                                {selectedStyle !== 'none' ? STYLE_OPTIONS.find(s => s.id === selectedStyle)?.label : 'Select style'}
                                             </span>
-                                        </div>
+                                            <ChevronRight size={12} />
+                                        </button>
+                                    </div>
+
+                                    {/* Reference Image */}
+                                    <div className="flex flex-col gap-2">
+                                        <label className="text-[10px] text-[#94a3b8] uppercase tracking-widest font-medium">Reference Image</label>
+                                        {referenceImage ? (
+                                            <div className="relative rounded-xl overflow-hidden border border-[#25d1f4]/20">
+                                                <img src={referenceImage} alt="Reference" className="w-full h-24 object-cover" />
+                                                <button
+                                                    onClick={() => setReferenceImage(null)}
+                                                    className="absolute top-2 right-2 p-1.5 bg-black/60 rounded-full text-[#94a3b8] hover:text-red-400 transition-colors"
+                                                >
+                                                    <X size={12} />
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <label style={{ padding: '24px 16px' }} className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#25d1f4]/30 text-[#94a3b8] hover:border-[#00f0ff]/30 hover:text-[#00f0ff] cursor-pointer transition-all">
+                                                <Paperclip size={20} />
+                                                <span className="text-[11px]">Upload reference image</span>
+                                                <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                                                    const file = e.target.files?.[0];
+                                                    if (file) {
+                                                        const reader = new FileReader();
+                                                        reader.onloadend = () => setReferenceImage(reader.result as string);
+                                                        reader.readAsDataURL(file);
+                                                    }
+                                                }} />
+                                            </label>
+                                        )}
                                     </div>
                                 </div>
-                            ))}
+                            </div>
                         </div>
-                    </div>
-                )}
-            </main>
+                    </section>
+                </main>
+            </div>
 
             {/* Style Selection Modal */}
             {isStyleModalOpen && (

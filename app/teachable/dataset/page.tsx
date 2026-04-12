@@ -435,15 +435,19 @@ export default function DatasetMarketplacePage() {
             const result = await teachableApi.useDataset(dataset._id, token);
 
             if (result.requiresPayment) {
-                // Step 2: Paid dataset — deduct PCT coins
-                const payment = await deductCoins(result.price!, `Dataset: ${dataset.name}`);
-                if (!payment.success) {
-                    toast.error(payment.error || 'Insufficient PCT to purchase this dataset.');
+                // Payment logic is now securely handled on the backend during confirm purchase
+                let confirmed;
+                try {
+                    confirmed = await teachableApi.confirmDatasetPurchase(dataset._id, token);
+                } catch (err: any) {
+                    toast.error(err.response?.data?.message || err.message || 'Payment failed. Insufficient PCT?');
                     return;
                 }
 
-                // Step 3: Confirm purchase on backend
-                const confirmed = await teachableApi.confirmDatasetPurchase(dataset._id, token);
+                if (confirmed.pctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: confirmed.pctBalance }));
+                }
+
                 if (confirmed.classes) {
                     // Navigate to builder with dataset
                     sessionStorage.setItem('loadDataset', JSON.stringify({

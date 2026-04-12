@@ -483,6 +483,22 @@ class ApiService {
     return this.getAccessToken() !== null;
   }
 
+  // ====== TEACHABLE ======
+
+  async deductTeachableTraining(): Promise<{ success: boolean; pctBalance: number; error?: string }> {
+    try {
+      const response = await this.api.post('/teachable/deduct-training');
+      return response.data;
+    } catch (error: any) {
+      return { success: false, pctBalance: 0, error: error.response?.data?.message || error.message };
+    }
+  }
+
+  async confirmDatasetPurchase(datasetId: string): Promise<any> {
+    const response = await this.api.post(`/teachable/dataset/${datasetId}/confirm-purchase`);
+    return response.data;
+  }
+
   /** Omni-Chain chat history (MongoDB-backed, JWT required) */
   async getOmniChatHistory(): Promise<ChatMessage[]> {
     const res = await this.api.get<{ messages: ChatMessage[] }>('/chat/history');
