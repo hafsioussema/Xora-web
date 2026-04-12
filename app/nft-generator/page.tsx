@@ -416,7 +416,7 @@ export default function NftGenerator() {
             if (response.success && response.jobIds) {
                 setUserCredits(response.remainingCredits);
                 if (user) {
-                    setUser({ ...user, credits: response.remainingCredits, pctBalance: response.remainingCredits });
+                    setUser({ ...user, credits: response.remainingCredits });
                 }
                 if (response.remainingCredits !== undefined) {
                     window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: response.remainingCredits }));

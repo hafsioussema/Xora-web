@@ -444,31 +444,22 @@ export default function DatasetMarketplacePage() {
                     return;
                 }
 
-                if (confirmed.pctBalance !== undefined) {
-                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: confirmed.pctBalance }));
+                const confirmedPctBalance = (confirmed as any).pctBalance;
+                if (confirmedPctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: confirmedPctBalance }));
                 }
 
                 if (confirmed.classes) {
-                    // Navigate to builder with dataset
-                    sessionStorage.setItem('loadDataset', JSON.stringify({
-                        name: confirmed.name,
-                        modality: confirmed.modality,
-                        classes: confirmed.classes,
-                    }));
+                    // Navigate to builder with dataset ID (avoids 5MB sessionStorage limit)
                     toast.success(`Purchased "${dataset.name}"! Loading into builder...`);
                     setSelectedDataset(null);
-                    router.push('/teachable');
+                    router.push(`/teachable?import_dataset=${confirmed.datasetId}`);
                 }
             } else if (result.classes) {
-                // Free or already purchased — load directly
-                sessionStorage.setItem('loadDataset', JSON.stringify({
-                    name: result.name,
-                    modality: result.modality,
-                    classes: result.classes,
-                }));
+                // Free or already purchased — load via URL param (avoids 5MB sessionStorage limit)
                 toast.success(`Loading "${dataset.name}" into builder...`);
                 setSelectedDataset(null);
-                router.push('/teachable');
+                router.push(`/teachable?import_dataset=${result.datasetId}`);
             }
         } catch (err: any) {
             toast.error('Failed to load dataset: ' + (err.message || 'Unknown error'));
