@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { toast } from 'sonner';
+import { AUTH_LOGOUT_HARD_EVENT } from '@/constants/events';
 
 interface HederaWalletState {
   accountId: string | null;
@@ -60,6 +61,21 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     return () => {
       hashConnectInitPromise = null;
     };
+  }, []);
+
+  const resetWalletState = useCallback(() => {
+    setWallet({
+      accountId: null,
+      isConnected: false,
+      isConnecting: false,
+      network: 'testnet',
+      error: null,
+    });
+  }, []);
+
+  const clearHashConnectRefs = useCallback(() => {
+    hashConnect = null;
+    hashConnectInitPromise = null;
   }, []);
 
   const initializeHashConnect = useCallback(async () => {
@@ -230,25 +246,57 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     }
   }, [initializeHashConnect]);
 
-  const disconnectWallet = useCallback(async () => {
+  const forceDisconnectWalletSession = useCallback(async (showToast: boolean) => {
     try {
-      const provider = hashConnect || await initializeHashConnect();
+      const provider = hashConnect;
       if (provider) {
         await provider.disconnect();
       }
-      setWallet({
-        accountId: null,
-        isConnected: false,
-        isConnecting: false,
-        network: 'testnet',
-        error: null,
-      });
-      toast.success('Wallet disconnected');
+      clearHashConnectRefs();
+      resetWalletState();
+
+      if (showToast) {
+        toast.success('Wallet disconnected');
+      }
     } catch (error: any) {
       console.error('Disconnect error:', error);
-      toast.error('Failed to disconnect');
+      clearHashConnectRefs();
+      resetWalletState();
+
+      if (showToast) {
+        toast.error('Failed to disconnect');
+      }
     }
-  }, [initializeHashConnect]);
+  }, [clearHashConnectRefs, resetWalletState]);
+
+  const disconnectWallet = useCallback(async () => {
+    await forceDisconnectWalletSession(true);
+  }, [forceDisconnectWalletSession]);
+
+  useEffect(() => {
+    const handleHardLogout = () => {
+      void forceDisconnectWalletSession(false);
+
+      if (typeof window !== 'undefined') {
+        Object.keys(localStorage)
+          .filter((key) => key.startsWith('wc@2:') || key.includes('walletconnect') || key.includes('hashconnect'))
+          .forEach((key) => {
+            localStorage.removeItem(key);
+          });
+
+        Object.keys(sessionStorage)
+          .filter((key) => key.startsWith('wc@2:') || key.includes('walletconnect') || key.includes('hashconnect'))
+          .forEach((key) => {
+            sessionStorage.removeItem(key);
+          });
+      }
+    };
+
+    window.addEventListener(AUTH_LOGOUT_HARD_EVENT, handleHardLogout);
+    return () => {
+      window.removeEventListener(AUTH_LOGOUT_HARD_EVENT, handleHardLogout);
+    };
+  }, [forceDisconnectWalletSession]);
 
   const associateToken = useCallback(async (tokenId: string): Promise<boolean> => {
     if (!wallet.isConnected || !wallet.accountId) {
