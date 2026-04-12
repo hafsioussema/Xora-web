@@ -48,6 +48,26 @@ const HederaWeb3Context = createContext<HederaWeb3ContextType | undefined>(undef
 let hashConnect: any = null;
 let hashConnectInitPromise: Promise<any> | null = null;
 
+const BALANCE_CACHE_TTL_MS = 30000;
+
+let cachedBalance: {
+  key: string;
+  value: { hbarBalance: string; pctBalance: string };
+  ts: number;
+} | null = null;
+
+let inflightBalanceRequest: {
+  key: string;
+  promise: Promise<{ hbarBalance: string; pctBalance: string }>;
+} | null = null;
+
+const readAuthToken = () => {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  return localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
+};
+
 export function HederaWeb3Provider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<HederaWalletState>({
     accountId: null,
@@ -76,6 +96,11 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
   const clearHashConnectRefs = useCallback(() => {
     hashConnect = null;
     hashConnectInitPromise = null;
+  }, []);
+
+  const invalidateBalanceCache = useCallback(() => {
+    cachedBalance = null;
+    inflightBalanceRequest = null;
   }, []);
 
   const initializeHashConnect = useCallback(async () => {
@@ -107,10 +132,10 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           await instance.init();
 
           // Determine correct LedgerId based on current network
-          const ledgerId = wallet.network === 'mainnet' 
-            ? LedgerId.MAINNET 
-            : wallet.network === 'previewnet' 
-              ? LedgerId.PREVIEWNET 
+          const ledgerId = wallet.network === 'mainnet'
+            ? LedgerId.MAINNET
+            : wallet.network === 'previewnet'
+              ? LedgerId.PREVIEWNET
               : LedgerId.TESTNET;
 
           // Initialize HashConnect with proper parameters
@@ -130,6 +155,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             console.log('✅ [HashConnect] Pairing event:', pairingData);
             if (pairingData?.accountIds?.length > 0) {
               const accountId = pairingData.accountIds[0].toString();
+              invalidateBalanceCache();
               setWallet(prev => ({
                 ...prev,
                 accountId,
@@ -143,6 +169,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
           instance.disconnectionEvent.on(() => {
             console.log('👋 [HashConnect] Disconnected');
+            invalidateBalanceCache();
             setWallet(prev => ({
               ...prev,
               accountId: null,
@@ -160,6 +187,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       const connectedIds = hashConnect?.connectedAccountIds;
       if (connectedIds?.length > 0) {
         const accountId = connectedIds[0].toString();
+        invalidateBalanceCache();
         setWallet(prev => ({
           ...prev,
           accountId,
@@ -178,7 +206,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }));
       throw error;
     }
-  }, []);
+  }, [invalidateBalanceCache, wallet.network]);
 
   const getHashConnectProvider = useCallback(() => {
     if (hashConnect) {
@@ -253,6 +281,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         await provider.disconnect();
       }
       clearHashConnectRefs();
+      invalidateBalanceCache();
       resetWalletState();
 
       if (showToast) {
@@ -261,13 +290,14 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     } catch (error: any) {
       console.error('Disconnect error:', error);
       clearHashConnectRefs();
+      invalidateBalanceCache();
       resetWalletState();
 
       if (showToast) {
         toast.error('Failed to disconnect');
       }
     }
-  }, [clearHashConnectRefs, resetWalletState]);
+  }, [clearHashConnectRefs, invalidateBalanceCache, resetWalletState]);
 
   const disconnectWallet = useCallback(async () => {
     await forceDisconnectWalletSession(true);
@@ -489,7 +519,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         }
 
         // 5. Confirm purchase with backend → credits PCT tokens (JWT-based, per-user)
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        const token = readAuthToken();
         if (!token) {
           throw new Error('Not authenticated — please log in to credit your purchase');
         }
@@ -507,6 +537,10 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         const confirmData = await confirmRes.json();
 
         if (confirmData.success) {
+          invalidateBalanceCache();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: confirmData.pctBalance }));
+          }
           toast.success(`✅ Purchased ${pctAmount.toLocaleString()} PCT tokens!`);
         }
 
@@ -523,7 +557,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         return { success: false, error: errorMsg };
       }
     },
-    [wallet.isConnected, wallet.accountId, wallet.network, initializeHashConnect],
+    [wallet.isConnected, wallet.accountId, initializeHashConnect, invalidateBalanceCache],
   );
 
   const deductCoins = useCallback(
@@ -532,7 +566,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         return { success: false, newBalance: 0, error: 'Wallet not connected' };
       }
 
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      const token = readAuthToken();
       if (!token) {
         return { success: false, newBalance: 0, error: 'Not authenticated — please log in' };
       }
@@ -550,6 +584,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         const data = await response.json();
 
         if (data.success) {
+          invalidateBalanceCache();
           if (typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: data.pctBalance }));
           }
@@ -562,77 +597,99 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         return { success: false, newBalance: 0, error: error.message || 'Failed to deduct coins' };
       }
     },
-    [wallet.isConnected, wallet.accountId],
+    [wallet.isConnected, wallet.accountId, invalidateBalanceCache],
   );
 
   const getAccountBalance = useCallback(async () => {
-    try {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+    const token = readAuthToken();
+    const cacheKey = [
+      wallet.isConnected ? 'connected' : 'disconnected',
+      wallet.accountId || 'none',
+      wallet.network,
+      token || 'anon',
+    ].join('|');
 
-      if (!wallet.isConnected || !wallet.accountId) {
-        if (!token) {
-          return { hbarBalance: '0', pctBalance: '0' };
-        }
-
-        const profileRes = await fetch('http://localhost:3001/api/users/me', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (!profileRes.ok) {
-          return { hbarBalance: '0', pctBalance: '0' };
-        }
-
-        const profileData = await profileRes.json();
-        const pctFromProfile = profileData?.pctBalance ?? profileData?.user?.pctBalance ?? 0;
-
-        return { hbarBalance: '0', pctBalance: String(pctFromProfile) };
-      }
-
-      // Fetch HBAR balance from Hedera mirror node (public)
-      const baseUrl = wallet.network === 'mainnet'
-        ? 'https://mainnet-public.mirrornode.hedera.com'
-        : 'https://testnet.mirrornode.hedera.com';
-
-      // Fetch HBAR from mirror node + PCT from authenticated user profile
-      const fetchPromises: Promise<Response>[] = [
-        fetch(`${baseUrl}/api/v1/accounts/${wallet.accountId}`),
-      ];
-
-      // If user is authenticated, fetch PCT balance from user profile (JWT-based)
-      // Otherwise fall back to wallet-based lookup
-      if (token) {
-        fetchPromises.push(
-          fetch('http://localhost:3001/api/users/me', {
-            headers: { Authorization: `Bearer ${token}` },
-          })
-        );
-      } else {
-        fetchPromises.push(
-          fetch(`http://localhost:3001/api/deployment/pct-balance/${wallet.accountId}`)
-        );
-      }
-
-      const [mirrorRes, pctRes] = await Promise.all(fetchPromises);
-
-      let hbarBalance = '0';
-      if (mirrorRes.ok) {
-        const mirrorData = await mirrorRes.json();
-        hbarBalance = (Number(mirrorData.balance?.balance || 0) / 1e8).toFixed(4);
-      }
-
-      let pctBalance = '0';
-      if (pctRes.ok) {
-        const pctData = await pctRes.json();
-        // /users/me returns { pctBalance } on the user object
-        // /deployment/pct-balance/:id returns { pctBalance } too
-        pctBalance = String(pctData?.pctBalance ?? pctData?.user?.pctBalance ?? 0);
-      }
-
-      return { hbarBalance, pctBalance };
-    } catch (error: any) {
-      console.error('Failed to fetch balance:', error);
-      return { hbarBalance: '0', pctBalance: '0' };
+    const now = Date.now();
+    if (cachedBalance && cachedBalance.key === cacheKey && now - cachedBalance.ts < BALANCE_CACHE_TTL_MS) {
+      return cachedBalance.value;
     }
+
+    if (inflightBalanceRequest && inflightBalanceRequest.key === cacheKey) {
+      return inflightBalanceRequest.promise;
+    }
+
+    const requestPromise = (async () => {
+      try {
+        if (!wallet.isConnected || !wallet.accountId) {
+          if (!token) {
+            return { hbarBalance: '0', pctBalance: '0' };
+          }
+
+          const profileRes = await fetch('http://localhost:3001/api/users/me', {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+
+          if (!profileRes.ok) {
+            return { hbarBalance: '0', pctBalance: '0' };
+          }
+
+          const profileData = await profileRes.json();
+          const pctFromProfile = profileData?.pctBalance ?? profileData?.user?.pctBalance ?? 0;
+
+          return { hbarBalance: '0', pctBalance: String(pctFromProfile) };
+        }
+
+        const baseUrl = wallet.network === 'mainnet'
+          ? 'https://mainnet-public.mirrornode.hedera.com'
+          : 'https://testnet.mirrornode.hedera.com';
+
+        const fetchPromises: Promise<Response>[] = [
+          fetch(`${baseUrl}/api/v1/accounts/${wallet.accountId}`),
+        ];
+
+        if (token) {
+          fetchPromises.push(
+            fetch('http://localhost:3001/api/users/me', {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+          );
+        } else {
+          fetchPromises.push(
+            fetch(`http://localhost:3001/api/deployment/pct-balance/${wallet.accountId}`)
+          );
+        }
+
+        const [mirrorRes, pctRes] = await Promise.all(fetchPromises);
+
+        let hbarBalance = '0';
+        if (mirrorRes.ok) {
+          const mirrorData = await mirrorRes.json();
+          hbarBalance = (Number(mirrorData.balance?.balance || 0) / 1e8).toFixed(4);
+        }
+
+        let pctBalance = '0';
+        if (pctRes.ok) {
+          const pctData = await pctRes.json();
+          pctBalance = String(pctData?.pctBalance ?? pctData?.user?.pctBalance ?? 0);
+        }
+
+        return { hbarBalance, pctBalance };
+      } catch (error: any) {
+        console.error('Failed to fetch balance:', error);
+        return { hbarBalance: '0', pctBalance: '0' };
+      }
+    })();
+
+    inflightBalanceRequest = { key: cacheKey, promise: requestPromise };
+
+    const value = await requestPromise;
+    cachedBalance = { key: cacheKey, value, ts: Date.now() };
+
+    if (inflightBalanceRequest?.key === cacheKey) {
+      inflightBalanceRequest = null;
+    }
+
+    return value;
   }, [wallet.isConnected, wallet.accountId, wallet.network]);
 
   const value: HederaWeb3ContextType = {
