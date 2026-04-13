@@ -97,6 +97,12 @@ export default function NftGenerator() {
     const [nftDescription, setNftDescription] = useState('');
     const [nftTraits, setNftTraits] = useState<{ trait_type: string, value: string }[]>([]);
 
+    // Generation Progress Modal State
+    const [isGenModalOpen, setIsGenModalOpen] = useState(false);
+    const [genProgress, setGenProgress] = useState({ total: 0, completed: 0, failed: 0 });
+    const [genStatus, setGenStatus] = useState<'generating' | 'completed' | 'failed'>('generating');
+    const [completedNfts, setCompletedNfts] = useState<GeneratedNFT[]>([]);
+
     // Image-to-Image State
     const [referenceImage, setReferenceImage] = useState<string | null>(null);
 
@@ -111,6 +117,24 @@ export default function NftGenerator() {
     // Delete confirmation modal state
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deletingNft, setDeletingNft] = useState<GeneratedNFT | null>(null);
+
+    // Custom Notification System (replaces toast)
+    type NotificationType = 'success' | 'error' | 'info';
+    interface Notification {
+        id: string;
+        type: NotificationType;
+        message: string;
+    }
+    const [notifications, setNotifications] = useState<Notification[]>([]);
+
+    const showNotification = (message: string, type: NotificationType = 'info') => {
+        const id = `notif-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        setNotifications(prev => [...prev, { id, type, message }]);
+        // Auto-dismiss after 4 seconds
+        setTimeout(() => {
+            setNotifications(prev => prev.filter(n => n.id !== id));
+        }, 4000);
+    };
 
     // Track dismissed NFTs in localStorage so they stay hidden on page return
     const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => {
@@ -330,9 +354,9 @@ export default function NftGenerator() {
             a.click();
             window.URL.revokeObjectURL(url);
             document.body.removeChild(a);
-            toast.success('NFT downloaded successfully!');
+            showNotification('NFT downloaded successfully!', 'success');
         } catch (error) {
-            toast.error('Failed to download NFT');
+            showNotification('Failed to download NFT', 'error');
         }
     };
 
@@ -340,6 +364,9 @@ export default function NftGenerator() {
 
     const pollJobs = async (jobIds: string[]) => {
         let pending = [...jobIds];
+        setGenProgress({ total: jobIds.length, completed: 0, failed: 0 });
+        setCompletedNfts([]);
+        
         while (pending.length > 0) {
             await new Promise(r => setTimeout(r, 2500)); // Poll every 2.5s
             
@@ -350,6 +377,8 @@ export default function NftGenerator() {
                         const newNft = status.result;
                         if (newNft) {
                             setGeneratedNFTs(prev => [newNft, ...prev]);
+                            setCompletedNfts(prev => [...prev, newNft]);
+                            setGenProgress(prev => ({ ...prev, completed: prev.completed + 1 }));
                             // Add an assistant message that includes the generated image to make the UI conversational
                             addAssistantMessage(
                                 `Here is an NFT I generated from "${newNft.prompt || 'your prompt'}".`,
@@ -359,19 +388,29 @@ export default function NftGenerator() {
                         }
                         pending.splice(i, 1);
                     } else if (status.isFailed) {
-                        toast.error(`NFT generation failed: ${status.failedReason}`);
+                        setGenProgress(prev => ({ ...prev, failed: prev.failed + 1 }));
                         pending.splice(i, 1);
                     }
                 } catch (e) {
                     console.error('Polling error', e);
                 }
             }
+            
+            // Check if all done
+            if (pending.length === 0) {
+                setGenStatus('completed');
+                // Auto-close modal after 3 seconds on success
+                setTimeout(() => {
+                    setIsGenModalOpen(false);
+                    setGenStatus('generating');
+                }, 3000);
+            }
         }
     };
 
     const handleGenerate = async () => {
         if (!prompt.trim()) {
-            toast.error('Please enter a prompt');
+            showNotification('Please enter a prompt', 'error');
             return;
         }
 
@@ -421,8 +460,9 @@ export default function NftGenerator() {
                 if (response.remainingCredits !== undefined) {
                     window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: response.remainingCredits }));
                 }
-                toast.success(`Queued ${response.jobIds.length} NFTs for generation! (Check back in a few seconds)`);
-                // Start tracking the jobs in background
+                // Open generation progress modal instead of toast
+                setIsGenModalOpen(true);
+                setGenStatus('generating');
                 pollJobs(response.jobIds);
             }
         } catch (error: unknown) {
@@ -431,16 +471,16 @@ export default function NftGenerator() {
 
             if (genError.response?.status === 400) {
                 if (genError.response?.data?.message?.includes('credits')) {
-                    toast.error('Insufficient credits. Please upgrade your plan.');
+                    showNotification('Insufficient credits. Please upgrade your plan.', 'error');
                 } else {
-                    toast.error(genError.response?.data?.message || 'Invalid request parameters');
+                    showNotification(genError.response?.data?.message || 'Invalid request parameters', 'error');
                 }
             } else if (genError.response?.status === 401) {
-                toast.error('Please login to generate NFTs');
+                showNotification('Please login to generate NFTs', 'error');
             } else if (genError.response?.status === 500) {
-                toast.error('Server error. Please try again later.');
+                showNotification('Server error. Please try again later.', 'error');
             } else {
-                toast.error('Failed to generate NFT. Please try again.');
+                showNotification('Failed to generate NFT. Please try again.', 'error');
             }
         } finally {
             setIsGenerating(false);
@@ -545,7 +585,7 @@ export default function NftGenerator() {
                                                     setCurrentChatId('');
                                                     localStorage.removeItem('nftGeneratorCurrentChatId');
                                                 }
-                                                toast.success('Chat deleted');
+                                                showNotification('Chat deleted', 'success');
                                             }}
                                             className="absolute top-2 right-2 p-1.5 text-[#94a3b8] hover:text-red-400 rounded-lg hover:bg-black/40 transition-colors opacity-0 group-hover:opacity-100"
                                             title="Delete chat"
@@ -576,7 +616,7 @@ export default function NftGenerator() {
                                     setCurrentChatId('');
                                     localStorage.removeItem('nftGeneratorChatHistory');
                                     localStorage.removeItem('nftGeneratorCurrentChatId');
-                                    toast.success('History cleared');
+                                    showNotification('History cleared', 'success');
                                 }}
                                 className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#25d1f4]/10 text-[#94a3b8] hover:text-[#00f0ff] hover:border-[#00f0ff]/30 transition-all text-xs font-bold uppercase tracking-widest"
                                 style={{ padding: '10px 0' }}
@@ -1053,77 +1093,135 @@ export default function NftGenerator() {
 
             {/* Style Selection Modal */}
             {isStyleModalOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-[#111116] border border-white/10 rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
+                    <div style={{
+                        background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
+                        border: '1px solid rgba(0,240,255,0.25)',
+                        borderRadius: '24px',
+                        width: '100%',
+                        maxWidth: '720px',
+                        overflow: 'hidden',
+                        boxShadow: '0 32px 96px rgba(0,0,0,0.6)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        maxHeight: '90vh',
+                    }}>
                         {/* Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-white/5 bg-[#15151a]">
-                            <div className="flex items-center gap-4">
-                                <span className="flex items-center justify-center w-12 h-8 rounded-lg border border-white/10 text-slate-400 font-mono text-sm bg-white/5">
-                                    17
-                                </span>
-                                <h3 className="text-[15px] font-medium tracking-widest text-slate-300 uppercase">
-                                    Select A Style
-                                </h3>
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '24px 28px',
+                            borderBottom: '1px solid rgba(0,240,255,0.1)',
+                            background: 'linear-gradient(135deg, rgba(0,240,255,0.05) 0%, transparent 100%)',
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+                                <div style={{
+                                    width: 40,
+                                    height: 40,
+                                    borderRadius: '10px',
+                                    background: 'rgba(0,240,255,0.1)',
+                                    border: '1px solid rgba(0,240,255,0.2)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}>
+                                    <Sparkles size={18} style={{ color: '#00f0ff' }} />
+                                </div>
+                                <div>
+                                    <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: '1.1rem', color: '#fff' }}>
+                                        Select Style
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)', marginTop: '2px' }}>
+                                        {STYLE_OPTIONS.length} styles available
+                                    </div>
+                                </div>
                             </div>
                             <button
                                 onClick={() => setIsStyleModalOpen(false)}
-                                className="flex items-center gap-2 text-[13px] font-medium tracking-wide text-slate-400 hover:text-white transition-colors uppercase group"
+                                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}
                             >
-                                Close
-                                <div className="p-1.5 rounded-md bg-white/5 group-hover:bg-white/10 transition-colors border border-white/5 group-hover:border-white/20">
-                                    <X size={14} />
-                                </div>
+                                <X size={20} />
                             </button>
                         </div>
 
                         {/* Grid */}
-                        <div className="p-6 overflow-y-auto custom-scrollbar flex-1 bg-[#111116]">
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                        <div style={{ padding: '24px', overflowY: 'auto', flex: 1 }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '16px' }}>
                                 {STYLE_OPTIONS.map((styleOption) => {
                                     const isSelected = selectedStyle === styleOption.id;
                                     return (
                                         <div
                                             key={styleOption.id}
-                                            onClick={() => {
-                                                setSelectedStyle(styleOption.id);
+                                            onClick={() => setSelectedStyle(styleOption.id)}
+                                            style={{
+                                                position: 'relative',
+                                                cursor: 'pointer',
+                                                borderRadius: '16px',
+                                                overflow: 'hidden',
+                                                border: isSelected ? '1px solid rgba(0,240,255,0.5)' : '1px solid rgba(255,255,255,0.08)',
+                                                boxShadow: isSelected ? '0 0 20px rgba(0,240,255,0.15)' : 'none',
+                                                transition: 'all 0.2s ease',
+                                                background: 'rgba(255,255,255,0.02)',
                                             }}
-                                            className={`relative group cursor-pointer rounded-[20px] overflow-hidden border ${isSelected ? 'border-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.2)]' : 'border-white/5 hover:border-white/20'} transition-all bg-[#1a1a24] aspect-[4/5] flex flex-col`}
                                         >
                                             {/* Selection Indicator */}
                                             {isSelected && (
-                                                <div className="absolute top-4 left-4 z-10 w-7 h-7 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-lg">
-                                                    <Check size={14} strokeWidth={3} />
+                                                <div style={{
+                                                    position: 'absolute',
+                                                    top: 10,
+                                                    left: 10,
+                                                    zIndex: 10,
+                                                    width: 26,
+                                                    height: 26,
+                                                    borderRadius: '50%',
+                                                    background: '#00f0ff',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    boxShadow: '0 4px 12px rgba(0,240,255,0.4)',
+                                                }}>
+                                                    <Check size={14} strokeWidth={3} style={{ color: '#000' }} />
                                                 </div>
                                             )}
 
-                                            {/* Top visual area */}
-                                            <div className={`flex-1 flex items-center justify-center overflow-hidden ${styleOption.bgColor || ''}`}>
+                                            {/* Visual area */}
+                                            <div style={{
+                                                height: 100,
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                overflow: 'hidden',
+                                                background: styleOption.bgColor || 'rgba(255,255,255,0.03)',
+                                            }}>
                                                 {styleOption.type === 'none' && styleOption.icon && (
-                                                    <styleOption.icon size={36} strokeWidth={1.5} className="text-slate-400 group-hover:text-slate-200 transition-colors" />
+                                                    <styleOption.icon size={32} strokeWidth={1.5} style={{ color: isSelected ? '#00f0ff' : '#64748b' }} />
                                                 )}
                                                 {styleOption.image && (
                                                     <img
                                                         src={styleOption.image}
                                                         alt={styleOption.label}
-                                                        className="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                                                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: isSelected ? 1 : 0.8 }}
                                                         onError={(e) => {
-                                                            // Fallback to icon if image fails to load
                                                             const target = e.target as HTMLImageElement;
                                                             target.style.display = 'none';
-                                                            const parent = target.parentElement;
-                                                            if (parent) {
-                                                                const iconDiv = document.createElement('div');
-                                                                iconDiv.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
-                                                                parent.appendChild(iconDiv);
-                                                            }
                                                         }}
                                                     />
                                                 )}
                                             </div>
 
-                                            {/* Label area */}
-                                            <div className="h-[72px] flex items-center justify-center bg-[#15151a] border-t border-white/5 text-center p-4">
-                                                <span className={`text-[15px] font-medium leading-tight ${isSelected ? 'text-white' : 'text-slate-300 group-hover:text-white'} transition-colors`}>
+                                            {/* Label */}
+                                            <div style={{
+                                                padding: '12px',
+                                                textAlign: 'center',
+                                                background: isSelected ? 'rgba(0,240,255,0.08)' : 'rgba(255,255,255,0.02)',
+                                                borderTop: `1px solid ${isSelected ? 'rgba(0,240,255,0.2)' : 'rgba(255,255,255,0.05)'}`,
+                                            }}>
+                                                <span style={{
+                                                    fontSize: '0.85rem',
+                                                    fontWeight: 500,
+                                                    color: isSelected ? '#00f0ff' : '#94a3b8',
+                                                }}>
                                                     {styleOption.label}
                                                 </span>
                                             </div>
@@ -1138,35 +1236,67 @@ export default function NftGenerator() {
 
             {/* Trait Editor Modal */}
             {isTraitModalOpen && (
-                <div style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
-                    <div style={{ background: '#111116', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 16, width: '100%', maxWidth: 520, overflow: 'hidden', boxShadow: '0 25px 80px rgba(0,0,0,0.6), 0 0 40px rgba(0,242,255,0.05)', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
+                    <div style={{
+                        background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
+                        border: '1px solid rgba(0,240,255,0.25)',
+                        borderRadius: '24px',
+                        width: '100%',
+                        maxWidth: 520,
+                        overflow: 'hidden',
+                        boxShadow: '0 32px 96px rgba(0,0,0,0.6)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        maxHeight: '90vh',
+                    }}>
                         {/* Header */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'linear-gradient(135deg, #15151a 0%, #1a1a2e 100%)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(0,242,255,0.1)', border: '1px solid rgba(0,242,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                    <Edit3 style={{ color: '#00f2ff' }} size={18} />
+                        <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '24px 28px',
+                            borderBottom: '1px solid rgba(0,240,255,0.1)',
+                            background: 'linear-gradient(135deg, rgba(0,240,255,0.05) 0%, transparent 100%)',
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                                <div style={{
+                                    width: 40,
+                                    height: 40,
+                                    borderRadius: '10px',
+                                    background: 'rgba(0,240,255,0.1)',
+                                    border: '1px solid rgba(0,240,255,0.2)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}>
+                                    <Edit3 size={18} style={{ color: '#00f0ff' }} />
                                 </div>
-                                <h3 style={{ fontSize: 17, fontWeight: 600, color: '#fff', letterSpacing: '0.3px', margin: 0 }}>
-                                    Edit Metadata &amp; Traits
-                                </h3>
+                                <div>
+                                    <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: '1.1rem', color: '#fff' }}>
+                                        Edit Metadata & Traits
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)', marginTop: '2px' }}>
+                                        Customize your NFT properties
+                                    </div>
+                                </div>
                             </div>
                             <button
                                 onClick={() => setIsTraitModalOpen(false)}
-                                style={{ padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.05)', border: 'none', cursor: 'pointer', color: '#94a3b8', display: 'flex' }}
+                                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}
                             >
-                                <X size={16} />
+                                <X size={20} />
                             </button>
                         </div>
 
                         {/* Form */}
-                        <div style={{ padding: 24, overflowY: 'auto', flex: 1, background: '#111116', display: 'flex', flexDirection: 'column', gap: 20 }}>
+                        <div style={{ padding: '24px 28px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 20 }}>
                             <div>
                                 <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#64748b', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.5px' }}>NFT Name</label>
                                 <input
                                     type="text"
                                     value={nftName}
                                     onChange={(e) => setNftName(e.target.value)}
-                                    style={{ width: '100%', background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '12px 16px', color: '#fff', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
+                                    style={{ width: '100%', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(0,240,255,0.15)', borderRadius: 12, padding: '12px 16px', color: '#fff', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
                                     placeholder="Enter NFT Name"
                                 />
                             </div>
@@ -1176,7 +1306,7 @@ export default function NftGenerator() {
                                 <textarea
                                     value={nftDescription}
                                     onChange={(e) => setNftDescription(e.target.value)}
-                                    style={{ width: '100%', background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '12px 16px', color: '#fff', fontSize: 15, outline: 'none', resize: 'none', height: 100, boxSizing: 'border-box' }}
+                                    style={{ width: '100%', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(0,240,255,0.15)', borderRadius: 12, padding: '12px 16px', color: '#fff', fontSize: 15, outline: 'none', resize: 'none', height: 100, boxSizing: 'border-box' }}
                                     placeholder="Enter NFT Description"
                                 />
                             </div>
@@ -1202,7 +1332,7 @@ export default function NftGenerator() {
                                                     newTraits[index].trait_type = e.target.value;
                                                     setNftTraits(newTraits);
                                                 }}
-                                                style={{ flex: 1, background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '10px 14px', color: '#fff', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                                                style={{ flex: 1, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(0,240,255,0.15)', borderRadius: 10, padding: '10px 14px', color: '#fff', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
                                                 placeholder="e.g. Background"
                                             />
                                             <input
@@ -1213,7 +1343,7 @@ export default function NftGenerator() {
                                                     newTraits[index].value = e.target.value;
                                                     setNftTraits(newTraits);
                                                 }}
-                                                style={{ flex: 1, background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '10px 14px', color: '#fff', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
+                                                style={{ flex: 1, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(0,240,255,0.15)', borderRadius: 10, padding: '10px 14px', color: '#fff', fontSize: 14, outline: 'none', boxSizing: 'border-box' }}
                                                 placeholder="e.g. Neon Purple"
                                             />
                                             <button
@@ -1222,15 +1352,15 @@ export default function NftGenerator() {
                                                     newTraits.splice(index, 1);
                                                     setNftTraits(newTraits);
                                                 }}
-                                                style={{ padding: 10, color: '#64748b', background: '#1a1a24', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, cursor: 'pointer', display: 'flex' }}
+                                                style={{ padding: 10, color: '#64748b', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 10, cursor: 'pointer', display: 'flex' }}
                                             >
                                                 <Trash2 size={14} />
                                             </button>
                                         </div>
                                     ))}
                                     {nftTraits.length === 0 && (
-                                        <div style={{ textAlign: 'center', padding: '20px 0', border: '1px dashed rgba(255,255,255,0.1)', borderRadius: 12, background: 'rgba(255,255,255,0.02)' }}>
-                                            <span style={{ fontSize: 13, color: '#475569' }}>No custom traits yet. Click &apos;Add Trait&apos; to create one.</span>
+                                        <div style={{ textAlign: 'center', padding: '24px', border: '1px dashed rgba(0,240,255,0.2)', borderRadius: 12, background: 'rgba(0,240,255,0.02)' }}>
+                                            <span style={{ fontSize: 13, color: '#64748b' }}>No custom traits yet. Click &apos;Add Trait&apos; to create one.</span>
                                         </div>
                                     )}
                                 </div>
@@ -1238,10 +1368,10 @@ export default function NftGenerator() {
                         </div>
 
                         {/* Footer */}
-                        <div style={{ padding: '16px 24px', borderTop: '1px solid rgba(255,255,255,0.06)', background: '#15151a', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                        <div style={{ padding: '20px 28px', borderTop: '1px solid rgba(0,240,255,0.1)', background: 'linear-gradient(135deg, transparent 0%, rgba(0,240,255,0.02) 100%)', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
                             <button
                                 onClick={() => setIsTraitModalOpen(false)}
-                                style={{ padding: '10px 20px', borderRadius: 12, fontWeight: 500, fontSize: 14, color: '#94a3b8', background: 'transparent', border: '1px solid rgba(255,255,255,0.08)', cursor: 'pointer' }}
+                                style={{ padding: '12px 24px', borderRadius: 12, fontWeight: 500, fontSize: 14, color: '#94a3b8', background: 'transparent', border: '1px solid rgba(255,255,255,0.1)', cursor: 'pointer' }}
                             >
                                 Cancel
                             </button>
@@ -1262,14 +1392,14 @@ export default function NftGenerator() {
                                                 description: nftDescription,
                                                 attributes: nftTraits,
                                             });
-                                            toast.success('Metadata saved successfully!');
+                                            showNotification('Metadata saved successfully!', 'success');
                                         } catch (error) {
                                             console.error('Failed to save metadata:', error);
-                                            toast.error('Metadata updated locally but failed to save to server.');
+                                            showNotification('Metadata updated locally but failed to save to server.', 'error');
                                         }
                                     }
                                 }}
-                                style={{ padding: '10px 24px', background: 'linear-gradient(135deg, #00c8ff 0%, #00f2ff 100%)', borderRadius: 12, fontWeight: 600, fontSize: 14, color: '#000', border: 'none', cursor: 'pointer', letterSpacing: '0.3px' }}
+                                style={{ padding: '12px 24px', background: 'linear-gradient(135deg, #00f0ff 0%, #00c8ff 100%)', borderRadius: 12, fontWeight: 600, fontSize: 14, color: '#000', border: 'none', cursor: 'pointer', letterSpacing: '0.3px' }}
                             >
                                 Save Changes
                             </button>
@@ -1458,11 +1588,11 @@ export default function NftGenerator() {
                                 try {
                                     await apiService.transferNFTToCollection(transferringNft.id);
                                     setGeneratedNFTs(prev => prev.filter(n => n.id !== transferringNft.id));
-                                    toast.success('Transferred to My NFTs.', { duration: 4000 });
+                                    showNotification('Transferred to My NFTs', 'success');
                                     setShowTransferModal(false);
                                     setTransferringNft(null);
                                 } catch (err) {
-                                    toast.error('Failed to transfer');
+                                    showNotification('Failed to transfer', 'error');
                                 }
                             }}
                             style={{
@@ -1587,11 +1717,11 @@ export default function NftGenerator() {
                                 try {
                                     await apiService.deleteNFT(deletingNft.id);
                                     setGeneratedNFTs(prev => prev.filter(n => n.id !== deletingNft.id));
-                                    toast.success('NFT deleted');
+                                    showNotification('NFT deleted', 'success');
                                     setShowDeleteModal(false);
                                     setDeletingNft(null);
                                 } catch (err) {
-                                    toast.error('Failed to delete');
+                                    showNotification('Failed to delete', 'error');
                                 }
                             }}
                             style={{
@@ -1635,6 +1765,164 @@ export default function NftGenerator() {
                     </div>
                 </div>
             )}
+
+            {/* Generation Progress Modal */}
+            {isGenModalOpen && (
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)' }}>
+                    <div style={{
+                        background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
+                        border: '1px solid rgba(0,240,255,0.25)',
+                        borderRadius: '24px',
+                        padding: '36px',
+                        width: '100%',
+                        maxWidth: '480px',
+                        boxShadow: '0 32px 96px rgba(0,0,0,0.6)',
+                        position: 'relative',
+                    }}>
+                        {/* Header */}
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '28px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                <div style={{
+                                    width: 40, height: 40, borderRadius: '10px',
+                                    background: genStatus === 'generating' ? 'rgba(0,240,255,0.15)' : genStatus === 'completed' ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)',
+                                    border: `1px solid ${genStatus === 'generating' ? 'rgba(0,240,255,0.3)' : genStatus === 'completed' ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                }}>
+                                    {genStatus === 'generating' ? <Loader2 size={18} className="animate-spin" style={{ color: '#00f0ff' }} /> :
+                                     genStatus === 'completed' ? <Check size={18} style={{ color: '#4ade80' }} /> :
+                                     <AlertTriangle size={18} style={{ color: '#f87171' }} />}
+                                </div>
+                                <div>
+                                    <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 800, fontSize: '1.1rem', color: '#fff' }}>
+                                        {genStatus === 'generating' ? 'Generating NFTs' : genStatus === 'completed' ? 'Generation Complete' : 'Generation Failed'}
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.35)' }}>
+                                        {genProgress.completed} of {genProgress.total} completed{genProgress.failed > 0 && ` · ${genProgress.failed} failed`}
+                                    </div>
+                                </div>
+                            </div>
+                            <button onClick={() => setIsGenModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}>
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        {/* Progress Bar */}
+                        <div style={{ marginBottom: '28px' }}>
+                            <div style={{
+                                height: 8,
+                                background: 'rgba(255,255,255,0.06)',
+                                borderRadius: '4px',
+                                overflow: 'hidden',
+                            }}>
+                                <div style={{
+                                    height: '100%',
+                                    width: `${genProgress.total > 0 ? ((genProgress.completed + genProgress.failed) / genProgress.total) * 100 : 0}%`,
+                                    background: genStatus === 'failed' ? 'linear-gradient(90deg, #ef4444, #dc2626)' :
+                                                genStatus === 'completed' ? 'linear-gradient(90deg, #22c55e, #16a34a)' :
+                                                'linear-gradient(90deg, #00f0ff, #8b5cf6)',
+                                    borderRadius: '4px',
+                                    transition: 'width 0.3s ease',
+                                }} />
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>
+                                <span>{Math.round(genProgress.total > 0 ? ((genProgress.completed + genProgress.failed) / genProgress.total) * 100 : 0)}%</span>
+                                <span>{genProgress.completed} done{genProgress.failed > 0 && `, ${genProgress.failed} failed`}</span>
+                            </div>
+                        </div>
+
+                        {/* Completed NFTs Preview */}
+                        {completedNfts.length > 0 && (
+                            <div style={{ marginBottom: '28px' }}>
+                                <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)', marginBottom: '12px', fontWeight: 600 }}>
+                                    Recently Generated
+                                </div>
+                                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                    {completedNfts.slice(-4).map((nft) => (
+                                        <img
+                                            key={nft.id}
+                                            src={nft.imageUrl}
+                                            alt=""
+                                            style={{ width: 64, height: 64, borderRadius: '10px', objectFit: 'cover', border: '1px solid rgba(0,240,255,0.2)' }}
+                                            onError={e => { (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=NFT&background=141428&color=8b5cf6`; }}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Status Message */}
+                        <div style={{
+                            padding: '14px 16px',
+                            background: genStatus === 'generating' ? 'rgba(0,240,255,0.05)' : genStatus === 'completed' ? 'rgba(34,197,94,0.05)' : 'rgba(239,68,68,0.05)',
+                            border: `1px solid ${genStatus === 'generating' ? 'rgba(0,240,255,0.15)' : genStatus === 'completed' ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'}`,
+                            borderRadius: '14px',
+                        }}>
+                            <div style={{ fontSize: '0.9rem', color: '#fff', lineHeight: 1.5 }}>
+                                {genStatus === 'generating' ? 'Your NFTs are being generated. This may take a moment...' :
+                                 genStatus === 'completed' ? 'All NFTs have been generated successfully!' :
+                                 'Some generations failed. Check your available credits and try again.'}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Custom Notification Container */}
+            <div className="fixed top-24 right-6 z-[300] flex flex-col gap-3 pointer-events-none">
+                {notifications.map((notif) => (
+                    <div
+                        key={notif.id}
+                        className="pointer-events-auto animate-in slide-in-from-right fade-in duration-300"
+                        style={{
+                            background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
+                            border: `1px solid ${notif.type === 'success' ? 'rgba(34,197,94,0.3)' : notif.type === 'error' ? 'rgba(239,68,68,0.3)' : 'rgba(0,240,255,0.3)'}`,
+                            borderRadius: '14px',
+                            padding: '14px 18px',
+                            minWidth: '280px',
+                            maxWidth: '360px',
+                            boxShadow: '0 16px 48px rgba(0,0,0,0.5), 0 0 20px rgba(0,0,0,0.3)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '12px',
+                        }}
+                    >
+                        <div style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: '8px',
+                            background: notif.type === 'success' ? 'rgba(34,197,94,0.15)' : notif.type === 'error' ? 'rgba(239,68,68,0.15)' : 'rgba(0,240,255,0.15)',
+                            border: `1px solid ${notif.type === 'success' ? 'rgba(34,197,94,0.3)' : notif.type === 'error' ? 'rgba(239,68,68,0.3)' : 'rgba(0,240,255,0.3)'}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                        }}>
+                            {notif.type === 'success' ? <Check size={16} style={{ color: '#4ade80' }} /> :
+                             notif.type === 'error' ? <X size={16} style={{ color: '#f87171' }} /> :
+                             <Sparkles size={16} style={{ color: '#00f0ff' }} />}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', lineHeight: 1.4 }}>
+                                {notif.message}
+                            </div>
+                        </div>
+                        <button
+                            onClick={() => setNotifications(prev => prev.filter(n => n.id !== notif.id))}
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                cursor: 'pointer',
+                                color: 'rgba(255,255,255,0.4)',
+                                padding: 4,
+                                display: 'flex',
+                                flexShrink: 0,
+                            }}
+                        >
+                            <X size={14} />
+                        </button>
+                    </div>
+                ))}
+            </div>
 
             {/* Overlay Border */}
             <div className="fixed inset-0 pointer-events-none border-[1px] border-slate-100 dark:border-white/5 m-4 rounded-3xl z-[1000]"></div>
