@@ -127,6 +127,9 @@ export default function NftGenerator() {
     }
     const [notifications, setNotifications] = useState<Notification[]>([]);
 
+    // Fullscreen Image Viewer State
+    const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
+
     const showNotification = (message: string, type: NotificationType = 'info') => {
         const id = `notif-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
         setNotifications(prev => [...prev, { id, type, message }]);
@@ -753,7 +756,7 @@ export default function NftGenerator() {
                                                 >
                                                     {message.imageUrl && !isUser ? (
                                                         <div className="flex flex-col gap-3">
-                                                            <div className="group/img relative max-w-sm rounded-2xl overflow-hidden border border-[#25d1f4]/20 shadow-xl" style={{ boxShadow: '0 0 20px rgba(129, 236, 255, 0.15)' }}>
+                                                            <div className="group/img relative max-w-sm rounded-2xl overflow-hidden border border-[#25d1f4]/20 shadow-xl cursor-pointer" style={{ boxShadow: '0 0 20px rgba(129, 236, 255, 0.15)' }} onClick={() => setFullscreenImage(message.imageUrl!)}>
                                                                 <img
                                                                     src={message.imageUrl}
                                                                     alt={message.text || 'Generated NFT'}
@@ -1864,6 +1867,48 @@ export default function NftGenerator() {
                             </div>
                         </div>
                     </div>
+                </div>
+            )}
+
+            {/* Fullscreen Image Viewer */}
+            {fullscreenImage && (
+                <div
+                    className="fixed inset-0 z-[400] flex items-center justify-center"
+                    style={{ background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(10px)' }}
+                    onClick={() => setFullscreenImage(null)}
+                >
+                    <button
+                        onClick={() => setFullscreenImage(null)}
+                        style={{
+                            position: 'absolute',
+                            top: 24,
+                            right: 24,
+                            background: 'rgba(255,255,255,0.1)',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            borderRadius: '12px',
+                            padding: '12px',
+                            cursor: 'pointer',
+                            color: '#fff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            zIndex: 401,
+                        }}
+                    >
+                        <X size={24} />
+                    </button>
+                    <img
+                        src={fullscreenImage}
+                        alt="Fullscreen NFT"
+                        style={{
+                            maxWidth: '90vw',
+                            maxHeight: '90vh',
+                            objectFit: 'contain',
+                            borderRadius: '16px',
+                            boxShadow: '0 0 60px rgba(0,240,255,0.2)',
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    />
                 </div>
             )}
 

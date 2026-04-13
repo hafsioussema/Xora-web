@@ -7,7 +7,7 @@ import { useAuthStore } from '@/context/auth';
 import { useAccount } from 'wagmi';
 import { motion } from 'framer-motion';
 import {
-    Search, Loader2, Download, Plus, Box, Calendar, Tag, Hexagon, ExternalLink, Wallet
+    Search, Loader2, Download, Plus, Box, Calendar, Tag, Hexagon, ExternalLink, Wallet, Maximize2, X
 } from 'lucide-react';
 import ListModal from './ListModal';
 import { toast } from 'sonner';
@@ -38,6 +38,7 @@ export default function MyNFTsPage() {
     const [mintingId, setMintingId] = useState<string | null>(null);
     const [evmMintingId, setEvmMintingId] = useState<string | null>(null);
     const [solanaMintingId, setSolanaMintingId] = useState<string | null>(null);
+    const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
 
     // Hedera Wallet
     const { wallet: hederaWallet, associateToken, connectWallet: connectHedera, deductCoins } = useHederaWeb3();
@@ -369,6 +370,13 @@ export default function MyNFTsPage() {
                                                 >
                                                     <Download size={18} />
                                                 </button>
+                                                <button
+                                                    className="w-11 h-11 rounded-full bg-black/40 hover:bg-cyan-500 hover:text-white border border-white/20 hover:border-cyan-500 text-white flex items-center justify-center backdrop-blur-md transition-all duration-300 hover:scale-[1.15] hover:shadow-[0_0_25px_rgba(0,240,255,0.6)]"
+                                                    title="Fullscreen"
+                                                    onClick={(e) => { e.stopPropagation(); setFullscreenImage(nft.imageUrl); }}
+                                                >
+                                                    <Maximize2 size={18} />
+                                                </button>
                                                 {/* List Button (moved next to download if minted) */}
                                                 {(nft.transactionHash || nft.isDeployed) && (
                                                     <button
@@ -531,6 +539,48 @@ export default function MyNFTsPage() {
                     setNfts(prev => prev.map(n => n.id === updatedNft.id ? updatedNft : n));
                 }}
             />
+
+            {/* Fullscreen Image Viewer */}
+            {fullscreenImage && (
+                <div
+                    className="fixed inset-0 z-[400] flex items-center justify-center"
+                    style={{ background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(10px)' }}
+                    onClick={() => setFullscreenImage(null)}
+                >
+                    <button
+                        onClick={() => setFullscreenImage(null)}
+                        style={{
+                            position: 'absolute',
+                            top: 24,
+                            right: 24,
+                            background: 'rgba(255,255,255,0.1)',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            borderRadius: '12px',
+                            padding: '12px',
+                            cursor: 'pointer',
+                            color: '#fff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            zIndex: 401,
+                        }}
+                    >
+                        <X size={24} />
+                    </button>
+                    <img
+                        src={fullscreenImage}
+                        alt="Fullscreen NFT"
+                        style={{
+                            maxWidth: '90vw',
+                            maxHeight: '90vh',
+                            objectFit: 'contain',
+                            borderRadius: '16px',
+                            boxShadow: '0 0 60px rgba(0,240,255,0.2)',
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    />
+                </div>
+            )}
         </div>
     );
 }
