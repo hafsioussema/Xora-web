@@ -15,6 +15,16 @@ import {
 } from '@/types/marketplace';
 import { ChatMessage } from '@/components/chat/types';
 
+export interface WebMakerBillingStatus {
+  pctCost: number;
+  freeTrialLimit: number;
+  freeTrialUsed: number;
+  freeTrialRemaining: number;
+  pctBalance: number;
+  canGenerate: boolean;
+  nextChargeType: 'trial' | 'pct';
+}
+
 // Multiple IPFS gateways to try in order
 const IPFS_GATEWAYS = [
   'https://nftstorage.link/ipfs/',
@@ -556,6 +566,11 @@ class ApiService {
   async getCryptoNews(limit = 20, lang = 'EN') {
     const res = await this.api.get('/news', { params: { limit, lang } });
     return res.data;
+  }
+
+  async getWebMakerBillingStatus(): Promise<WebMakerBillingStatus> {
+    const response = await this.api.get<WebMakerBillingStatus>('/codegen/web-maker/billing-status');
+    return response.data;
   }
 }
 
