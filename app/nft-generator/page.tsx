@@ -649,24 +649,8 @@ export default function NftGenerator() {
 
                 {/* ─── MAIN CONTENT AREA ─── */}
                 <main className="flex-1 flex flex-col min-w-0">
-                    {/* Hero Section */}
-                    <section style={{ padding: '32px 32px 16px 32px' }} className="relative overflow-hidden shrink-0">
-                        <div className="absolute top-0 right-0 -z-10 w-full h-full pointer-events-none">
-                            <div className="absolute top-[-20%] right-[-10%] w-[400px] h-[400px] bg-[#00f0ff]/5 rounded-full blur-[100px]"></div>
-                        </div>
-                        <div className="max-w-5xl mx-auto">
-                            <h1 className="font-display text-3xl md:text-4xl font-black tracking-tighter text-[#f0f0f0] mb-2 uppercase">
-                                Neural <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00f0ff] to-[#8b5cf6]">Architect</span> Interface
-                            </h1>
-                            <p className="text-[#94a3b8] text-sm font-light tracking-wide flex items-center gap-2">
-                                <span className="w-2 h-2 bg-[#00f0ff] rounded-full animate-pulse"></span>
-                                ACTIVE SESSION: PROMPT-TO-NFT PIPELINE
-                            </p>
-                        </div>
-                    </section>
-
                     {/* Conversational Interface & Parameters Grid */}
-                    <section style={{ padding: '16px 32px' }} className="flex-1 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 min-h-0">
+                    <section style={{ padding: '8px 32px' }} className="flex-1 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 min-h-0">
                         {/* Chat Interface */}
                         <div className="lg:col-span-8 flex flex-col bg-[#0a0a1a] rounded-3xl border border-[#25d1f4]/10 overflow-hidden relative shadow-2xl min-h-0">
                             {/* Chat Header */}
@@ -686,14 +670,6 @@ export default function NftGenerator() {
                                         <p className="text-sm font-bold text-[#f0f0f0]">Neural Assistant</p>
                                         <p className="text-[10px] text-[#94a3b8] uppercase tracking-widest">v2.4 Core</p>
                                     </div>
-                                </div>
-                                <div className="flex gap-2">
-                                    <button className="p-2 text-[#94a3b8] hover:text-[#00f0ff] transition-colors rounded-lg hover:bg-[#0f0f2e]">
-                                        <History size={18} />
-                                    </button>
-                                    <button className="p-2 text-[#94a3b8] hover:text-[#00f0ff] transition-colors rounded-lg hover:bg-[#0f0f2e]">
-                                        <MoreVertical size={18} />
-                                    </button>
                                 </div>
                             </div>
 
@@ -731,7 +707,7 @@ export default function NftGenerator() {
                                     const isUser = message.role === 'user';
 
                                     return (
-                                        <div key={message.id} className={`flex gap-4 max-w-[90%] ${isUser ? 'flex-row-reverse ml-auto' : ''}`}>
+                                        <div key={message.id} className={`flex gap-4 max-w-[90%] ${isUser ? 'flex-row-reverse self-end' : ''}`}>
                                             {showMeta && (
                                                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                                                     isUser ? 'bg-[rgba(255,255,255,0.05)]' : 'bg-[#00f0ff]/10'
@@ -766,7 +742,8 @@ export default function NftGenerator() {
                                                                     <div className="flex justify-between items-center">
                                                                         <span className="text-white text-xs font-bold drop-shadow-md">Generated NFT</span>
                                                                         <div className="flex items-center" style={{ gap: '8px' }}>
-                                                                            <button onClick={() => {
+                                                                            <button onClick={(e) => {
+                                                                                e.stopPropagation();
                                                                                 const targetId = message.nftId || message.id;
                                                                                 const existingNft = generatedNFTs.find(n => n.id === targetId);
                                                                                 const originalPrompt = existingNft?.prompt || message.text || '';
@@ -778,7 +755,8 @@ export default function NftGenerator() {
                                                                             }} className="bg-white/20 hover:bg-[#00f0ff] rounded-lg text-white transition-colors backdrop-blur-md" style={{ padding: '6px' }} title="Edit Metadata">
                                                                                 <Edit3 size={14} />
                                                                             </button>
-                                                                            <button onClick={() => {
+                                                                            <button onClick={(e) => {
+                                                                                e.stopPropagation();
                                                                                 const targetId = message.nftId || message.id;
                                                                                 const existingNft = generatedNFTs.find(n => n.id === targetId);
                                                                                 setTransferringNft({
@@ -794,7 +772,8 @@ export default function NftGenerator() {
                                                                             }} className="bg-white/20 hover:bg-[#00f0ff] rounded-lg text-white transition-colors backdrop-blur-md" style={{ padding: '6px' }} title="Transfer NFT">
                                                                                 <Send size={14} />
                                                                             </button>
-                                                                            <button onClick={() => {
+                                                                            <button onClick={(e) => {
+                                                                                e.stopPropagation();
                                                                                 const a = document.createElement('a');
                                                                                 a.href = message.imageUrl!;
                                                                                 a.download = `nft-${Date.now()}.png`;
@@ -802,7 +781,8 @@ export default function NftGenerator() {
                                                                             }} className="bg-white/20 hover:bg-[#00f0ff] rounded-lg text-white transition-colors backdrop-blur-md" style={{ padding: '6px' }} title="Download">
                                                                                 <Download size={14} />
                                                                             </button>
-                                                                            <button onClick={() => {
+                                                                            <button onClick={(e) => {
+                                                                                e.stopPropagation();
                                                                                 setDeletingNft({
                                                                                     id: message.nftId || message.id,
                                                                                     imageUrl: message.imageUrl!,
