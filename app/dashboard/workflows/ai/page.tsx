@@ -245,7 +245,19 @@ export default function AIWorkflowCreationPage() {
                 token,
             );
 
-            router.push(`/dashboard/workflows/${created._id}/edit`);
+            // Ensure backend persistence catches up before opening editor session.
+            for (let i = 0; i < 4; i++) {
+                const wf = await workflowsApi.getWorkflow(created._id, token);
+                const hasN8nId = !!wf?.n8nWorkflowId;
+                if (hasN8nId) {
+                    break;
+                }
+                await new Promise((resolve) => window.setTimeout(resolve, 250 * (i + 1)));
+            }
+
+            // Force a hard navigation so the embedded editor always boots
+            // with a fresh session/cookie context right after creation.
+            window.location.assign(`/dashboard/workflows/${created._id}/edit`);
         } catch (err: unknown) {
             const providerErr = extractProviderError(err);
             setError(providerErr.detail || providerErr.message || 'Failed to create workflow from AI result');

@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Workflow, extractPaymentRequirement } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
-import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Brain } from 'lucide-react';
+import { Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Brain } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
 import { WorkflowVersioning } from '@/components/workflow/WorkflowVersioning';
 import { WorkflowAnalysisModal } from './components/WorkflowAnalysisModal';
@@ -221,14 +221,6 @@ export default function EditWorkflowPage() {
       />
 
       <div className={styles.header}>
-        <button
-          className={styles.backButton}
-          onClick={() => handleExit(`/dashboard/workflows/${id}`)}
-          title="Return to Details"
-          disabled={isSyncing}
-        >
-          {isSyncing ? <Loader2 size={18} className="animate-spin" /> : <ArrowLeft size={18} />}
-        </button>
         <div className={styles.breadcrumb}>
           <span className={`${styles.breadcrumbLink} ${styles.breadcrumbClickable}`} onClick={() => handleExit('/dashboard/workflows')}>Workflows</span>
           <span className={styles.breadcrumbDivider}>/</span>
