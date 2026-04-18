@@ -34,6 +34,55 @@ export interface WorkflowAiEditResponse {
     workflow?: Record<string, unknown>;
 }
 
+export type WorkflowAssistantMessageType = 'message' | 'clarification' | 'proposal' | 'status';
+
+export interface WorkflowAssistantMessage {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    type: WorkflowAssistantMessageType;
+    createdAt: string;
+}
+
+export interface WorkflowAssistantUsage {
+    todayUserMessages: number;
+    freeDailyLimit: number;
+    willChargeOnApply: boolean;
+}
+
+export interface WorkflowAssistantThreadResponse {
+    success: boolean;
+    workflowId: string;
+    readyToApply: boolean;
+    pendingInstruction?: string | null;
+    pendingSuggestion?: string | null;
+    messages: WorkflowAssistantMessage[];
+    usage: WorkflowAssistantUsage;
+}
+
+export interface WorkflowAssistantSendResponse {
+    success: boolean;
+    assistantMessage: WorkflowAssistantMessage;
+    thread: Omit<WorkflowAssistantThreadResponse, 'success'>;
+}
+
+export interface WorkflowAssistantApplyResponse {
+    success: boolean;
+    message: string;
+    workflow?: Record<string, unknown>;
+    appliedInstruction: string;
+    thread: Omit<WorkflowAssistantThreadResponse, 'success'>;
+    billing?: {
+        charged: boolean;
+        waived?: boolean;
+        reason?: string;
+        threshold?: number;
+        todayUserMessages?: number;
+        chargedPct?: number;
+        balanceAfter?: number;
+    };
+}
+
 export interface TemplateVariable {
     [key: string]: string; // e.g. "BOT_NAME": "required"
 }
@@ -334,6 +383,38 @@ export const workflowsApi = {
         token: string,
     ): Promise<WorkflowAiEditResponse> => {
         const response = await axios.post(`${API_URL}/workflows/${workflowId}/ai-edit`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getWorkflowAssistantThread: async (
+        workflowId: string,
+        token: string,
+    ): Promise<WorkflowAssistantThreadResponse> => {
+        const response = await axios.get(`${API_URL}/workflows/${workflowId}/assistant/thread`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    sendWorkflowAssistantMessage: async (
+        workflowId: string,
+        data: { message: string },
+        token: string,
+    ): Promise<WorkflowAssistantSendResponse> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/assistant/message`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    applyWorkflowAssistantChanges: async (
+        workflowId: string,
+        data: { instruction?: string },
+        token: string,
+    ): Promise<WorkflowAssistantApplyResponse> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/assistant/apply`, data, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
