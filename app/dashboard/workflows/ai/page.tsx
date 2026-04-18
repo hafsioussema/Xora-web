@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
 import {
@@ -13,7 +13,7 @@ import {
     type AiGenerateResponse,
 } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Wand2, ArrowRight, Loader2, Bot } from 'lucide-react';
+import { Sparkles, Wand2, ArrowRight, Loader2, Bot, Mic, Square } from 'lucide-react';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
@@ -59,6 +59,13 @@ export default function AIWorkflowCreationPage() {
     const [rememberApiKey, setRememberApiKey] = useState(false);
     const [result, setResult] = useState<AiGenerateResponse | null>(null);
 
+    const [isRecording, setIsRecording] = useState(false);
+    const [transcribingVoice, setTranscribingVoice] = useState(false);
+    const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const audioChunksRef = useRef<Blob[]>([]);
+    const audioStreamRef = useRef<MediaStream | null>(null);
+
     const isByokMode = billingMode === 'byok';
 
     const canGenerate = useMemo(() => {
@@ -91,6 +98,17 @@ export default function AIWorkflowCreationPage() {
         return extracted.detail || extracted.message || 'Failed to generate workflow';
     };
 
+    const getErrorMessage = (err: unknown, fallback: string): string => {
+        if (typeof err === 'object' && err !== null) {
+            const maybeError = err as {
+                response?: { data?: { message?: string } };
+                message?: string;
+            };
+            return maybeError.response?.data?.message || maybeError.message || fallback;
+        }
+        return fallback;
+    };
+
     useEffect(() => {
         if (typeof window === 'undefined') return;
         const saved = window.localStorage.getItem(`ai-byok-key-${provider}`);
@@ -108,6 +126,18 @@ export default function AIWorkflowCreationPage() {
             setEstimatePct(null);
         }
     }, [billingMode]);
+
+    useEffect(() => {
+        return () => {
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+                mediaRecorderRef.current.stop();
+            }
+            if (audioStreamRef.current) {
+                audioStreamRef.current.getTracks().forEach((track) => track.stop());
+                audioStreamRef.current = null;
+            }
+        };
+    }, []);
 
     useEffect(() => {
         if (billingMode !== 'pct') return;
@@ -158,6 +188,76 @@ export default function AIWorkflowCreationPage() {
         } finally {
             setLoadingModels(false);
         }
+    };
+
+    const startVoiceRecording = async () => {
+        if (!token || generating || creating || transcribingVoice) {
+            return;
+        }
+
+        try {
+            setError(null);
+            setVoiceStatus(null);
+
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioStreamRef.current = stream;
+
+            const mediaRecorder = new MediaRecorder(stream);
+            audioChunksRef.current = [];
+
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data.size > 0) {
+                    audioChunksRef.current.push(event.data);
+                }
+            };
+
+            mediaRecorder.onstop = async () => {
+                setTranscribingVoice(true);
+                setVoiceStatus('Transcribing voice...');
+
+                try {
+                    const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
+                    const result = await workflowsApi.transcribeVoiceCommand(audioBlob, token);
+                    const text = result?.text?.trim() || '';
+
+                    if (!text) {
+                        setVoiceStatus('No speech detected. Try speaking closer to your microphone.');
+                        return;
+                    }
+
+                    setPrompt((prev) => {
+                        const existing = prev.trim();
+                        return existing ? `${existing} ${text}` : text;
+                    });
+                    setVoiceStatus('Voice transcription inserted into your brief.');
+                } catch (err: unknown) {
+                    setVoiceStatus(null);
+                    setError(getErrorMessage(err, 'Voice transcription failed.'));
+                } finally {
+                    setTranscribingVoice(false);
+                    if (audioStreamRef.current) {
+                        audioStreamRef.current.getTracks().forEach((track) => track.stop());
+                        audioStreamRef.current = null;
+                    }
+                }
+            };
+
+            mediaRecorderRef.current = mediaRecorder;
+            mediaRecorder.start();
+            setIsRecording(true);
+            setVoiceStatus('Recording... click stop when done.');
+        } catch {
+            setError('Microphone access denied. Please allow microphone permissions and try again.');
+            setVoiceStatus(null);
+        }
+    };
+
+    const stopVoiceRecording = () => {
+        if (!mediaRecorderRef.current || mediaRecorderRef.current.state === 'inactive') {
+            return;
+        }
+        mediaRecorderRef.current.stop();
+        setIsRecording(false);
     };
 
     const handleGenerate = async () => {
@@ -295,14 +395,52 @@ export default function AIWorkflowCreationPage() {
                             <span>Workflow Brief</span>
                         </div>
 
-                        <textarea
-                            className={styles.aiPageTextarea}
-                            placeholder="Ex: Build a support triage workflow that classifies incoming requests, searches a knowledge base, and escalates urgent issues."
-                            value={prompt}
-                            onChange={(e) => setPrompt(e.target.value)}
-                            rows={7}
-                            disabled={generating || creating}
-                        />
+                        <div className={styles.aiPromptField}>
+                            <textarea
+                                className={styles.aiPageTextarea}
+                                placeholder="Ex: Build a support triage workflow that classifies incoming requests, searches a knowledge base, and escalates urgent issues."
+                                value={prompt}
+                                onChange={(e) => setPrompt(e.target.value)}
+                                rows={7}
+                                disabled={generating || creating || transcribingVoice}
+                            />
+
+                            <div className={styles.aiVoiceRow}>
+                                <button
+                                    type="button"
+                                    className={`${styles.aiVoiceBtn} ${isRecording ? styles.aiVoiceBtnRecording : ''}`}
+                                    onClick={isRecording ? stopVoiceRecording : startVoiceRecording}
+                                    disabled={generating || creating || transcribingVoice}
+                                    title={isRecording ? 'Stop voice recording' : 'Start voice recording'}
+                                >
+                                    {transcribingVoice ? (
+                                        <Loader2 size={14} className={styles.spinner} />
+                                    ) : isRecording ? (
+                                        <Square size={14} fill="currentColor" />
+                                    ) : (
+                                        <Mic size={14} />
+                                    )}
+
+                                    {transcribingVoice
+                                        ? 'Transcribing...'
+                                        : isRecording
+                                            ? 'Stop Recording'
+                                            : 'Voice Input'}
+
+                                    {isRecording && !transcribingVoice && (
+                                        <span className={styles.aiVoiceBars} aria-hidden>
+                                            <span />
+                                            <span />
+                                            <span />
+                                        </span>
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+
+                        {voiceStatus && (
+                            <div className={styles.aiVoiceStatus}>{voiceStatus}</div>
+                        )}
 
                         <div className={styles.aiBillingModeRow}>
                             <button
