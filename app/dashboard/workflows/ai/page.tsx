@@ -3,7 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
-import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
+import {
+    workflowsApi,
+    extractPaymentRequirement,
+    extractProviderError,
+    type AiProvider,
+    type AiProviderModel,
+    type AiBillingMode,
+    type AiGenerateResponse,
+} from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, Wand2, ArrowRight, Loader2, Bot } from 'lucide-react';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
@@ -24,6 +32,12 @@ const AI_PROMPT_SUGGESTIONS = [
 const WORKFLOW_GENERATION_MIN_PCT = 10;
 const WORKFLOW_GENERATION_MAX_PCT = 45;
 
+const PROVIDER_OPTIONS: Array<{ id: AiProvider; label: string }> = [
+    { id: 'gemini', label: 'Gemini' },
+    { id: 'openai', label: 'OpenAI' },
+    { id: 'anthropic', label: 'Claude' },
+];
+
 export default function AIWorkflowCreationPage() {
     const router = useRouter();
     const { token } = useAuthStore();
@@ -32,15 +46,71 @@ export default function AIWorkflowCreationPage() {
     const [prompt, setPrompt] = useState('');
     const [generating, setGenerating] = useState(false);
     const [creating, setCreating] = useState(false);
+    const [loadingModels, setLoadingModels] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [estimatePct, setEstimatePct] = useState<number | null>(null);
     const [currentBalance, setCurrentBalance] = useState<number | null>(null);
     const [showBuyCoins, setShowBuyCoins] = useState(false);
-    const [result, setResult] = useState<{ success: boolean; workflow: any; explanation: string; suggestedName: string } | null>(null);
+    const [billingMode, setBillingMode] = useState<AiBillingMode>('pct');
+    const [provider, setProvider] = useState<AiProvider>('gemini');
+    const [apiKey, setApiKey] = useState('');
+    const [models, setModels] = useState<AiProviderModel[]>([]);
+    const [selectedModel, setSelectedModel] = useState<string>('');
+    const [rememberApiKey, setRememberApiKey] = useState(false);
+    const [result, setResult] = useState<AiGenerateResponse | null>(null);
 
-    const canGenerate = useMemo(() => prompt.trim().length > 0 && !generating, [prompt, generating]);
+    const isByokMode = billingMode === 'byok';
+
+    const canGenerate = useMemo(() => {
+        if (!prompt.trim().length || generating) return false;
+        if (!isByokMode) return true;
+        return !!apiKey.trim() && !!selectedModel;
+    }, [prompt, generating, isByokMode, apiKey, selectedModel]);
+
+    const mapProviderError = (err: unknown): string => {
+        const extracted = extractProviderError(err);
+        const code = (extracted.code || '').toUpperCase();
+        if (code === 'INVALID_API_KEY') {
+            return 'Invalid API key. Please verify the key and provider permissions.';
+        }
+        if (code === 'MODEL_NOT_AVAILABLE') {
+            return 'Selected model is unavailable for this key. Try another model.';
+        }
+        if (code === 'PROVIDER_RATE_LIMIT') {
+            return `Rate limit reached. Please retry in ${extracted.retryAfter || 'a moment'}.`;
+        }
+        if (code === 'PROVIDER_QUOTA_EXCEEDED') {
+            return 'Provider quota exceeded. Top up quota or switch provider.';
+        }
+        if (code === 'PROVIDER_UNAVAILABLE') {
+            return 'Provider is temporarily unavailable. Please retry shortly.';
+        }
+        if (code === 'PROVIDER_REQUEST_INVALID') {
+            return extracted.detail || 'Invalid provider request. Check model and provider.';
+        }
+        return extracted.detail || extracted.message || 'Failed to generate workflow';
+    };
 
     useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const saved = window.localStorage.getItem(`ai-byok-key-${provider}`);
+        if (saved) {
+            setApiKey(saved);
+            setRememberApiKey(true);
+        } else {
+            setApiKey('');
+            setRememberApiKey(false);
+        }
+    }, [provider]);
+
+    useEffect(() => {
+        if (billingMode === 'byok') {
+            setEstimatePct(null);
+        }
+    }, [billingMode]);
+
+    useEffect(() => {
+        if (billingMode !== 'pct') return;
         if (!token || !prompt.trim()) {
             setEstimatePct(null);
             return;
@@ -57,7 +127,38 @@ export default function AIWorkflowCreationPage() {
         }, 350);
 
         return () => clearTimeout(timeout);
-    }, [prompt, token]);
+    }, [prompt, token, billingMode]);
+
+    const handleLoadModels = async () => {
+        if (!token || !apiKey.trim()) {
+            setError('Please enter your API key first.');
+            return;
+        }
+
+        setLoadingModels(true);
+        setError(null);
+        setModels([]);
+        setSelectedModel('');
+
+        try {
+            const response = await workflowsApi.getAiProviderModels({
+                provider,
+                apiKey: apiKey.trim(),
+            }, token);
+
+            const incomingModels = Array.isArray(response.models) ? response.models : [];
+            setModels(incomingModels);
+            if (response.defaultModel && incomingModels.some((m) => m.id === response.defaultModel)) {
+                setSelectedModel(response.defaultModel);
+            } else if (incomingModels[0]?.id) {
+                setSelectedModel(incomingModels[0].id);
+            }
+        } catch (err: unknown) {
+            setError(mapProviderError(err));
+        } finally {
+            setLoadingModels(false);
+        }
+    };
 
     const handleGenerate = async () => {
         if (!token || !prompt.trim()) return;
@@ -67,37 +168,56 @@ export default function AIWorkflowCreationPage() {
         setResult(null);
 
         try {
-            const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
-            setEstimatePct(estimate.estimatedPct);
-            setCurrentBalance(estimate.currentBalance);
+            if (billingMode === 'pct') {
+                const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
+                setEstimatePct(estimate.estimatedPct);
+                setCurrentBalance(estimate.currentBalance);
 
-            if (!estimate.canAffordMinimum) {
-                setError(
-                    `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required for this action.`,
-                );
-                setShowBuyCoins(true);
-                return;
+                if (!estimate.canAffordMinimum) {
+                    setError(
+                        `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required for this action.`,
+                    );
+                    setShowBuyCoins(true);
+                    return;
+                }
             }
 
             const data = await workflowsApi.aiGenerate(
                 {
                     prompt,
+                    billingMode,
+                    provider: billingMode === 'byok' ? provider : undefined,
+                    model: billingMode === 'byok' ? selectedModel : undefined,
+                    apiKey: billingMode === 'byok' ? apiKey.trim() : undefined,
                 },
                 token,
             );
+
+            if (billingMode === 'byok' && typeof window !== 'undefined') {
+                const storageKey = `ai-byok-key-${provider}`;
+                if (rememberApiKey) {
+                    window.localStorage.setItem(storageKey, apiKey.trim());
+                } else {
+                    window.localStorage.removeItem(storageKey);
+                }
+            }
 
             if (data.success) {
                 setResult(data);
             } else {
                 setError('Generation failed. Please try a different prompt.');
             }
-        } catch (err: any) {
-            const payment = extractPaymentRequirement(err);
-            if (payment.isPaymentRequired) {
-                setError(payment.detail || payment.message);
-                setShowBuyCoins(true);
+        } catch (err: unknown) {
+            if (billingMode === 'pct') {
+                const payment = extractPaymentRequirement(err);
+                if (payment.isPaymentRequired) {
+                    setError(payment.detail || payment.message);
+                    setShowBuyCoins(true);
+                } else {
+                    setError(mapProviderError(err));
+                }
             } else {
-                setError(err?.response?.data?.message || err?.message || 'Failed to generate workflow');
+                setError(mapProviderError(err));
             }
         } finally {
             setGenerating(false);
@@ -126,8 +246,9 @@ export default function AIWorkflowCreationPage() {
             );
 
             router.push(`/dashboard/workflows/${created._id}/edit`);
-        } catch (err: any) {
-            setError(err?.response?.data?.message || err?.message || 'Failed to create workflow from AI result');
+        } catch (err: unknown) {
+            const providerErr = extractProviderError(err);
+            setError(providerErr.detail || providerErr.message || 'Failed to create workflow from AI result');
         } finally {
             setCreating(false);
         }
@@ -171,6 +292,104 @@ export default function AIWorkflowCreationPage() {
                             disabled={generating || creating}
                         />
 
+                        <div className={styles.aiBillingModeRow}>
+                            <button
+                                type="button"
+                                className={`${styles.aiModeBtn} ${billingMode === 'pct' ? styles.aiModeBtnActive : ''}`}
+                                onClick={() => setBillingMode('pct')}
+                                disabled={generating || creating}
+                            >
+                                PCT Billing
+                            </button>
+                            <button
+                                type="button"
+                                className={`${styles.aiModeBtn} ${billingMode === 'byok' ? styles.aiModeBtnActive : ''}`}
+                                onClick={() => setBillingMode('byok')}
+                                disabled={generating || creating}
+                            >
+                                BYOK
+                            </button>
+                        </div>
+
+                        {isByokMode && (
+                            <div className={styles.aiByokSection}>
+                                <div className={styles.aiFieldRow}>
+                                    <label className={styles.aiFieldLabel}>Provider</label>
+                                    <select
+                                        className={styles.aiSelect}
+                                        value={provider}
+                                        onChange={(e) => {
+                                            setProvider(e.target.value as AiProvider);
+                                            setModels([]);
+                                            setSelectedModel('');
+                                        }}
+                                        disabled={generating || creating}
+                                    >
+                                        {PROVIDER_OPTIONS.map((entry) => (
+                                            <option key={entry.id} value={entry.id}>
+                                                {entry.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div className={styles.aiFieldRow}>
+                                    <label className={styles.aiFieldLabel}>API Key</label>
+                                    <input
+                                        className={styles.aiInput}
+                                        type="password"
+                                        value={apiKey}
+                                        onChange={(e) => setApiKey(e.target.value)}
+                                        placeholder={`Enter your ${provider.toUpperCase()} API key`}
+                                        disabled={generating || creating}
+                                    />
+                                </div>
+
+                                <button
+                                    type="button"
+                                    className={styles.aiLoadModelsBtn}
+                                    onClick={handleLoadModels}
+                                    disabled={loadingModels || !apiKey.trim() || generating || creating}
+                                >
+                                    {loadingModels ? 'Loading models...' : 'Load Models'}
+                                </button>
+
+                                {models.length > 0 && (
+                                    <div className={styles.aiFieldRow}>
+                                        <label className={styles.aiFieldLabel}>Model</label>
+                                        <select
+                                            className={styles.aiSelect}
+                                            value={selectedModel}
+                                            onChange={(e) => setSelectedModel(e.target.value)}
+                                            disabled={generating || creating}
+                                        >
+                                            {models.map((model) => (
+                                                <option key={model.id} value={model.id}>
+                                                    {model.displayName || model.id}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                )}
+
+                                <label className={styles.aiRememberRow}>
+                                    <input
+                                        type="checkbox"
+                                        checked={rememberApiKey}
+                                        onChange={(e) => {
+                                            const next = e.target.checked;
+                                            setRememberApiKey(next);
+                                            if (!next && typeof window !== 'undefined') {
+                                                window.localStorage.removeItem(`ai-byok-key-${provider}`);
+                                            }
+                                        }}
+                                        disabled={generating || creating}
+                                    />
+                                    Remember API key on this browser
+                                </label>
+                            </div>
+                        )}
+
                         <div className={styles.aiSuggestionsWrap}>
                             <div className={styles.aiSuggestionsTitle}>
                                 <Sparkles size={13} />
@@ -200,16 +419,22 @@ export default function AIWorkflowCreationPage() {
                             ) : (
                                 <>
                                     <Wand2 size={18} />
-                                    Generate with AI • {estimatePct ?? `${WORKFLOW_GENERATION_MIN_PCT}-${WORKFLOW_GENERATION_MAX_PCT}`} PCT
+                                    {billingMode === 'byok'
+                                        ? 'Generate with AI • BYOK'
+                                        : `Generate with AI • ${estimatePct ?? `${WORKFLOW_GENERATION_MIN_PCT}-${WORKFLOW_GENERATION_MAX_PCT}`} PCT`}
                                 </>
                             )}
                         </button>
 
-                        {estimatePct !== null && (
+                        {billingMode === 'pct' && estimatePct !== null && (
                             <div className={styles.formHint}>
                                 Estimated charge: {estimatePct} PCT
                                 {currentBalance !== null ? ` • Balance: ${currentBalance} PCT` : ''}
                             </div>
+                        )}
+
+                        {billingMode === 'byok' && (
+                            <div className={styles.formHint}>BYOK mode: no PCT charge is applied.</div>
                         )}
 
                     </section>

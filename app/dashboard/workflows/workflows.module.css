@@ -1579,6 +1579,104 @@
     cursor: not-allowed;
 }
 
+.aiBillingModeRow {
+    margin-top: 12px;
+    display: flex;
+    gap: 8px;
+}
+
+.aiModeBtn {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--text-secondary);
+    border-radius: 999px;
+    padding: 7px 12px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.aiModeBtnActive {
+    border-color: rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.12);
+    color: var(--neon-cyan);
+}
+
+.aiByokSection {
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.24);
+}
+
+.aiFieldRow {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.aiFieldLabel {
+    font-size: 0.72rem;
+    color: var(--text-tertiary);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-family: 'JetBrains Mono', monospace;
+}
+
+.aiInput,
+.aiSelect {
+    width: 100%;
+    height: 40px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    background: rgba(6, 10, 16, 0.85);
+    color: var(--text-primary);
+    padding: 0 10px;
+    font-size: 0.82rem;
+}
+
+.aiInput:focus,
+.aiSelect:focus {
+    outline: none;
+    border-color: rgba(0, 240, 255, 0.45);
+    box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.12);
+}
+
+.aiLoadModelsBtn {
+    width: 100%;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-primary);
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.aiLoadModelsBtn:hover:not(:disabled) {
+    border-color: rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.08);
+}
+
+.aiLoadModelsBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.aiRememberRow {
+    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
 .aiSuggestionsWrap {
     margin-top: 14px;
 }

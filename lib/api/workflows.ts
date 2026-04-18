@@ -91,6 +91,52 @@ export interface PctPricingEstimate {
     canAffordMinimum: boolean;
 }
 
+export type AiBillingMode = 'pct' | 'byok';
+export type AiProvider = 'gemini' | 'openai' | 'anthropic';
+
+export interface AiProviderModel {
+    id: string;
+    displayName: string;
+}
+
+export interface AiProviderModelsResponse {
+    success: boolean;
+    provider: AiProvider;
+    models: AiProviderModel[];
+    defaultModel?: string;
+}
+
+export interface AiGeneratePayload {
+    prompt: string;
+    platform?: string;
+    integrations?: string[];
+    billingMode?: AiBillingMode;
+    provider?: AiProvider;
+    model?: string;
+    apiKey?: string;
+}
+
+export interface AiGenerateResponse {
+    success: boolean;
+    workflow: any;
+    explanation: string;
+    suggestedName: string;
+    billing?: {
+        charged?: boolean;
+        mode?: AiBillingMode;
+        provider?: AiProvider;
+        model?: string;
+        chargedPct?: number;
+    };
+}
+
+export interface ProviderError {
+    code?: string;
+    message: string;
+    detail?: string;
+    retryAfter?: string;
+}
+
 export interface PaymentRequirement {
     isPaymentRequired: boolean;
     message: string;
@@ -120,6 +166,16 @@ export function extractPaymentRequirement(error: any): PaymentRequirement {
         minPct: data?.billing?.minPct,
         maxPct: data?.billing?.maxPct,
     };
+}
+
+export function extractProviderError(error: any): ProviderError {
+    const data = error?.response?.data || {};
+    const code = data?.code || undefined;
+    const message = data?.message || error?.message || 'Request failed';
+    const detail = data?.detail || undefined;
+    const retryAfter = data?.retryAfter || undefined;
+
+    return { code, message, detail, retryAfter };
 }
 
 export const workflowsApi = {
@@ -219,12 +275,18 @@ export const workflowsApi = {
         });
     },
 
-    aiGenerate: async (data: {
-        prompt: string;
-        platform?: string;
-        integrations?: string[];
-    }, token: string): Promise<{ success: boolean; workflow: any; explanation: string; suggestedName: string }> => {
+    aiGenerate: async (data: AiGeneratePayload, token: string): Promise<AiGenerateResponse> => {
         const response = await axios.post(`${API_URL}/ai/generate`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getAiProviderModels: async (
+        data: { provider: AiProvider; apiKey: string },
+        token: string,
+    ): Promise<AiProviderModelsResponse> => {
+        const response = await axios.post(`${API_URL}/ai/providers/models`, data, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
