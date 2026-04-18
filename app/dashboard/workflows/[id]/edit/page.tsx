@@ -4,13 +4,14 @@ import { useEffect, useState, useRef } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Workflow, extractPaymentRequirement } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
-import { Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Brain } from 'lucide-react';
+import { Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Brain, Coins } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
 import { WorkflowVersioning } from '@/components/workflow/WorkflowVersioning';
 import { WorkflowAnalysisModal } from './components/WorkflowAnalysisModal';
 import { generateWorkflowAnalysisPDF } from '@/lib/utils/pdf-generator';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
+import { usePctBalance } from '@/hooks/usePctBalance';
 import styles from './editor.module.css';
 
 const WORKFLOW_ANALYSIS_MIN_PCT = 6;
@@ -21,6 +22,7 @@ const NAV_SYNC_TIMEOUT_MS = 1600;
 
 export default function EditWorkflowPage() {
   const { token } = useAuthStore();
+  const { pctBalance } = usePctBalance();
   const router = useRouter();
   const params = useParams();
   const id = params.id as string;
@@ -214,12 +216,6 @@ export default function EditWorkflowPage() {
 
   return (
     <div className={styles.container}>
-      <WorkflowPageNav
-        onBack={() => handleExit(`/dashboard/workflows/${id}`)}
-        backLabel={isSyncing ? 'Syncing...' : 'Back to Details'}
-        currentLabel={`${workflow.name} / Edit`}
-      />
-
       <div className={styles.header}>
         <div className={styles.breadcrumb}>
           <span className={`${styles.breadcrumbLink} ${styles.breadcrumbClickable}`} onClick={() => handleExit('/dashboard/workflows')}>Workflows</span>
@@ -246,6 +242,13 @@ export default function EditWorkflowPage() {
             </>
           )}
         </button>
+
+        {pctBalance !== null && (
+          <div className={styles.inlinePctPill} title="Current PCT balance">
+            <Coins size={13} />
+            {Number(pctBalance).toLocaleString()} PCT
+          </div>
+        )}
 
         {/* Versioning Controls */}
         <div className={styles.versioningControls}>

@@ -58,6 +58,21 @@
     margin-left: auto;
 }
 
+.inlinePctPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.08);
+    color: #00f0ff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+
 .analyzeButton:hover:not(:disabled) {
     background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
     box-shadow: 0 8px 16px rgba(59, 130, 246, 0.4);
@@ -1247,5 +1262,9 @@
         width: 100%;
         min-width: 0;
         margin-left: 0;
+    }
+
+    .inlinePctPill {
+        order: 3;
     }
 }
