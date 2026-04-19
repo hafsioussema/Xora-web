@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { toast } from 'sonner';
 import { LedgerId, TransferTransaction, Hbar, AccountId } from '@hashgraph/sdk';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 // Dynamic import for HashConnect (not compatible with Turbopack SSR)
 let HashConnectClass: any = null;
@@ -62,6 +63,7 @@ const HederaWeb3Context = createContext<HederaWeb3ContextType | undefined>(undef
 let hashConnect: any = null;
 
 export function HederaWeb3Provider({ children }: { children: ReactNode }) {
+  const coreApiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
   const [wallet, setWallet] = useState<HederaWalletState>({
     accountId: null,
     isConnected: false,
@@ -348,8 +350,10 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
   const getCollectionTokenId = useCallback(async (): Promise<string | null> => {
     try {
-      // Try to get it from env first
-      const envTokenId = process.env.NEXT_PUBLIC_HEDERA_NFT_TOKEN_ID;
+      // Prefer generic test token env var, fallback to legacy NFT token env var.
+      const envTokenId =
+        process.env.NEXT_PUBLIC_HEDERA_TEST_TOKEN_ID ||
+        process.env.NEXT_PUBLIC_HEDERA_NFT_TOKEN_ID;
       if (envTokenId) return envTokenId;
 
       // Otherwise, fetch from backend (the mint endpoint creates the collection on first use)
@@ -385,8 +389,8 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         const timeout = setTimeout(() => controller.abort(), 90000);
 
         // For testnet, use service account on backend (no private key from user)
-        console.log('📡 [deployContract] Sending request to http://localhost:3001/api/deployment/deploy');
-        const response = await fetch('http://localhost:3001/api/deployment/deploy', {
+        console.log(`📡 [deployContract] Sending request to ${coreApiBase}/api/deployment/deploy`);
+        const response = await fetch(`${coreApiBase}/api/deployment/deploy`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -452,7 +456,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
       try {
         // 1. Fetch treasury account from backend
-        const treasuryRes = await fetch('http://localhost:3001/api/deployment/treasury');
+        const treasuryRes = await fetch(`${coreApiBase}/api/deployment/treasury`);
         const treasuryData = await treasuryRes.json();
         const treasuryAccountId = treasuryData.treasuryAccountId;
 
@@ -486,13 +490,15 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         }
 
         // 5. Confirm purchase with backend → credits PCT tokens (JWT-based, per-user)
-        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+        const token = typeof window !== 'undefined'
+          ? (localStorage.getItem('access_token') || sessionStorage.getItem('access_token'))
+          : null;
         if (!token) {
           throw new Error('Not authenticated — please log in to credit your purchase');
         }
 
-        const pctAmount = amountHbar * 100; // 1 HBAR = 100 PCT
-        const confirmRes = await fetch('http://localhost:3001/api/users/credit-coins', {
+        const pctAmount = amountHbar * 100;
+        const confirmRes = await fetch(`${coreApiBase}/api/users/credit-coins`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -504,7 +510,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         const confirmData = await confirmRes.json();
 
         if (confirmData.success) {
-          toast.success(`✅ Purchased ${pctAmount.toLocaleString()} PCT tokens!`);
+          toast.success(`✅ Purchased ${pctAmount.toLocaleString()} ${TOKEN_SYMBOL} tokens!`);
         }
 
         return {
@@ -529,13 +535,15 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         return { success: false, newBalance: 0, error: 'Wallet not connected' };
       }
 
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      const token = typeof window !== 'undefined'
+        ? (localStorage.getItem('access_token') || sessionStorage.getItem('access_token'))
+        : null;
       if (!token) {
         return { success: false, newBalance: 0, error: 'Not authenticated — please log in' };
       }
 
       try {
-        const response = await fetch('http://localhost:3001/api/users/deduct-coins', {
+        const response = await fetch(`${coreApiBase}/api/users/deduct-coins`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -571,7 +579,9 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         : 'https://testnet.mirrornode.hedera.com';
 
       // Fetch HBAR from mirror node + PCT from authenticated user profile
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      const token = typeof window !== 'undefined'
+        ? (localStorage.getItem('access_token') || sessionStorage.getItem('access_token'))
+        : null;
 
       const fetchPromises: Promise<Response>[] = [
         fetch(`${baseUrl}/api/v1/accounts/${wallet.accountId}`),
@@ -581,13 +591,13 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       // Otherwise fall back to wallet-based lookup
       if (token) {
         fetchPromises.push(
-          fetch('http://localhost:3001/api/users/me', {
+          fetch(`${coreApiBase}/api/users/me`, {
             headers: { Authorization: `Bearer ${token}` },
           })
         );
       } else {
         fetchPromises.push(
-          fetch(`http://localhost:3001/api/deployment/pct-balance/${wallet.accountId}`)
+          fetch(`${coreApiBase}/api/deployment/pct-balance/${wallet.accountId}`)
         );
       }
 
@@ -612,7 +622,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       console.error('Failed to fetch balance:', error);
       return { hbarBalance: '0', pctBalance: '0' };
     }
-  }, [wallet.isConnected, wallet.accountId, wallet.network]);
+  }, [wallet.isConnected, wallet.accountId, wallet.network, coreApiBase]);
 
   const value: HederaWeb3ContextType = {
     wallet,
