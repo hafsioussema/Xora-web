@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AUTH_LOGOUT_HARD_EVENT } from '@/constants/events';
+import { getApiBase } from '@/lib/runtime-config';
 
 interface HederaWalletState {
   accountId: string | null;
@@ -67,6 +68,8 @@ const readAuthToken = () => {
   }
   return localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
 };
+
+const API_BASE = getApiBase();
 
 export function HederaWeb3Provider({ children }: { children: ReactNode }) {
   const [wallet, setWallet] = useState<HederaWalletState>({
@@ -415,8 +418,8 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         const timeout = setTimeout(() => controller.abort(), 90000);
 
         // For testnet, use service account on backend (no private key from user)
-        console.log('📡 [deployContract] Sending request to http://localhost:3001/api/deployment/deploy');
-        const response = await fetch('http://localhost:3001/api/deployment/deploy', {
+        console.log('📡 [deployContract] Sending request to deployment API');
+        const response = await fetch(`${API_BASE}/deployment/deploy`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -485,7 +488,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         const { AccountId, TransferTransaction, Hbar } = await import('@hashgraph/sdk');
 
         // 1. Fetch treasury account from backend
-        const treasuryRes = await fetch('http://localhost:3001/api/deployment/treasury');
+        const treasuryRes = await fetch(`${API_BASE}/deployment/treasury`);
         const treasuryData = await treasuryRes.json();
         const treasuryAccountId = treasuryData.treasuryAccountId;
 
@@ -525,7 +528,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         }
 
         const pctAmount = amountHbar * 100; // 1 HBAR = 100 PCT
-        const confirmRes = await fetch('http://localhost:3001/api/users/credit-coins', {
+        const confirmRes = await fetch(`${API_BASE}/users/credit-coins`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -572,7 +575,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }
 
       try {
-        const response = await fetch('http://localhost:3001/api/users/deduct-coins', {
+        const response = await fetch(`${API_BASE}/users/deduct-coins`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -625,7 +628,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             return { hbarBalance: '0', pctBalance: '0' };
           }
 
-          const profileRes = await fetch('http://localhost:3001/api/users/me', {
+          const profileRes = await fetch(`${API_BASE}/users/me`, {
             headers: { Authorization: `Bearer ${token}` },
           });
 
@@ -649,13 +652,13 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
         if (token) {
           fetchPromises.push(
-            fetch('http://localhost:3001/api/users/me', {
+              fetch(`${API_BASE}/users/me`, {
               headers: { Authorization: `Bearer ${token}` },
             })
           );
         } else {
           fetchPromises.push(
-            fetch(`http://localhost:3001/api/deployment/pct-balance/${wallet.accountId}`)
+            fetch(`${API_BASE}/deployment/pct-balance/${wallet.accountId}`)
           );
         }
 

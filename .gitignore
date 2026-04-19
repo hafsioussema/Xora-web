@@ -33,6 +33,7 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.prod.example
 
 # vercel
 .vercel
@@ -47,6 +48,7 @@ WALLET_ARCHITECTURE.md
 WALLET_TESTING.md
 IMPLEMENTATION_SUMMARY.md
 MIGRATION_SUMMARY.md
+!DEPLOY_WEB_VM_GUIDE.md
 
 # local logs
 build_log.txt

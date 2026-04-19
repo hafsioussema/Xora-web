@@ -1,0 +1,14 @@
+services:
+  promptchain-web:
+    image: ${PROMPTCHAIN_WEB_IMAGE:-ghcr.io/${GITHUB_REPOSITORY_OWNER:-hafsioussema}/promptchain-web:latest}
+    pull_policy: always
+    restart: always
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - ${WEB_ENV_FILE:-.env.prod}
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+      - NEXT_PUBLIC_TRADING_API_URL=${NEXT_PUBLIC_TRADING_API_URL}
+      - NEXT_PUBLIC_N8N_URL=${NEXT_PUBLIC_N8N_URL}
