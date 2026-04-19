@@ -21,7 +21,7 @@ interface DashboardHubProps {
   symbol: string;
   timeframe: string;
   currentPrice: number;
-  prediction: string;
+  prediction: string | null | undefined;
   confidence: number;
   riskLevel: string;
   riskScore: number;
@@ -53,6 +53,8 @@ export default function DashboardHub({
   backtestStats,
 }: DashboardHubProps) {
   const { setActiveTab } = useTradingStore();
+  const normalizedPrediction = (prediction ?? 'WAIT').toString().toUpperCase();
+  const predictionStatusClass = styles[`status_${normalizedPrediction.toLowerCase()}`] || '';
 
   // Format lastUpdated
   const formatLastUpdated = (date: string | Date): string => {
@@ -82,8 +84,8 @@ export default function DashboardHub({
     },
     {
       title: 'AI Prediction',
-      value: prediction,
-      status: prediction === 'BUY' ? 'bullish' : prediction === 'SELL' ? 'bearish' : 'neutral',
+      value: normalizedPrediction,
+      status: normalizedPrediction === 'BUY' ? 'bullish' : normalizedPrediction === 'SELL' ? 'bearish' : 'neutral',
       icon: <Brain size={20} />,
       color: '#8b5cf6',
     },
@@ -132,7 +134,7 @@ export default function DashboardHub({
       icon: <Brain size={24} />,
       color: '#8b5cf6',
       action: () => handleNavigateTo('decision'),
-      highlight: prediction !== 'WAIT',
+      highlight: normalizedPrediction !== 'WAIT',
     },
     {
       id: 'history',
@@ -195,8 +197,8 @@ export default function DashboardHub({
             </div>
             <div className={styles.headerStat}>
               <span className={styles.statLabel}>AI Decision</span>
-              <span className={`${styles.statValue} ${styles[`status_${prediction.toLowerCase()}`]}`}>
-                {prediction}
+              <span className={`${styles.statValue} ${predictionStatusClass}`}>
+                {normalizedPrediction}
               </span>
             </div>
             <div className={styles.headerStat}>
@@ -257,9 +259,9 @@ export default function DashboardHub({
                 <div className={styles.navCardIcon} style={{ color: card.color }}>
                   {card.icon}
                 </div>
-                {card.badge && (
+                {(card as any).badge && (
                   <div className={styles.navCardBadge}>
-                    {card.badge}
+                    {(card as any).badge}
                   </div>
                 )}
               </div>

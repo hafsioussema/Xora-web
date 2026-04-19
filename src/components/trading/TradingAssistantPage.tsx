@@ -22,6 +22,9 @@ import DecisionEngineView from './DecisionEngineView';
 import DecisionHistoryLog from './DecisionHistoryLog';
 import LivePerformanceDashboard from './LivePerformanceDashboard';
 import DashboardHub from './DashboardHub';
+import TraderProfileBanner from './TraderProfileBanner';
+import OrderBookWidget from './OrderBookWidget';
+import { ErrorBoundary } from '../common/ErrorBoundary';
 import { useTradingStore, type Tab } from '@/store/useTradingStore';
 import AskInChatButton from './AskInChatButton';
 import styles from './trading.module.css';
@@ -158,20 +161,31 @@ export default function TradingAssistantPage() {
             </header>
 
             <main className={styles.main}>
+                <TraderProfileBanner />
                 <div
                     className={styles.layoutMain}
                     style={{ gridTemplateColumns: '1fr' }}
                 >
-                    {/* Left Sidebar: Watchlist (only for overview) */}
+                    {/* Left Sidebar: Watchlist and Order Book (only for overview) */}
                     {activeTab === 'overview' && (
-                        <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskSidebar}`}>
-                            <div className={styles.widgetAskCorner}>
-                                <AskInChatButton
-                                    label="Ask AI about watchlist"
-                                    prompt={`Help me prioritize my watchlist for ${symbol}. Explain how to choose candidates by trend, volatility, and risk for timeframe ${timeframe}.`}
-                                />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: '300px' }}>
+                            <div className={`${styles.widgetWithAsk} ${styles.widgetWithAskSidebar}`} style={{ flex: 'none', height: 'auto', minHeight: '400px' }}>
+                                <div className={styles.widgetAskCorner}>
+                                    <AskInChatButton
+                                        label="Ask AI about watchlist"
+                                        prompt={`Help me prioritize my watchlist for ${symbol}. Explain how to choose candidates by trend, volatility, and risk for timeframe ${timeframe}.`}
+                                    />
+                                </div>
+                                <ErrorBoundary fallback={<div>Failed to load Watchlist.</div>}>
+                                    <WatchlistSidebar currentSymbol={symbol} onSelectSymbol={setSymbol} />
+                                </ErrorBoundary>
                             </div>
-                            <WatchlistSidebar currentSymbol={symbol} onSelectSymbol={setSymbol} />
+                            
+                            <div style={{ flex: 1, minHeight: '400px' }}>
+                                <ErrorBoundary fallback={<div>Failed to load Order Book.</div>}>
+                                    <OrderBookWidget symbol={symbol} currentPrice={currentPrice} />
+                                </ErrorBoundary>
+                            </div>
                         </div>
                     )}
 
@@ -179,32 +193,35 @@ export default function TradingAssistantPage() {
                         {/* Hub Tab – Dashboard Overview */}
                         {visitedTabs.has('hub') && (
                             <div style={{ display: activeTab === 'hub' ? 'block' : 'none' }}>
-                                <DashboardHub
-                                    symbol={symbol}
-                                    timeframe={timeframe}
-                                    currentPrice={currentPrice}
-                                    prediction={tradingData.prediction}
-                                    confidence={tradingData.confidence}
-                                    riskLevel={tradingData.riskLevel}
-                                    riskScore={tradingData.riskScore}
-                                    change24h={candles.length > 0 ? ((currentPrice - candles[0].open) / candles[0].open) * 100 : 0}
-                                    volume24h={quoteVolume24h}
-                                    lastUpdated={tradingData.lastUpdated}
-                                    alerts={tradingData.alerts || []}
-                                    decisionHistory={[]}
-                                    backtestStats={{
-                                        winRate: tradingData.historicalWinRate || 0,
-                                        totalTrades: 0,
-                                        profitFactor: 0,
-                                    }}
-                                />
+                                <ErrorBoundary fallback={<div>Failed to load Dashboard Hub.</div>}>
+                                    <DashboardHub
+                                        symbol={symbol}
+                                        timeframe={timeframe}
+                                        currentPrice={currentPrice}
+                                        prediction={tradingData.prediction}
+                                        confidence={tradingData.confidence}
+                                        riskLevel={tradingData.riskLevel}
+                                        riskScore={tradingData.riskScore}
+                                        change24h={candles.length > 0 ? ((currentPrice - candles[0].open) / candles[0].open) * 100 : 0}
+                                        volume24h={quoteVolume24h}
+                                        lastUpdated={tradingData.lastUpdated as any}
+                                        alerts={tradingData.alerts || []}
+                                        decisionHistory={[]}
+                                        backtestStats={{
+                                            winRate: tradingData.historicalWinRate || 0,
+                                            totalTrades: 0,
+                                            profitFactor: 0,
+                                        }}
+                                    />
+                                </ErrorBoundary>
                             </div>
                         )}
 
-                        {/* Chat Tab – always mounted, toggle visibility to
-                            avoid full remount + boot cycle on every tab switch */}
+                        {/* Chat Tab – always mounted, toggle visibility to avoid full remount on tab switch */}
                         <div style={{ display: activeTab === 'chat' ? 'block' : 'none' }} className="h-full">
-                            <ChatInterface />
+                            <ErrorBoundary fallback={<div>Chat Interface Error.</div>}>
+                                <ChatInterface />
+                            </ErrorBoundary>
                         </div>
 
                         {/* Overview Tab */}
@@ -266,14 +283,17 @@ export default function TradingAssistantPage() {
                                                     prompt={`Explain the chart context for ${symbol} on ${timeframe}. Current price is ${currentPrice.toFixed(6)} and 24h change is ${priceChange24h.toFixed(2)}%. What should a beginner notice first?`}
                                                 />
                                             </div>
-                                            <PriceChartImproved
-                                                candles={candles}
-                                                loading={chartLoading}
-                                                symbol={symbol}
-                                                showVolume={true}
-                                                showMA={true}
-                                                showRSI={true}
-                                            />
+                                            <ErrorBoundary fallback={<div>Failed to load Price Chart.</div>}>
+                                                <PriceChartImproved
+                                                    candles={candles}
+                                                    loading={chartLoading}
+                                                    symbol={symbol}
+                                                    timeframe={timeframe}
+                                                    showVolume={true}
+                                                    showMA={true}
+                                                    showRSI={true}
+                                                />
+                                            </ErrorBoundary>
                                         </div>
                                     </div>
 
@@ -285,18 +305,20 @@ export default function TradingAssistantPage() {
                                                     prompt={`Explain this prediction for ${symbol} on ${timeframe}: prediction=${tradingData.prediction || 'unknown'}, confidence=${(tradingData.confidence * 100).toFixed(1)}%. What could invalidate it?`}
                                                 />
                                             </div>
-                                            <PredictionCard
-                                                prediction={tradingData.prediction}
-                                                confidence={tradingData.confidence}
-                                                historicalWinRate={tradingData.historicalWinRate}
-                                                indicators={tradingData.indicators}
-                                                timeframe={timeframe}
-                                                modelType={tradingData.modelType}
-                                                loading={tradingData.loading}
-                                                reasons={tradingData.reasons}
-                                                narrative={tradingData.narrative}
-                                                computedAt={tradingData.predictionGeneratedAt}
-                                            />
+                                            <ErrorBoundary fallback={<div>Failed to load Prediction Card.</div>}>
+                                                <PredictionCard
+                                                    prediction={tradingData.prediction}
+                                                    confidence={tradingData.confidence}
+                                                    historicalWinRate={tradingData.historicalWinRate}
+                                                    indicators={tradingData.indicators}
+                                                    timeframe={timeframe}
+                                                    modelType={tradingData.modelType}
+                                                    loading={tradingData.loading}
+                                                    reasons={tradingData.reasons}
+                                                    narrative={tradingData.narrative}
+                                                    computedAt={tradingData.predictionGeneratedAt}
+                                                />
+                                            </ErrorBoundary>
                                         </div>
                                     </div>
                                 </div>
@@ -309,12 +331,14 @@ export default function TradingAssistantPage() {
                                                 prompt={`Explain feature importance for ${symbol} on ${timeframe} in beginner-friendly terms. Which factors matter most right now and why?`}
                                             />
                                         </div>
-                                        <FeatureImportance
-                                            features={tradingData.featureImportances}
-                                            narrative={tradingData.narrative}
-                                            computedAt={tradingData.explanationGeneratedAt}
-                                            loading={tradingData.loading}
-                                        />
+                                        <ErrorBoundary fallback={<div>Failed to load Feature Importance.</div>}>
+                                            <FeatureImportance
+                                                features={tradingData.featureImportances as any}
+                                                narrative={tradingData.narrative}
+                                                computedAt={tradingData.explanationGeneratedAt}
+                                                loading={tradingData.loading}
+                                            />
+                                        </ErrorBoundary>
                                     </div>
 
                                     <div className={`${styles.overviewBottomCard} ${styles.widgetWithAsk} ${styles.widgetWithAskCompact}`}>
@@ -344,11 +368,13 @@ export default function TradingAssistantPage() {
                                                 prompt={`Review my ${alertCount} active alerts for ${symbol} and suggest a simple action priority plan for timeframe ${timeframe}.`}
                                             />
                                         </div>
-                                        <AlertsPanel
-                                            alerts={tradingData.alerts}
-                                            onAcknowledge={tradingData.acknowledgeAlert}
-                                            loading={tradingData.loading}
-                                        />
+                                        <ErrorBoundary fallback={<div>Failed to load Alerts Panel.</div>}>
+                                            <AlertsPanel
+                                                alerts={tradingData.alerts as any}
+                                                onAcknowledge={tradingData.acknowledgeAlert}
+                                                loading={tradingData.loading}
+                                            />
+                                        </ErrorBoundary>
                                     </div>
                                 </div>
                             </motion.div>
@@ -357,53 +383,63 @@ export default function TradingAssistantPage() {
                         {/* Trade Decision Tab — keep alive after first visit */}
                         {visitedTabs.has('decision') && (
                             <div style={{ display: activeTab === 'decision' ? 'block' : 'none' }}>
-                                <DecisionEngineView
-                                    symbol={symbol}
-                                    timeframe={timeframe}
-                                    currentPrice={currentPrice}
-                                    learningMode={learningMode}
-                                />
+                                <ErrorBoundary fallback={<div>Failed to load Decision Engine.</div>}>
+                                    <DecisionEngineView
+                                        symbol={symbol}
+                                        timeframe={timeframe}
+                                        currentPrice={currentPrice}
+                                        learningMode={learningMode}
+                                    />
+                                </ErrorBoundary>
                             </div>
                         )}
 
                         {/* History Tab — keep alive after first visit */}
                         {visitedTabs.has('history') && (
                             <div style={{ display: activeTab === 'history' ? 'block' : 'none' }}>
-                                <div style={{ display: 'grid', gap: 16 }}>
-                                    <LivePerformanceDashboard symbol={symbol} timeframe={timeframe} />
-                                    <DecisionHistoryLog symbol={symbol} timeframe={timeframe} />
-                                </div>
+                                <ErrorBoundary fallback={<div>Failed to load Performance History.</div>}>
+                                    <div style={{ display: 'grid', gap: 16 }}>
+                                        <LivePerformanceDashboard symbol={symbol} timeframe={timeframe} />
+                                        <DecisionHistoryLog symbol={symbol} timeframe={timeframe} />
+                                    </div>
+                                </ErrorBoundary>
                             </div>
                         )}
 
                         {/* Backtest Tab — keep alive after first visit */}
                         {visitedTabs.has('backtest') && (
                             <div style={{ display: activeTab === 'backtest' ? 'block' : 'none' }}>
-                                <BacktestView />
+                                <ErrorBoundary fallback={<div>Failed to load Backtest View.</div>}>
+                                    <BacktestView />
+                                </ErrorBoundary>
                             </div>
                         )}
 
                         {/* Sandbox Tab — keep alive after first visit */}
                         {visitedTabs.has('sandbox') && (
                             <div style={{ display: activeTab === 'sandbox' ? 'block' : 'none' }}>
-                                <SandboxView
-                                    currentSymbol={symbol}
-                                    currentPrice={currentPrice}
-                                    pendingOrder={pendingOrder}
-                                    onClearPendingOrder={() => setPendingOrder(null)}
-                                />
+                                <ErrorBoundary fallback={<div>Failed to load Sandbox View.</div>}>
+                                    <SandboxView
+                                        currentSymbol={symbol}
+                                        currentPrice={currentPrice}
+                                        pendingOrder={pendingOrder}
+                                        onClearPendingOrder={() => setPendingOrder(null)}
+                                    />
+                                </ErrorBoundary>
                             </div>
                         )}
 
                         {/* Strategies Tab — keep alive after first visit */}
                         {visitedTabs.has('strategies') && (
                             <div style={{ display: activeTab === 'strategies' ? 'block' : 'none' }}>
-                                <StrategyView
-                                    currentSymbol={symbol}
-                                    currentTimeframe={timeframe}
-                                    currentPrice={currentPrice}
-                                    onTestInSandbox={handleTestInSandbox}
-                                />
+                                <ErrorBoundary fallback={<div>Failed to load Strategy View.</div>}>
+                                    <StrategyView
+                                        currentSymbol={symbol}
+                                        currentTimeframe={timeframe}
+                                        currentPrice={currentPrice}
+                                        onTestInSandbox={handleTestInSandbox}
+                                    />
+                                </ErrorBoundary>
                             </div>
                         )}
                     </div>
@@ -420,6 +456,7 @@ export default function TradingAssistantPage() {
                 <MessageCircle size={16} />
                 Ask AI
             </button>
+
         </div>
     );
 }

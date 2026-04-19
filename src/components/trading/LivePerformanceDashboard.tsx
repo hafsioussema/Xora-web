@@ -92,7 +92,7 @@ export default function LivePerformanceDashboard({ symbol, timeframe }: LivePerf
             setLoading(true);
             setError('');
             try {
-                const data = await tradingApi.getDecisionHistory({ symbol, timeframe, limit: 500 });
+                const data = await tradingApi.getDecisionHistory({ symbol, timeframe, limit: 200 });
                 setItems(Array.isArray(data.items) ? data.items : []);
             } catch (err) {
                 console.error('Live performance dashboard failed to load history:', err);

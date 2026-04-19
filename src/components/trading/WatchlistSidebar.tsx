@@ -30,6 +30,13 @@ const FALLBACK_DATA: Record<string, WatchlistItem> = {
 
 const logger = TradingLogger.getInstance();
 
+const parseOptionalNumber = (value: unknown): number | undefined => {
+    if (value === null || value === undefined) return undefined;
+    if (typeof value === 'string' && value.trim() === '') return undefined;
+    const num = Number(value);
+    return Number.isFinite(num) ? num : undefined;
+};
+
 export default function WatchlistSidebar({ currentSymbol, onSelectSymbol }: WatchlistSidebarProps) {
     const [items, setItems] = useState<WatchlistItem[]>(
         WATCH_PAIRS.map(s => ({ ...FALLBACK_DATA[s], loading: true }))
@@ -40,13 +47,19 @@ export default function WatchlistSidebar({ currentSymbol, onSelectSymbol }: Watc
     const fetchPrices = async () => {
         try {
             const apiBase = process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8001';
+            const token =
+                localStorage.getItem('access_token') ||
+                sessionStorage.getItem('access_token') ||
+                localStorage.getItem('token') ||
+                sessionStorage.getItem('token') ||
+                '';
 
             const tickers = await Promise.allSettled(
                 WATCH_PAIRS.map(sym => {
                     const url = new URL(`${apiBase}/api/v1/stream/price/${encodeURIComponent(sym)}`);
                     return fetch(url.toString(), {
                         headers: {
-                            'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
+                            'Authorization': `Bearer ${token}`,
                         },
                     }).then(r => r.json());
                 })
@@ -56,11 +69,23 @@ export default function WatchlistSidebar({ currentSymbol, onSelectSymbol }: Watc
                 const result = tickers[i];
                 if (result.status === 'fulfilled' && result.value) {
                     const t = result.value;
+                    const parsedPrice = parseOptionalNumber(t.last) ?? parseOptionalNumber(t.price);
+                    const parsedChange =
+                        parseOptionalNumber(t.change_pct) ??
+                        parseOptionalNumber(t.changePercent) ??
+                        parseOptionalNumber(t.change_percentage) ??
+                        parseOptionalNumber(t.percentage);
+                    const parsedVolume =
+                        parseOptionalNumber(t.volume) ??
+                        parseOptionalNumber(t.quoteVolume) ??
+                        parseOptionalNumber(t.quote_volume) ??
+                        parseOptionalNumber(t.baseVolume);
+
                     return {
                         symbol: item.symbol,
-                        price: Number(t.last) || item.price,
-                        change24h: Number(t.change_pct) || item.change24h,
-                        volume24h: Number(t.volume) || item.volume24h,
+                        price: parsedPrice ?? item.price,
+                        change24h: parsedChange ?? item.change24h,
+                        volume24h: parsedVolume ?? item.volume24h,
                         loading: false,
                     };
                 }
@@ -108,44 +133,42 @@ export default function WatchlistSidebar({ currentSymbol, onSelectSymbol }: Watc
             </div>
 
             <div className={styles.watchlistContainer}>
-                <div className={styles.watchlistTickerViewport}>
-                    <div className={styles.watchlistTickerTrack}>
-                        {[...items, ...items].map((item, idx) => {
-                            const isActive = item.symbol === currentSymbol;
-                            const isPositive = item.change24h >= 0;
+                <div className={styles.watchlistVerticalList}>
+                    {items.map((item, idx) => {
+                        const isActive = item.symbol === currentSymbol;
+                        const isPositive = item.change24h >= 0;
 
-                            return (
-                                <div
-                                    key={`${item.symbol}-${idx}`}
-                                    className={`${styles.watchlistItem} ${isActive ? styles.watchlistItemActive : ''}`}
-                                    onClick={() => onSelectSymbol(item.symbol)}
-                                    role="button"
-                                    tabIndex={0}
-                                    onKeyDown={(e) => e.key === 'Enter' && onSelectSymbol(item.symbol)}
-                                >
-                                    <div className={styles.wlLeft}>
-                                        <div className={styles.wlSymbolRow}>
-                                            <div className={styles.wlSymbol}>{item.symbol.replace('/USDT', '')}</div>
-                                            <div className={`${styles.wlChange} ${isPositive ? styles.wlChangePos : styles.wlChangeNeg}`}>
-                                                {isPositive ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
-                                                {item.loading ? '—' : `${Math.abs(item.change24h ?? 0).toFixed(2)}%`}
-                                            </div>
-                                        </div>
-
-                                        <div className={styles.wlMiniMeta}>
-                                            {item.loading ? '—' : `$${formatPrice(item.price)}`}
+                        return (
+                            <div
+                                key={item.symbol}
+                                className={`${styles.watchlistItem} ${isActive ? styles.watchlistItemActive : ''}`}
+                                onClick={() => onSelectSymbol(item.symbol)}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(e) => e.key === 'Enter' && onSelectSymbol(item.symbol)}
+                            >
+                                <div className={styles.wlLeft}>
+                                    <div className={styles.wlSymbolRow}>
+                                        <div className={styles.wlSymbol}>{item.symbol.replace('/USDT', '')}</div>
+                                        <div className={`${styles.wlChange} ${isPositive ? styles.wlChangePos : styles.wlChangeNeg}`}>
+                                            {isPositive ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
+                                            {item.loading ? '—' : `${Math.abs(item.change24h ?? 0).toFixed(2)}%`}
                                         </div>
                                     </div>
 
-                                    <div className={styles.wlRight}>
-                                        <div className={styles.wlVol}>
-                                            {item.loading ? '...' : `Vol ${formatVolume(item.volume24h)}`}
-                                        </div>
+                                    <div className={styles.wlMiniMeta}>
+                                        {item.loading ? '—' : `$${formatPrice(item.price)}`}
                                     </div>
                                 </div>
-                            );
-                        })}
-                    </div>
+
+                                <div className={styles.wlRight}>
+                                    <div className={styles.wlVol}>
+                                        {item.loading ? '...' : `Vol ${formatVolume(item.volume24h)}`}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             </div>
 
