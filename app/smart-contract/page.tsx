@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -52,7 +52,7 @@ export default function SmartContractPage() {
   const [securityAudit, setSecurityAudit] = useState<SecurityAuditResult | null>(null); // Phase 3: AI-based
 
   // PCT balance & buy coins modal
-  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [pcttBalance, setPcttBalance] = useState<number>(0);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
   const [insufficientBalanceInfo, setInsufficientBalanceInfo] = useState<{ required: number; available: number } | null>(null);
 
@@ -104,7 +104,7 @@ export default function SmartContractPage() {
     if (wallet.isConnected && wallet.accountId) {
       try {
         const bal = await getAccountBalance();
-        setPctBalance(Number(bal.pctBalance) || 0);
+        setPcttBalance(Number(bal.pcttBalance) || 0);
       } catch {
         setPctBalance(0);
       }
@@ -371,10 +371,10 @@ Output ONLY valid JSON, NO additional text.`;
       const requiredCoins = budget && budget > 0 ? budget : costEstimation?.suggestedBudget || 20;
       if (wallet.isConnected && wallet.accountId) {
         await refreshPctBalance();
-        if (pctBalance < requiredCoins) {
-          setInsufficientBalanceInfo({ required: requiredCoins, available: pctBalance });
+        if (pcttBalance < requiredCoins) {
+          setInsufficientBalanceInfo({ required: requiredCoins, available: pcttBalance });
           toast.error(
-            `Insufficient balance: ${pctBalance} ${TOKEN_SYMBOL} available, ${requiredCoins} ${TOKEN_SYMBOL} required. Please buy coins.`,
+            `Insufficient balance: ${pcttBalance} ${TOKEN_SYMBOL} available, ${requiredCoins} ${TOKEN_SYMBOL} required. Please buy coins.`,
             { duration: 6000 }
           );
           setShowBuyCoins(true);
@@ -660,7 +660,7 @@ Output ONLY valid JSON, NO additional text.`;
           <Coins size={14} style={{ color: '#a78bfa' }} />
           <span style={{ color: 'rgba(255,255,255,0.5)' }}>Balance:</span>
           <span style={{ color: '#a78bfa', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
-            {pctBalance.toLocaleString()} {TOKEN_SYMBOL}
+            {pcttBalance.toLocaleString()} {TOKEN_SYMBOL}
           </span>
           <button
             onClick={() => setShowBuyCoins(true)}
@@ -955,7 +955,7 @@ Output ONLY valid JSON, NO additional text.`;
                   {wallet.isConnected && (
                     <div className={`${styles.statChip} ${styles.cyan}`}>
                       <Coins size={16} />
-                      <span className={styles.statValue}>{pctBalance.toLocaleString()}</span>
+                      <span className={styles.statValue}>{pcttBalance.toLocaleString()}</span>
                       <span className={styles.statLabel}>{TOKEN_SYMBOL} balance</span>
                     </div>
                   )}

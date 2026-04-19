@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState, useCallback } from 'react';
 import { useAuthStore } from '@/context/auth';
@@ -93,7 +93,7 @@ export default function DashboardPage() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
-  const [pctBalance, setPctBalance] = useState<string | null>(null);
+  const [pcttBalance, setPcttBalance] = useState<string | null>(null);
   const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
   const [loadingStats, setLoadingStats] = useState(true);
@@ -108,7 +108,7 @@ export default function DashboardPage() {
   const refreshPctBalance = useCallback(async () => {
     try {
       const bal = await getAccountBalance();
-      setPctBalance(bal.pctBalance);
+      setPcttBalance(bal.pcttBalance);
     } catch {
       setPctBalance('0');
     }
@@ -128,10 +128,10 @@ export default function DashboardPage() {
       }
     };
 
-    window.addEventListener('pct-balance-changed', handlePctUpdate);
+    window.addEventListener('pctt-balance-changed', handlePctUpdate);
     return () => {
       window.clearTimeout(initialRefresh);
-      window.removeEventListener('pct-balance-changed', handlePctUpdate);
+      window.removeEventListener('pctt-balance-changed', handlePctUpdate);
     };
   }, [wallet.isConnected, wallet.accountId, refreshPctBalance]);
 
@@ -218,9 +218,9 @@ export default function DashboardPage() {
                 >
                   <Coins size={14} /> Buy
                 </button>
-                {pctBalance !== null && (
+                {pcttBalance !== null && (
                   <span className={styles.pctBalanceBadge}>
-                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} {TOKEN_SYMBOL}
+                    <Coins size={12} /> {Number(pcttBalance).toLocaleString()} {TOKEN_SYMBOL}
                   </span>
                 )}
                 <button
@@ -233,9 +233,9 @@ export default function DashboardPage() {
               </div>
             ) : (
               <>
-                {pctBalance !== null && (
+                {pcttBalance !== null && (
                   <span className={styles.pctBalanceBadge}>
-                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} PCT
+                    <Coins size={12} /> {Number(pcttBalance).toLocaleString()} PCT
                   </span>
                 )}
                 <button

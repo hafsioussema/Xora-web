@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,6 +12,7 @@ import {
 import { tradingApi } from '@/services/tradingApi';
 import { useTradingStore } from '@/store/useTradingStore';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { useExchange } from '@/hooks/useExchange';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { toast } from 'sonner';
 import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
@@ -371,18 +372,19 @@ interface ChatInterfaceProps {
 
 export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
     const { wallet, getAccountBalance } = useHederaWeb3();
+    const { checkTokenAllowance, requestAllowance } = useExchange();
     const USER_ID = useMemo(() => getUserIdFromStoredToken(), []);
     const { pendingPrompt, setPendingPrompt } = useTradingStore();
     
     // PCT Tracking
-    const [pctBalance, setPctBalance] = useState<number>(0);
+    const [pcttBalance, setPcttBalance] = useState<number>(0);
     const [showBuyModal, setShowBuyModal] = useState(false);
 
     const refreshPctBalance = useCallback(async () => {
         try {
             if (wallet?.isConnected) {
                 const bal = await getAccountBalance();
-                setPctBalance(Number(bal.pctBalance) || 0);
+                setPcttBalance(Number(bal.pcttBalance) || 0);
             } else {
                 const token = sessionStorage.getItem('access_token') || localStorage.getItem('access_token');
                 if (token) {
@@ -390,11 +392,11 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
                         headers: { Authorization: `Bearer ${token}` }
                     });
                     const data = await res.json();
-                    setPctBalance(Number(data.pctBalance) || 0);
+                    setPcttBalance(Number(data.pcttBalance) || 0);
                 }
             }
         } catch {
-            setPctBalance(0);
+            setPcttBalance(0);
         }
     }, [wallet?.isConnected, getAccountBalance]);
 
@@ -700,10 +702,19 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
 
         // Check flat 2 PCT fee
         const AI_CHAT_FEE = 2;
-        if (pctBalance < AI_CHAT_FEE) {
+        if (pcttBalance < AI_CHAT_FEE) {
             toast.error(`Insufficient balance. You need ${AI_CHAT_FEE} ${TOKEN_SYMBOL} to chat with AI.`);
             setShowBuyModal(true);
             return;
+        }
+
+        const allowance = await checkTokenAllowance();
+        if (allowance < AI_CHAT_FEE) {
+            toast.error(`You need to approve an allowance of ${TOKEN_SYMBOL} to chat.`);
+            const approved = await requestAllowance(1000);
+            if (!approved) {
+               return;
+            }
         }
 
         if (sendAbortRef.current) {

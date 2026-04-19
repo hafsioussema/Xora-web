@@ -32,17 +32,11 @@ interface HederaWeb3ContextType {
   connectWallet: (network?: string) => Promise<void>;
   disconnectWallet: () => void;
   associateToken: (tokenId: string) => Promise<boolean>;
+  approveTokenAllowance: (tokenId: string, spenderId: string, amount: number) => Promise<boolean>;
   getCollectionTokenId: () => Promise<string | null>;
   deployContract: (abi: string, bytecode: string, constructorArgs?: any[]) => Promise<{
     success: boolean;
     contractAddress?: string;
-    transactionHash?: string;
-    error?: string;
-  }>;
-  purchaseTokens: (amountHbar: number) => Promise<{
-    success: boolean;
-    pctAmount?: number;
-    pctBalance?: number;
     transactionHash?: string;
     error?: string;
   }>;
@@ -53,7 +47,7 @@ interface HederaWeb3ContextType {
   }>;
   getAccountBalance: () => Promise<{
     hbarBalance: string;
-    pctBalance: string;
+    pcttBalance: string;
   }>;
   getHashConnectProvider: () => any;
 }
@@ -62,6 +56,8 @@ const HederaWeb3Context = createContext<HederaWeb3ContextType | undefined>(undef
 
 let hashConnect: any = null;
 let hashConnectInitPromise: Promise<any> | null = null;
+
+const WALLET_STORAGE_KEY = 'hc_connected_wallet';
 
 export function HederaWeb3Provider({ children }: { children: ReactNode }) {
   const coreApiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
@@ -73,7 +69,30 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     error: null,
   });
 
+  // Auto-reconnect from localStorage on mount
   useEffect(() => {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem(WALLET_STORAGE_KEY) : null;
+    if (saved) {
+      try {
+        const { accountId, network } = JSON.parse(saved);
+        console.log(`🔄 [HederaWeb3] Restoring session: ${accountId} on ${network}`);
+        setWallet(prev => ({
+          ...prev,
+          accountId,
+          isConnected: true,
+          network: network || 'testnet',
+        }));
+        // Re-initialize HashConnect in the background to restore the WalletConnect session
+        initializeHashConnect().catch(() => {
+          console.warn('🔄 [HederaWeb3] Background re-init failed, clearing saved session');
+          localStorage.removeItem(WALLET_STORAGE_KEY);
+          setWallet(prev => ({ ...prev, accountId: null, isConnected: false }));
+        });
+      } catch {
+        localStorage.removeItem(WALLET_STORAGE_KEY);
+      }
+    }
+
     return () => {
       hashConnectInitPromise = null;
     };
@@ -103,9 +122,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             url: window.location.origin,
           };
 
-          const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '748c69be564404cb925205b7ec8ad85c';
-          const instance = new HashConnect(LedgerId.TESTNET, projectId, metadata, true);
-          await instance.init();
+          const projectId = process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID || process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '748c69be564404cb925205b7ec8ad85c';
 
           // Determine correct LedgerId based on current network
           const ledgerId = wallet.network === 'mainnet' 
@@ -114,20 +131,13 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
               ? LedgerId.PREVIEWNET 
               : LedgerId.TESTNET;
 
-          // Initialize HashConnect with proper parameters
-          hashConnect = new HashConnect(
-            ledgerId, // ledgerId based on selected network
-            projectId, // projectId for WalletConnect
-            metadata, // dApp metadata
-            true // debug
-          );
-
-          // Initialize HashConnect first
-          await hashConnect.init();
+          // Create a SINGLE HashConnect instance
+          const instance = new HashConnect(ledgerId, projectId, metadata, true);
+          await instance.init();
           console.log('✅ [HashConnect] Initialized and ready');
 
           // Listen for pairing events (when wallet connects)
-          hashConnect.pairingEvent.on((pairingData: any) => {
+          instance.pairingEvent.on((pairingData: any) => {
             console.log('✅ [HashConnect] Pairing event:', pairingData);
             if (pairingData?.accountIds?.length > 0) {
               const accountId = pairingData.accountIds[0].toString();
@@ -138,12 +148,19 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
                 error: null,
                 isConnecting: false,
               }));
+              // Persist to localStorage
+              localStorage.setItem(WALLET_STORAGE_KEY, JSON.stringify({
+                accountId,
+                network: wallet.network,
+                timestamp: Date.now(),
+              }));
               toast.success(`✅ Connected: ${accountId}`);
             }
           });
 
           instance.disconnectionEvent.on(() => {
             console.log('👋 [HashConnect] Disconnected');
+            localStorage.removeItem(WALLET_STORAGE_KEY);
             setWallet(prev => ({
               ...prev,
               accountId: null,
@@ -151,7 +168,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             }));
           });
 
-          console.log('✅ [HashConnect] Initialized and ready');
+          hashConnect = instance;
           return instance;
         })();
       }
@@ -215,14 +232,20 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         }));
         toast.success(`✅ Connected: ${accountId}`);
       } else {
-        // No paired wallet - pairing modal is shown by HashConnect automatically
-        console.log('📱 [connectWallet] Waiting for wallet pairing...');
+        // No paired wallet — open HashConnect pairing modal
+        console.log('📱 [connectWallet] No existing connection — opening pairing modal...');
+        try {
+          await provider.openPairingModal();
+          console.log('📱 [connectWallet] Pairing modal opened');
+        } catch (modalErr: any) {
+          console.warn('📱 [connectWallet] openPairingModal not available, falling back:', modalErr.message);
+        }
         setWallet(prev => ({
           ...prev,
           network: network as 'mainnet' | 'testnet' | 'previewnet',
           isConnecting: false,
         }));
-        toast.info('👝 Please scan the QR code with your HashPack wallet');
+        toast.info('👝 Approve the connection in your HashPack wallet');
       }
     } catch (error: any) {
       const errorMsg = error.message || 'Failed to connect wallet';
@@ -244,6 +267,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       if (provider) {
         await provider.disconnect();
       }
+      localStorage.removeItem(WALLET_STORAGE_KEY);
       setWallet({
         accountId: null,
         isConnected: false,
@@ -302,6 +326,49 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }
 
       toast.error(`Association failed: ${msg}`, { id: 'hedera-associate' });
+      return false;
+    }
+  }, [wallet.isConnected, wallet.accountId, initializeHashConnect]);
+
+  const approveTokenAllowance = useCallback(async (tokenId: string, spenderId: string, amount: number): Promise<boolean> => {
+    if (!wallet.isConnected || !wallet.accountId) {
+      toast.error('HashPack wallet not connected');
+      return false;
+    }
+
+    try {
+      const provider = await initializeHashConnect();
+      if (!provider) {
+        toast.error('HashConnect not initialized');
+        return false;
+      }
+
+      console.log(`[HederaWeb3] Approving allowance of ${amount} for token ${tokenId} to spender ${spenderId}...`);
+      toast.loading('Please approve token spending allowance in HashPack...', { id: 'hedera-allowance' });
+
+      // Import Hedera SDK classes dynamically
+      const { AccountAllowanceApproveTransaction, AccountId, TokenId: HederaTokenId } = await import('@hashgraph/sdk');
+
+      const approveTx = new AccountAllowanceApproveTransaction()
+        .approveTokenAllowance(
+          HederaTokenId.fromString(tokenId),
+          AccountId.fromString(wallet.accountId), // owner
+          AccountId.fromString(spenderId), // spender
+          amount
+        );
+
+      const result = await provider.sendTransaction(
+        AccountId.fromString(wallet.accountId),
+        approveTx,
+      );
+
+      console.log('[HederaWeb3] Allowance result:', result);
+      toast.success('✅ Allowance approved successfully!', { id: 'hedera-allowance' });
+      return true;
+    } catch (error: any) {
+      const msg = error.message || 'Allowance approval failed';
+      console.error('[HederaWeb3] Allowance error:', msg);
+      toast.error(`Allowance failed: ${msg}`, { id: 'hedera-allowance' });
       return false;
     }
   }, [wallet.isConnected, wallet.accountId, initializeHashConnect]);
@@ -400,96 +467,6 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     [wallet.isConnected, wallet.accountId, wallet.network],
   );
 
-  const purchaseTokens = useCallback(
-    async (amountHbar: number) => {
-      if (!wallet.isConnected || !wallet.accountId) {
-        toast.error('Wallet not connected');
-        return { success: false, error: 'Wallet not connected' };
-      }
-
-      try {
-        const provider = await initializeHashConnect();
-        if (!provider) {
-          toast.error('HashConnect not initialized');
-          return { success: false, error: 'HashConnect not initialized' };
-        }
-
-        const { AccountId, TransferTransaction, Hbar } = await import('@hashgraph/sdk');
-
-        // 1. Fetch treasury account from backend
-        const treasuryRes = await fetch(`${coreApiBase}/api/deployment/treasury`);
-        const treasuryData = await treasuryRes.json();
-        const treasuryAccountId = treasuryData.treasuryAccountId;
-
-        if (!treasuryAccountId) {
-          throw new Error('Treasury account not ready. Please try again in a few seconds.');
-        }
-
-        const senderAccountId = AccountId.fromString(wallet.accountId);
-        const receiverAccountId = AccountId.fromString(treasuryAccountId);
-
-        console.log(`💰 [purchaseTokens] Transfer: ${amountHbar} HBAR from ${wallet.accountId} → ${treasuryAccountId}`);
-
-        // 2. Build a real TransferTransaction to treasury
-        const transaction = new TransferTransaction()
-          .addHbarTransfer(senderAccountId, new Hbar(-amountHbar))
-          .addHbarTransfer(receiverAccountId, new Hbar(amountHbar));
-
-        // 3. Send via HashConnect — user approves in HashPack
-        const response = await provider.sendTransaction(senderAccountId, transaction);
-
-        console.log('✅ [purchaseTokens] HashPack response:', response);
-
-        // 4. Verify the transaction succeeded
-        const txSuccess =
-          response?.receipt?.status?.toString() === 'SUCCESS' ||
-          response?.success ||
-          (response && !response.error);
-
-        if (!txSuccess) {
-          throw new Error(response?.error || 'Transaction rejected in HashPack');
-        }
-
-        // 5. Confirm purchase with backend → credits PCT tokens (JWT-based, per-user)
-        const token = typeof window !== 'undefined'
-          ? (localStorage.getItem('access_token') || sessionStorage.getItem('access_token'))
-          : null;
-        if (!token) {
-          throw new Error('Not authenticated — please log in to credit your purchase');
-        }
-
-        const pctAmount = amountHbar * 100;
-        const confirmRes = await fetch(`${coreApiBase}/api/users/credit-coins`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ amount: pctAmount }),
-        });
-
-        const confirmData = await confirmRes.json();
-
-        if (confirmData.success) {
-          toast.success(`✅ Purchased ${pctAmount.toLocaleString()} ${TOKEN_SYMBOL} tokens!`);
-        }
-
-        return {
-          success: true,
-          pctAmount: pctAmount,
-          pctBalance: confirmData.pctBalance,
-          transactionHash: response?.transactionId?.toString() || '',
-        };
-      } catch (error: any) {
-        const errorMsg = error.message || 'Token purchase failed';
-        console.error('❌ [purchaseTokens] Error:', error);
-        toast.error(`❌ ${errorMsg}`);
-        return { success: false, error: errorMsg };
-      }
-    },
-    [wallet.isConnected, wallet.accountId, wallet.network, initializeHashConnect],
-  );
-
   const deductCoins = useCallback(
     async (amount: number, reason: string = 'contract-generation') => {
       if (!wallet.isConnected || !wallet.accountId) {
@@ -504,6 +481,22 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }
 
       try {
+        // --- 1. Check and Handle Allowance first ---
+        const allowanceRes = await fetch(`${coreApiBase}/api/exchange/allowance-status/${wallet.accountId}`);
+        if (allowanceRes.ok) {
+          const allowanceData = await allowanceRes.json();
+          if (allowanceData.allowance < amount && allowanceData.tokenId && allowanceData.spenderId) {
+             toast.error(`You need to approve an allowance of PCTT before spending.`);
+             const approved = await approveTokenAllowance(allowanceData.tokenId, allowanceData.spenderId, 1000);
+             if (!approved) {
+                return { success: false, newBalance: 0, error: 'Allowance denied by user' };
+             }
+             // Wait a few seconds for mirror node to index the allowance approval
+             await new Promise(resolve => setTimeout(resolve, 3000));
+          }
+        }
+
+        // --- 2. Proceed with API deduction (which executes On-Chain mechanical pull) ---
         const response = await fetch(`${coreApiBase}/api/users/deduct-coins`, {
           method: 'POST',
           headers: {
@@ -517,11 +510,11 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
         if (data.success) {
           if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: data.pctBalance }));
+            window.dispatchEvent(new CustomEvent('pctt-balance-changed', { detail: data.pcttBalance }));
           }
-          return { success: true, newBalance: data.pctBalance };
+          return { success: true, newBalance: data.pcttBalance };
         } else {
-          return { success: false, newBalance: data.pctBalance || 0, error: data.error };
+          return { success: false, newBalance: data.pcttBalance || 0, error: data.error };
         }
       } catch (error: any) {
         console.error('❌ [deductCoins] Error:', error);
@@ -533,69 +526,34 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
   const getAccountBalance = useCallback(async () => {
     if (!wallet.isConnected || !wallet.accountId) {
-      return { hbarBalance: '0', pctBalance: '0' };
+      return { hbarBalance: '0', pcttBalance: '0' };
     }
 
     try {
-      // Fetch HBAR balance from Hedera mirror node (public)
-      const baseUrl = wallet.network === 'mainnet'
-        ? 'https://mainnet-public.mirrornode.hedera.com'
-        : 'https://testnet.mirrornode.hedera.com';
-
-      // Fetch HBAR from mirror node + PCT from authenticated user profile
-      const token = typeof window !== 'undefined'
-        ? (localStorage.getItem('access_token') || sessionStorage.getItem('access_token'))
-        : null;
-
-      const fetchPromises: Promise<Response>[] = [
-        fetch(`${baseUrl}/api/v1/accounts/${wallet.accountId}`),
-      ];
-
-      // If user is authenticated, fetch PCT balance from user profile (JWT-based)
-      // Otherwise fall back to wallet-based lookup
-      if (token) {
-        fetchPromises.push(
-          fetch(`${coreApiBase}/api/users/me`, {
-            headers: { Authorization: `Bearer ${token}` },
-          })
-        );
-      } else {
-        fetchPromises.push(
-          fetch(`${coreApiBase}/api/deployment/pct-balance/${wallet.accountId}`)
-        );
+      const res = await fetch(`${coreApiBase}/api/exchange/balance/${wallet.accountId}`);
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          hbarBalance: Number(data.hbarBalance || 0).toFixed(4),
+          pcttBalance: String(data.pcttBalance || 0),
+        };
       }
-
-      const [mirrorRes, pctRes] = await Promise.all(fetchPromises);
-
-      let hbarBalance = '0';
-      if (mirrorRes.ok) {
-        const mirrorData = await mirrorRes.json();
-        hbarBalance = (Number(mirrorData.balance?.balance || 0) / 1e8).toFixed(4);
-      }
-
-      let pctBalance = '0';
-      if (pctRes.ok) {
-        const pctData = await pctRes.json();
-        // /users/me returns { pctBalance } on the user object
-        // /deployment/pct-balance/:id returns { pctBalance } too
-        pctBalance = String(pctData.pctBalance || 0);
-      }
-
-      return { hbarBalance, pctBalance };
+      return { hbarBalance: '0', pcttBalance: '0' };
     } catch (error: any) {
-      console.error('Failed to fetch balance:', error);
-      return { hbarBalance: '0', pctBalance: '0' };
+      console.error('Failed to fetch balance from exchange API:', error);
+      return { hbarBalance: '0', pcttBalance: '0' };
     }
-  }, [wallet.isConnected, wallet.accountId, wallet.network, coreApiBase]);
+  }, [wallet.isConnected, wallet.accountId, coreApiBase]);
 
   const value: HederaWeb3ContextType = {
     wallet,
     connectWallet,
     disconnectWallet,
     associateToken,
+    approveTokenAllowance,
     getCollectionTokenId,
     deployContract,
-    purchaseTokens,
+
     deductCoins,
     getAccountBalance,
     getHashConnectProvider,

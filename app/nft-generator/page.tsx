@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import {
     ChevronDown, ChevronUp, Type, Wand2, Plus,
     Loader2, Download, ExternalLink, Settings, Hexagon, CheckCircle2,
@@ -187,12 +188,12 @@ export default function NftGenerator() {
             try {
                 const result = await deductCoins(cost, `NFT Generation x${collectionMode === 'single' ? 1 : supply}`);
                 if (!result.success) {
-                    toast.error(result.error || 'Insufficient PCT to generate. Please buy more.');
+                    toast.error(result.error || `Insufficient ${TOKEN_SYMBOL} to generate. Please buy more.`);
                     setIsGenerating(false);
                     return;
                 }
             } catch (err: any) {
-                toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
+                toast.error('Payment failed: ' + (err.message || `Could not deduct ${TOKEN_SYMBOL}.`));
                 setIsGenerating(false);
                 return;
             }
@@ -338,7 +339,7 @@ export default function NftGenerator() {
                                                 Generating...
                                             </>
                                         ) : (
-                                            `Generate (${collectionMode === 'single' ? 10 : 10 * supply} PCT)`
+                                            `Generate (${collectionMode === 'single' ? 10 : 10 * supply} ${TOKEN_SYMBOL})`
                                         )}
                                     </button>
                                 </div>

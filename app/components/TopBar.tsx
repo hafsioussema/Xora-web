@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import { useDisconnect } from 'wagmi';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutGrid, ChevronDown, Wallet, User, Settings,
     Sparkles, Compass, Box, Calendar, Code, Search, Trophy, ShoppingCart, LogOut,
-    Coins
+    Coins, ArrowLeftRight
 } from 'lucide-react';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import styles from './TopBar.module.css';
@@ -22,38 +23,38 @@ export default function TopBar() {
     const { disconnect } = useDisconnect();
     const { wallet: hederaWallet, connectWallet: connectHedera, disconnectWallet: disconnectHedera, getAccountBalance } = useHederaWeb3();
     const [profileOpen, setProfileOpen] = useState(false);
-    const [pctBalance, setPctBalance] = useState<string | null>(null);
+    const [pcttBalance, setPcttBalance] = useState<string | null>(null);
     const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
 
-    const refreshPctBalance = useCallback(async () => {
+    const refreshPcttBalance = useCallback(async () => {
         try {
             const bal = await getAccountBalance();
-            setPctBalance(bal.pctBalance);
+            setPcttBalance(bal.pcttBalance);
         } catch {
-            setPctBalance('0');
+            setPcttBalance('0');
         }
     }, [getAccountBalance]);
 
     useEffect(() => {
         const initialRefresh = window.setTimeout(() => {
-            void refreshPctBalance();
+            void refreshPcttBalance();
         }, 0);
 
-        const handlePctUpdate = (e: Event) => {
+        const handlePcttUpdate = (e: Event) => {
             const event = e as CustomEvent<number | string | undefined>;
             if (event.detail !== undefined) {
-                setPctBalance(event.detail.toString());
+                setPcttBalance(event.detail.toString());
             } else {
-                void refreshPctBalance();
+                void refreshPcttBalance();
             }
         };
 
-        window.addEventListener('pct-balance-changed', handlePctUpdate);
+        window.addEventListener('pctt-balance-changed', handlePcttUpdate);
         return () => {
             window.clearTimeout(initialRefresh);
-            window.removeEventListener('pct-balance-changed', handlePctUpdate);
+            window.removeEventListener('pctt-balance-changed', handlePcttUpdate);
         };
-    }, [hederaWallet?.isConnected, hederaWallet?.accountId, refreshPctBalance]);
+    }, [hederaWallet?.isConnected, hederaWallet?.accountId, refreshPcttBalance]);
 
     const handleLogout = async () => {
         disconnect();
@@ -126,6 +127,14 @@ export default function TopBar() {
                         >
                             <ShoppingCart size={16} /> Market
                         </Link>
+                        <div className={styles.navDivider} />
+
+                        <Link
+                            href="/exchange"
+                            className={`${styles.navLink} ${pathname === '/exchange' ? styles.navLinkActive : ''}`}
+                        >
+                            <ArrowLeftRight size={16} /> Exchange
+                        </Link>
                     </nav>
                 </div>
 
@@ -135,9 +144,9 @@ export default function TopBar() {
                         <div className={styles.walletConnected}>
                             <div className={styles.walletNetwork}>{hederaWallet.network === 'mainnet' ? 'MAINNET' : 'TESTNET'}</div>
                             <div className={styles.walletAccountId}>{hederaWallet.accountId}</div>
-                            {pctBalance !== null && (
+                            {pcttBalance !== null && (
                                 <div className={styles.pctBalanceBadge}>
-                                    {pctBalance} PCT
+                                    {pcttBalance} {TOKEN_SYMBOL}
                                 </div>
                             )}
                             <button className={styles.buyCoinsBtn} onClick={() => setBuyCoinsOpen(true)}>
@@ -149,9 +158,9 @@ export default function TopBar() {
                         </div>
                     ) : (
                         <>
-                            {pctBalance !== null && (
+                            {pcttBalance !== null && (
                                 <div className={styles.pctBalanceBadge}>
-                                    {pctBalance} PCT
+                                    {pcttBalance} {TOKEN_SYMBOL}
                                 </div>
                             )}
                             <button
@@ -211,7 +220,7 @@ export default function TopBar() {
             <BuyCoinsModal
                 isOpen={buyCoinsOpen}
                 onClose={() => setBuyCoinsOpen(false)}
-                onPurchaseComplete={refreshPctBalance}
+                onPurchaseComplete={refreshPcttBalance}
             />
         </header>
     );

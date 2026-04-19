@@ -15,6 +15,7 @@ import { apiService } from '@/services/api';
 import { GeneratedNFT } from '@/types/nft';
 import TopBar from '@/app/components/TopBar';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import NFTDetailsModal from './NFTDetailsModal';
 import styles from './my-nfts.module.css';
 
@@ -103,7 +104,7 @@ export default function MyNFTsPage() {
             toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `hedera-mint-${nft.id}` });
             const deductResult = await deductCoins(MINT_PCT_COST, 'Hedera NFT Mint');
             if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `hedera-mint-${nft.id}` });
+                toast.error(`Insufficient ${TOKEN_SYMBOL} balance for minting`, { id: `hedera-mint-${nft.id}` });
                 return;
             }
 
@@ -407,7 +408,7 @@ export default function MyNFTsPage() {
                                                         disabled={evmMintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-blue-500 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(59,130,246,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-blue-400"
                                                     >
-                                                        {evmMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST} PCT TO EVM
+                                                        {evmMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST} {TOKEN_SYMBOL} TO EVM
                                                     </button>
                                                 )}
 
@@ -428,7 +429,7 @@ export default function MyNFTsPage() {
                                                         disabled={mintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-[#00ff87] text-black font-extrabold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(0,255,135,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-[#00f2ff]"
                                                     >
-                                                        {mintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Hexagon size={14} />} {MINT_PCT_COST} PCT TO HEDERA
+                                                        {mintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Hexagon size={14} />} {MINT_PCT_COST} {TOKEN_SYMBOL} TO HEDERA
                                                     </button>
                                                 )}
 
@@ -449,7 +450,7 @@ export default function MyNFTsPage() {
                                                         disabled={solanaMintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-purple-600 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(168,85,247,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-purple-400"
                                                     >
-                                                        {solanaMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST} PCT TO SOLANA
+                                                        {solanaMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST} {TOKEN_SYMBOL} TO SOLANA
                                                     </button>
                                                 )}
                                             </div>

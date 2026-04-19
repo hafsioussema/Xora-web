@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import AnimatedBackground from '@/app/components/AnimatedBackground';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 // New architecture imports
 import { teachableApi, getAuthToken } from './services/teachableApi';
@@ -606,11 +607,11 @@ export default function TeachablePage() {
         try {
             const result = await deductCoins(50, 'Teachable Advanced Training');
             if (!result.success) {
-                toast.error(result.error || 'Insufficient PCT for Advanced Training.');
+                toast.error(result.error || `Insufficient ${TOKEN_SYMBOL} for Advanced Training.`);
                 return;
             }
         } catch (err: any) {
-            toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
+            toast.error('Payment failed: ' + (err.message || `Could not deduct ${TOKEN_SYMBOL}.`));
             return;
         }
         setIsTraining(true);
@@ -736,11 +737,11 @@ export default function TeachablePage() {
         try {
             const result = await deductCoins(100, 'Teachable API Deployment');
             if (!result.success) {
-                toast.error(result.error || 'Insufficient PCT to deploy. Please buy more.');
+                toast.error(result.error || `Insufficient ${TOKEN_SYMBOL} to deploy. Please buy more.`);
                 return;
             }
         } catch (err: any) {
-            toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
+            toast.error('Payment failed: ' + (err.message || `Could not deduct ${TOKEN_SYMBOL}.`));
             return;
         }
 
@@ -1150,12 +1151,12 @@ export default function TeachablePage() {
                                         disabled={!isReady || isTraining || (modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)))}
                                         title={modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)) 
                                             ? 'Collect more samples before training' 
-                                            : 'Start advanced training (50 PCT)'}
+                                            : `Start advanced training (50 ${TOKEN_SYMBOL})`}
                                     >
                                         {isTraining ? (
                                             <><Loader2 size={18} className={styles.spinIcon} /> Training...</>
                                         ) : (
-                                            <><BrainCircuit size={18} /> Train Model (50 PCT)</>
+                                            <><BrainCircuit size={18} /> Train Model (50 {TOKEN_SYMBOL})</>
                                         )}
                                     </button>
                                     {transferModelRef.current && !isTraining && (
@@ -1229,7 +1230,7 @@ export default function TeachablePage() {
                                 )}
                                 <button className={`${styles.exportBtn} ${styles.exportBtnApi}`} onClick={deployAsApi} disabled={isDeploying}>
                                     {isDeploying ? <Loader2 size={16} className={styles.spinIcon} /> : <Key size={16} />}
-                                    Export as API (100 PCT)
+                                    Export as API (100 {TOKEN_SYMBOL})
                                 </button>
                                 <button className={styles.exportBtn} onClick={() => toast.success('Smart Contract template generated! Deploy via Contracts page.')}>
                                     <Zap size={16} /> Link to Smart Contract

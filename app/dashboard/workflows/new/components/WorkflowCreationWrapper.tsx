@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { ScreenshotUploadModal } from './ScreenshotUploadModal';
@@ -331,7 +331,7 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
         onClose={() => setShowBuyCoins(false)}
         onPurchaseComplete={async () => {
           const balance = await getAccountBalance();
-          setCurrentBalance(Number(balance.pctBalance || 0));
+          setCurrentBalance(Number(balance.pcttBalance || 0));
         }}
       />
 

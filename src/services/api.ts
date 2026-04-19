@@ -16,13 +16,13 @@ import {
 import { ChatMessage } from '@/components/chat/types';
 
 export interface WebMakerBillingStatus {
-  pctCost: number;
+  pcttCost: number;
   freeTrialLimit: number;
   freeTrialUsed: number;
   freeTrialRemaining: number;
-  pctBalance: number;
+  pcttBalance: number;
   canGenerate: boolean;
-  nextChargeType: 'trial' | 'pct';
+  nextChargeType: 'trial' | 'pctt';
 }
 
 // Multiple IPFS gateways to try in order

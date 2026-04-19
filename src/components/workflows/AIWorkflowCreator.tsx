@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState } from 'react';
 import { Sparkles, Wand2, Loader2, Check, AlertCircle, ArrowRight } from 'lucide-react';
@@ -208,7 +208,7 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
                 onClose={() => setShowBuyCoins(false)}
                 onPurchaseComplete={async () => {
                     const balance = await getAccountBalance();
-                    setCurrentBalance(Number(balance.pctBalance || 0));
+                    setCurrentBalance(Number(balance.pcttBalance || 0));
                 }}
             />
         </div>

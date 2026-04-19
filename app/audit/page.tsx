@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import Link from 'next/link';
@@ -209,13 +209,13 @@ export default function AuditPage() {
 
   // ── PCT state ──
   const { getAccountBalance } = useHederaWeb3();
-  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [pcttBalance, setPcttBalance] = useState<number>(0);
   const [showBuyModal, setShowBuyModal] = useState(false);
 
   const refreshPctBalance = useCallback(async () => {
     try {
       const bal = await getAccountBalance();
-      setPctBalance(Number(bal.pctBalance) || 0);
+      setPcttBalance(Number(bal.pcttBalance) || 0);
     } catch {
       setPctBalance(0);
     }
@@ -598,7 +598,7 @@ export default function AuditPage() {
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(10, Math.ceil(lines * 0.10));
     
-    if (pctBalance < cost) {
+    if (pcttBalance < cost) {
       toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to audit this contract.`);
       setShowBuyModal(true);
       return;
@@ -762,7 +762,7 @@ export default function AuditPage() {
     // Check Balance for AI Fix
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(5, Math.ceil(lines * 0.05));
-    if (pctBalance < cost) {
+    if (pcttBalance < cost) {
       toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to use Auto-Fix.`);
       setShowBuyModal(true);
       return;
@@ -876,7 +876,7 @@ export default function AuditPage() {
     // Check Balance for Custom AI Edit
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(5, Math.ceil(lines * 0.05));
-    if (pctBalance < cost) {
+    if (pcttBalance < cost) {
       toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to use AI Edit.`);
       setShowBuyModal(true);
       return;
@@ -1214,7 +1214,7 @@ export default function AuditPage() {
           <div className={styles.balancePill}>
             <Coins size={14} className={styles.balanceIcon} />
             <span className={styles.balanceNum}>
-              {pctBalance !== null ? Math.floor(pctBalance).toLocaleString() : '...'}
+              {pcttBalance !== null ? Math.floor(pcttBalance).toLocaleString() : '...'}
             </span>
             <span className={styles.balanceLabel}>{TOKEN_SYMBOL}</span>
           </div>

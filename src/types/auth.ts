@@ -38,8 +38,8 @@ export interface User {
   bio?: string;
   walletAddress?: string | null;
   credits?: number;
-  pctBalance?: number;
-  lastPctGrantAt?: string | null;
+
+
   traderLevel?: 'beginner' | 'intermediate' | 'expert';
   preferredMarkets?: string[];
   riskTolerance?: 'conservative' | 'medium' | 'aggressive';

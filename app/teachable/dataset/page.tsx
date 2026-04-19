@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import TeachableTopBar from '../TeachableTopBar';
 import { teachableApi, getAuthToken } from '../services/teachableApi';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import type {
     DatasetListing, BrowseDatasetsFilters, DatasetClassPreview,
     Modality, DATASET_CATEGORIES
@@ -140,7 +141,7 @@ function DatasetCard({ dataset, onClick, index }: {
                         {CATEGORIES.find(c => c.value === dataset.category)?.icon || '✨'} {dataset.category}
                     </div>
                     <div className={`${styles.priceBadge} ${dataset.price === 0 ? styles.priceFree : styles.pricePaid}`}>
-                        {dataset.price === 0 ? 'FREE' : `${dataset.price} PCT`}
+                        {dataset.price === 0 ? 'FREE' : `${dataset.price} ${TOKEN_SYMBOL}`}
                     </div>
                 </div>
 
@@ -322,7 +323,7 @@ function DatasetDetailModal({ dataset, onClose, onUse }: {
                         ) : (
                             <>
                                 <ArrowRight size={18} />
-                                {dataset.price === 0 ? 'Use in Builder' : `Purchase & Use (${dataset.price} PCT)`}
+                                {dataset.price === 0 ? 'Use in Builder' : `Purchase & Use (${dataset.price} ${TOKEN_SYMBOL})`}
                             </>
                         )}
                     </button>
@@ -438,7 +439,7 @@ export default function DatasetMarketplacePage() {
                 // Step 2: Paid dataset — deduct PCT coins
                 const payment = await deductCoins(result.price!, `Dataset: ${dataset.name}`);
                 if (!payment.success) {
-                    toast.error(payment.error || 'Insufficient PCT to purchase this dataset.');
+                    toast.error(payment.error || `Insufficient ${TOKEN_SYMBOL} to purchase this dataset.`);
                     return;
                 }
 
@@ -506,7 +507,7 @@ export default function DatasetMarketplacePage() {
                     </h1>
                     <p className={styles.heroSub}>
                         Browse community datasets, use them to train your models instantly,
-                        or publish your own datasets and earn PCT coins.
+                        or publish your own datasets and earn {TOKEN_SYMBOL} coins.
                     </p>
                 </div>
                 <div className={styles.heroStats}>

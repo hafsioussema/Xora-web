@@ -1,9 +1,10 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { ArrowLeft, Coins } from 'lucide-react';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { usePctBalance } from '@/hooks/usePctBalance';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './WorkflowPageNav.module.css';
 
 interface WorkflowPageNavProps {
@@ -19,7 +20,7 @@ export default function WorkflowPageNav({
   currentLabel,
   className,
 }: WorkflowPageNavProps) {
-  const { pctBalance, refreshPctBalance } = usePctBalance();
+  const { pcttBalance, refreshPctBalance } = usePctBalance();
   const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
 
   const wrapperClassName = className ? `${styles.nav} ${className}` : styles.nav;
@@ -39,10 +40,10 @@ export default function WorkflowPageNav({
         )}
       </div>
 
-      {pctBalance !== null && (
-        <button className={styles.pctPill} onClick={() => setBuyCoinsOpen(true)} title="Buy PCT">
+      {pcttBalance !== null && (
+        <button className={styles.pctPill} onClick={() => setBuyCoinsOpen(true)} title={`Buy ${TOKEN_SYMBOL}`}>
           <Coins size={13} />
-          {Number(pctBalance).toLocaleString()} PCT
+          {Number(pcttBalance).toLocaleString()} {TOKEN_SYMBOL}
         </button>
       )}
 

@@ -1,9 +1,10 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Coins, Wallet, ArrowRight, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { useExchange } from '@/hooks/useExchange';
 import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './BuyCoinsModal.module.css';
 
@@ -18,13 +19,22 @@ interface Props {
 }
 
 export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: Props) {
-  const { wallet, purchaseTokens, getAccountBalance } = useHederaWeb3();
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const { executeBuy, getRate } = useExchange();
+  const [exchangeRate, setExchangeRate] = useState(PCT_PER_HBAR);
   const [amountHbar, setAmountHbar] = useState('');
   const [hbarBalance, setHbarBalance] = useState('0');
-  const [pctBalance, setPctBalance] = useState('0');
+  const [pcttBalance, setPcttBalance] = useState('0');
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [result, setResult] = useState<{ success: boolean; pctAmount?: number; transactionHash?: string; error?: string } | null>(null);
   const [loadingBalance, setLoadingBalance] = useState(false);
+
+  // Fetch exchange rate
+  useEffect(() => {
+    getRate().then((r) => {
+      if (r) setExchangeRate(r.rate);
+    });
+  }, [getRate]);
 
   // Fetch balance when modal opens
   useEffect(() => {
@@ -33,7 +43,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
       getAccountBalance()
         .then((bal) => {
           setHbarBalance(bal.hbarBalance);
-          setPctBalance(bal.pctBalance);
+          setPcttBalance(bal.pcttBalance);
         })
         .finally(() => setLoadingBalance(false));
     }
@@ -43,7 +53,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
     }
   }, [isOpen, wallet.isConnected, getAccountBalance]);
 
-  const pctAmount = Number(amountHbar || 0) * PCT_PER_HBAR;
+  const pctAmount = Number(amountHbar || 0) * exchangeRate;
   const numericBalance = Number(hbarBalance);
   const numericAmount = Number(amountHbar);
   const isValidAmount = numericAmount > 0;
@@ -57,23 +67,25 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
     setResult(null);
 
     try {
-      const res = await purchaseTokens(amount);
-      setResult(res);
+      const res = await executeBuy(amount);
       if (res.success) {
-        // Update PCT balance immediately from response
-        if (res.pctBalance !== undefined) {
-          setPctBalance(String(res.pctBalance));
-        }
-        // Notify parent to refresh dashboard balance
+        setResult({
+          success: true,
+          pctAmount: res.outputAmount,
+          transactionHash: res.outboundTxId || undefined,
+        });
+        
         onPurchaseComplete?.();
-        // Wait for mirror node to update HBAR balance, then refresh
+        // Refresh balance
         await new Promise(resolve => setTimeout(resolve, 4000));
         const bal = await getAccountBalance();
         setHbarBalance(bal.hbarBalance);
-        if (bal.pctBalance !== '0') {
-          setPctBalance(bal.pctBalance);
-        }
+        setPcttBalance(bal.pcttBalance);
+      } else {
+        setResult({ success: false, error: res.error });
       }
+    } catch (err: any) {
+      setResult({ success: false, error: err.message || 'Purchase failed' });
     } finally {
       setIsPurchasing(false);
     }
@@ -125,7 +137,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
               <div className={styles.balanceCard}>
                 <span className={styles.balanceLabel}>{TOKEN_SYMBOL} Balance</span>
                 <span className={styles.balanceValuePct}>
-                  {loadingBalance ? <Loader2 size={14} className={styles.spin} /> : `${pctBalance} ${TOKEN_SYMBOL}`}
+                  {loadingBalance ? <Loader2 size={14} className={styles.spin} /> : `${pcttBalance} ${TOKEN_SYMBOL}`}
                 </span>
               </div>
             </div>
@@ -133,7 +145,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
             {/* Rate Info */}
             <div className={styles.rateInfo}>
               <span>Exchange Rate:</span>
-              <span className={styles.rateValue}>1 HBAR = {PCT_PER_HBAR} {TOKEN_SYMBOL}</span>
+              <span className={styles.rateValue}>1 HBAR = {exchangeRate} {TOKEN_SYMBOL}</span>
             </div>
 
             {/* Amount Input */}

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useCallback, useEffect, useState } from 'react';
 import { useAuthStore } from '@/context/auth';
@@ -14,17 +14,17 @@ let identityRefreshSet: Set<string> = new Set();
 export function usePctBalance() {
   const { token } = useAuthStore();
   const { wallet, getAccountBalance } = useHederaWeb3();
-  const [pctBalance, setPctBalance] = useState<string | null>(lastKnownPctBalance);
+  const [pcttBalance, setPcttBalance] = useState<string | null>(lastKnownPctBalance);
 
   const refreshPctBalance = useCallback(async () => {
     try {
       const bal = await getAccountBalance();
-      const nextBalance = bal.pctBalance ?? '0';
+      const nextBalance = bal.pcttBalance ?? '0';
       lastKnownPctBalance = nextBalance;
-      setPctBalance(nextBalance);
+      setPcttBalance(nextBalance);
     } catch {
       lastKnownPctBalance = '0';
-      setPctBalance('0');
+      setPcttBalance('0');
     }
   }, [getAccountBalance]);
 
@@ -50,22 +50,22 @@ export function usePctBalance() {
       if (event.detail !== undefined) {
         const nextBalance = event.detail.toString();
         lastKnownPctBalance = nextBalance;
-        setPctBalance(nextBalance);
+        setPcttBalance(nextBalance);
       } else {
         lastGlobalRefreshAt = Date.now();
         void refreshPctBalance();
       }
     };
 
-    window.addEventListener('pct-balance-changed', handlePctUpdate);
+    window.addEventListener('pctt-balance-changed', handlePctUpdate);
     return () => {
       window.clearTimeout(initialRefresh);
-      window.removeEventListener('pct-balance-changed', handlePctUpdate);
+      window.removeEventListener('pctt-balance-changed', handlePctUpdate);
     };
   }, [wallet.isConnected, wallet.accountId, token, refreshPctBalance]);
 
   return {
-    pctBalance,
+    pcttBalance,
     refreshPctBalance,
   };
 }

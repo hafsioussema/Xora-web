@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import Link from 'next/link';
@@ -88,7 +88,7 @@ export default function MigratePage() {
 
   // PCT Integration
   const { wallet, getAccountBalance } = useHederaWeb3();
-  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [pcttBalance, setPcttBalance] = useState<number>(0);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
   const [insufficientBalanceInfo, setInsufficientBalanceInfo] = useState<{ required: number; available: number } | null>(null);
 
@@ -100,7 +100,7 @@ export default function MigratePage() {
     if (wallet.isConnected && wallet.accountId) {
       try {
         const bal = await getAccountBalance();
-        setPctBalance(Number(bal.pctBalance) || 0);
+        setPcttBalance(Number(bal.pcttBalance) || 0);
       } catch {
         setPctBalance(0);
       }
@@ -238,8 +238,8 @@ export default function MigratePage() {
       return;
     }
 
-    if (estimation && pctBalance < estimation.estimatedCost) {
-      setInsufficientBalanceInfo({ required: estimation.estimatedCost, available: pctBalance });
+    if (estimation && pcttBalance < estimation.estimatedCost) {
+      setInsufficientBalanceInfo({ required: estimation.estimatedCost, available: pcttBalance });
       setShowBuyCoins(true);
       return;
     }
@@ -304,7 +304,7 @@ export default function MigratePage() {
       setIsProcessing(false);
       setProcessingMessage('');
     }
-  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline, fetchDeployInfo, estimation, pctBalance]);
+  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline, fetchDeployInfo, estimation, pcttBalance]);
 
   // ── Copy to clipboard ──
   const handleCopy = useCallback((text: string) => {
@@ -370,7 +370,7 @@ export default function MigratePage() {
           {wallet.isConnected && (
             <div className={styles.balancePill} onClick={() => setShowBuyCoins(true)}>
               <Coins size={14} className={styles.coinIcon} />
-              <span>{pctBalance.toLocaleString()} {TOKEN_SYMBOL}</span>
+              <span>{pcttBalance.toLocaleString()} {TOKEN_SYMBOL}</span>
             </div>
           )}
         </div>

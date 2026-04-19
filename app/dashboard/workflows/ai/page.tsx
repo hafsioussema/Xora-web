@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -272,7 +272,7 @@ export default function AIWorkflowCreationPage() {
                     onClose={() => setShowBuyCoins(false)}
                     onPurchaseComplete={async () => {
                         const balance = await getAccountBalance();
-                        setCurrentBalance(Number(balance.pctBalance || 0));
+                        setCurrentBalance(Number(balance.pcttBalance || 0));
                     }}
                 />
             </div>
