@@ -10,6 +10,7 @@ import { useAuthStore } from '@/context/auth';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { useRouter } from 'next/navigation';
+import { getApiBase } from '@/lib/runtime-config';
 
 interface DetectedWorkflowStep {
   id: string;
@@ -78,7 +79,7 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
       formData.append('file', file);
       formData.append('notes', notes);
 
-      const response = await fetch('/api/ai/screenshot/analyze', {
+      const response = await fetch(`${apiBase}/ai/screenshot/analyze`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -142,7 +143,7 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
       const formData = new FormData();
       formData.append('file', sketchBlob, 'sketch.png');
 
-      const response = await fetch('/api/ai/sketch/analyze', {
+      const response = await fetch(`${apiBase}/ai/sketch/analyze`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -191,7 +192,7 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
     setError(null);
 
     try {
-      const response = await fetch('/api/ai/screenshot/apply-corrections', {
+      const response = await fetch(`${apiBase}/ai/screenshot/apply-corrections`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -229,7 +230,7 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
     setError(null);
 
     try {
-      const response = await fetch('/api/ai/screenshot/apply', {
+      const response = await fetch(`${apiBase}/ai/screenshot/apply`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -383,3 +384,4 @@ export function WorkflowCreationWrapper({ onWorkflowCreated }: WorkflowCreationW
     </>
   );
 }
+  const apiBase = getApiBase();
