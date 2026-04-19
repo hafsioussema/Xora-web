@@ -29,13 +29,6 @@ export function WorkflowEditor({ workflowId, onError, refreshKey, isLoading, onR
 
     try {
       const data = await workflowsApi.createEditorSession(workflowId, token);
-      
-      if (data.n8nAuthCookie) {
-        // Since we are running on localhost:3000 and n8n is on localhost:5678,
-        // they are identical top-level sites (localhost), so SameSite=Lax will be sent in cross-port iframe
-        document.cookie = `n8n-auth=${data.n8nAuthCookie}; path=/; max-age=86400; SameSite=Lax`;
-        console.log('n8n auth cookie injected locally');
-      }
 
       setIframeUrl(data.iframeUrl);
       setSessionToken(data.sessionToken);

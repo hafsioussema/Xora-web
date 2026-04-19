@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Home, Zap, Sparkles, Copy, ShieldCheck, Rocket, Check, RefreshCw, Timer, Code, Globe, Coins, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { useHederaWeb3 } from '@/context/hedera-web3';
-import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import PipelineStepper from '@/components/contract/generate/PipelineStepper';
 import PromptInput from '@/components/contract/generate/PromptInput';
 import AgentOrchestrator from '@/components/contract/generate/AgentOrchestrator';

@@ -8,7 +8,15 @@ import { WalletModalProvider } from '@solana/wallet-adapter-react-ui';
 import { clusterApiUrl } from '@solana/web3.js';
 
 // Default styles that can be overridden by your app
+// @ts-ignore - CSS import for wallet styles
 import '@solana/wallet-adapter-react-ui/styles.css';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const TypedConnectionProvider = ConnectionProvider as any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const TypedWalletProvider = WalletProvider as any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const TypedWalletModalProvider = WalletModalProvider as any;
 
 export const SolanaWeb3Provider: FC<{ children: ReactNode }> = ({ children }) => {
     // The network can be set to 'devnet', 'testnet', or 'mainnet-beta'.
@@ -26,12 +34,12 @@ export const SolanaWeb3Provider: FC<{ children: ReactNode }> = ({ children }) =>
     );
 
     return (
-        <ConnectionProvider endpoint={endpoint}>
-            <WalletProvider wallets={wallets} autoConnect>
-                <WalletModalProvider>
+        <TypedConnectionProvider endpoint={endpoint}>
+            <TypedWalletProvider wallets={wallets} autoConnect>
+                <TypedWalletModalProvider>
                     {children}
-                </WalletModalProvider>
-            </WalletProvider>
-        </ConnectionProvider>
+                </TypedWalletModalProvider>
+            </TypedWalletProvider>
+        </TypedConnectionProvider>
     );
 };

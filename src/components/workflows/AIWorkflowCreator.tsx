@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sparkles, Wand2, Loader2, Check, AlertCircle, ArrowRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { workflowsApi } from '@/lib/api/workflows';
+import { useHederaWeb3 } from '@/context/hedera-web3';
+import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import styles from '../../../app/dashboard/workflows/workflows.module.css';
 
 interface AIWorkflowCreatorProps {
@@ -13,12 +15,38 @@ interface AIWorkflowCreatorProps {
     platform: string;
 }
 
+const WORKFLOW_GENERATION_MIN_PCT = 10;
+const WORKFLOW_GENERATION_MAX_PCT = 45;
+
 export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWorkflowCreatorProps) {
+    const { getAccountBalance } = useHederaWeb3();
     const [prompt, setPrompt] = useState('');
     const [generating, setGenerating] = useState(false);
     const [usingWorkflow, setUsingWorkflow] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [estimatePct, setEstimatePct] = useState<number | null>(null);
+    const [currentBalance, setCurrentBalance] = useState<number | null>(null);
+    const [showBuyCoins, setShowBuyCoins] = useState(false);
     const [result, setResult] = useState<any>(null);
+
+    useEffect(() => {
+        if (!token || !prompt.trim()) {
+            setEstimatePct(null);
+            return;
+        }
+
+        const timeout = setTimeout(async () => {
+            try {
+                const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
+                setEstimatePct(estimate.estimatedPct);
+                setCurrentBalance(estimate.currentBalance);
+            } catch {
+                // Best-effort estimate for button label
+            }
+        }, 350);
+
+        return () => clearTimeout(timeout);
+    }, [prompt, token]);
 
     const handleGenerate = async () => {
         if (!prompt.trim()) return;
@@ -26,6 +54,18 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
         setGenerating(true);
         setError(null);
         try {
+            const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
+            setEstimatePct(estimate.estimatedPct);
+            setCurrentBalance(estimate.currentBalance);
+
+            if (!estimate.canAffordMinimum) {
+                setError(
+                    `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required for this action.`,
+                );
+                setShowBuyCoins(true);
+                return;
+            }
+
             const data = await workflowsApi.aiGenerate({
                 prompt,
                 platform: platform === 'all' ? undefined : platform,
@@ -37,7 +77,13 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
                 setError((data as any).error || 'Generation failed');
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || err.message || 'Failed to generate workflow');
+            const payment = extractPaymentRequirement(err);
+            if (payment.isPaymentRequired) {
+                setError(payment.detail || payment.message);
+                setShowBuyCoins(true);
+            } else {
+                setError(err.response?.data?.message || err.message || 'Failed to generate workflow');
+            }
         } finally {
             setGenerating(false);
         }
@@ -79,10 +125,17 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
                     ) : (
                         <>
                             <Wand2 size={18} />
-                            Generate with AI
+                            Generate with AI • {estimatePct ?? `${WORKFLOW_GENERATION_MIN_PCT}-${WORKFLOW_GENERATION_MAX_PCT}`} PCT
                         </>
                     )}
                 </button>
+
+                {estimatePct !== null && (
+                    <div className={styles.formHint}>
+                        Estimated charge: {estimatePct} PCT
+                        {currentBalance !== null ? ` • Balance: ${currentBalance} PCT` : ''}
+                    </div>
+                )}
             </div>
 
             <AnimatePresence>
@@ -149,6 +202,15 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            <BuyCoinsModal
+                isOpen={showBuyCoins}
+                onClose={() => setShowBuyCoins(false)}
+                onPurchaseComplete={async () => {
+                    const balance = await getAccountBalance();
+                    setCurrentBalance(Number(balance.pctBalance || 0));
+                }}
+            />
         </div>
     );
 }

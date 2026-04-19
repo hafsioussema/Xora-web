@@ -80,6 +80,48 @@ export interface TemplatesResponse {
     };
 }
 
+export interface PctPricingEstimate {
+    success: boolean;
+    feature: string;
+    complexity: 'simple' | 'medium' | 'complex';
+    estimatedPct: number;
+    minimumPct: number;
+    maximumPct: number;
+    currentBalance: number;
+    canAffordMinimum: boolean;
+}
+
+export interface PaymentRequirement {
+    isPaymentRequired: boolean;
+    message: string;
+    detail?: string;
+    estimatedPct?: number;
+    minPct?: number;
+    maxPct?: number;
+}
+
+export function extractPaymentRequirement(error: any): PaymentRequirement {
+    const status = error?.response?.status;
+    const data = error?.response?.data || {};
+
+    if (status !== 402) {
+        return {
+            isPaymentRequired: false,
+            message: data?.message || error?.message || 'Request failed',
+            detail: data?.detail,
+        };
+    }
+
+    return {
+        isPaymentRequired: true,
+        message: data?.message || 'Insufficient PCT balance',
+        detail: data?.detail,
+        estimatedPct: data?.billing?.estimatedPct,
+        minPct: data?.billing?.minPct,
+        maxPct: data?.billing?.maxPct,
+    };
+}
+
 export const workflowsApi = {
     getWorkflows: async (token: string, withStats = false): Promise<Workflow[]> => {
         const url = withStats ? `${API_URL}/workflows?withStats=true` : `${API_URL}/workflows`;
@@ -188,6 +230,42 @@ export const workflowsApi = {
         return response.data;
     },
 
+    estimateAiGenerate: async (prompt: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.post(
+            `${API_URL}/ai/pricing/estimate`,
+            {
+                feature: 'workflow-generation',
+                signal: prompt,
+            },
+            { headers: { Authorization: `Bearer ${token}` } },
+        );
+        return response.data;
+    },
+
+    estimateScreenshotAnalyze: async (signal: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.post(
+            `${API_URL}/ai/pricing/estimate`,
+            {
+                feature: 'screenshot-analysis',
+                signal,
+            },
+            { headers: { Authorization: `Bearer ${token}` } },
+        );
+        return response.data;
+    },
+
+    estimateSketchAnalyze: async (signal: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.post(
+            `${API_URL}/ai/pricing/estimate`,
+            {
+                feature: 'sketch-analysis',
+                signal,
+            },
+            { headers: { Authorization: `Bearer ${token}` } },
+        );
+        return response.data;
+    },
+
     aiEditWorkflow: async (
         workflowId: string,
         data: { instruction: string; forceApply?: boolean },
@@ -224,6 +302,21 @@ export const workflowsApi = {
         return response.data.data;
     },
 
+    estimateAnalyzeWorkflow: async (workflowId: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.get(`${API_URL}/workflows/${workflowId}/analyze/estimate`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    estimateAiEditWorkflow: async (workflowId: string, instruction: string, token: string): Promise<PctPricingEstimate> => {
+        const response = await axios.get(`${API_URL}/workflows/${workflowId}/ai-edit/estimate`, {
+            headers: { Authorization: `Bearer ${token}` },
+            params: { instruction },
+        });
+        return response.data;
+    },
+
     applyAllRecommendations: async (
         workflowId: string,
         recommendations: any[],
@@ -252,14 +345,14 @@ export const workflowsApi = {
 
     // --- Editor Session Methods ---
 
-    createEditorSession: async (workflowId: string, token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; n8nAuthCookie?: string }> => {
+    createEditorSession: async (workflowId: string, token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string }> => {
         const response = await axios.post(`${API_URL}/editor/session`, { workflowId }, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
     },
 
-    createAllWorkflowsSession: async (token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; workflowCount: number; n8nAuthCookie?: string }> => {
+    createAllWorkflowsSession: async (token: string): Promise<{ success: boolean; iframeUrl: string; sessionToken: string; expiresAt: string; workflowCount: number }> => {
         const response = await axios.post(`${API_URL}/editor/session/all`, {}, {
             headers: { Authorization: `Bearer ${token}` },
         });

@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import { auditContract, SecurityAuditResult, Vulnerability, FixedVulnRef } from '@/lib/api/integration';
 import { aiEdit, aiBatchFix, compileCheck, CompileCheckResult, EditResult, updateContractCode, compileFull, CompileFullResult } from '@/lib/api/editor';
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
-import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './audit.module.css';
@@ -649,7 +649,8 @@ export default function AuditPage() {
       if (result.pctNewBalance !== undefined) {
          setPctBalance(result.pctNewBalance);
       }
-      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} ${TOKEN_SYMBOL}`);
+      setAuditResult(result);  // ← STOCKER LE RÉSULTAT !
+      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} PCT`);
     } catch (err: any) {
       if (err.message && err.message.toLowerCase().includes('balance')) {
         setShowBuyModal(true);

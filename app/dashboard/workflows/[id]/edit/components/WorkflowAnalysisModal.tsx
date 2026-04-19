@@ -12,8 +12,6 @@ interface WorkflowAnalysisModalProps {
   result: any | null;
   error?: string | null;
   onClose: () => void;
-  onApplyAll: () => Promise<void>;
-  onApplySingle: (rec: any) => Promise<void>;
   onGeneratePDF: () => Promise<void>;
 }
 
@@ -23,12 +21,9 @@ export function WorkflowAnalysisModal({
   result,
   error,
   onClose,
-  onApplyAll,
-  onApplySingle,
   onGeneratePDF,
 }: WorkflowAnalysisModalProps) {
   const [currentView, setCurrentView] = useState<'summary' | 'carousel'>('summary');
-  const [applying, setApplying] = useState(false);
 
   if (!isOpen) return null;
 
@@ -43,7 +38,7 @@ export function WorkflowAnalysisModal({
           <button
             className={styles.analysisModalClose}
             onClick={onClose}
-            disabled={isLoading || applying}
+            disabled={isLoading}
             aria-label="Close workflow analysis modal"
             title="Close"
           >
@@ -100,7 +95,6 @@ export function WorkflowAnalysisModal({
               ) : (
                 <RecommendationsCarousel
                   categorized={result.categorized}
-                  onApplySingle={onApplySingle}
                 />
               )}
             </>
@@ -126,29 +120,8 @@ export function WorkflowAnalysisModal({
             <button
               className={styles.analysisSecondaryBtn}
               onClick={onClose}
-              disabled={applying}
             >
               Close
-            </button>
-            <button
-              className={styles.analysisPrimaryBtn}
-              onClick={async () => {
-                setApplying(true);
-                try {
-                  await onApplyAll();
-                } finally {
-                  setApplying(false);
-                }
-              }}
-              disabled={applying || result.recommendations.length === 0}
-            >
-              {applying ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" /> Applying...
-                </>
-              ) : (
-                'Apply All Recommendations'
-              )}
             </button>
           </div>
         )}
