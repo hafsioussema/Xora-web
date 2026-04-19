@@ -8,6 +8,7 @@ import {
   PENDING_MIGRATION_FROM_CHAT_KEY,
   PENDING_MIG_SOURCE_BACKUP_KEY,
 } from '@/lib/omni-chain-migration-handoff';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 interface Props {
   data: any;
@@ -67,9 +68,9 @@ export default function MigrationWidget({ data }: Props) {
 
       {(data.pctCost !== undefined || data.pctNewBalance !== undefined) && (
         <div className={styles.costRow}>
-          {data.pctCost !== undefined && <span>−{data.pctCost} PCT</span>}
+          {data.pctCost !== undefined && <span>−{data.pctCost} {TOKEN_SYMBOL}</span>}
           {data.pctNewBalance !== undefined && (
-            <span className={styles.balance}>Balance: {data.pctNewBalance} PCT</span>
+            <span className={styles.balance}>Balance: {data.pctNewBalance} {TOKEN_SYMBOL}</span>
           )}
         </div>
       )}

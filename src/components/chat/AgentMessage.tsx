@@ -11,6 +11,7 @@ import styles from './AgentMessage.module.css';
 import type { ChatMessage } from './types';
 import AuditWidget from './widgets/AuditWidget';
 import MigrationWidget from './widgets/MigrationWidget';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 interface Props {
   message: ChatMessage;
@@ -127,6 +128,11 @@ export default function AgentMessage({ message, onConfirmCost, isConfirmingCost 
         {/* If the message contains a Rich Web3 Widget (Tool Call) */}
         {message.type === 'cost_confirm' && message.pendingConfirmationId && (
           <div className={styles.costConfirmBox}>
+            <div className={styles.costConfirmMeta}>
+              {typeof message.costs?.total === 'number'
+                ? `Estimated cost: ${message.costs.total} ${TOKEN_SYMBOL}`
+                : `Estimated cost: 2 ${TOKEN_SYMBOL}`}
+            </div>
             <div className={styles.costConfirmActions}>
               <button
                 type="button"
@@ -134,13 +140,17 @@ export default function AgentMessage({ message, onConfirmCost, isConfirmingCost 
                 disabled={!onConfirmCost || isConfirmingCost}
                 onClick={() => onConfirmCost?.(message.pendingConfirmationId!)}
               >
-                {isConfirmingCost ? 'Running…' : 'Confirm and pay PCT'}
+                {isConfirmingCost
+                  ? 'Running…'
+                  : typeof message.costs?.total === 'number'
+                    ? `Confirm and pay ${message.costs.total} ${TOKEN_SYMBOL}`
+                    : `Confirm and pay 2 ${TOKEN_SYMBOL}`}
               </button>
               <Link
                 href={message.buyPctPath || '/smart-contract'}
                 className={styles.costConfirmLink}
               >
-                <Wallet size={16} /> Buy PCT
+                <Wallet size={16} /> Buy {TOKEN_SYMBOL}
               </Link>
             </div>
           </div>
