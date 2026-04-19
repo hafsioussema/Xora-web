@@ -83,6 +83,12 @@ export interface WorkflowAssistantApplyResponse {
     };
 }
 
+export interface GithubOAuthStatusResponse {
+    connected: boolean;
+    login?: string;
+    scope?: string;
+}
+
 export interface TemplateVariable {
     [key: string]: string; // e.g. "BOT_NAME": "required"
 }
@@ -141,7 +147,7 @@ export interface PctPricingEstimate {
 }
 
 export type AiBillingMode = 'pct' | 'byok';
-export type AiProvider = 'gemini' | 'openai' | 'anthropic';
+export type AiProvider = 'gemini' | 'openai' | 'anthropic' | 'github';
 
 export interface AiProviderModel {
     id: string;
@@ -332,10 +338,35 @@ export const workflowsApi = {
     },
 
     getAiProviderModels: async (
-        data: { provider: AiProvider; apiKey: string },
+        data: { provider: AiProvider; apiKey?: string },
         token: string,
     ): Promise<AiProviderModelsResponse> => {
         const response = await axios.post(`${API_URL}/ai/providers/models`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getGithubAuthorizeUrl: async (
+        token: string,
+        returnTo: string = '/dashboard/workflows/ai',
+    ): Promise<{ authUrl: string }> => {
+        const response = await axios.get(`${API_URL}/github-auth/authorize`, {
+            headers: { Authorization: `Bearer ${token}` },
+            params: { returnTo },
+        });
+        return response.data;
+    },
+
+    getGithubAuthStatus: async (token: string): Promise<GithubOAuthStatusResponse> => {
+        const response = await axios.get(`${API_URL}/github-auth/status`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    disconnectGithubAuth: async (token: string): Promise<{ message: string }> => {
+        const response = await axios.post(`${API_URL}/github-auth/disconnect`, {}, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;

@@ -1791,6 +1791,56 @@
     color: var(--text-secondary);
 }
 
+.aiOauthRow {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.aiOauthConnectBtn,
+.aiOauthConnectedBtn,
+.aiOauthDisconnectBtn {
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-primary);
+    padding: 0 12px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.aiOauthConnectBtn:hover:not(:disabled) {
+    border-color: rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.08);
+}
+
+.aiOauthConnectedBtn {
+    flex: 1;
+    border-color: rgba(0, 255, 166, 0.35);
+    background: rgba(0, 255, 166, 0.08);
+    color: #9dffd8;
+    cursor: default;
+}
+
+.aiOauthDisconnectBtn {
+    border-color: rgba(255, 109, 182, 0.35);
+    background: rgba(255, 109, 182, 0.08);
+    color: #ffc4e1;
+}
+
+.aiOauthDisconnectBtn:hover:not(:disabled) {
+    border-color: rgba(255, 109, 182, 0.55);
+    background: rgba(255, 109, 182, 0.16);
+}
+
+.aiOauthConnectBtn:disabled,
+.aiOauthDisconnectBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
 .aiSuggestionsWrap {
     margin-top: 14px;
 }
