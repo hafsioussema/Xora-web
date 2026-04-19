@@ -435,36 +435,31 @@ export default function DatasetMarketplacePage() {
             const result = await teachableApi.useDataset(dataset._id, token);
 
             if (result.requiresPayment) {
-                // Step 2: Paid dataset — deduct PCT coins
-                const payment = await deductCoins(result.price!, `Dataset: ${dataset.name}`);
-                if (!payment.success) {
-                    toast.error(payment.error || 'Insufficient PCT to purchase this dataset.');
+                // Payment logic is now securely handled on the backend during confirm purchase
+                let confirmed;
+                try {
+                    confirmed = await teachableApi.confirmDatasetPurchase(dataset._id, token);
+                } catch (err: any) {
+                    toast.error(err.response?.data?.message || err.message || 'Payment failed. Insufficient PCT?');
                     return;
                 }
 
-                // Step 3: Confirm purchase on backend
-                const confirmed = await teachableApi.confirmDatasetPurchase(dataset._id, token);
+                const confirmedPctBalance = (confirmed as any).pctBalance;
+                if (confirmedPctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: confirmedPctBalance }));
+                }
+
                 if (confirmed.classes) {
-                    // Navigate to builder with dataset
-                    sessionStorage.setItem('loadDataset', JSON.stringify({
-                        name: confirmed.name,
-                        modality: confirmed.modality,
-                        classes: confirmed.classes,
-                    }));
+                    // Navigate to builder with dataset ID (avoids 5MB sessionStorage limit)
                     toast.success(`Purchased "${dataset.name}"! Loading into builder...`);
                     setSelectedDataset(null);
-                    router.push('/teachable');
+                    router.push(`/teachable?import_dataset=${confirmed.datasetId}`);
                 }
             } else if (result.classes) {
-                // Free or already purchased — load directly
-                sessionStorage.setItem('loadDataset', JSON.stringify({
-                    name: result.name,
-                    modality: result.modality,
-                    classes: result.classes,
-                }));
+                // Free or already purchased — load via URL param (avoids 5MB sessionStorage limit)
                 toast.success(`Loading "${dataset.name}" into builder...`);
                 setSelectedDataset(null);
-                router.push('/teachable');
+                router.push(`/teachable?import_dataset=${result.datasetId}`);
             }
         } catch (err: any) {
             toast.error('Failed to load dataset: ' + (err.message || 'Unknown error'));
