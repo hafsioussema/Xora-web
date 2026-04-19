@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Wand2, ArrowRight, Loader2, Bot, ChevronLeft } from 'lucide-react';
+import { Sparkles, Wand2, ArrowRight, Loader2, Bot } from 'lucide-react';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
 import styles from '../workflows.module.css';
 
 const AI_PROMPT_SUGGESTIONS = [
@@ -137,12 +138,13 @@ export default function AIWorkflowCreationPage() {
             <div className={styles.content}>
                 <div className={styles.aiPageBackdrop} />
 
-                <header className={styles.aiPageHeader}>
-                    <button className={styles.aiBackBtn} onClick={() => router.push('/dashboard/workflows')}>
-                        <ChevronLeft size={16} />
-                        Back to Workflows
-                    </button>
+                <WorkflowPageNav
+                    onBack={() => router.push('/dashboard/workflows')}
+                    backLabel="Back to Workflows"
+                    currentLabel="AI Creation"
+                />
 
+                <header className={styles.aiPageHeader}>
                     <div className={styles.aiPageTitleWrap}>
                         <div className={styles.aiPageBadge}>
                             <Sparkles size={14} />

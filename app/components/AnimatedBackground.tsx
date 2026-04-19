@@ -1,6 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
+
+const PARTICLE_COLORS = ['#00f0ff', '#8b5cf6', '#ff006e', '#00ff87', '#3b82f6'];
 
 interface Particle {
   x: number;
@@ -15,15 +18,17 @@ interface Particle {
 }
 
 export default function AnimatedBackground() {
+  const pathname = usePathname();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const mouseRef = useRef({ x: -1000, y: -1000 });
   const animFrameRef = useRef<number>(0);
+  const lastFrameTsRef = useRef(0);
 
-  const colors = ['#00f0ff', '#8b5cf6', '#ff006e', '#00ff87', '#3b82f6'];
+  const shouldRender = pathname === '/' || pathname.startsWith('/auth');
 
   const initParticles = useCallback((width: number, height: number) => {
-    const count = Math.min(Math.floor((width * height) / 12000), 120);
+    const count = Math.min(Math.floor((width * height) / 26000), 55);
     particlesRef.current = Array.from({ length: count }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
@@ -31,13 +36,17 @@ export default function AnimatedBackground() {
       vy: (Math.random() - 0.5) * 0.5,
       radius: Math.random() * 2 + 0.5,
       opacity: Math.random() * 0.5 + 0.2,
-      color: colors[Math.floor(Math.random() * colors.length)],
+      color: PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
       pulse: Math.random() * Math.PI * 2,
       pulseSpeed: Math.random() * 0.02 + 0.01,
     }));
   }, []);
 
   useEffect(() => {
+    if (!shouldRender) {
+      return;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -58,7 +67,18 @@ export default function AnimatedBackground() {
     };
     window.addEventListener('mousemove', handleMouseMove);
 
-    const animate = () => {
+    const animate = (ts: number) => {
+      if (document.hidden) {
+        animFrameRef.current = requestAnimationFrame(animate);
+        return;
+      }
+
+      if (ts - lastFrameTsRef.current < 33) {
+        animFrameRef.current = requestAnimationFrame(animate);
+        return;
+      }
+      lastFrameTsRef.current = ts;
+
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const particles = particlesRef.current;
       const mouse = mouseRef.current;
@@ -72,7 +92,7 @@ export default function AnimatedBackground() {
         const dxm = mouse.x - p.x;
         const dym = mouse.y - p.y;
         const distMouse = Math.sqrt(dxm * dxm + dym * dym);
-        if (distMouse < 200) {
+        if (distMouse < 200 && distMouse > 0) {
           const force = (200 - distMouse) / 200;
           p.vx -= (dxm / distMouse) * force * 0.02;
           p.vy -= (dym / distMouse) * force * 0.02;
@@ -106,6 +126,7 @@ export default function AnimatedBackground() {
         ctx.fill();
 
         // Connections
+        let linkCount = 0;
         for (let j = i + 1; j < particles.length; j++) {
           const p2 = particles[j];
           const dx = p.x - p2.x;
@@ -120,6 +141,11 @@ export default function AnimatedBackground() {
             ctx.globalAlpha = (1 - dist / 180) * 0.15;
             ctx.lineWidth = 0.5;
             ctx.stroke();
+            linkCount += 1;
+
+            if (linkCount >= 5) {
+              break;
+            }
           }
         }
 
@@ -139,14 +165,18 @@ export default function AnimatedBackground() {
       animFrameRef.current = requestAnimationFrame(animate);
     };
 
-    animate();
+    animFrameRef.current = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(animFrameRef.current);
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', handleMouseMove);
     };
-  }, [initParticles]);
+  }, [initParticles, shouldRender]);
+
+  if (!shouldRender) {
+    return null;
+  }
 
   return (
     <canvas

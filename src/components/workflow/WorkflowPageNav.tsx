@@ -1,0 +1,58 @@
+'use client';
+
+import { useState } from 'react';
+import { ArrowLeft, Coins } from 'lucide-react';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import { usePctBalance } from '@/hooks/usePctBalance';
+import styles from './WorkflowPageNav.module.css';
+
+interface WorkflowPageNavProps {
+  onBack: () => void;
+  backLabel?: string;
+  currentLabel?: string;
+  className?: string;
+}
+
+export default function WorkflowPageNav({
+  onBack,
+  backLabel = 'Back',
+  currentLabel,
+  className,
+}: WorkflowPageNavProps) {
+  const { pctBalance, refreshPctBalance } = usePctBalance();
+  const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
+
+  const wrapperClassName = className ? `${styles.nav} ${className}` : styles.nav;
+
+  return (
+    <div className={wrapperClassName}>
+      <div className={styles.left}>
+        <button className={styles.backBtn} onClick={onBack}>
+          <ArrowLeft size={15} />
+          {backLabel}
+        </button>
+        {currentLabel && (
+          <div className={styles.crumbs}>
+            <span>/</span>
+            <span className={styles.crumbCurrent}>{currentLabel}</span>
+          </div>
+        )}
+      </div>
+
+      {pctBalance !== null && (
+        <button className={styles.pctPill} onClick={() => setBuyCoinsOpen(true)} title="Buy PCT">
+          <Coins size={13} />
+          {Number(pctBalance).toLocaleString()} PCT
+        </button>
+      )}
+
+      <BuyCoinsModal
+        isOpen={buyCoinsOpen}
+        onClose={() => setBuyCoinsOpen(false)}
+        onPurchaseComplete={async () => {
+          await refreshPctBalance();
+        }}
+      />
+    </div>
+  );
+}

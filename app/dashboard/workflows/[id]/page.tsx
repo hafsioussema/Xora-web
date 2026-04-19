@@ -5,8 +5,8 @@ import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
 import {
-    Activity, Play, Pause, Trash2, ArrowLeft,
-    Share2, MoreVertical, ExternalLink, Zap
+    Activity, Play, Pause, Trash2,
+    ExternalLink
 } from 'lucide-react';
 import styles from './workflows-detail.module.css';
 import { toast } from 'sonner';
@@ -16,6 +16,7 @@ import StatsCard from '@/components/dashboard/StatsCard';
 import ExecutionChart from '@/components/dashboard/ExecutionChart';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { Database } from 'lucide-react';
+import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
 
 export default function WorkflowDetailsPage() {
     const { token } = useAuthStore();
@@ -54,6 +55,12 @@ export default function WorkflowDetailsPage() {
     useEffect(() => {
         fetchData();
     }, [token, id, range]);
+
+    useEffect(() => {
+        if (!id) return;
+        router.prefetch(`/dashboard/workflows/${id}/edit`);
+        router.prefetch(`/dashboard/workflows/${id}/knowledge-base`);
+    }, [router, id]);
 
     const handleToggle = async () => {
         if (!token || !workflow) return;
@@ -100,34 +107,15 @@ export default function WorkflowDetailsPage() {
 
     return (
         <div style={{ padding: '32px', minHeight: '100vh', color: '#fff', fontFamily: 'Inter, sans-serif', position: 'relative' }}>
-            {/* Header / Breadcrumb */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
-                <button
-                    onClick={() => router.back()}
-                    style={{
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                        borderRadius: '10px',
-                        padding: '10px',
-                        cursor: 'pointer',
-                        color: '#94a3b8',
-                        transition: 'all 0.2s',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                    }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.07)'; e.currentTarget.style.color = '#fff'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.03)'; e.currentTarget.style.color = '#94a3b8'; }}
-                >
-                    <ArrowLeft size={18} />
-                </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span style={{ color: '#64748b', fontSize: '14px', fontWeight: 500 }}>Workflows</span>
-                    <span style={{ color: '#334155' }}>/</span>
-                    <span style={{ fontWeight: 600, fontSize: '18px', letterSpacing: '-0.01em', color: '#fff' }}>{workflow.name}</span>
-                </div>
+            <WorkflowPageNav
+                onBack={() => router.push('/dashboard/workflows')}
+                backLabel="Back to Workflows"
+                currentLabel={workflow.name}
+            />
 
-                <div style={{ marginLeft: 'auto', display: 'flex', gap: '12px' }}>
+            {/* Header actions */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: '32px' }}>
+                <div style={{ display: 'flex', gap: '12px' }}>
                     <div style={{
                         padding: '8px 16px',
                         borderRadius: '12px',

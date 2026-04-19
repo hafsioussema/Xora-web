@@ -10,12 +10,14 @@ import { WorkflowVersioning } from '@/components/workflow/WorkflowVersioning';
 import { WorkflowAnalysisModal } from './components/WorkflowAnalysisModal';
 import { generateWorkflowAnalysisPDF } from '@/lib/utils/pdf-generator';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
 import styles from './editor.module.css';
 
 const WORKFLOW_ANALYSIS_MIN_PCT = 6;
 const WORKFLOW_ANALYSIS_MAX_PCT = 20;
 const WORKFLOW_AI_EDIT_MIN_PCT = 5;
 const WORKFLOW_AI_EDIT_MAX_PCT = 18;
+const NAV_SYNC_TIMEOUT_MS = 1600;
 
 export default function EditWorkflowPage() {
   const { token } = useAuthStore();
@@ -57,15 +59,18 @@ export default function EditWorkflowPage() {
       router.push(path);
       return;
     }
-    
+
+    router.push(path);
     setIsSyncing(true);
     try {
-      await workflowsApi.syncWorkflowFromN8n(id, token);
+      await Promise.race([
+        workflowsApi.syncWorkflowFromN8n(id, token),
+        new Promise((resolve) => setTimeout(resolve, NAV_SYNC_TIMEOUT_MS)),
+      ]);
     } catch (error) {
       console.error('Failed to sync workflow before exit:', error);
     } finally {
       setIsSyncing(false);
-      router.push(path);
     }
   };
 
@@ -198,18 +203,23 @@ export default function EditWorkflowPage() {
   if (!workflow) {
     return (
       <div className={styles.container}>
-        <div className={styles.header}>
-          <button className={styles.backButton} onClick={() => router.back()} title="Go back" aria-label="Go back">
-            <ArrowLeft size={18} />
-          </button>
-          <div className={styles.breadcrumbCurrent}>Workflow Not Found</div>
-        </div>
+        <WorkflowPageNav
+          onBack={() => router.push('/dashboard/workflows')}
+          backLabel="Back to Workflows"
+          currentLabel="Not Found"
+        />
       </div>
     );
   }
 
   return (
     <div className={styles.container}>
+      <WorkflowPageNav
+        onBack={() => handleExit(`/dashboard/workflows/${id}`)}
+        backLabel={isSyncing ? 'Syncing...' : 'Back to Details'}
+        currentLabel={`${workflow.name} / Edit`}
+      />
+
       <div className={styles.header}>
         <button
           className={styles.backButton}

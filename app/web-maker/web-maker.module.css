@@ -122,6 +122,19 @@
   font-weight: 500;
 }
 
+.billingBadge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--neon-cyan);
+  background: rgba(0, 240, 255, 0.08);
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  padding: 6px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 /* ─── Messages Area ─── */
 .messagesArea {
   flex: 1;
