@@ -36,6 +36,7 @@ import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, ge
 import { AnalysisResponse } from '@/types/analysis';
 import { SmartContractTemplate, TemplateSelectionResult, AdvancedFillOptions } from '@/lib/api/templates';
 import { CodeGenerationResponse } from '@/lib/api/integration';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
@@ -373,7 +374,7 @@ Output ONLY valid JSON, NO additional text.`;
         if (pctBalance < requiredCoins) {
           setInsufficientBalanceInfo({ required: requiredCoins, available: pctBalance });
           toast.error(
-            `Insufficient balance: ${pctBalance} PCT available, ${requiredCoins} PCT required. Please buy coins.`,
+            `Insufficient balance: ${pctBalance} ${TOKEN_SYMBOL} available, ${requiredCoins} ${TOKEN_SYMBOL} required. Please buy coins.`,
             { duration: 6000 }
           );
           setShowBuyCoins(true);
@@ -424,7 +425,7 @@ Output ONLY valid JSON, NO additional text.`;
                 const deductResult = await deductCoins(coinsUsed, 'contract-generation-partial');
                 if (deductResult.success) {
                   setPctBalance(deductResult.newBalance);
-                  toast.info(`💰 ${coinsUsed} PCT deducted — New balance: ${deductResult.newBalance} PCT`);
+                  toast.info(`💰 ${coinsUsed} ${TOKEN_SYMBOL} deducted — New balance: ${deductResult.newBalance} ${TOKEN_SYMBOL}`);
                 }
               }
               setIsProcessing(false);
@@ -468,7 +469,7 @@ Output ONLY valid JSON, NO additional text.`;
             if (deductResult.success) {
               setPctBalance(deductResult.newBalance);
               toast.success(
-                `💰 ${coinsUsed} PCT deducted from your balance — New balance: ${deductResult.newBalance} PCT`,
+                `💰 ${coinsUsed} ${TOKEN_SYMBOL} deducted from your balance — New balance: ${deductResult.newBalance} ${TOKEN_SYMBOL}`,
                 { duration: 5000 }
               );
             } else if (deductResult.error?.includes('Insufficient')) {
@@ -618,7 +619,7 @@ Output ONLY valid JSON, NO additional text.`;
         }}>
           <AlertTriangle size={18} style={{ color: '#ef4444', flexShrink: 0 }} />
           <span>
-            <strong>Insufficient balance:</strong> {insufficientBalanceInfo.available} PCT available, {insufficientBalanceInfo.required} PCT required.
+            <strong>Insufficient balance:</strong> {insufficientBalanceInfo.available} {TOKEN_SYMBOL} available, {insufficientBalanceInfo.required} {TOKEN_SYMBOL} required.
           </span>
           <button
             onClick={() => setShowBuyCoins(true)}
@@ -659,7 +660,7 @@ Output ONLY valid JSON, NO additional text.`;
           <Coins size={14} style={{ color: '#a78bfa' }} />
           <span style={{ color: 'rgba(255,255,255,0.5)' }}>Balance:</span>
           <span style={{ color: '#a78bfa', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
-            {pctBalance.toLocaleString()} PCT
+            {pctBalance.toLocaleString()} {TOKEN_SYMBOL}
           </span>
           <button
             onClick={() => setShowBuyCoins(true)}
@@ -955,7 +956,7 @@ Output ONLY valid JSON, NO additional text.`;
                     <div className={`${styles.statChip} ${styles.cyan}`}>
                       <Coins size={16} />
                       <span className={styles.statValue}>{pctBalance.toLocaleString()}</span>
-                      <span className={styles.statLabel}>PCT balance</span>
+                      <span className={styles.statLabel}>{TOKEN_SYMBOL} balance</span>
                     </div>
                   )}
                 </div>

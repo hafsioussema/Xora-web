@@ -15,6 +15,7 @@ import {
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import BuyCoinsModal from './BuyCoinsModal';
 import styles from './dashboard.module.css';
 
@@ -200,13 +201,13 @@ export default function DashboardPage() {
                 <button
                   className={styles.buyCoinsBtn}
                   onClick={() => setBuyCoinsOpen(true)}
-                  title="Buy PCT Tokens"
+                  title={`Buy ${TOKEN_SYMBOL} Tokens`}
                 >
                   <Coins size={14} /> Buy
                 </button>
                 {pctBalance !== null && (
                   <span className={styles.pctBalanceBadge}>
-                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} PCT
+                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} {TOKEN_SYMBOL}
                   </span>
                 )}
                 <button
@@ -264,9 +265,16 @@ export default function DashboardPage() {
                       <span className={styles.roleBadge}>{user?.role}</span>
                     </div>
                     <div className={styles.profileDivider} />
-                    <a href="#" className={styles.profileMenuItem}>
-                      <Settings size={16} /> Settings
-                    </a>
+                    <button
+                      type="button"
+                      className={styles.profileMenuItem}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        router.push('/trading-assistant/profile');
+                      }}
+                    >
+                      <Settings size={16} /> Behavior analysis
+                    </button>
                     <button className={styles.logoutBtn} onClick={handleLogout}>
                       <LogOut size={16} /> Logout
                     </button>

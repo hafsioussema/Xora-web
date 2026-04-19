@@ -246,8 +246,14 @@ export default function TopBar() {
                                     </div>
 
                                     <div className={styles.profileActions}>
-                                        <button className={styles.profileAction}>
-                                            <Settings size={16} /> Settings
+                                        <button
+                                            className={styles.profileAction}
+                                            onClick={() => {
+                                                setProfileOpen(false);
+                                                router.push('/trading-assistant/profile');
+                                            }}
+                                        >
+                                            <Settings size={16} /> Trading Profile
                                         </button>
                                         <button className={styles.profileActionDanger} onClick={handleLogout}>
                                             <LogOut size={16} /> Logout / Disconnect All

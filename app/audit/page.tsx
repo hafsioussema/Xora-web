@@ -18,6 +18,7 @@ import { aiEdit, aiBatchFix, compileCheck, CompileCheckResult, EditResult, updat
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import BuyCoinsModal from '@/app/dashboard/BuyCoinsModal';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './audit.module.css';
 
 /* ═══════════════════════════════════════════════════
@@ -611,7 +612,7 @@ export default function AuditPage() {
     const cost = Math.max(10, Math.ceil(lines * 0.10));
     
     if (pctBalance < cost) {
-      toast.error(`Insufficient PCT balance. You need ${cost} PCT to audit this contract.`);
+      toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to audit this contract.`);
       setShowBuyModal(true);
       return;
     }
@@ -648,7 +649,7 @@ export default function AuditPage() {
       if (result.pctNewBalance !== undefined) {
          setPctBalance(result.pctNewBalance);
       }
-      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} PCT`);
+      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} ${TOKEN_SYMBOL}`);
     } catch (err: any) {
       if (err.message && err.message.toLowerCase().includes('balance')) {
         setShowBuyModal(true);
@@ -774,7 +775,7 @@ export default function AuditPage() {
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(5, Math.ceil(lines * 0.05));
     if (pctBalance < cost) {
-      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use Auto-Fix.`);
+      toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to use Auto-Fix.`);
       setShowBuyModal(true);
       return;
     }
@@ -822,7 +823,7 @@ export default function AuditPage() {
       if (result.pctNewBalance !== undefined) {
          setPctBalance(result.pctNewBalance);
       }
-      toast.success(`AI suggestion ready for: ${vuln.title} (Cost: ${cost} PCT)`);
+      toast.success(`AI suggestion ready for: ${vuln.title} (Cost: ${cost} ${TOKEN_SYMBOL})`);
     } catch (err: any) {
       if (err.message && err.message.toLowerCase().includes('balance')) {
         setShowBuyModal(true);
@@ -888,7 +889,7 @@ export default function AuditPage() {
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(5, Math.ceil(lines * 0.05));
     if (pctBalance < cost) {
-      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use AI Edit.`);
+      toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to use AI Edit.`);
       setShowBuyModal(true);
       return;
     }
@@ -917,7 +918,7 @@ export default function AuditPage() {
       if (result.pctNewBalance !== undefined) {
          setPctBalance(result.pctNewBalance);
       }
-      toast.success(`AI fix applied (Cost: ${cost} PCT)`);
+      toast.success(`AI fix applied (Cost: ${cost} ${TOKEN_SYMBOL})`);
 
       // Persist custom fix to DB
       if (selectedContractId) {
@@ -1227,7 +1228,7 @@ export default function AuditPage() {
             <span className={styles.balanceNum}>
               {pctBalance !== null ? Math.floor(pctBalance).toLocaleString() : '...'}
             </span>
-            <span className={styles.balanceLabel}>PCT</span>
+            <span className={styles.balanceLabel}>{TOKEN_SYMBOL}</span>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1488,7 +1489,7 @@ export default function AuditPage() {
                         </div>
                         {pastedCode.trim() && (
                           <span className={styles.auditCostBadge} style={{ fontSize: '0.75rem', opacity: 0.8, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <Coins size={12} /> {Math.max(10, Math.ceil(pastedCode.split('\n').filter(l => l.trim()).length * 0.10))} PCT
+                            <Coins size={12} /> {Math.max(10, Math.ceil(pastedCode.split('\n').filter(l => l.trim()).length * 0.10))} {TOKEN_SYMBOL}
                           </span>
                         )}
                       </div>

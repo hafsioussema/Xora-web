@@ -33,6 +33,7 @@ import {
   PENDING_MIGRATION_FROM_CHAT_KEY,
   PENDING_MIG_SOURCE_BACKUP_KEY,
 } from '@/lib/omni-chain-migration-handoff';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 /* ═══════════════════════════════════════════════════
    Cross-Chain Smart Contract Migration Hub
@@ -287,7 +288,7 @@ export default function MigratePage() {
 
       setResult(migrationResult);
       if (migrationResult.pctCost !== undefined && migrationResult.pctNewBalance !== undefined) {
-        toast.success(`Migration complete! -${migrationResult.pctCost} PCT`);
+        toast.success(`Migration complete! -${migrationResult.pctCost} ${TOKEN_SYMBOL}`);
         setPctBalance(migrationResult.pctNewBalance);
       } else {
         toast.success(`Migration complete! ${migrationResult.stats.confidenceScore}% confidence`);
@@ -369,7 +370,7 @@ export default function MigratePage() {
           {wallet.isConnected && (
             <div className={styles.balancePill} onClick={() => setShowBuyCoins(true)}>
               <Coins size={14} className={styles.coinIcon} />
-              <span>{pctBalance.toLocaleString()} PCT</span>
+              <span>{pctBalance.toLocaleString()} {TOKEN_SYMBOL}</span>
             </div>
           )}
         </div>
@@ -611,7 +612,7 @@ export default function MigratePage() {
                       <Loader2 size={12} className="animate-spin" />
                     ) : (
                       <>
-                        <Coins size={12} /> {estimation?.estimatedCost} PCT
+                        <Coins size={12} /> {estimation?.estimatedCost} {TOKEN_SYMBOL}
                       </>
                     )}
                   </motion.div>

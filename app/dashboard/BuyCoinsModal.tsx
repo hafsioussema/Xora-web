@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Coins, Wallet, ArrowRight, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './BuyCoinsModal.module.css';
 
 const PCT_PER_HBAR = 100;
@@ -106,7 +107,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
             <div className={styles.header}>
               <div className={styles.headerLeft}>
                 <Coins size={22} className={styles.headerIcon} />
-                <h2>Buy PCT Tokens</h2>
+                <h2>Buy {TOKEN_SYMBOL} Tokens</h2>
               </div>
               <button className={styles.closeBtn} onClick={handleClose} disabled={isPurchasing}>
                 <X size={18} />
@@ -122,9 +123,9 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
                 </span>
               </div>
               <div className={styles.balanceCard}>
-                <span className={styles.balanceLabel}>PCT Balance</span>
+                <span className={styles.balanceLabel}>{TOKEN_SYMBOL} Balance</span>
                 <span className={styles.balanceValuePct}>
-                  {loadingBalance ? <Loader2 size={14} className={styles.spin} /> : `${pctBalance} PCT`}
+                  {loadingBalance ? <Loader2 size={14} className={styles.spin} /> : `${pctBalance} ${TOKEN_SYMBOL}`}
                 </span>
               </div>
             </div>
@@ -132,7 +133,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
             {/* Rate Info */}
             <div className={styles.rateInfo}>
               <span>Exchange Rate:</span>
-              <span className={styles.rateValue}>1 HBAR = {PCT_PER_HBAR} PCT</span>
+              <span className={styles.rateValue}>1 HBAR = {PCT_PER_HBAR} {TOKEN_SYMBOL}</span>
             </div>
 
             {/* Amount Input */}
@@ -181,7 +182,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
                 <ArrowRight size={16} className={styles.previewArrow} />
                 <div className={styles.previewRow}>
                   <span>You receive</span>
-                  <span className={styles.previewValuePct}>{pctAmount.toLocaleString()} PCT</span>
+                  <span className={styles.previewValuePct}>{pctAmount.toLocaleString()} {TOKEN_SYMBOL}</span>
                 </div>
               </motion.div>
             )}
@@ -198,7 +199,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
                     <CheckCircle size={18} />
                     <div>
                       <strong>Purchase successful!</strong>
-                      <p>{result.pctAmount?.toLocaleString()} PCT tokens added to your account</p>
+                      <p>{result.pctAmount?.toLocaleString()} {TOKEN_SYMBOL} tokens added to your account</p>
                     </div>
                   </>
                 ) : (
@@ -252,7 +253,7 @@ export default function BuyCoinsModal({ isOpen, onClose, onPurchaseComplete }: P
               ) : (
                 <>
                   <Coins size={18} />
-                  Buy {pctAmount > 0 ? `${pctAmount.toLocaleString()} PCT` : 'Tokens'}
+                  Buy {pctAmount > 0 ? `${pctAmount.toLocaleString()} ${TOKEN_SYMBOL}` : 'Tokens'}
                 </>
               )}
             </button>
