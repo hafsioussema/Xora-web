@@ -93,7 +93,7 @@ export default function WatchlistSidebar({ currentSymbol, onSelectSymbol }: Watc
             }));
             setLastUpdated(new Date());
         } catch (err) {
-            logger.error('watchlist_fetch_failed', { error: String(err) });
+            console.error('watchlist_fetch_failed', { error: String(err) });
             setItems(prev => prev.map(i => ({ ...i, loading: false })));
         }
     };

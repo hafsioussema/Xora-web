@@ -19,14 +19,13 @@ import { useHederaWeb3 } from '@/context/hedera-web3';
 import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
+import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
 
 import {
-  ArrowLeft,
   CheckCircle2,
   ImagePlus,
   PencilLine,
   Upload,
-  Home,
 } from 'lucide-react';
 import styles from '../workflows.module.css';
 
@@ -631,8 +630,13 @@ function ScreenshotSketchPage() {
         <div className={styles.bgOrb2} />
         <div className={styles.bgGrid} />
 
-        <div className={styles.content}>
-          <motion.div
+      <div className={styles.content}>
+        <WorkflowPageNav
+          onBack={() => router.push('/dashboard/workflows')}
+          backLabel="Back to Workflows"
+          currentLabel="Vision Builder"
+        />
+        <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             style={{
@@ -713,22 +717,13 @@ function ScreenshotSketchPage() {
         <div className={styles.bgOrb2} />
         <div className={styles.bgGrid} />
 
-        <div className={styles.content}>
-          <div style={{ maxWidth: 900, margin: '0 auto' }}>
-            <motion.button
-              whileHover={{ x: -4 }}
-              className={styles.aiBackBtn}
-              onClick={resetAll}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 14px',
-                borderRadius: 10,
-              }}
-            >
-              <ArrowLeft size={15} /> Back
-            </motion.button>
+      <div className={styles.content}>
+        <div style={{ maxWidth: 900, margin: '0 auto' }}>
+            <WorkflowPageNav
+              onBack={resetAll}
+              backLabel="Back"
+              currentLabel="Analysis"
+            />
 
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -826,24 +821,11 @@ function ScreenshotSketchPage() {
 
       <div className={styles.content}>
         <div style={{ maxWidth: 980, margin: '0 auto' }}>
-          <div style={{ marginBottom: 18 }}>
-            <motion.button
-              whileHover={{ x: -4 }}
-              className={styles.aiBackBtn}
-              onClick={() => router.push('/dashboard/workflows')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '10px 16px',
-                borderRadius: 10,
-                border: '1px solid rgba(0, 240, 255, 0.3)',
-                background: 'rgba(0, 240, 255, 0.08)',
-              }}
-            >
-              <Home size={16} /> Back to Dashboard
-            </motion.button>
-          </div>
+          <WorkflowPageNav
+            onBack={() => router.push('/dashboard/workflows')}
+            backLabel="Back to Workflows"
+            currentLabel="Vision Builder"
+          />
 
           <header style={{ marginBottom: 22 }}>
             <div className={styles.aiPageBadge}>VISION WORKFLOW BUILDER</div>

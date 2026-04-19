@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import styles from './workflows.module.css';
 import { toast } from 'sonner';
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
 
 /**
  * AI Workflows Dashboard — List page
@@ -56,6 +57,12 @@ export default function WorkflowsPage() {
                 .catch(() => { /* ignore */ });
         }
     }, [token]);
+
+    useEffect(() => {
+        router.prefetch('/dashboard/workflows/new');
+        router.prefetch('/dashboard/workflows/ai');
+        router.prefetch('/dashboard/workflows/screenshot-sketch');
+    }, [router]);
 
     const handleToggle = async (e: React.MouseEvent, workflow: Workflow) => {
         e.stopPropagation();
@@ -137,6 +144,11 @@ export default function WorkflowsPage() {
     return (
         <div className={styles.shell}>
             <div className={styles.content}>
+                <WorkflowPageNav
+                    onBack={() => router.push('/dashboard')}
+                    backLabel="Back to Dashboard"
+                    currentLabel="Workflows"
+                />
                 {/* ─── Header ─── */}
                 <header className={styles.header}>
                     <div className={styles.headerLeft}>

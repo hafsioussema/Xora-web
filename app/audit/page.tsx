@@ -208,31 +208,18 @@ export default function AuditPage() {
   const [auditError, setAuditError] = useState<string | null>(null);
 
   // ── PCT state ──
-  const { wallet, getAccountBalance } = useHederaWeb3();
+  const { getAccountBalance } = useHederaWeb3();
   const [pctBalance, setPctBalance] = useState<number>(0);
   const [showBuyModal, setShowBuyModal] = useState(false);
 
   const refreshPctBalance = useCallback(async () => {
     try {
-      if (wallet?.isConnected) {
-        const bal = await getAccountBalance();
-        setPctBalance(Number(bal.pctBalance) || 0);
-      } else {
-        // Fallback for non-wallet users if getAccountBalance supports it,
-        // otherwise just call the api directly
-        const token = localStorage.getItem('access_token');
-        if (token) {
-           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/auth/profile`, {
-             headers: { Authorization: `Bearer ${token}` }
-           });
-           const data = await res.json();
-           setPctBalance(Number(data.pctBalance) || 0);
-        }
-      }
+      const bal = await getAccountBalance();
+      setPctBalance(Number(bal.pctBalance) || 0);
     } catch {
       setPctBalance(0);
     }
-  }, [wallet?.isConnected, getAccountBalance]);
+  }, [getAccountBalance]);
 
   useEffect(() => {
     refreshPctBalance();

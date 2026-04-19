@@ -24,6 +24,9 @@ export interface TeachableClass {
   count: number;
   samples: string[];
   features?: Float32Array[];
+  audioUrls?: string[];
+  sampleQualities?: ('good' | 'fair' | 'poor')[];
+  isBackground?: boolean;
 }
 
 export interface ClassLabel {
@@ -270,4 +273,95 @@ export interface SampleData {
 export interface UploadResult {
   classId: string;
   files: File[];
+}
+
+// ============================================================================
+// Dataset Marketplace Types
+// ============================================================================
+
+export const DATASET_CATEGORIES = [
+  'animals', 'objects', 'faces', 'gestures', 'speech',
+  'music', 'nature', 'text', 'medical', 'other',
+] as const;
+
+export type DatasetCategory = (typeof DATASET_CATEGORIES)[number];
+
+export interface DatasetClassPreview {
+  name: string;
+  sampleCount: number;
+  previewThumbnails: string[];
+}
+
+export interface DatasetRating {
+  userId: string;
+  score: number;
+  comment: string;
+  createdAt: string;
+}
+
+export interface DatasetListing {
+  _id: string;
+  publisherId: string;
+  publisherName: string;
+  name: string;
+  description: string;
+  modality: Modality;
+  category: string;
+  tags: string[];
+  price: number;
+  classes: DatasetClassPreview[];
+  totalSamples: number;
+  coverImage: string | null;
+  downloads: number;
+  rating: number;
+  ratingCount: number;
+  ratings?: DatasetRating[];
+  isCurated: boolean;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BrowseDatasetsFilters {
+  search?: string;
+  modality?: Modality;
+  category?: string;
+  sort?: 'popular' | 'newest' | 'price_asc' | 'price_desc' | 'rating';
+  page?: number;
+  limit?: number;
+}
+
+export interface BrowseDatasetsResponse {
+  datasets: DatasetListing[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+export interface PublishDatasetClassPayload {
+  name: string;
+  sampleCount: number;
+  samples: string[];
+  previewThumbnails?: string[];
+}
+
+export interface PublishDatasetPayload {
+  name: string;
+  description: string;
+  modality: Modality;
+  category: string;
+  tags?: string[];
+  price: number;
+  classes: PublishDatasetClassPayload[];
+}
+
+export interface UseDatasetResponse {
+  requiresPayment: boolean;
+  price?: number;
+  datasetId: string;
+  name: string;
+  modality?: Modality;
+  classes?: Array<{ name: string; samples: string[] }>;
+  commission?: number;
+  creatorEarnings?: number;
 }

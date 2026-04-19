@@ -641,8 +641,8 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
                 walkForward: true,
             });
 
-            const backtest = result?.backtest || {};
-            const metrics = backtest?.results || {};
+            const backtest: any = result?.backtest || {};
+            const metrics: any = backtest?.results || {};
             const totalTrades = Number(metrics?.total_trades || 0);
             const totalReturnPct = Number(metrics?.total_return_pct || 0);
             const sharpe = Number(metrics?.sharpe_ratio || 0);

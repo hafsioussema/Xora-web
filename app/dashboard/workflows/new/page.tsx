@@ -12,6 +12,7 @@ import {
     Upload, FileText, X
 } from 'lucide-react';
 import styles from '../workflows.module.css';
+import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
 
 /**
  * New Workflow Wizard — 3-step setup
@@ -495,6 +496,13 @@ export default function NewWorkflowPage() {
 
     return (
         <div className={styles.shell}>
+            <div className={styles.content} style={{ paddingBottom: 0 }}>
+                <WorkflowPageNav
+                    onBack={() => router.push('/dashboard/workflows')}
+                    backLabel="Back to Workflows"
+                    currentLabel="New Workflow"
+                />
+            </div>
             <div className={styles.wizardWrapper}>
                 <div className={styles.wizard}>
                     {/* ─── Step Progress ─── */}
@@ -1212,7 +1220,7 @@ export default function NewWorkflowPage() {
                                             onClick={() => router.push('/dashboard/workflows')}
                                             className={styles.btnNext}
                                         >
-                                            Go to Dashboard
+                                            Back to Workflows
                                             <ArrowRight size={16} />
                                         </button>
                                     </div>

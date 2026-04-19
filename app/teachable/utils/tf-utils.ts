@@ -20,7 +20,11 @@ export async function checkWebGLAvailability(): Promise<boolean> {
  * Initialize TensorFlow with WebGL backend
  */
 export async function initTensorFlow(): Promise<void> {
-  await tf.setBackend('webgl');
+  try {
+    await tf.setBackend('webgl');
+  } catch {
+    await tf.setBackend('cpu');
+  }
   await tf.ready();
 }
 

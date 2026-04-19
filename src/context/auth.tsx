@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { AuthContextType, User, LoginCredentials, RegisterCredentials, UpdateProfileData } from '@/types/auth';
 import { apiService } from '@/services/api';
-import { authService } from '@/services/auth/AuthService';
+import { AUTH_LOGOUT_HARD_EVENT } from '@/constants/events';
 
 interface AuthStore extends AuthContextType {
   token: string | null;
@@ -82,6 +82,9 @@ export const useAuthStore = create<AuthStore>()(
       logout: async () => {
         set({ isLoading: true });
         try {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event(AUTH_LOGOUT_HARD_EVENT));
+          }
           await apiService.logout();
         } finally {
           set({ user: null, token: null, isAuthenticated: false, isLoading: false, error: null });

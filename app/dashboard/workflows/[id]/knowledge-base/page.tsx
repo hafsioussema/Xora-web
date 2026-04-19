@@ -6,13 +6,14 @@ import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { ragApi, KnowledgeBase } from '@/lib/api/rag';
 import { useRouter, useParams } from 'next/navigation';
 import {
-    ArrowLeft, Database, Trash2, FileText,
+    Database, Trash2, FileText,
     BookOpen, Bell, Filter, Upload, MoreVertical,
     ChevronRight, Zap, User, Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { KnowledgeBaseUpload } from '@/components/KnowledgeBaseUpload';
 import ConfirmModal from '@/components/ui/ConfirmModal';
+import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
 import styles from './knowledgebase.module.css';
 
 /* ── Helpers ────────────────────────────────────────────────────────── */
@@ -177,6 +178,11 @@ export default function KnowledgeBaseManagementPage() {
 
             {/* ═══════════════════ CONTENT ═══════════════════ */}
             <div className={styles.content}>
+                <WorkflowPageNav
+                    onBack={() => router.push(`/dashboard/workflows/${id}`)}
+                    backLabel="Back to Workflow"
+                    currentLabel="Knowledge Base"
+                />
 
                 {/* ─── Page Header Banner ─── */}
                 <section className={styles.pageHeader}>
@@ -200,11 +206,6 @@ export default function KnowledgeBaseManagementPage() {
 
                     {/* ── Left Column ── */}
                     <div>
-                        {/* Back Button */}
-                        <button className={styles.backBtn} onClick={() => router.push(`/dashboard/workflows/${id}`)} style={{ marginBottom: '24px' }}>
-                            <ArrowLeft size={16} /> Back to Workflow
-                        </button>
-
                         {/* ── Memory Documents ── */}
                         <section>
                             <div className={styles.sectionHeader}>

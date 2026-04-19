@@ -1,12 +1,12 @@
 'use client';
 
 import { ReactNode, useEffect } from 'react';
-import { createWeb3Modal } from '@web3modal/wagmi/react';
 import { WagmiProvider, createConfig, http } from 'wagmi';
 import { mainnet, sepolia, polygon, base } from 'wagmi/chains';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAccount, useWalletClient } from 'wagmi';
-import { useWeb3Modal } from '@web3modal/wagmi/react';
+import { useDisconnect, useConnections } from 'wagmi';
+import { AUTH_LOGOUT_HARD_EVENT } from '@/constants/events';
 
 // Configuration Wagmi (exported for adapter use)
 export const wagmiConfig = createConfig({
@@ -20,23 +20,48 @@ export const wagmiConfig = createConfig({
   ssr: true,
 });
 
-// Initialiser Web3Modal
-const projectId = process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID || '';
-
-// Store modal instance for programmatic access
-export const web3Modal = createWeb3Modal({
-  wagmiConfig,
-  projectId,
-  metadata: {
-    name: 'PromptChain',
-    description: 'AI Platform with Blockchain Integration',
-    url: typeof window !== 'undefined' ? window.location.origin : 'https://promptchain.app',
-    icons: ['https://promptchain.app/logo.png'],
-  },
-});
-
 // Query Client pour React Query
 const queryClient = new QueryClient();
+
+function WalletSessionResetListener() {
+  const { disconnectAsync } = useDisconnect();
+  const connections = useConnections();
+
+  useEffect(() => {
+    const handleHardLogout = async () => {
+      const activeConnections = connections ?? [];
+
+      for (const connection of activeConnections) {
+        try {
+          await disconnectAsync({ connector: connection.connector });
+        } catch {
+          // best effort disconnect
+        }
+      }
+
+      if (typeof window !== 'undefined') {
+        Object.keys(localStorage)
+          .filter((key) => key.startsWith('wc@2:') || key.includes('walletconnect'))
+          .forEach((key) => {
+            localStorage.removeItem(key);
+          });
+
+        Object.keys(sessionStorage)
+          .filter((key) => key.startsWith('wc@2:') || key.includes('walletconnect'))
+          .forEach((key) => {
+            sessionStorage.removeItem(key);
+          });
+      }
+    };
+
+    window.addEventListener(AUTH_LOGOUT_HARD_EVENT, handleHardLogout);
+    return () => {
+      window.removeEventListener(AUTH_LOGOUT_HARD_EVENT, handleHardLogout);
+    };
+  }, [disconnectAsync, connections]);
+
+  return null;
+}
 
 /**
  * Provider Web3 englobant l'application
@@ -61,6 +86,7 @@ export function Web3Provider({ children }: { children: ReactNode }) {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
+        <WalletSessionResetListener />
         {children}
       </QueryClientProvider>
     </WagmiProvider>
@@ -83,7 +109,13 @@ export function useWeb3Account() {
  * Hook personnalisé pour ouvrir le modal Web3
  */
 export function useWeb3ModalOpen() {
-  const { open } = useWeb3Modal();
+  const open = async () => {
+    // Web3Modal is temporarily disabled while dependency versions are reconciled.
+    if (typeof window !== 'undefined') {
+      console.warn('Web3 modal is temporarily unavailable.');
+    }
+  };
+
   return { open };
 }
 

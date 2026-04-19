@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
@@ -25,37 +25,35 @@ export default function TopBar() {
     const [pctBalance, setPctBalance] = useState<string | null>(null);
     const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
 
-    const refreshPctBalance = async () => {
-        if (hederaWallet?.isConnected) {
-            try {
-                const bal = await getAccountBalance();
-                setPctBalance(bal.pctBalance);
-            } catch {
-                setPctBalance('0');
-            }
+    const refreshPctBalance = useCallback(async () => {
+        try {
+            const bal = await getAccountBalance();
+            setPctBalance(bal.pctBalance);
+        } catch {
+            setPctBalance('0');
         }
-    };
+    }, [getAccountBalance]);
 
     useEffect(() => {
-        if (hederaWallet?.isConnected) {
-            refreshPctBalance();
+        const initialRefresh = window.setTimeout(() => {
+            void refreshPctBalance();
+        }, 0);
 
-            const handlePctUpdate = (e: any) => {
-                if (e.detail !== undefined) {
-                    setPctBalance(e.detail.toString());
-                } else {
-                    refreshPctBalance();
-                }
-            };
-            
-            window.addEventListener('pct-balance-changed', handlePctUpdate);
-            return () => {
-                window.removeEventListener('pct-balance-changed', handlePctUpdate);
-            };
-        } else {
-            setPctBalance(null);
-        }
-    }, [hederaWallet?.isConnected, hederaWallet?.accountId]);
+        const handlePctUpdate = (e: Event) => {
+            const event = e as CustomEvent<number | string | undefined>;
+            if (event.detail !== undefined) {
+                setPctBalance(event.detail.toString());
+            } else {
+                void refreshPctBalance();
+            }
+        };
+
+        window.addEventListener('pct-balance-changed', handlePctUpdate);
+        return () => {
+            window.clearTimeout(initialRefresh);
+            window.removeEventListener('pct-balance-changed', handlePctUpdate);
+        };
+    }, [hederaWallet?.isConnected, hederaWallet?.accountId, refreshPctBalance]);
 
     const handleLogout = async () => {
         disconnect();
@@ -150,14 +148,21 @@ export default function TopBar() {
                             </button>
                         </div>
                     ) : (
-                        <button
-                            className={styles.walletConnectBtn}
-                            onClick={() => connectHedera()}
-                            disabled={hederaWallet?.isConnecting}
-                        >
-                            <Wallet size={16} />
-                            {hederaWallet?.isConnecting ? 'Connecting...' : 'Connect Wallet'}
-                        </button>
+                        <>
+                            {pctBalance !== null && (
+                                <div className={styles.pctBalanceBadge}>
+                                    {pctBalance} PCT
+                                </div>
+                            )}
+                            <button
+                                className={styles.walletConnectBtn}
+                                onClick={() => connectHedera()}
+                                disabled={hederaWallet?.isConnecting}
+                            >
+                                <Wallet size={16} />
+                                {hederaWallet?.isConnecting ? 'Connecting...' : 'Connect Wallet'}
+                            </button>
+                        </>
                     )}
 
                     <div style={{ position: 'relative' }}>
