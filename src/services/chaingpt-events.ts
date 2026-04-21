@@ -68,7 +68,7 @@ function mapStatus(apiStatus: string): EventStatus {
 
 /* ═══════ Service ═══════ */
 class ChainGPTEventsService {
-    private readonly endpoint = '/api/events';
+    private readonly endpoint = '/events-proxy';
 
     async fetchEvents(): Promise<ChainGPTEvent[]> {
         try {
@@ -79,8 +79,7 @@ class ChainGPTEventsService {
             const rawEvents = response.data?.data?.events || response.data?.events || response.data?.data || [];
 
             if (!Array.isArray(rawEvents) || rawEvents.length === 0) {
-                console.warn('ChainGPT API returned empty or unexpected data, using fallback');
-                return this.getFallbackEvents();
+                throw new Error('ChainGPT API returned empty or unexpected events payload');
             }
 
             return rawEvents.map((event: any, index: number) => {
@@ -114,65 +113,8 @@ class ChainGPTEventsService {
                 };
             });
         } catch (error: any) {
-            console.warn('Failed to fetch events from ChainGPT API, using fallback:', error?.message);
-            return this.getFallbackEvents();
+            throw new Error(error?.message || 'Failed to fetch events from ChainGPT API');
         }
-    }
-
-    private getFallbackEvents(): ChainGPTEvent[] {
-        return [
-            {
-                id: 'trust-wallet-anniversary',
-                title: "Trust Wallet's 7th Anniversary Celebration",
-                slug: 'TrustWallet7',
-                dateRange: 'Sep 30 – Oct 14',
-                startTime: '2024-09-30T00:00:00Z',
-                endTime: '2024-10-14T00:00:00Z',
-                status: 'completed',
-                description: 'To celebrate Trust Wallet\'s anniversary, ChainGPT and Trust came together to host a unique on-chain celebration. Generate & mint an NFT with the theme of a celebration or a birthday party in mind, win a share of the $50,000 prize pool in $CGPT.',
-                coverImage: '',
-                logo: '',
-                stats: { participants: '35,376', mintedNfts: '364,893', reward: '$50k' },
-                partners: [{ name: 'ChainGPT', logo: '' }, { name: 'Trust Wallet', logo: '' }],
-                link: 'https://nft.chaingpt.org/events/TrustWallet7',
-                colors: { from: '#00f0ff', to: '#3b82f6' },
-                emoji: '🎂',
-            },
-            {
-                id: 'carbon-browser-speed',
-                title: "Speed Through Web3 — Carbon Browser",
-                slug: 'CarbonBrowser',
-                dateRange: 'Jan 28 – Feb 18',
-                startTime: '2025-01-28T00:00:00Z',
-                endTime: '2025-02-18T00:00:00Z',
-                status: 'completed',
-                description: 'Celebrate the speed and precision of Carbon Browser! Create NFTs inspired by high-speed adventures — whether it\'s a rocket ship, an epic jetpack, or something even more powerful.',
-                coverImage: '',
-                logo: '',
-                stats: { participants: '24,143', mintedNfts: '456,083', reward: '$20k' },
-                partners: [{ name: 'ChainGPT', logo: '' }, { name: 'Carbon', logo: '' }],
-                link: 'https://nft.chaingpt.org/events/CarbonBrowser',
-                colors: { from: '#ff9500', to: '#ff006e' },
-                emoji: '🚀',
-            },
-            {
-                id: 'arcade-adventures',
-                title: "Arcade Adventures — TON Station",
-                slug: 'TonStation',
-                dateRange: 'Jan 20 – Feb 11',
-                startTime: '2025-01-20T00:00:00Z',
-                endTime: '2025-02-11T00:00:00Z',
-                status: 'completed',
-                description: 'Take the TON Station mascot on an epic 8-bit arcade adventure! Create NFTs featuring the mascot in retro-inspired quests.',
-                coverImage: '',
-                logo: '',
-                stats: { participants: '23,363', mintedNfts: '234,891', reward: '$35k' },
-                partners: [{ name: 'ChainGPT', logo: '' }, { name: 'TON Station', logo: '' }],
-                link: 'https://nft.chaingpt.org/events/TonStation',
-                colors: { from: '#00ff87', to: '#00f0ff' },
-                emoji: '👾',
-            },
-        ];
     }
 }
 
