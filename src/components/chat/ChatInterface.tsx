@@ -382,23 +382,39 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
 
     const refreshPctBalance = useCallback(async () => {
         try {
-            if (wallet?.isConnected) {
+            const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
+            if (wallet?.isConnected && wallet?.accountId) {
                 const bal = await getAccountBalance();
                 setPcttBalance(Number(bal.pcttBalance) || 0);
-            } else {
-                const token = sessionStorage.getItem('access_token') || localStorage.getItem('access_token');
-                if (token) {
-                    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001'}/api/auth/profile`, {
-                        headers: { Authorization: `Bearer ${token}` }
-                    });
-                    const data = await res.json();
-                    setPcttBalance(Number(data.pcttBalance) || 0);
+                return;
+            }
+            const token = sessionStorage.getItem('access_token') || localStorage.getItem('access_token');
+            if (!token) {
+                setPcttBalance(0);
+                return;
+            }
+            const meRes = await fetch(`${apiBase}/api/users/me`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (!meRes.ok) {
+                setPcttBalance(0);
+                return;
+            }
+            const me = await meRes.json();
+            const linked = typeof me.walletAddress === 'string' ? me.walletAddress.trim() : '';
+            if (linked) {
+                const balRes = await fetch(`${apiBase}/api/exchange/balance/${encodeURIComponent(linked)}`);
+                if (balRes.ok) {
+                    const onChain = await balRes.json();
+                    setPcttBalance(Number(onChain.pcttBalance) || 0);
+                    return;
                 }
             }
+            setPcttBalance(0);
         } catch {
             setPcttBalance(0);
         }
-    }, [wallet?.isConnected, getAccountBalance]);
+    }, [wallet?.isConnected, wallet?.accountId, getAccountBalance]);
 
     useEffect(() => {
         refreshPctBalance();

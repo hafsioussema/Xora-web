@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
@@ -34,7 +34,7 @@ export default function TeachableTopBar() {
             const bal = await getAccountBalance();
             setPcttBalance(bal.pcttBalance);
         } catch {
-            setPctBalance('0');
+            setPcttBalance('0');
         }
     }, [getAccountBalance]);
 
@@ -48,7 +48,7 @@ export default function TeachableTopBar() {
         const handlePctUpdate = (e: Event) => {
             const event = e as CustomEvent<number | string | undefined>;
             if (event.detail !== undefined) {
-                setPctBalance(event.detail.toString());
+                setPcttBalance(event.detail.toString());
             } else {
                 void fetchBalance();
             }

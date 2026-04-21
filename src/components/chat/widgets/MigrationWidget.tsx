@@ -66,11 +66,11 @@ export default function MigrationWidget({ data }: Props) {
         </div>
       </div>
 
-      {(data.pctCost !== undefined || data.pctNewBalance !== undefined) && (
+      {(data.pcttCost !== undefined || data.pcttNewBalance !== undefined) && (
         <div className={styles.costRow}>
-          {data.pctCost !== undefined && <span>−{data.pctCost} {TOKEN_SYMBOL}</span>}
-          {data.pctNewBalance !== undefined && (
-            <span className={styles.balance}>Balance: {data.pctNewBalance} {TOKEN_SYMBOL}</span>
+          {data.pcttCost !== undefined && <span>−{data.pcttCost} {TOKEN_SYMBOL}</span>}
+          {data.pcttNewBalance !== undefined && (
+            <span className={styles.balance}>Balance: {data.pcttNewBalance} {TOKEN_SYMBOL}</span>
           )}
         </div>
       )}
