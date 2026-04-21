@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import Link from 'next/link';
@@ -217,7 +217,7 @@ export default function AuditPage() {
       const bal = await getAccountBalance();
       setPcttBalance(Number(bal.pcttBalance) || 0);
     } catch {
-      setPctBalance(0);
+      setPcttBalance(0);
     }
   }, [getAccountBalance]);
 
@@ -633,11 +633,11 @@ export default function AuditPage() {
       setAuditStage(4);
       await new Promise(r => setTimeout(r, stageDelays[4]));
 
-      if (result.pctNewBalance !== undefined) {
-         setPctBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
-      setAuditResult(result);  // ← STOCKER LE RÉSULTAT !
-      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} PCT`);
+      setAuditResult(result);
+      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} ${TOKEN_SYMBOL}`);
     } catch (err: any) {
       if (err.message && err.message.toLowerCase().includes('balance')) {
         setShowBuyModal(true);
@@ -808,8 +808,8 @@ export default function AuditPage() {
         suggestedCode: result.editedCode,
         explanation: result.explanation,
       });
-      if (result.pctNewBalance !== undefined) {
-         setPctBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
       toast.success(`AI suggestion ready for: ${vuln.title} (Cost: ${cost} ${TOKEN_SYMBOL})`);
     } catch (err: any) {
@@ -903,8 +903,8 @@ export default function AuditPage() {
       setFixInstruction('');
       setCompileResult(null);
       if (preEditCode) setShowDiff(true);
-      if (result.pctNewBalance !== undefined) {
-         setPctBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
       toast.success(`AI fix applied (Cost: ${cost} ${TOKEN_SYMBOL})`);
 

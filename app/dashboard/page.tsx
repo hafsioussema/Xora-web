@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState, useCallback } from 'react';
 import { useAuthStore } from '@/context/auth';
@@ -110,7 +110,7 @@ export default function DashboardPage() {
       const bal = await getAccountBalance();
       setPcttBalance(bal.pcttBalance);
     } catch {
-      setPctBalance('0');
+      setPcttBalance('0');
     }
   }, [getAccountBalance]);
 
@@ -122,7 +122,7 @@ export default function DashboardPage() {
     const handlePctUpdate = (e: Event) => {
       const event = e as CustomEvent<number | string | undefined>;
       if (event.detail !== undefined) {
-        setPctBalance(event.detail.toString());
+        setPcttBalance(event.detail.toString());
       } else {
         void refreshPctBalance();
       }

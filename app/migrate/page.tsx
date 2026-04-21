@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import Link from 'next/link';
@@ -102,7 +102,7 @@ export default function MigratePage() {
         const bal = await getAccountBalance();
         setPcttBalance(Number(bal.pcttBalance) || 0);
       } catch {
-        setPctBalance(0);
+        setPcttBalance(0);
       }
     }
   }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
@@ -287,9 +287,9 @@ export default function MigratePage() {
       updatePipeline('review', 'done');
 
       setResult(migrationResult);
-      if (migrationResult.pctCost !== undefined && migrationResult.pctNewBalance !== undefined) {
-        toast.success(`Migration complete! -${migrationResult.pctCost} ${TOKEN_SYMBOL}`);
-        setPctBalance(migrationResult.pctNewBalance);
+      if (migrationResult.pcttCost !== undefined && migrationResult.pcttNewBalance !== undefined) {
+        toast.success(`Migration complete! -${migrationResult.pcttCost} ${TOKEN_SYMBOL}`);
+        setPcttBalance(migrationResult.pcttNewBalance);
       } else {
         toast.success(`Migration complete! ${migrationResult.stats.confidenceScore}% confidence`);
       }

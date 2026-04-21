@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -100,19 +100,35 @@ export default function SmartContractPage() {
   const generationMode = useAIGeneration ? 'ai' : 'template';
 
   // Fetch PCT balance when wallet connects or after purchases
-  const refreshPctBalance = useCallback(async () => {
-    if (wallet.isConnected && wallet.accountId) {
-      try {
-        const bal = await getAccountBalance();
-        setPcttBalance(Number(bal.pcttBalance) || 0);
-      } catch {
-        setPctBalance(0);
-      }
+  const refreshPctBalance = useCallback(async (): Promise<number> => {
+    if (!wallet.isConnected || !wallet.accountId) {
+      setPcttBalance(0);
+      return 0;
+    }
+    try {
+      const bal = await getAccountBalance();
+      const next = Number(bal.pcttBalance) || 0;
+      setPcttBalance(next);
+      return next;
+    } catch {
+      setPcttBalance(0);
+      return 0;
     }
   }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
 
   useEffect(() => {
     refreshPctBalance();
+  }, [refreshPctBalance]);
+
+  // Keep balance fresh after on-chain pulls / buys without full-page reload.
+  useEffect(() => {
+    const onPcttBalanceChanged = () => {
+      void refreshPctBalance();
+    };
+    window.addEventListener('pctt-balance-changed', onPcttBalanceChanged);
+    return () => {
+      window.removeEventListener('pctt-balance-changed', onPcttBalanceChanged);
+    };
   }, [refreshPctBalance]);
 
   // Processing stages for AI progress overlay
@@ -370,11 +386,11 @@ Output ONLY valid JSON, NO additional text.`;
       // ── Pre-generation balance check ──
       const requiredCoins = budget && budget > 0 ? budget : costEstimation?.suggestedBudget || 20;
       if (wallet.isConnected && wallet.accountId) {
-        await refreshPctBalance();
-        if (pcttBalance < requiredCoins) {
-          setInsufficientBalanceInfo({ required: requiredCoins, available: pcttBalance });
+        const latestBalance = await refreshPctBalance();
+        if (latestBalance < requiredCoins) {
+          setInsufficientBalanceInfo({ required: requiredCoins, available: latestBalance });
           toast.error(
-            `Insufficient balance: ${pcttBalance} ${TOKEN_SYMBOL} available, ${requiredCoins} ${TOKEN_SYMBOL} required. Please buy coins.`,
+            `Insufficient balance: ${latestBalance} ${TOKEN_SYMBOL} available, ${requiredCoins} ${TOKEN_SYMBOL} required. Please buy coins.`,
             { duration: 6000 }
           );
           setShowBuyCoins(true);
@@ -424,7 +440,7 @@ Output ONLY valid JSON, NO additional text.`;
               if (coinsUsed > 0 && wallet.isConnected && wallet.accountId) {
                 const deductResult = await deductCoins(coinsUsed, 'contract-generation-partial');
                 if (deductResult.success) {
-                  setPctBalance(deductResult.newBalance);
+                  setPcttBalance(deductResult.newBalance);
                   toast.info(`💰 ${coinsUsed} ${TOKEN_SYMBOL} deducted — New balance: ${deductResult.newBalance} ${TOKEN_SYMBOL}`);
                 }
               }
@@ -467,7 +483,7 @@ Output ONLY valid JSON, NO additional text.`;
           if (coinsUsed > 0 && wallet.isConnected && wallet.accountId) {
             const deductResult = await deductCoins(coinsUsed, 'contract-generation');
             if (deductResult.success) {
-              setPctBalance(deductResult.newBalance);
+              setPcttBalance(deductResult.newBalance);
               toast.success(
                 `💰 ${coinsUsed} ${TOKEN_SYMBOL} deducted from your balance — New balance: ${deductResult.newBalance} ${TOKEN_SYMBOL}`,
                 { duration: 5000 }
@@ -480,8 +496,13 @@ Output ONLY valid JSON, NO additional text.`;
               );
               setInsufficientBalanceInfo({ required: coinsUsed, available: deductResult.newBalance });
               setShowBuyCoins(true);
+              // Treat as failed paid flow (don't silently allow generation)
+              setIsProcessing(false);
+              return;
             } else {
-              toast.warning(`⚠️ Deduction failed: ${deductResult.error}. The contract was still generated.`);
+              toast.error(`⚠️ Payment failed: ${deductResult.error || 'Could not charge PCTT'}. Please relink wallet / approve allowance and retry.`);
+              setIsProcessing(false);
+              return;
             }
           }
 
