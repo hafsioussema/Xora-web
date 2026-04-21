@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -309,8 +309,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     try {
       const result = await aiEdit(currentCode, aiInstruction);
       setLastEditResult(result);
-      if (result.pctNewBalance !== undefined) {
-         setPcttBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
 
       if (result.editedCode && result.editedCode.trim()) {

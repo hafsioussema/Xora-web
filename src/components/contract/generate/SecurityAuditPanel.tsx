@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState, useCallback, useEffect } from 'react';
 import { SecurityAuditResult, Vulnerability, auditContract } from '@/lib/api/integration';
@@ -68,8 +68,8 @@ export default function SecurityAuditPanel({
         throw new Error('No result returned from audit');
       }
       
-      if (result.pctNewBalance !== undefined) {
-         setPcttBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
       toast.success(`Audit complete! Score: ${result.overallScore}/100`);
       setAudit(result);
