@@ -225,14 +225,17 @@ export function useExchange() {
       const senderAccountId = AccountId.fromString(wallet.accountId);
       const receiverAccountId = AccountId.fromString(treasuryAccountId);
 
+      // We explicitly set a transaction ID and a node account ID and freeze the transaction.
+      // This prevents the Hashgraph SDK from throwing "list is locked" when HashConnect attempts to freeze it again.
       const txId = TransactionId.generate(senderAccountId);
 
       const transaction = new TransferTransaction()
         .setTransactionId(txId)
+        .setNodeAccountIds([AccountId.fromString('0.0.3')]) // Safe fallback for testnet
         .addHbarTransfer(senderAccountId, new Hbar(-amountHbar))
-        .addHbarTransfer(receiverAccountId, new Hbar(amountHbar));
+        .addHbarTransfer(receiverAccountId, new Hbar(amountHbar))
+        .freeze();
 
-      // Do NOT freeze, HashConnect will freeze it
       const response = await provider.sendTransaction(senderAccountId, transaction);
 
       const txSuccess =
@@ -335,22 +338,28 @@ export function useExchange() {
 
       const senderAccountId = AccountId.fromString(wallet.accountId);
       
+      // We explicitly set a transaction ID and a node account ID and freeze the transaction.
+      // This prevents the Hashgraph SDK from throwing "list is locked" when HashConnect attempts to freeze it again.
       const txId = TransactionId.generate(senderAccountId);
+
+      // We need to request tinytick transfer from the wallet
+      const rawPcttAmount = Math.round(amountPctt * Math.pow(10, 2)); // PCTT has 2 decimals
 
       const transaction = new TransferTransaction()
         .setTransactionId(txId)
+        .setNodeAccountIds([AccountId.fromString('0.0.3')]) // Safe fallback for testnet
         .addTokenTransfer(
           TokenId.fromString(pcttTokenId),
           senderAccountId,
-          -amountPctt,
+          -rawPcttAmount,
         )
         .addTokenTransfer(
           TokenId.fromString(pcttTokenId),
           AccountId.fromString(treasuryAccountId),
-          amountPctt,
-        );
+          rawPcttAmount,
+        )
+        .freeze();
 
-      // Do NOT freeze, HashConnect will freeze it
       const response = await provider.sendTransaction(senderAccountId, transaction);
 
       const txSuccess =

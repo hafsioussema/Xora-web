@@ -36,7 +36,7 @@ export const SolanaWeb3Provider: FC<{ children: ReactNode }> = ({ children }) =>
 
     return (
         <TypedConnectionProvider endpoint={endpoint}>
-            <TypedWalletProvider wallets={wallets} autoConnect>
+            <TypedWalletProvider wallets={wallets}>
                 <TypedWalletModalProvider>
                     <SolanaWalletSessionResetListener />
                     {children}

@@ -123,9 +123,9 @@ export interface MigrationResponse {
   /** Present when returning from Omni-Chain chat handoff — original contract source */
   originalSourceCode?: string;
 
-  // PCT Consumption
-  pctCost?: number;
-  pctNewBalance?: number;
+  // PCTT Consumption
+  pcttCost?: number;
+  pcttNewBalance?: number;
   costBreakdown?: { base: string; options: string[] };
 }
 
