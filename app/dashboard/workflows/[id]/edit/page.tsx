@@ -4,13 +4,14 @@ import { useEffect, useState, useRef } from 'react';
 import { useAuthStore } from '@/context/auth';
 import { workflowsApi, Workflow, extractPaymentRequirement } from '@/lib/api/workflows';
 import { useRouter, useParams } from 'next/navigation';
-import { ArrowLeft, Activity, Loader2, Sparkles, CheckCircle2, XCircle, Zap, Mic, Square, Brain } from 'lucide-react';
+import { Activity, Loader2, Sparkles, Zap, Mic, Square, Brain, Coins } from 'lucide-react';
 import { WorkflowEditor } from '@/components/workflow/WorkflowEditor';
 import { WorkflowVersioning } from '@/components/workflow/WorkflowVersioning';
 import { WorkflowAnalysisModal } from './components/WorkflowAnalysisModal';
 import { generateWorkflowAnalysisPDF } from '@/lib/utils/pdf-generator';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
+import { usePctBalance } from '@/hooks/usePctBalance';
 import styles from './editor.module.css';
 
 const WORKFLOW_ANALYSIS_MIN_PCT = 6;
@@ -21,6 +22,7 @@ const NAV_SYNC_TIMEOUT_MS = 1600;
 
 export default function EditWorkflowPage() {
   const { token } = useAuthStore();
+  const { pctBalance } = usePctBalance();
   const router = useRouter();
   const params = useParams();
   const id = params.id as string;
@@ -32,8 +34,13 @@ export default function EditWorkflowPage() {
   const [chatOpen, setChatOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
   const [assistantLoading, setAssistantLoading] = useState(false);
-  const [assistantPendingSuggestion, setAssistantPendingSuggestion] = useState<string | null>(null);
   const [assistantStatus, setAssistantStatus] = useState<string | null>(null);
+  const [assistantMessages, setAssistantMessages] = useState<Array<any>>([]);
+  const [assistantReadyToApply, setAssistantReadyToApply] = useState(false);
+  const [assistantPendingInstruction, setAssistantPendingInstruction] = useState<string | null>(null);
+  const [assistantUsage, setAssistantUsage] = useState<{ todayUserMessages: number; freeDailyLimit: number; willChargeOnApply: boolean } | null>(null);
+  const [assistantThreadLoading, setAssistantThreadLoading] = useState(false);
+  const [assistantTyping, setAssistantTyping] = useState(false);
   const [editorLoadingState, setEditorLoadingState] = useState(false);
 
   // Voice recording state
@@ -48,11 +55,48 @@ export default function EditWorkflowPage() {
   const [analysisResult, setAnalysisResult] = useState<any | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysisEstimatedPct, setAnalysisEstimatedPct] = useState<number | null>(null);
-  const [aiEditEstimatedPct, setAiEditEstimatedPct] = useState<number | null>(null);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
+  const chatTimelineRef = useRef<HTMLDivElement | null>(null);
 
   // Versioning state
   const [versioningKey, setVersioningKey] = useState(0);
+
+  const applyAssistantThreadState = (thread: any) => {
+    const messages = Array.isArray(thread?.messages) ? thread.messages : [];
+    setAssistantMessages(messages);
+    const lastAssistant = [...messages].reverse().find((msg: any) => msg?.role === 'assistant');
+    const hasApplyReadySignal =
+      typeof lastAssistant?.content === 'string'
+      && /ready to apply/i.test(lastAssistant.content);
+    setAssistantReadyToApply(Boolean(thread?.readyToApply) && hasApplyReadySignal);
+    setAssistantPendingInstruction(thread?.pendingInstruction || null);
+    setAssistantUsage(thread?.usage || null);
+  };
+
+  const appendLocalMessage = (message: any) => {
+    setAssistantMessages((prev) => [...prev, message]);
+  };
+
+  const refreshAssistantThread = async (silent = false) => {
+    if (!token || !id) {
+      return;
+    }
+
+    if (!silent) {
+      setAssistantThreadLoading(true);
+    }
+
+    try {
+      const thread = await workflowsApi.getWorkflowAssistantThread(id, token);
+      applyAssistantThreadState(thread);
+    } catch (error) {
+      console.error('Failed to load workflow assistant thread:', error);
+    } finally {
+      if (!silent) {
+        setAssistantThreadLoading(false);
+      }
+    }
+  };
 
   const handleExit = async (path: string) => {
     if (!token || !id) {
@@ -90,7 +134,7 @@ export default function EditWorkflowPage() {
         try {
           const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
           const result = await workflowsApi.transcribeVoiceCommand(audioBlob, token!);
-          setInstruction(result.text);
+          setInstruction((prev) => (prev ? `${prev} ${result.text}` : result.text));
         } catch (error: any) {
           setAssistantStatus(error?.response?.data?.message || 'Transcription failed');
         } finally {
@@ -165,6 +209,8 @@ export default function EditWorkflowPage() {
         setWorkflow(data);
         const estimate = await workflowsApi.estimateAnalyzeWorkflow(id, token);
         setAnalysisEstimatedPct(estimate.estimatedPct);
+        const thread = await workflowsApi.getWorkflowAssistantThread(id, token);
+        applyAssistantThreadState(thread);
       } catch (error) {
         console.error('Failed to load workflow for editor:', error);
       } finally {
@@ -175,22 +221,17 @@ export default function EditWorkflowPage() {
   }, [id, token]);
 
   useEffect(() => {
-    if (!token || !id || !instruction.trim()) {
-      setAiEditEstimatedPct(null);
+    if (!chatOpen) {
       return;
     }
 
-    const timeout = setTimeout(async () => {
-      try {
-        const estimate = await workflowsApi.estimateAiEditWorkflow(id, instruction.trim(), token);
-        setAiEditEstimatedPct(estimate.estimatedPct);
-      } catch {
-        // Best-effort estimate for button label
-      }
-    }, 350);
+    const el = chatTimelineRef.current;
+    if (!el) {
+      return;
+    }
 
-    return () => clearTimeout(timeout);
-  }, [id, instruction, token]);
+    el.scrollTop = el.scrollHeight;
+  }, [assistantMessages, chatOpen]);
 
   if (loading) {
     return (
@@ -214,21 +255,7 @@ export default function EditWorkflowPage() {
 
   return (
     <div className={styles.container}>
-      <WorkflowPageNav
-        onBack={() => handleExit(`/dashboard/workflows/${id}`)}
-        backLabel={isSyncing ? 'Syncing...' : 'Back to Details'}
-        currentLabel={`${workflow.name} / Edit`}
-      />
-
       <div className={styles.header}>
-        <button
-          className={styles.backButton}
-          onClick={() => handleExit(`/dashboard/workflows/${id}`)}
-          title="Return to Details"
-          disabled={isSyncing}
-        >
-          {isSyncing ? <Loader2 size={18} className="animate-spin" /> : <ArrowLeft size={18} />}
-        </button>
         <div className={styles.breadcrumb}>
           <span className={`${styles.breadcrumbLink} ${styles.breadcrumbClickable}`} onClick={() => handleExit('/dashboard/workflows')}>Workflows</span>
           <span className={styles.breadcrumbDivider}>/</span>
@@ -254,6 +281,13 @@ export default function EditWorkflowPage() {
             </>
           )}
         </button>
+
+        {pctBalance !== null && (
+          <div className={styles.inlinePctPill} title="Current PCT balance">
+            <Coins size={13} />
+            {Number(pctBalance).toLocaleString()} PCT
+          </div>
+        )}
 
         {/* Versioning Controls */}
         <div className={styles.versioningControls}>
@@ -309,7 +343,10 @@ export default function EditWorkflowPage() {
           {!chatOpen ? (
             <button
               className={styles.floatingBubble}
-              onClick={() => setChatOpen(true)}
+              onClick={() => {
+                setChatOpen(true);
+                refreshAssistantThread().catch(() => undefined);
+              }}
               title="Natural Language Edit"
             >
               <Sparkles size={20} />
@@ -318,7 +355,7 @@ export default function EditWorkflowPage() {
             <div className={styles.floatingPanel}>
               <div className={styles.floatingPanelHeader}>
                 <div className={styles.floatingPanelTitle}>
-                  <Zap size={16} /> AI Workflow Edit
+                  <Zap size={16} /> Workflow Assistant
                 </div>
                 <button
                   className={styles.floatingPanelClose}
@@ -326,7 +363,6 @@ export default function EditWorkflowPage() {
                     setChatOpen(false);
                     setInstruction('');
                     setAssistantStatus(null);
-                    setAssistantPendingSuggestion(null);
                   }}
                 >
                   ✕
@@ -334,14 +370,62 @@ export default function EditWorkflowPage() {
               </div>
 
               <div className={styles.floatingPanelContent}>
+                {assistantUsage && (
+                  <div className={styles.assistantUsageBar}>
+                    <span>
+                      {assistantUsage.todayUserMessages} messages today (free {assistantUsage.freeDailyLimit})
+                    </span>
+                    <span>
+                      {assistantUsage.willChargeOnApply
+                        ? `Apply charges ~${WORKFLOW_AI_EDIT_MIN_PCT}-${WORKFLOW_AI_EDIT_MAX_PCT} PCT`
+                        : 'Apply is free for now'}
+                    </span>
+                  </div>
+                )}
+
+                <div ref={chatTimelineRef} className={styles.chatTimeline}>
+                  {assistantThreadLoading && assistantMessages.length === 0 && (
+                    <div className={styles.chatStateLine}>
+                      <Loader2 size={14} className="animate-spin" /> Loading assistant context...
+                    </div>
+                  )}
+
+                  {!assistantThreadLoading && assistantMessages.length === 0 && (
+                    <div className={styles.chatStateLine}>
+                      Describe the change, and I will ask clarifying questions before applying.
+                    </div>
+                  )}
+
+                  {assistantMessages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`${styles.chatMessage} ${msg.role === 'user' ? styles.chatMessageUser : styles.chatMessageAssistant}`}
+                    >
+                      <div className={styles.chatMessageRole}>{msg.role === 'user' ? 'You' : 'Assistant'}</div>
+                      <div className={styles.chatMessageText}>{msg.content}</div>
+                    </div>
+                  ))}
+
+                  {assistantTyping && (
+                    <div className={`${styles.chatMessage} ${styles.chatMessageAssistant}`}>
+                      <div className={styles.chatMessageRole}>Assistant</div>
+                      <div className={styles.typingIndicator}>
+                        <span className={styles.typingDot}></span>
+                        <span className={styles.typingDot}></span>
+                        <span className={styles.typingDot}></span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <div className={styles.voiceInputContainer}>
                   <textarea
                     className={styles.floatingInput}
                     value={instruction}
                     onChange={(e) => setInstruction(e.target.value)}
-                    placeholder="Type or say your desired workflow changes..."
+                    placeholder="Type or say your workflow change request..."
                     disabled={assistantLoading || isRecording || transcribingVoice}
-                    rows={5}
+                    rows={4}
                   />
                   <button
                     className={`${styles.voiceButton} ${isRecording ? styles.recording : ''}`}
@@ -375,137 +459,118 @@ export default function EditWorkflowPage() {
                   </div>
                 )}
 
-                {assistantPendingSuggestion && (
-                  <div className={styles.floatingSuggestion}>
-                    <div className={styles.floatingSuggestionLabel}>AI Suggestion:</div>
-                    <div className={styles.floatingSuggestionText}>{assistantPendingSuggestion}</div>
-                  </div>
-                )}
-
                 {assistantStatus && (
                   <div className={styles.floatingStatusMessage}>{assistantStatus}</div>
                 )}
 
                 <div className={styles.floatingPanelActions}>
-                   {!assistantPendingSuggestion ? (
-                    <button
-                      className={styles.floatingApplyBtn}
-                      disabled={!instruction.trim() || assistantLoading || !token}
-                      onClick={async () => {
-                        if (!token || !instruction.trim()) return;
-                        setAssistantLoading(true);
-                        setEditorLoadingState(true);
-                        setAssistantStatus(null);
-                        setAssistantPendingSuggestion(null);
-                        try {
-                          const estimate = await workflowsApi.estimateAiEditWorkflow(id, instruction.trim(), token);
-                          setAiEditEstimatedPct(estimate.estimatedPct);
-                          if (!estimate.canAffordMinimum) {
-                            setAssistantStatus(
-                              `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required.`,
-                            );
-                            setShowBuyCoins(true);
-                            setEditorLoadingState(false);
-                            return;
-                          }
+                  <button
+                    className={styles.floatingSecondaryBtn}
+                    disabled={!instruction.trim() || assistantLoading || !token || transcribingVoice || isRecording}
+                    onClick={async () => {
+                      if (!token || !instruction.trim()) {
+                        return;
+                      }
 
-                          const res = await workflowsApi.aiEditWorkflow(id, { instruction: instruction.trim() }, token);
-                          if (res.requiresConfirmation) {
-                            setAssistantPendingSuggestion(res.suggestion || instruction.trim());
-                            setAssistantStatus(res.message || 'Review suggestion below');
-                            setEditorLoadingState(false);
-                          } else {
-                            setAssistantStatus('Applying changes...');
-                            await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
-                            setInstruction('');
-                            setEditorRefreshKey((k) => k + 1);
-                            setEditorLoadingState(false);
-                          }
-                        } catch (error: any) {
-                          const payment = extractPaymentRequirement(error);
-                          if (payment.isPaymentRequired) {
-                            setAssistantStatus(payment.detail || payment.message);
-                            setShowBuyCoins(true);
-                          } else {
-                            setAssistantStatus(error?.response?.data?.message || error?.message || 'Failed');
-                          }
-                          setEditorLoadingState(false);
-                        } finally {
-                          setAssistantLoading(false);
+                      const outgoingText = instruction.trim();
+                      const localUserMessage = {
+                        id: `local-user-${Date.now()}`,
+                        role: 'user',
+                        content: outgoingText,
+                        type: 'message',
+                        createdAt: new Date().toISOString(),
+                      };
+
+                      appendLocalMessage(localUserMessage);
+                      setInstruction('');
+                      setAssistantLoading(true);
+                      setAssistantTyping(true);
+                      setAssistantStatus(null);
+                      try {
+                        const res = await workflowsApi.sendWorkflowAssistantMessage(
+                          id,
+                          { message: outgoingText },
+                          token,
+                        );
+                        applyAssistantThreadState(res.thread);
+                        if (res.thread.readyToApply) {
+                          setAssistantStatus('I have enough context. You can apply changes now.');
                         }
-                      }}
-                    >
-                      {assistantLoading ? (
-                        <>
-                          <Loader2 size={14} className="animate-spin" /> Processing...
-                        </>
-                      ) : (
-                        <>
-                          <Zap size={14} /> Apply • {aiEditEstimatedPct ?? `${WORKFLOW_AI_EDIT_MIN_PCT}-${WORKFLOW_AI_EDIT_MAX_PCT}`} PCT
-                        </>
-                      )}
-                    </button>
-                  ) : (
-                    <div className={styles.floatingConfirmActions}>
-                      <button
-                        className={styles.floatingYesBtn}
-                        disabled={assistantLoading}
-                        onClick={async () => {
-                          if (!token) return;
-                          setAssistantLoading(true);
-                          setEditorLoadingState(true);
-                          try {
-                            const estimate = await workflowsApi.estimateAiEditWorkflow(
-                              id,
-                              assistantPendingSuggestion || '',
-                              token,
-                            );
-                            setAiEditEstimatedPct(estimate.estimatedPct);
-                            if (!estimate.canAffordMinimum) {
-                              setAssistantStatus(
-                                `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required.`,
-                              );
-                              setShowBuyCoins(true);
-                              setEditorLoadingState(false);
-                              return;
-                            }
+                      } catch (error: any) {
+                        setAssistantMessages((prev) => prev.filter((msg) => msg.id !== localUserMessage.id));
+                        setAssistantStatus(error?.response?.data?.message || error?.message || 'Failed to send message');
+                      } finally {
+                        setAssistantTyping(false);
+                        setAssistantLoading(false);
+                      }
+                    }}
+                  >
+                    {assistantLoading ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" /> Thinking...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles size={14} /> Send
+                      </>
+                    )}
+                  </button>
 
-                            await workflowsApi.aiEditWorkflow(id, { instruction: assistantPendingSuggestion, forceApply: true }, token);
-                            setAssistantStatus('Applying changes...');
-                            setAssistantPendingSuggestion(null);
-                            setInstruction('');
-                            await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
-                            setEditorRefreshKey((k) => k + 1);
-                            setEditorLoadingState(false);
-                          } catch (error: any) {
-                            const payment = extractPaymentRequirement(error);
-                            if (payment.isPaymentRequired) {
-                              setAssistantStatus(payment.detail || payment.message);
-                              setShowBuyCoins(true);
-                            } else {
-                              setAssistantStatus(error?.response?.data?.message || 'Failed');
-                            }
-                            setEditorLoadingState(false);
-                          } finally {
-                            setAssistantLoading(false);
-                          }
-                        }}
-                      >
-                        <CheckCircle2 size={14} /> Yes • {aiEditEstimatedPct ?? `${WORKFLOW_AI_EDIT_MIN_PCT}-${WORKFLOW_AI_EDIT_MAX_PCT}`} PCT
-                      </button>
-                      <button
-                        className={styles.floatingNoBtn}
-                        disabled={assistantLoading}
-                        onClick={() => {
-                          setAssistantPendingSuggestion(null);
-                          setAssistantStatus(null);
-                          setEditorLoadingState(false);
-                        }}
-                      >
-                        <XCircle size={14} /> No
-                      </button>
-                    </div>
-                  )}
+                  <button
+                    className={styles.floatingApplyBtn}
+                    disabled={!assistantReadyToApply || assistantLoading || !token}
+                    onClick={async () => {
+                      if (!token || !assistantReadyToApply) {
+                        return;
+                      }
+
+                      setAssistantLoading(true);
+                      setEditorLoadingState(true);
+                      setAssistantStatus(null);
+                      try {
+                        const res = await workflowsApi.applyWorkflowAssistantChanges(
+                          id,
+                          { instruction: assistantPendingInstruction || undefined },
+                          token,
+                        );
+                        applyAssistantThreadState(res.thread);
+                        setInstruction('');
+                        await workflowsApi.syncWorkflowFromN8n(id, token).catch(() => undefined);
+                        setEditorRefreshKey((k) => k + 1);
+
+                        if (res?.billing?.charged) {
+                          setAssistantStatus(`Changes applied. ${res.billing.chargedPct || ''} PCT charged.`.trim());
+                        } else {
+                          setAssistantStatus('Changes applied. No PCT charge for this apply.');
+                        }
+                      } catch (error: any) {
+                        const payment = extractPaymentRequirement(error);
+                        if (payment.isPaymentRequired) {
+                          setAssistantStatus(payment.detail || payment.message);
+                          setShowBuyCoins(true);
+                        } else {
+                          setAssistantStatus(error?.response?.data?.message || error?.message || 'Failed to apply changes');
+                        }
+                      } finally {
+                        setEditorLoadingState(false);
+                        setAssistantLoading(false);
+                        refreshAssistantThread(true).catch(() => undefined);
+                      }
+                    }}
+                  >
+                    {assistantLoading && editorLoadingState ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" /> Applying...
+                      </>
+                    ) : (
+                      <>
+                        <Zap size={14} />
+                        {assistantUsage?.willChargeOnApply
+                          ? `Apply • ${WORKFLOW_AI_EDIT_MIN_PCT}-${WORKFLOW_AI_EDIT_MAX_PCT} PCT`
+                          : 'Apply • Free'}
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
             </div>

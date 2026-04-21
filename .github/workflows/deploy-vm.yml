@@ -1,0 +1,39 @@
+name: Deploy Web stack to Production VM
+
+on:
+  workflow_run:
+    workflows: ["Build and Push Web Docker Image"]
+    types:
+      - completed
+    branches: [ "production" ]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+
+    steps:
+      - name: Deploy Web stack via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USERNAME }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd /opt/promptchain/PromptChain-web
+
+            CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
+            if [ "$CURRENT_BRANCH" != "production" ]; then
+              git checkout production
+            fi
+            git pull --ff-only origin production
+
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+            docker compose --env-file .env.prod -f docker-compose.prod-vm.yml config > /tmp/promptchain-web-stack-config.yaml
+            docker compose --project-name promptchain-web --env-file .env.prod -f docker-compose.prod-vm.yml pull promptchain-web
+            docker compose --project-name promptchain-web --env-file .env.prod -f docker-compose.prod-vm.yml up -d --force-recreate promptchain-web
+
+            docker image prune -f

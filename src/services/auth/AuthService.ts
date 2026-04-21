@@ -5,6 +5,7 @@
 
 import axios from 'axios';
 import { User } from '@/types/auth';
+import { getApiBase } from '@/lib/runtime-config';
 
 export interface AuthState {
     user: User | null;
@@ -13,7 +14,7 @@ export interface AuthState {
     error: string | null;
 }
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_URL = getApiBase();
 
 class AuthService {
     private static instance: AuthService;

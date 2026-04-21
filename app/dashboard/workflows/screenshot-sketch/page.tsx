@@ -20,6 +20,7 @@ import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 import WorkflowPageNav from '@/components/workflow/WorkflowPageNav';
+import { getApiOrigin } from '@/lib/runtime-config';
 
 import {
   CheckCircle2,
@@ -151,7 +152,7 @@ const sketchUiComponents: TLUiComponents = {
   QuickActions: SketchQuickActions,
 };
 
-const DIRECT_API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001')
+const DIRECT_API_BASE = getApiOrigin()
   .replace(/\/$/, '')
   .replace(/\/api$/, '');
 
@@ -568,7 +569,7 @@ function ScreenshotSketchPage() {
       const inferredTier = analysisResult.analysisTier || 'degraded';
       const workflowName = `${source === 'sketch' ? 'Sketch' : 'Screenshot'} Workflow (${inferredTier})`;
       const payload = analysisResult.previewPayload;
-      const applyResponse = await fetch('/api/ai/screenshot/apply', {
+      const applyResponse = await fetch(`${DIRECT_API_BASE}/api/ai/screenshot/apply`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
