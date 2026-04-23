@@ -44,6 +44,7 @@ jobs:
           platforms: linux/amd64
           push: true
           build-args: |
+            NEXT_BUILD_NODE_OPTIONS=--max-old-space-size=6144
             NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
             NEXT_PUBLIC_TRADING_API_URL=${{ vars.NEXT_PUBLIC_TRADING_API_URL }}
             NEXT_PUBLIC_N8N_URL=${{ vars.NEXT_PUBLIC_N8N_URL }}
