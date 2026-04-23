@@ -131,8 +131,6 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           };
 
           const projectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || '748c69be564404cb925205b7ec8ad85c';
-          const instance = new HashConnect(LedgerId.TESTNET, projectId, metadata, true);
-          await instance.init();
 
           // Determine correct LedgerId based on current network
           const ledgerId = wallet.network === 'mainnet'
@@ -149,7 +147,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             true // debug
           );
 
-          // Initialize HashConnect first
+          // Initialize HashConnect
           await hashConnect.init();
           console.log('✅ [HashConnect] Initialized and ready');
 
@@ -170,7 +168,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             }
           });
 
-          instance.disconnectionEvent.on(() => {
+          hashConnect.disconnectionEvent.on(() => {
             console.log('👋 [HashConnect] Disconnected');
             invalidateBalanceCache();
             setWallet(prev => ({
@@ -180,8 +178,8 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
             }));
           });
 
-          console.log('✅ [HashConnect] Initialized and ready');
-          return instance;
+          console.log('✅ [HashConnect] Event listeners attached');
+          return hashConnect;
         })();
       }
 
@@ -209,6 +207,22 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }));
       throw error;
     }
+  
+
+  // Restore wallet connection on mount (for page navigations)
+  useEffect(() => {
+    const restoreConnection = async () => {
+      try {
+        await initializeHashConnect();
+      } catch (err) {
+        console.log('[HederaWeb3] No existing connection to restore');
+      }
+    };
+    restoreConnection();
+  }, [initializeHashConnect]);
+
+  // Note: We intentionally don't clear hashConnectInitPromise on unmount
+  // so that the wallet connection persists across page navigations
   }, [invalidateBalanceCache, wallet.network]);
 
   const getHashConnectProvider = useCallback(() => {

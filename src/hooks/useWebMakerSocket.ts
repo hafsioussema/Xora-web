@@ -33,9 +33,13 @@ export function useWebMakerSocket() {
   } = useWebMakerStore();
 
   useEffect(() => {
+    const accessToken =
+      (typeof window !== 'undefined' && (localStorage.getItem('access_token') || sessionStorage.getItem('access_token'))) ||
+      '';
     const socket = io(API_URL, {
       transports: ['websocket'],
       path: '/socket.io',
+      auth: { token: accessToken },
     });
 
     socketRef.current = socket;

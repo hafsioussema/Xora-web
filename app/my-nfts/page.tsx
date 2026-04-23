@@ -7,7 +7,7 @@ import { useAuthStore } from '@/context/auth';
 import { useAccount } from 'wagmi';
 import { motion } from 'framer-motion';
 import {
-    Search, Loader2, Download, Plus, Box, Calendar, Tag, Hexagon, ExternalLink, Wallet
+    Search, Loader2, Download, Plus, Box, Calendar, Tag, Hexagon, ExternalLink, Wallet, Maximize2, X
 } from 'lucide-react';
 import ListModal from './ListModal';
 import { toast } from 'sonner';
@@ -18,7 +18,10 @@ import { useHederaWeb3 } from '@/context/hedera-web3';
 import NFTDetailsModal from './NFTDetailsModal';
 import styles from './my-nfts.module.css';
 
-const MINT_PCT_COST = 25;
+// Chain-specific mint costs (must match backend NFTService constants)
+const MINT_PCT_COST_EVM = 50;
+const MINT_PCT_COST_HEDERA = 2;
+const MINT_PCT_COST_SOLANA = 1;
 
 export default function MyNFTsPage() {
     const router = useRouter();
@@ -35,6 +38,7 @@ export default function MyNFTsPage() {
     const [mintingId, setMintingId] = useState<string | null>(null);
     const [evmMintingId, setEvmMintingId] = useState<string | null>(null);
     const [solanaMintingId, setSolanaMintingId] = useState<string | null>(null);
+    const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
 
     // Hedera Wallet
     const { wallet: hederaWallet, associateToken, connectWallet: connectHedera, deductCoins } = useHederaWeb3();
@@ -99,19 +103,15 @@ export default function MyNFTsPage() {
 
         setMintingId(nft.id);
         try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `hedera-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'Hedera NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `hedera-mint-${nft.id}` });
-                return;
-            }
-
             const accountId = hederaWallet.accountId;
             toast.loading('Minting & transferring NFT to your wallet...', { id: `hedera-mint-${nft.id}` });
 
             const result = await apiService.mintNFT(nft.id, accountId || undefined);
             if (result.success) {
+                const pctBalance = (result as any).pctBalance;
+                if (pctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pctBalance }));
+                }
                 const wasTransferred = !!result.transferredTo;
                 toast.success(
                     <div>
@@ -153,18 +153,14 @@ export default function MyNFTsPage() {
 
         setEvmMintingId(nft.id);
         try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `evm-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'EVM NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `evm-mint-${nft.id}` });
-                return;
-            }
-
             toast.loading('Minting NFT on EVM (server-side)...', { id: `evm-mint-${nft.id}` });
             const result = await apiService.mintOnEvm(nft.id);
 
             if (result.success) {
+                const pctBalance = (result as any).pctBalance;
+                if (pctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pctBalance }));
+                }
                 toast.success(
                     <div>
                         <p className="font-semibold">NFT Minted on EVM! 🎉</p>
@@ -197,18 +193,14 @@ export default function MyNFTsPage() {
 
         setSolanaMintingId(nft.id);
         try {
-            // Deduct PCT tokens
-            toast.loading(`Deducting ${MINT_PCT_COST} PCT...`, { id: `solana-mint-${nft.id}` });
-            const deductResult = await deductCoins(MINT_PCT_COST, 'Solana NFT Mint');
-            if (!deductResult.success) {
-                toast.error('Insufficient PCT balance for minting', { id: `solana-mint-${nft.id}` });
-                return;
-            }
-
             toast.loading('Minting NFT on Solana (server-side)...', { id: `solana-mint-${nft.id}` });
             const result = await apiService.mintOnSolanaServer(nft.id);
 
             if (result.success) {
+                const pctBalance = (result as any).pctBalance;
+                if (pctBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pctBalance }));
+                }
                 toast.success(
                     <div>
                         <p className="font-semibold">NFT Minted on Solana! 🎉</p>
@@ -378,6 +370,13 @@ export default function MyNFTsPage() {
                                                 >
                                                     <Download size={18} />
                                                 </button>
+                                                <button
+                                                    className="w-11 h-11 rounded-full bg-black/40 hover:bg-cyan-500 hover:text-white border border-white/20 hover:border-cyan-500 text-white flex items-center justify-center backdrop-blur-md transition-all duration-300 hover:scale-[1.15] hover:shadow-[0_0_25px_rgba(0,240,255,0.6)]"
+                                                    title="Fullscreen"
+                                                    onClick={(e) => { e.stopPropagation(); setFullscreenImage(nft.imageUrl); }}
+                                                >
+                                                    <Maximize2 size={18} />
+                                                </button>
                                                 {/* List Button (moved next to download if minted) */}
                                                 {(nft.transactionHash || nft.isDeployed) && (
                                                     <button
@@ -407,7 +406,7 @@ export default function MyNFTsPage() {
                                                         disabled={evmMintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-blue-500 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(59,130,246,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-blue-400"
                                                     >
-                                                        {evmMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST} PCT TO EVM
+                                                        {evmMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST_EVM} PCT TO EVM
                                                     </button>
                                                 )}
 
@@ -428,7 +427,7 @@ export default function MyNFTsPage() {
                                                         disabled={mintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-[#00ff87] text-black font-extrabold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(0,255,135,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-[#00f2ff]"
                                                     >
-                                                        {mintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Hexagon size={14} />} {MINT_PCT_COST} PCT TO HEDERA
+                                                        {mintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Hexagon size={14} />} {MINT_PCT_COST_HEDERA} PCT TO HEDERA
                                                     </button>
                                                 )}
 
@@ -449,7 +448,7 @@ export default function MyNFTsPage() {
                                                         disabled={solanaMintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-purple-600 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(168,85,247,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-purple-400"
                                                     >
-                                                        {solanaMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST} PCT TO SOLANA
+                                                        {solanaMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST_SOLANA} PCT TO SOLANA
                                                     </button>
                                                 )}
                                             </div>
@@ -540,6 +539,48 @@ export default function MyNFTsPage() {
                     setNfts(prev => prev.map(n => n.id === updatedNft.id ? updatedNft : n));
                 }}
             />
+
+            {/* Fullscreen Image Viewer */}
+            {fullscreenImage && (
+                <div
+                    className="fixed inset-0 z-[400] flex items-center justify-center"
+                    style={{ background: 'rgba(0,0,0,0.95)', backdropFilter: 'blur(10px)' }}
+                    onClick={() => setFullscreenImage(null)}
+                >
+                    <button
+                        onClick={() => setFullscreenImage(null)}
+                        style={{
+                            position: 'absolute',
+                            top: 24,
+                            right: 24,
+                            background: 'rgba(255,255,255,0.1)',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            borderRadius: '12px',
+                            padding: '12px',
+                            cursor: 'pointer',
+                            color: '#fff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            zIndex: 401,
+                        }}
+                    >
+                        <X size={24} />
+                    </button>
+                    <img
+                        src={fullscreenImage}
+                        alt="Fullscreen NFT"
+                        style={{
+                            maxWidth: '90vw',
+                            maxHeight: '90vh',
+                            objectFit: 'contain',
+                            borderRadius: '16px',
+                            boxShadow: '0 0 60px rgba(0,240,255,0.2)',
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                    />
+                </div>
+            )}
         </div>
     );
 }
