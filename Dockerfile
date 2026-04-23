@@ -3,7 +3,9 @@ FROM node:22-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm ci --ignore-scripts
+# package-lock.json is intentionally gitignored in this repo, so CI builds may not have it.
+# Use npm install (not npm ci) to support lockfile-less builds.
+RUN npm install --ignore-scripts --no-audit --no-fund
 
 FROM node:22-alpine AS builder
 
