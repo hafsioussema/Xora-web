@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
       // They are not used in current runtime paths but can fail build-time resolution.
       porto: false,
       'porto/internal': false,
+      accounts: false,
       '@base-org/account': false,
       '@metamask/connect-evm': false,
     };
