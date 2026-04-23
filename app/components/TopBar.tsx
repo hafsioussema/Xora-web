@@ -107,6 +107,7 @@ export default function TopBar() {
                         <Link
                             href="/my-nfts"
                             className={`${styles.navLink} ${isMyNftsActive ? styles.navLinkActive : ''}`}
+                            style={{ whiteSpace: 'nowrap' }}
                         >
                             <Box size={16} /> My NFTs
                         </Link>

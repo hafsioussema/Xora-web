@@ -5,9 +5,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Download, FolderTree, Layers, LayoutGrid,
   Box, Hexagon, Sparkles, Loader2,
-  Monitor, Server, Database, ChevronRight, ChevronDown,
+  Monitor, Server, Database, ChevronRight, ChevronDown, Github,
 } from 'lucide-react';
 import { useWebMakerStore } from '@/src/store/webMakerStore';
+import { apiService } from '@/src/services/api';
 import styles from '@/app/web-maker/web-maker.module.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
@@ -126,11 +127,26 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
   const [selectedArch, setSelectedArch] = useState<Architecture>('feature');
   const [selectedDb, setSelectedDb] = useState<DbType>('mongodb');
   const [projectName, setProjectName] = useState('my-promptchain-app');
+  const [repoName, setRepoName] = useState('my-promptchain-app');
+  const [repoVisibility, setRepoVisibility] = useState<'public' | 'private'>('public');
+  const [repoDescription, setRepoDescription] = useState('Generated with PromptChain Web Maker');
   const [isExporting, setIsExporting] = useState(false);
+  const [isPushingGithub, setIsPushingGithub] = useState(false);
+  const [githubRepoUrl, setGithubRepoUrl] = useState<string | null>(null);
+  const [githubRepoName, setGithubRepoName] = useState<string | null>(null);
 
   const confirmedStackSafe = (confirmedStack as StackTier) || 'frontend';
   const confirmedArchSafe = (confirmedArch as Architecture) || 'feature';
   const confirmedDbSafe = (confirmedDb as DbType) || 'mongodb';
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const repoUrl = params.get('github_repo_url');
+    const repoName = params.get('github_repo_name');
+
+    if (repoUrl) setGithubRepoUrl(repoUrl);
+    if (repoName) setGithubRepoName(repoName);
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -138,7 +154,11 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       setSelectedStack((confirmedStack as StackTier) || 'frontend');
       setSelectedArch((confirmedArch as Architecture) || 'feature');
       setSelectedDb((confirmedDb as DbType) || 'mongodb');
-      setProjectName(confirmedAppName?.toLowerCase().replace(/[^a-z0-9-]/g, '-') || 'my-promptchain-app');
+      const suggestedName = confirmedAppName?.toLowerCase().replace(/[^a-z0-9-]/g, '-') || 'my-promptchain-app';
+      setProjectName(suggestedName);
+      setRepoName(suggestedName);
+      setRepoVisibility('public');
+      setRepoDescription(`Generated with PromptChain Web Maker: ${suggestedName}`);
     }
   }, [isOpen, confirmedStack, confirmedArch, confirmedDb, confirmedAppName]);
 
@@ -190,6 +210,53 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
       console.error('Export error:', err);
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handlePushToGithub = async () => {
+    setIsPushingGithub(true);
+    try {
+      const accessToken = apiService.getAccessToken();
+      if (!accessToken) {
+        throw new Error('Please login first to push your project to GitHub.');
+      }
+
+      const res = await fetch(`${API_URL}/api/codegen/web-maker/github/authorize`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          code: generatedCode,
+          architecture: effectiveArch,
+          stackTier: effectiveStack,
+          dbType: effectiveDb,
+          projectName: repoName,
+          repositoryVisibility: repoVisibility,
+          repositoryDescription: repoDescription.trim() || 'Generated with PromptChain Web Maker',
+          codegenModelId,
+        }),
+      });
+
+      if (!res.ok) {
+        const maybeJson = await res.json().catch(() => null);
+        const backendMessage =
+          (typeof maybeJson?.message === 'string' && maybeJson.message) ||
+          (Array.isArray(maybeJson?.message) ? maybeJson.message.join(', ') : null);
+        throw new Error(backendMessage || 'GitHub authorization failed');
+      }
+
+      const data = await res.json();
+      if (!data?.authUrl) throw new Error('Missing GitHub authorization URL');
+
+      window.location.href = data.authUrl;
+    } catch (err: unknown) {
+      console.error('GitHub push error:', err);
+      const message = err instanceof Error ? err.message : 'Unable to push project to GitHub.';
+      window.alert(message);
+    } finally {
+      setIsPushingGithub(false);
     }
   };
 
@@ -337,6 +404,46 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                 />
               </div>
 
+              <div className={styles.sectionLabel}>Repository name (GitHub)</div>
+              <div className={styles.projectNameRow}>
+                <input
+                  type="text"
+                  value={repoName}
+                  onChange={(e) => setRepoName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))}
+                  className={styles.projectNameInput}
+                  placeholder="my-github-repo"
+                />
+              </div>
+
+              <div className={styles.sectionLabel}>Repository visibility</div>
+              <div className={styles.dbToggle}>
+                <button
+                  type="button"
+                  className={`${styles.dbBtn} ${repoVisibility === 'public' ? styles.dbBtnActive : ''}`}
+                  onClick={() => setRepoVisibility('public')}
+                >
+                  Public
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.dbBtn} ${repoVisibility === 'private' ? styles.dbBtnActive : ''}`}
+                  onClick={() => setRepoVisibility('private')}
+                >
+                  Private
+                </button>
+              </div>
+
+              <div className={styles.sectionLabel}>Repository description</div>
+              <div className={styles.projectNameRow}>
+                <input
+                  type="text"
+                  value={repoDescription}
+                  onChange={(e) => setRepoDescription(e.target.value)}
+                  className={styles.projectNameInput}
+                  placeholder="Describe this repository"
+                />
+              </div>
+
               {/* File Tree Preview */}
               <div className={styles.fileTreeSection}>
                 <div className={styles.fileTreeTitle}>
@@ -361,12 +468,35 @@ export function ExportModal({ isOpen, onClose }: ExportModalProps) {
                   })}
                 </div>
               </div>
+
+              {githubRepoUrl && (
+                <div className={styles.exportSummary}>
+                  <div>
+                    <strong>GitHub repository:</strong>{' '}
+                    <a href={githubRepoUrl} target="_blank" rel="noopener noreferrer">
+                      {githubRepoName || githubRepoUrl}
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Footer */}
             <div className={styles.modalFooter}>
               <button className={styles.secondaryBtn} onClick={onClose}>
                 Cancel
+              </button>
+              <button
+                className={styles.secondaryBtn}
+                onClick={handlePushToGithub}
+                disabled={isPushingGithub || isExporting || !repoName.trim()}
+              >
+                {isPushingGithub ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Github size={16} />
+                )}
+                {isPushingGithub ? 'Connecting GitHub...' : 'Push to GitHub'}
               </button>
               <button
                 className={styles.primaryBtn}

@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Loader2, Wand2, ArrowUp } from 'lucide-react';
 import { useWebMakerStore } from '@/src/store/webMakerStore';
 import { WEBMAKER_CODEGEN_MODELS } from '@/src/lib/webMakerModels';
+import { apiService, WebMakerBillingStatus } from '@/src/services/api';
 import { v4 as uuidv4 } from 'uuid';
 import styles from '@/app/web-maker/web-maker.module.css';
 
@@ -33,12 +34,33 @@ const PROMPT_SUGGESTIONS: { prompt: string; label: string; icon: string }[] = [
 export function ChatPanel({ onSendMessage }: ChatPanelProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [input, setInput] = useState('');
+  const [billing, setBilling] = useState<WebMakerBillingStatus | null>(null);
+  const [billingLoading, setBillingLoading] = useState(false);
   const { isGenerating, messages, addMessage, codegenModelId, setCodegenModelId } =
     useWebMakerStore();
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length]);
+
+  const refreshBillingStatus = useCallback(() => {
+    setBillingLoading(true);
+    apiService
+      .getWebMakerBillingStatus()
+      .then((status) => setBilling(status))
+      .catch(() => setBilling(null))
+      .finally(() => setBillingLoading(false));
+  }, []);
+
+  useEffect(() => {
+    refreshBillingStatus();
+  }, [refreshBillingStatus]);
+
+  useEffect(() => {
+    if (!isGenerating) {
+      refreshBillingStatus();
+    }
+  }, [isGenerating, messages.length, refreshBillingStatus]);
 
   const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
@@ -86,6 +108,15 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
             <p className={styles.chatHeaderSub}>Describe & Generate</p>
           </div>
         </div>
+        {billing && (
+          <div className={styles.billingBadge}>
+            {billingLoading
+              ? 'Updating...'
+              : billing.nextChargeType === 'trial'
+                ? `Free trial: ${billing.freeTrialUsed}/${billing.freeTrialLimit}`
+                : `Next: ${billing.pctCost} PCT`}
+          </div>
+        )}
       </div>
 
       {/* Messages */}
@@ -210,7 +241,7 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
             />
             <button
               type="submit"
-              disabled={isGenerating || !input.trim()}
+              disabled={isGenerating || !input.trim() || (billing ? !billing.canGenerate : false)}
               className={styles.sendBtn}
             >
               {isGenerating ? (
@@ -224,6 +255,7 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
 
         <p className={styles.inputHint}>
           <kbd>Enter</kbd> to send
+          {billing && ` · Balance: ${billing.pctBalance} PCT`}
         </p>
       </div>
     </div>
