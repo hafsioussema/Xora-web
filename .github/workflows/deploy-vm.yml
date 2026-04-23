@@ -8,6 +8,10 @@ on:
     branches: [ "production" ]
   workflow_dispatch:
 
+concurrency:
+  group: xora-web-deploy-production
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -22,18 +26,32 @@ jobs:
           key: ${{ secrets.SERVER_SSH_KEY }}
           script: |
             set -euo pipefail
-            cd /opt/promptchain/PromptChain-web
 
-            CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
-            if [ "$CURRENT_BRANCH" != "production" ]; then
-              git checkout production
-            fi
-            git pull --ff-only origin production
+            SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
+            TAG="sha-${SHA}"
+            WEB_IMAGE="ghcr.io/${{ github.repository_owner }}/xora-web:${TAG}"
 
-            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            cd /opt/xora/xora-web
 
-            docker compose --env-file .env.prod -f docker-compose.prod-vm.yml config > /tmp/promptchain-web-stack-config.yaml
-            docker compose --project-name promptchain-web --env-file .env.prod -f docker-compose.prod-vm.yml pull promptchain-web
-            docker compose --project-name promptchain-web --env-file .env.prod -f docker-compose.prod-vm.yml up -d --force-recreate promptchain-web
+            echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
 
-            docker image prune -f
+            export XORA_WEB_IMAGE="${WEB_IMAGE}"
+
+            docker compose --env-file .env.prod -f docker-compose.prod-vm.yml config > /tmp/xora-web-stack-config.yaml
+            docker compose --project-name xora-web --env-file .env.prod -f docker-compose.prod-vm.yml pull promptchain-web
+            docker compose --project-name xora-web --env-file .env.prod -f docker-compose.prod-vm.yml up -d --force-recreate promptchain-web
+
+            echo "Running smoke checks..."
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:3000" >/dev/null 2>&1; then
+                echo "Smoke checks passed."
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                echo "Smoke checks failed after retries."
+                exit 1
+              fi
+              sleep 2
+            done
+
+            docker image prune -af --filter "until=168h"
