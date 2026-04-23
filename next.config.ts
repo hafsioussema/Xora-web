@@ -23,6 +23,12 @@ const nextConfig: NextConfig = {
 
     return config;
   },
+  experimental: {
+    // Reduce static generation pressure in container builds.
+    // Pages are still served correctly at runtime by Next server.
+    workerThreads: false,
+    cpus: 1,
+  },
   rewrites: async () => {
     return {
       beforeFiles: [
