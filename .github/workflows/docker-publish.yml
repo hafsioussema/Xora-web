@@ -42,6 +42,8 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64
+          provenance: false
+          sbom: false
           push: true
           build-args: |
             NEXT_BUILD_NODE_OPTIONS=--max-old-space-size=6144
