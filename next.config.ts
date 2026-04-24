@@ -4,6 +4,7 @@ import path from 'path';
 const apiRewriteTarget = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   outputFileTracingRoot: path.join(__dirname),
   // CI/CD: allow production image builds even when local typing debt exists.
   // Keep strict checks in developer workflows, but do not block container publishing.
