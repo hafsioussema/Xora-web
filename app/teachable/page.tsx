@@ -597,14 +597,12 @@ export default function TeachablePage() {
             return;
         }
         try {
-            const result = await apiService.deductTeachableTraining();
+            const result = await deductCoins(50, 'Teachable Advanced Training');
             if (!result.success) {
                 toast.error(result.error || 'Insufficient PCT for Advanced Training.');
                 return;
             }
-            if (result.pctBalance !== undefined) {
-                window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.pctBalance }));
-            }
+            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.newBalance }));
         } catch (err: any) {
             toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
             return;
@@ -702,7 +700,7 @@ export default function TeachablePage() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'promptchain-teachable-model.json';
+            a.download = 'xora-teachable-model.json';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
