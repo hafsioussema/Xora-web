@@ -4,8 +4,9 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import axios from 'axios';
+import { apiClient, API_BASE } from '@/src/lib/api-client';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = API_BASE.replace(/\/api$/, '');
 
 // ── Blockchain Ecosystem Types ──
 export type BlockchainEcosystem =
@@ -235,7 +236,7 @@ function getAuthHeaders() {
 
 /** Pre-estimate migration cost */
 export async function estimateMigrationCost(request: EstimateMigrationCostRequest): Promise<EstimateMigrationCostResponse> {
-  const response = await axios.post(`${API_URL}/api/migration/estimate-cost`, request, {
+  const response = await apiClient.post(`/migration/estimate-cost`, request, {
     // Auth not strictly required for estimation, but sending it anyway
     headers: { ...getAuthHeaders() }
   });
@@ -244,7 +245,7 @@ export async function estimateMigrationCost(request: EstimateMigrationCostReques
 
 /** Full migration pipeline */
 export async function migrateContract(request: MigrationRequest): Promise<MigrationResponse> {
-  const response = await axios.post(`${API_URL}/api/migration/migrate`, request, {
+  const response = await apiClient.post(`/migration/migrate`, request, {
     headers: { ...getAuthHeaders() },
     timeout: 180000, // 3 min for complex migrations
   });
@@ -253,8 +254,8 @@ export async function migrateContract(request: MigrationRequest): Promise<Migrat
 
 /** Detect source blockchain from code */
 export async function detectChain(sourceCode: string): Promise<ChainDetectionResult> {
-  const response = await axios.post(
-    `${API_URL}/api/migration/detect`,
+  const response = await apiClient.post(
+    `/migration/detect`,
     { sourceCode },
     { headers: { ...getAuthHeaders() } },
   );
@@ -267,8 +268,8 @@ export async function checkCompatibility(
   targetChain: BlockchainEcosystem,
   sourceCode?: string,
 ): Promise<CompatibilityReport> {
-  const response = await axios.post(
-    `${API_URL}/api/migration/compatibility`,
+  const response = await apiClient.post(
+    `/migration/compatibility`,
     { sourceChain, targetChain, sourceCode },
     { headers: { ...getAuthHeaders() } },
   );
@@ -277,7 +278,7 @@ export async function checkCompatibility(
 
 /** Get all supported blockchains */
 export async function getSupportedChains(): Promise<ChainsResponse> {
-  const response = await axios.get(`${API_URL}/api/migration/chains`, {
+  const response = await apiClient.get(`/migration/chains`, {
     headers: { ...getAuthHeaders() },
   });
   return response.data;
@@ -288,7 +289,7 @@ export async function quickCheck(
   source: BlockchainEcosystem,
   target: BlockchainEcosystem,
 ): Promise<QuickCheckResult> {
-  const response = await axios.get(`${API_URL}/api/migration/quick-check`, {
+  const response = await apiClient.get(`/migration/quick-check`, {
     params: { source, target },
     headers: { ...getAuthHeaders() },
   });
@@ -300,7 +301,7 @@ export async function getCompatibilityMatrix(): Promise<{
   matrix: Record<string, Record<string, { difficulty: string; sameVM: boolean }>>;
   chains: (ChainInfo & { id: string })[];
 }> {
-  const response = await axios.get(`${API_URL}/api/migration/matrix`, {
+  const response = await apiClient.get(`/migration/matrix`, {
     headers: { ...getAuthHeaders() },
   });
   return response.data;
@@ -312,7 +313,7 @@ export async function getCompatibilityMatrix(): Promise<{
 
 /** Get deployment info for a target chain (EVM = direct deploy, non-EVM = guided instructions) */
 export async function getDeploymentInfo(chain: BlockchainEcosystem): Promise<MigrationDeploymentInfo> {
-  const response = await axios.get(`${API_URL}/api/migration/deploy-info`, {
+  const response = await apiClient.get(`/migration/deploy-info`, {
     params: { chain },
     headers: { ...getAuthHeaders() },
   });
@@ -321,7 +322,7 @@ export async function getDeploymentInfo(chain: BlockchainEcosystem): Promise<Mig
 
 /** Deploy a migrated contract (EVM chains only for direct deployment) */
 export async function deployMigratedContract(request: MigrationDeployRequest): Promise<MigrationDeployResponse> {
-  const response = await axios.post(`${API_URL}/api/migration/deploy`, request, {
+  const response = await apiClient.post(`/migration/deploy`, request, {
     headers: { ...getAuthHeaders() },
     timeout: 120000, // 2 min for deployment
   });
@@ -333,7 +334,7 @@ export async function getDeployableNetworks(): Promise<{
   evmTestnets: { name: string; chainId: number; rpcUrl: string; explorer: string; faucet: string }[];
   nonEvmChains: { chain: string; instructions: string[]; tools: string[]; docs: string }[];
 }> {
-  const response = await axios.get(`${API_URL}/api/migration/deploy-networks`, {
+  const response = await apiClient.get(`/migration/deploy-networks`, {
     headers: { ...getAuthHeaders() },
   });
   return response.data;
