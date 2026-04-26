@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 
 interface XoraLogoProps {
     size?: 'sm' | 'md' | 'lg';
@@ -11,32 +12,28 @@ interface XoraLogoProps {
 
 export default function XoraLogo({ size = 'md', showText = true, href = '/', className = '' }: XoraLogoProps) {
     const sizeClasses = {
-        sm: { icon: 28, text: '0.95rem' },
-        md: { icon: 36, text: '1.15rem' },
-        lg: { icon: 44, text: '1.4rem' },
+        sm: { icon: 28, height: 28, text: '0.95rem' },
+        md: { icon: 36, height: 36, text: '1.15rem' },
+        lg: { icon: 44, height: 44, text: '1.4rem' },
     };
 
-    const { icon: iconSize, text: textSize } = sizeClasses[size];
+    const { icon: iconWidth, height: iconHeight, text: textSize } = sizeClasses[size];
 
     const logoContent = (
         <>
-            <div 
-                className={className}
-                style={{
-                    width: iconSize,
-                    height: iconSize,
-                    borderRadius: Math.round(iconSize * 0.28),
-                    background: 'linear-gradient(135deg, #00f0ff, #8b5cf6)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: 'black',
-                    fontWeight: 900,
-                    fontSize: iconSize * 0.55,
-                    flexShrink: 0,
-                }}
-            >
-                X
+            <div className={className} style={{ position: 'relative', flexShrink: 0 }}>
+                <Image
+                    src="/logo.png"
+                    alt="Xora"
+                    width={iconWidth * 2.5}
+                    height={iconHeight * 2.5}
+                    style={{ 
+                        width: 'auto', 
+                        height: iconHeight, 
+                        objectFit: 'contain',
+                    }}
+                    priority
+                />
             </div>
             {showText && (
                 <span 
