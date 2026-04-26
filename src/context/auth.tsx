@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { AuthContextType, User, LoginCredentials, RegisterCredentials, UpdateProfileData } from '@/types/auth';
 import { apiService } from '@/services/api';
-import { AUTH_LOGOUT_HARD_EVENT } from '@/constants/events';
+import { AUTH_FORCE_LOGOUT_EVENT, AUTH_LOGOUT_HARD_EVENT } from '@/constants/events';
 
 interface AuthStore extends AuthContextType {
   token: string | null;
@@ -123,7 +123,36 @@ export const useAuthStore = create<AuthStore>()(
   )
 );
 
-// Register unauthorized callback to clear store when API detects session expiry
+const forceLogoutToLogin = () => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUTH_LOGOUT_HARD_EVENT));
+  }
+
+  apiService.clearTokens();
+  useAuthStore.setState({
+    user: null,
+    token: null,
+    isAuthenticated: false,
+    isLoading: false,
+    error: null,
+  });
+
+  if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/auth/login')) {
+    window.location.replace('/auth/login');
+  }
+};
+
+// Register unauthorized callback to force logout + redirect when session expires.
 apiService.setUnauthorizedCallback(() => {
-  useAuthStore.getState().logout();
+  forceLogoutToLogin();
 });
+
+if (typeof window !== 'undefined') {
+  const w = window as Window & { __promptchainAuthForceLogoutListener?: boolean };
+  if (!w.__promptchainAuthForceLogoutListener) {
+    window.addEventListener(AUTH_FORCE_LOGOUT_EVENT, () => {
+      forceLogoutToLogin();
+    });
+    w.__promptchainAuthForceLogoutListener = true;
+  }
+}

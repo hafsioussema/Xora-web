@@ -6,6 +6,7 @@ import { Web3Provider } from "@/context/web3";
 import { HederaWeb3Provider } from "@/context/hedera-web3";
 import { Toaster } from 'sonner';
 import AuthGuard from "@/components/AuthGuard";
+import ServerDownGate from '@/components/system/ServerDownGate';
 
 export const metadata: Metadata = {
   title: "PromptChain — AI-Powered Smart Contract Generation",
@@ -40,6 +41,7 @@ export default function RootLayout({
                 {children}
               </div>
             </AuthGuard>
+            <ServerDownGate />
             <Toaster position="top-right" theme="dark" richColors />
           </HederaWeb3Provider>
         </Web3Provider>
