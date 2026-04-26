@@ -77,7 +77,7 @@ export default function TopBar() {
                             <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>link</span>
                         </div>
                         <span className={styles.logoText}>
-                            Prompt<span className={styles.logoAccent}>Chain</span>
+                            X<span className={styles.logoAccent}>ora</span>
                         </span>
                     </div>
 
