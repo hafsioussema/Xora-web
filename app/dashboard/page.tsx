@@ -17,6 +17,7 @@ import { useHederaWeb3 } from '@/context/hedera-web3';
 import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import XoraLogo from '@/app/components/XoraLogo';
 import styles from './dashboard.module.css';
 
 /* ═══════ Solutions Data ═══════ */
@@ -182,14 +183,7 @@ export default function DashboardPage() {
       <header className={styles.topBar}>
         <div className={styles.topBarInner}>
           <div className={styles.topBarLeft}>
-            <a href="/dashboard" className={styles.logoLink}>
-              <div className={styles.logoIcon}>
-                <Zap size={20} />
-              </div>
-              <span className={styles.logoText}>
-                Prompt<span className={styles.logoAccent}>Chain</span>
-              </span>
-            </a>
+            <XoraLogo size="md" showText={true} href="/dashboard" />
           </div>
 
           <div className={styles.searchBar}>
