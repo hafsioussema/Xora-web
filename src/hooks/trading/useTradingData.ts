@@ -3,6 +3,7 @@
 import { useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { tradingApi } from '@/services/tradingApi';
+import type { TradingApiFailure } from '@/services/tradingApi';
 import { TradingLogger } from '@/lib/tradingLogger';
 
 import { Candle } from './useBackendStreamData';
@@ -59,22 +60,15 @@ export interface TradingData {
     riskGeneratedAt: Date | null;
     explanationGeneratedAt: Date | null;
     backendOnline: boolean;
+    degradation: TradingApiFailure | null;
 }
 
 const POLL_INTERVAL = 60_000;
 const STORAGE_PREFIX = 'tradingDataSnapshot';
 
 function hasClientAccessToken(): boolean {
-    if (typeof window === 'undefined') return false;
-
-    const candidates = [
-        localStorage.getItem('access_token'),
-        sessionStorage.getItem('access_token'),
-        localStorage.getItem('token'),
-        sessionStorage.getItem('token'),
-    ];
-
-    return candidates.some((token) => typeof token === 'string' && token.trim().length > 0);
+    // Cookie-based auth may be HttpOnly and not readable in JS.
+    return typeof window !== 'undefined';
 }
 
 function parseTimestamp(...values: unknown[]): Date | null {
@@ -243,6 +237,13 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                     riskGeneratedAt: cached?.riskGeneratedAt || null,
                     explanationGeneratedAt: cached?.explanationGeneratedAt || null,
                     backendOnline: false,
+                    degradation: {
+                        severity: 'degraded',
+                        operation: 'auth',
+                        message: 'Authentication required to load trading data',
+                        code: 'AUTH_REQUIRED',
+                        status: 401,
+                    },
                 };
             }
 
@@ -273,6 +274,12 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                     riskGeneratedAt: cached?.riskGeneratedAt || null,
                     explanationGeneratedAt: cached?.explanationGeneratedAt || null,
                     backendOnline: false,
+                    degradation: tradingApi.getLatestFailure() ?? {
+                        severity: 'retryable',
+                        operation: 'healthCheck',
+                        message: 'Trading backend unavailable',
+                        code: 'BACKEND_UNAVAILABLE',
+                    },
                 };
             }
 
@@ -367,6 +374,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 riskGeneratedAt,
                 explanationGeneratedAt,
                 backendOnline,
+                degradation: tradingApi.getLatestFailure(),
             };
 
             persistTradingData(symbol, timeframe, merged);
@@ -402,6 +410,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
         allocation: null, drawdown: null, featureImportances: [], factors: [],
         narrative: '', candles: [], alerts: [], backendOnline: false, lastUpdated: null,
         predictionGeneratedAt: null, riskGeneratedAt: null, explanationGeneratedAt: null,
+        degradation: null,
     };
 
     return { ...safeData, loading: isLoading, error: error ? (error as Error).message : null, refresh: refetch, acknowledgeAlert };
