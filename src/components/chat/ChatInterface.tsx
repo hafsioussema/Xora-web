@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -12,7 +12,6 @@ import {
 import { tradingApi } from '@/services/tradingApi';
 import { useTradingStore } from '@/store/useTradingStore';
 import { useHederaWeb3 } from '@/context/hedera-web3';
-import { useExchange } from '@/hooks/useExchange';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { toast } from 'sonner';
 import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
@@ -76,12 +75,12 @@ const SOURCE_LABELS: Record<string, string> = {
 /* â”€â”€â”€ Suggested Prompts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const QUICK_PROMPTS = [
-    { icon: <DollarSign className="w-4 h-4" />, label: 'Check HBAR Price', prompt: 'What is the current price of HBAR?' },
-    { icon: <BarChart3 className="w-4 h-4" />, label: 'AI Prediction', prompt: 'What is the AI prediction for HBAR?' },
+    { icon: <DollarSign className="w-4 h-4" />, label: 'BTC Price', prompt: 'What is the current price of BTC?' },
+    { icon: <BarChart3 className="w-4 h-4" />, label: 'ETH Prediction', prompt: 'What is the AI prediction for ETH?' },
     { icon: <TrendingUp className="w-4 h-4" />, label: 'My Portfolio', prompt: 'Show my portfolio' },
-    { icon: <ShieldAlert className="w-4 h-4" />, label: 'Risk Analysis', prompt: 'What is the risk level for HBAR?' },
-    { icon: <MessageCircle className="w-4 h-4" />, label: 'Explain Market', prompt: 'Explain the current HBAR market conditions' },
-    { icon: <MessageCircle className="w-4 h-4" />, label: 'Should I Buy?', prompt: 'Should I buy HBAR now? Explain the setup, risk, and what would invalidate it.' },
+    { icon: <ShieldAlert className="w-4 h-4" />, label: 'BTC Risk', prompt: 'What is the risk level for BTC?' },
+    { icon: <MessageCircle className="w-4 h-4" />, label: 'HBAR Market', prompt: 'Explain the current HBAR market conditions' },
+    { icon: <MessageCircle className="w-4 h-4" />, label: 'Should I Buy?', prompt: 'Should I buy ETH now? Explain the setup, risk, and what would invalidate it.' },
 ];
 
 /* â”€â”€â”€ Tool Badge Labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -371,8 +370,7 @@ interface ChatInterfaceProps {
 }
 
 export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
-    const { wallet, getAccountBalance } = useHederaWeb3();
-    const { checkTokenAllowance, requestAllowance } = useExchange();
+    const { wallet, getAccountBalance, deductCoins } = useHederaWeb3();
     const USER_ID = useMemo(() => getUserIdFromStoredToken(), []);
     const { pendingPrompt, setPendingPrompt } = useTradingStore();
     
@@ -716,21 +714,12 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
         const trimmed = text.trim().slice(0, 1000);
         if (!trimmed || isLoading) return;
 
-        // Check flat 2 PCT fee
+        // Check flat 2 PCT fee (balance gate only — deduction happens after successful response)
         const AI_CHAT_FEE = 2;
         if (pcttBalance < AI_CHAT_FEE) {
             toast.error(`Insufficient balance. You need ${AI_CHAT_FEE} ${TOKEN_SYMBOL} to chat with AI.`);
             setShowBuyModal(true);
             return;
-        }
-
-        const allowance = await checkTokenAllowance();
-        if (allowance < AI_CHAT_FEE) {
-            toast.error(`You need to approve an allowance of ${TOKEN_SYMBOL} to chat.`);
-            const approved = await requestAllowance(1000);
-            if (!approved) {
-               return;
-            }
         }
 
         if (sendAbortRef.current) {
@@ -967,6 +956,20 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
 
             if (!isMountedRef.current) return;
             loadSessions();
+
+            // ── Post-pay: charge 2 PCTT after successful AI response ──
+            try {
+                const deductResult = await deductCoins(AI_CHAT_FEE, 'ai-chat');
+                if (deductResult.success) {
+                    setPcttBalance(deductResult.newBalance);
+                } else if (deductResult.error?.includes('allowance') || deductResult.error?.includes('Allowance')) {
+                    toast.error(`PCTT charge failed: please approve spending allowance and try again.`);
+                } else {
+                    console.warn('[ChatInterface] PCTT deduction failed:', deductResult.error);
+                }
+            } catch (chargeErr) {
+                console.warn('[ChatInterface] PCTT charge error (non-blocking):', chargeErr);
+            }
             refreshPctBalance();
         } catch (err) {
             if ((err as any)?.code === 'ERR_CANCELED') {
@@ -1389,7 +1392,7 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
                 {hasRecentFallback && (
                     <div className={styles.fallbackBanner}>
                         <AlertTriangle style={{ width: 14, height: 14 }} />
-                        Running in local fallback for some messages. Start/recheck Ollama to get full AI responses.
+                        Gemini is unavailable for some messages; deterministic local parser fallback is active.
                     </div>
                 )}
 

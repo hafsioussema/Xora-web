@@ -10,6 +10,7 @@ import {
   Code2, BrainCircuit, Dumbbell, GitBranch, Layers,
   Server, Database, Bot, Globe,
   Rocket, Coins, CalendarClock, Tag,
+  Activity,
   ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft, Wallet,
   Wand2,
 } from 'lucide-react';

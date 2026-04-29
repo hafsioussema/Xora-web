@@ -473,26 +473,44 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       console.log(`[HederaWeb3] Approving allowance of ${amount} for token ${tokenId} to spender ${spenderId}...`);
       toast.loading('Please approve token spending allowance in HashPack...', { id: 'hedera-allowance' });
 
-      const { AccountAllowanceApproveTransaction, AccountId, TokenId: HederaTokenId } = await import('@hashgraph/sdk');
+      const { AccountAllowanceApproveTransaction, AccountId, TokenId: HederaTokenId, TransactionId } = await import('@hashgraph/sdk');
+
+      const senderAccountId = AccountId.fromString(wallet.accountId);
+      const txId = TransactionId.generate(senderAccountId);
 
       const approveTx = new AccountAllowanceApproveTransaction()
+        .setTransactionId(txId)
+        .setNodeAccountIds([AccountId.fromString('0.0.3')])
         .approveTokenAllowance(
           HederaTokenId.fromString(tokenId),
-          AccountId.fromString(wallet.accountId),
+          senderAccountId,
           AccountId.fromString(spenderId),
           amount
-        );
+        )
+        .freeze();
 
-      const result = await provider.sendTransaction(
-        AccountId.fromString(wallet.accountId),
+      const response = await provider.sendTransaction(
+        senderAccountId,
         approveTx,
       );
 
-      console.log('[HederaWeb3] Allowance result:', result);
-      const statusText = (result as any)?.status?.toString?.() || String((result as any)?.status || '');
-      if (statusText && statusText !== 'SUCCESS') {
-        throw new Error(`Allowance tx failed: ${statusText}`);
+      console.log('[HederaWeb3] Allowance raw response:', JSON.stringify(response, null, 2));
+      console.log('[HederaWeb3] response.receipt:', response?.receipt);
+      console.log('[HederaWeb3] response.receipt?.status:', response?.receipt?.status?.toString());
+      console.log('[HederaWeb3] response.success:', response?.success);
+      console.log('[HederaWeb3] response.error:', response?.error);
+      
+      // Strict success check: must have explicit success signal
+      const receiptSuccess = response?.receipt?.status?.toString() === 'SUCCESS';
+      const explicitSuccess = response?.success === true;
+      const noError = !response?.error;
+      
+      console.log(`[HederaWeb3] receiptSuccess=${receiptSuccess}, explicitSuccess=${explicitSuccess}, noError=${noError}`);
+
+      if (!receiptSuccess && !explicitSuccess) {
+        throw new Error(response?.error || `Allowance transaction did not succeed. Receipt: ${response?.receipt?.status?.toString() || 'none'}`);
       }
+
       toast.success('✅ Allowance approved successfully!', { id: 'hedera-allowance' });
       return true;
     } catch (error: any) {
@@ -592,30 +610,50 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       }
 
       try {
-        // 1. Check and handle allowance first
+        // 1. Check current allowance via backend (which queries testnet mirror node)
+        console.log(`[deductCoins] Checking allowance for ${wallet.accountId}...`);
         const allowanceRes = await fetch(`${coreApiBase}/api/exchange/allowance-status/${wallet.accountId}`);
         if (allowanceRes.ok) {
           const allowanceData = await allowanceRes.json();
+          console.log('[deductCoins] Allowance data:', allowanceData);
+
           const pcttDecimals = parseInt(
             process.env.NEXT_PUBLIC_PCTT_DECIMALS ||
               process.env.NEXT_PUBLIC_HEDERA_TEST_TOKEN_DECIMALS ||
               '2',
             10,
           );
-          // allowanceData.allowance is raw token smallest units (must match backend PCTT_DECIMALS).
           const rawAmountNeeded = Math.round(amount * Math.pow(10, pcttDecimals));
+          console.log(`[deductCoins] Raw amount needed: ${rawAmountNeeded}, current allowance: ${allowanceData.allowance}`);
 
           if (allowanceData.allowance < rawAmountNeeded && allowanceData.tokenId && allowanceData.spenderId) {
-            toast.error(`Auto-pay is empty. Establishing a secure allowance channel with the treasury.`);
+            console.log('[deductCoins] Insufficient allowance, requesting approval...');
             const approved = await approveTokenAllowance(allowanceData.tokenId, allowanceData.spenderId, 100000);
+            console.log('[deductCoins] Approval result:', approved);
             if (!approved) {
               return { success: false, newBalance: 0, error: 'Allowance denied by user' };
             }
-            await new Promise(resolve => setTimeout(resolve, 3000));
+            // Wait for mirror node to reflect the new allowance
+            console.log('[deductCoins] Waiting 5s for mirror node propagation...');
+            await new Promise(resolve => setTimeout(resolve, 5000));
+
+            // Verify the allowance actually landed on-chain
+            const verifyRes = await fetch(`${coreApiBase}/api/exchange/allowance-status/${wallet.accountId}`);
+            if (verifyRes.ok) {
+              const verifyData = await verifyRes.json();
+              console.log('[deductCoins] Post-approval allowance verification:', verifyData);
+              if (verifyData.allowance < rawAmountNeeded) {
+                console.error('[deductCoins] Allowance still insufficient after approval! On-chain:', verifyData.allowance, 'Needed:', rawAmountNeeded);
+                return { success: false, newBalance: 0, error: 'Allowance approval did not propagate. Please try again in a moment.' };
+              }
+            }
           }
+        } else {
+          console.warn('[deductCoins] Allowance check failed:', allowanceRes.status, allowanceRes.statusText);
         }
 
         // 2. Proceed with API deduction (executes on-chain allowance pull)
+        console.log(`[deductCoins] Calling deduct-coins API: amount=${amount}, reason=${reason}`);
         const response = await fetch(`${coreApiBase}/api/users/deduct-coins`, {
           method: 'POST',
           headers: {
@@ -626,6 +664,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
         });
 
         const data = await response.json();
+        console.log('[deductCoins] Deduction response:', data);
 
         if (data.success) {
           if (typeof window !== 'undefined') {
