@@ -596,7 +596,7 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
                 autoFocus
               />
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', color: 'var(--text-tertiary)', paddingRight: 8 }}>
-                <Coins size={12} /> {Math.max(5, Math.ceil((currentCode.split('\n').filter(l => l.trim()).length) * 0.05))} PCT
+                <Coins size={12} /> {Math.max(5, Math.ceil((currentCode.split('\n').filter(l => l.trim()).length) * 0.05))} {TOKEN_SYMBOL}
               </div>
               <motion.button
                 className={styles.aiSendBtn}

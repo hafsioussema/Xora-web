@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState } from 'react';
 import { Sparkles, Wand2, Loader2, Check, AlertCircle, ArrowRight } from 'lucide-react';
@@ -7,6 +7,7 @@ import { useHederaWeb3 } from '@/context/hedera-web3';
 import { workflowsApi, extractPaymentRequirement } from '@/lib/api/workflows';
 import { N8nCanvasPreview } from '@/components/workflow/N8nCanvasPreview';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from '../../../app/dashboard/workflows/workflows.module.css';
 
 interface AIWorkflowCreatorProps {
@@ -15,8 +16,8 @@ interface AIWorkflowCreatorProps {
     platform: string;
 }
 
-const WORKFLOW_GENERATION_MIN_PCT = 10;
-const WORKFLOW_GENERATION_MAX_PCT = 45;
+const WORKFLOW_GENERATION_MIN_PCTT = 10;
+const WORKFLOW_GENERATION_MAX_PCTT = 45;
 
 export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWorkflowCreatorProps) {
     const { getAccountBalance } = useHederaWeb3();
@@ -60,7 +61,7 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
 
             if (!estimate.canAffordMinimum) {
                 setError(
-                    `Insufficient PCT balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required for this action.`,
+                    `Insufficient ${TOKEN_SYMBOL} balance: ${estimate.currentBalance} available, ${estimate.minimumPct} minimum required for this action.`,
                 );
                 setShowBuyCoins(true);
                 return;
@@ -125,15 +126,15 @@ export default function AIWorkflowCreator({ token, onGenerated, platform }: AIWo
                     ) : (
                         <>
                             <Wand2 size={18} />
-                            Generate with AI • {estimatePct ?? `${WORKFLOW_GENERATION_MIN_PCT}-${WORKFLOW_GENERATION_MAX_PCT}`} PCT
+                            Generate with AI • {estimatePct ?? `${WORKFLOW_GENERATION_MIN_PCTT}-${WORKFLOW_GENERATION_MAX_PCTT}`} {TOKEN_SYMBOL}
                         </>
                     )}
                 </button>
 
                 {estimatePct !== null && (
                     <div className={styles.formHint}>
-                        Estimated charge: {estimatePct} PCT
-                        {currentBalance !== null ? ` • Balance: ${currentBalance} PCT` : ''}
+                        Estimated charge: {estimatePct} {TOKEN_SYMBOL}
+                        {currentBalance !== null ? ` • Balance: ${currentBalance} ${TOKEN_SYMBOL}` : ''}
                     </div>
                 )}
             </div>

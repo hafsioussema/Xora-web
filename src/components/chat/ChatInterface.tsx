@@ -374,7 +374,7 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
     const USER_ID = useMemo(() => getUserIdFromStoredToken(), []);
     const { pendingPrompt, setPendingPrompt } = useTradingStore();
     
-    // PCT Tracking
+    // PCTT Tracking
     const [pcttBalance, setPcttBalance] = useState<number>(0);
     const [showBuyModal, setShowBuyModal] = useState(false);
 
@@ -714,7 +714,7 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
         const trimmed = text.trim().slice(0, 1000);
         if (!trimmed || isLoading) return;
 
-        // Check flat 2 PCT fee (balance gate only — deduction happens after successful response)
+        // Check flat 2 PCTT fee (balance gate only — deduction happens after successful response)
         const AI_CHAT_FEE = 2;
         if (pcttBalance < AI_CHAT_FEE) {
             toast.error(`Insufficient balance. You need ${AI_CHAT_FEE} ${TOKEN_SYMBOL} to chat with AI.`);
