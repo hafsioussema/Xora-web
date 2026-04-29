@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, BrainCircuit, CheckCircle2, ShieldCheck, Sparkles, SlidersHorizontal, TrendingUp, Wallet } from 'lucide-react';
 import { useAuthStore } from '@/context/auth';
 import { normalizeMarkets } from './profile-shared';
+import { ProfileEditor } from '@/components/social/ProfileEditor';
 import styles from './profile.module.css';
 
 function formatConfidence(confidence?: number | null) {
@@ -153,6 +154,11 @@ export default function TraderProfilePage() {
             <span className={styles.helperText}>Move to the detailed settings page.</span>
           </div>
         </article>
+      </section>
+
+      <section style={{ marginTop: 40 }}>
+        <h2 className={styles.cardTitle} style={{ marginBottom: 16 }}>Social Trading Public Profile</h2>
+        <ProfileEditor />
       </section>
     </main>
   );

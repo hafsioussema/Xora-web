@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type Tab = 'hub' | 'chat' | 'overview' | 'decision' | 'history' | 'backtest' | 'sandbox' | 'strategies';
+export type Tab = 'hub' | 'chat' | 'overview' | 'decision' | 'history' | 'backtest' | 'sandbox' | 'strategies' | 'social';
 export type PendingPromptMode = 'continue' | 'dedicated';
 export type LearningMode = 'beginner' | 'pro';
 

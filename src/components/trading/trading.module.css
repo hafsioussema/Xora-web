@@ -196,6 +196,106 @@
     font-weight: 600;
 }
 
+.trustStrip {
+    margin: 8px 0 14px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(15, 23, 42, 0.35);
+    display: grid;
+    gap: 10px;
+}
+
+.trustStripOk {
+    border-color: rgba(34, 197, 94, 0.35);
+    background: rgba(34, 197, 94, 0.08);
+}
+
+.trustStripWarn {
+    border-color: rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.1);
+}
+
+.trustStripError {
+    border-color: rgba(239, 68, 68, 0.45);
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.trustStripHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.trustStripTitle {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: #f8fafc;
+}
+
+.trustStripMessage {
+    margin-top: 2px;
+    font-size: 0.76rem;
+    color: #cbd5e1;
+}
+
+.trustBadgeRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.trustBadge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.67rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+
+.trustBadgeOk {
+    color: #22c55e;
+    background: rgba(34, 197, 94, 0.12);
+    border-color: rgba(34, 197, 94, 0.35);
+}
+
+.trustBadgeWarn {
+    color: #f59e0b;
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.35);
+}
+
+.trustActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.trustActionBtn,
+.trustActionBtnLink {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2e8f0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.trustActionBtn:hover,
+.trustActionBtnLink:hover {
+    border-color: rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.12);
+}
+
 /* ─── Main Content ─── */
 .main {
     position: relative;

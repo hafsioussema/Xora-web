@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowLeft, TrendingUp, MessageCircle } from 'lucide-react';
+import { ArrowLeft, TrendingUp, MessageCircle, RefreshCw, Wrench, LifeBuoy } from 'lucide-react';
 import { useTradingData } from '@/hooks/trading/useTradingData';
 import { useBackendStreamData } from '@/hooks/trading/useBackendStreamData';
 import PriceChartImproved from './PriceChartImproved';
@@ -19,6 +19,7 @@ import SandboxView from './SandboxView';
 import type { SandboxPendingOrder } from './SandboxView';
 import StrategyView from './StrategyView';
 import DecisionEngineView from './DecisionEngineView';
+import SocialTradingPage from '../social/SocialTradingPage';
 import DecisionHistoryLog from './DecisionHistoryLog';
 import LivePerformanceDashboard from './LivePerformanceDashboard';
 import DashboardHub from './DashboardHub';
@@ -27,6 +28,7 @@ import OrderBookWidget from './OrderBookWidget';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { useTradingStore, type Tab } from '@/store/useTradingStore';
 import AskInChatButton from './AskInChatButton';
+import { TradingLogger } from '@/lib/tradingLogger';
 import styles from './trading.module.css';
 
 export default function TradingAssistantPage() {
@@ -44,6 +46,16 @@ export default function TradingAssistantPage() {
             return next;
         });
     }, [activeTab]);
+
+    useEffect(() => {
+        TradingLogger.logEvent('tab_view', {
+            tab: activeTab,
+            symbol,
+            timeframe,
+            learningMode,
+            visitedCount: visitedTabs.size,
+        });
+    }, [activeTab, symbol, timeframe, learningMode, visitedTabs.size]);
 
     const handleTestInSandbox = useCallback((order: SandboxPendingOrder) => {
         setPendingOrder(order);
@@ -73,6 +85,7 @@ export default function TradingAssistantPage() {
                 case '5': e.preventDefault(); setActiveTab('backtest'); break;
                 case '6': e.preventDefault(); setActiveTab('sandbox'); break;
                 case '7': e.preventDefault(); setActiveTab('strategies'); break;
+                case '8': e.preventDefault(); setActiveTab('social'); break;
             }
         };
         window.addEventListener('keydown', handleKey);
@@ -88,9 +101,11 @@ export default function TradingAssistantPage() {
         backtest: `Help me interpret backtest results for ${symbol} on ${timeframe}: what to trust, what to improve, and what to validate before going live.`,
         sandbox: `Review my sandbox trading setup for ${symbol} on ${timeframe} at current price ${currentPrice.toFixed(6)} and suggest safer execution checks before placing orders.`,
         strategies: `Compare strategy options for ${symbol} on ${timeframe} and suggest when each strategy should be used or avoided.`,
+        social: `Summarize the top social trading signals for ${symbol} and tell me what the best traders are doing right now.`,
     };
 
     const handleGlobalAskAI = () => {
+        TradingLogger.logEvent('global_ask_ai_clicked', { tab: activeTab, symbol, timeframe });
         const prompt = globalPromptByTab[activeTab] || globalPromptByTab.overview;
         setPendingPrompt({
             prompt,
@@ -110,6 +125,55 @@ export default function TradingAssistantPage() {
         if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
         return `${Math.floor(diffSec / 3600)}h ago`;
     })();
+    const marketTimestamp = (() => {
+        const latest = candles[candles.length - 1];
+        const raw = latest?.timestamp;
+        if (!raw) return null;
+        const parsed = new Date(raw);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+    })();
+    const analyticsTimestamp = tradingData.lastUpdated && !Number.isNaN(tradingData.lastUpdated.getTime())
+        ? tradingData.lastUpdated
+        : null;
+    const marketAgeSec = marketTimestamp ? Math.floor((Date.now() - marketTimestamp.getTime()) / 1000) : null;
+    const analyticsAgeSec = analyticsTimestamp ? Math.floor((Date.now() - analyticsTimestamp.getTime()) / 1000) : null;
+    const marketStale = marketAgeSec === null ? true : marketAgeSec > 180;
+    const analyticsStale = analyticsAgeSec === null ? true : analyticsAgeSec > 300;
+    const degradation = tradingData.degradation;
+    const timeoutLike = Boolean(
+        wsError ||
+        (degradation?.code && String(degradation.code).toLowerCase().includes('timeout')) ||
+        (degradation?.message && String(degradation.message).toLowerCase().includes('timeout'))
+    );
+    const partialResults = Boolean(degradation || wsError);
+    const trustSeverity: 'ok' | 'warning' | 'error' = (() => {
+        // HIDE FOR NOW per user request
+        // if (degradation?.severity === 'fatal') return 'error';
+        // if (wsError || marketStale || analyticsStale || partialResults) return 'warning';
+        return 'ok';
+    })();
+    const trustTitle = (() => {
+        if (trustSeverity === 'ok') return 'All systems nominal';
+        if (degradation?.severity === 'fatal') return 'Operational issue detected';
+        return 'Degraded / partial operating mode';
+    })();
+    const trustMessage = (() => {
+        if (degradation?.message) return degradation.message;
+        if (wsError) return `Live stream issue: ${wsError}`;
+        if (marketStale || analyticsStale) return 'Some data panels may be stale.';
+        return 'Temporary backend fallback in effect.';
+    })();
+    const freshnessLabel = (ageSec: number | null) => {
+        if (ageSec === null) return 'unknown';
+        if (ageSec < 60) return `${ageSec}s ago`;
+        if (ageSec < 3600) return `${Math.floor(ageSec / 60)}m ago`;
+        return `${Math.floor(ageSec / 3600)}h ago`;
+    };
+
+    const modeActionLabel = learningMode === 'beginner'
+        ? 'Switch to Pro Mode'
+        : 'Switch to Beginner Mode';
+    const modeAction = () => setLearningMode(learningMode === 'beginner' ? 'pro' : 'beginner');
 
     return (
         <div className={styles.tradingPage}>
@@ -439,6 +503,15 @@ export default function TradingAssistantPage() {
                                         currentPrice={currentPrice}
                                         onTestInSandbox={handleTestInSandbox}
                                     />
+                                </ErrorBoundary>
+                            </div>
+                        )}
+
+                        {/* Social Trading Tab — keep alive after first visit */}
+                        {visitedTabs.has('social') && (
+                            <div style={{ display: activeTab === 'social' ? 'block' : 'none' }}>
+                                <ErrorBoundary fallback={<div>Failed to load Social Trading View.</div>}>
+                                    <SocialTradingPage />
                                 </ErrorBoundary>
                             </div>
                         )}
