@@ -172,6 +172,7 @@ export interface TrainWorkerPayload {
   numClasses: number;
   featureDim: number;
   hyperParams: HyperParams;
+  backend?: 'cpu' | 'webgl';
 }
 
 export interface EpochEndPayload {

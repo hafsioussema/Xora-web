@@ -1,6 +1,5 @@
 import * as tf from '@tensorflow/tfjs';
 import '@tensorflow/tfjs-backend-cpu';
-import '@tensorflow/tfjs-backend-webgl';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Data Augmentation Functions
@@ -117,12 +116,27 @@ function splitData(features: number[], labels: number[], numSamples: number, fea
 }
 
 self.addEventListener('message', async (e) => {
-    const { type, payload } = e.data;
+    const { type, payload } = e.data || {};
     if (type === 'TRAIN') {
         try {
-            const { features, labels, numClasses, featureDim, hyperParams, modality } = payload;
-            await tf.setBackend('cpu').catch(() => {});
+            if (!payload) {
+                throw new Error('Missing payload in TRAIN message');
+            }
+            const { features, labels, numClasses, featureDim, hyperParams, modality, backend } = payload;
+            const backendType = backend === 'webgl' ? 'webgl' : 'cpu';
+            
+            // Debug: Log TF.js state before backend setup
+            console.log('[Worker] TF.js version:', tf.version_core);
+            console.log('[Worker] Requested backend:', backendType);
+            
+            try {
+                await tf.setBackend(backendType);
+            } catch (backendErr) {
+                console.warn('[Worker] Failed to set backend to', backendType, ', falling back to CPU:', backendErr);
+                await tf.setBackend('cpu');
+            }
             await tf.ready();
+            console.log('[Worker] Backend ready:', tf.getBackend());
 
             // Use lightweight augmentation for image embeddings only when needed.
             let augFeatures: number[] = [], augLabels: number[] = [];
@@ -169,64 +183,115 @@ self.addEventListener('message', async (e) => {
             const stopListener = (event: MessageEvent) => { if (event.data.type === 'STOP_TRAINING') { stopped = true; model.stopTraining = true; } };
             self.addEventListener('message', stopListener);
 
+            // Disable validation during fit to avoid SES lockdown bug with slice kernel
+            // We'll compute validation metrics manually after training
+            const useValidation = valXs && valYs && valLabels.length > 0;
+            
             const history = await model.fit(xs, ys, {
                 epochs: effectiveEpochs,
                 batchSize: Math.min(hyperParams.batchSize, trainLabels.length),
                 shuffle: true,
-                validationData: valXs && valYs ? [valXs, valYs] : undefined,
+                validationData: undefined, // Disable to avoid SES lockdown bug
                 callbacks: {
                     onEpochEnd: async (epoch, logs) => {
-                        if (logs?.val_loss !== undefined) {
-                            if (logs.val_loss < bestValLoss - 0.001) { bestValLoss = logs.val_loss; epochsNoImprove = 0; }
-                            else { epochsNoImprove++; if (epochsNoImprove >= 5) model.stopTraining = true; }
+                        // Simplified early stopping based on training loss only
+                        if (logs?.loss !== undefined && epoch > 0) {
+                            // Use training loss for early stopping (validation disabled)
+                            if (logs.loss < bestValLoss - 0.001) { 
+                                bestValLoss = logs.loss; 
+                                epochsNoImprove = 0; 
+                            } else { 
+                                epochsNoImprove++; 
+                                if (epochsNoImprove >= 7) model.stopTraining = true; 
+                            }
                         }
                         // Normalize metric keys (tfjs may use 'acc' or 'accuracy')
                         const acc = (logs as any)?.accuracy ?? (logs as any)?.acc ?? 0;
-                        const valAcc = (logs as any)?.val_accuracy ?? (logs as any)?.val_acc ?? null;
-                        self.postMessage({ type: 'EPOCH_END', payload: { epoch: epoch + 1, loss: logs?.loss || 0, accuracy: acc, valLoss: logs?.val_loss || null, valAccuracy: valAcc, earlyStopped: epochsNoImprove >= 5 && !stopped } });
+                        self.postMessage({ type: 'EPOCH_END', payload: { epoch: epoch + 1, loss: logs?.loss || 0, accuracy: acc, valLoss: null, valAccuracy: null, earlyStopped: epochsNoImprove >= 7 && !stopped } });
                         await new Promise(r => setTimeout(r, 0));
                     },
                 },
             });
 
             self.removeEventListener('message', stopListener);
-            xs.dispose(); ys.dispose(); if (valXs) valXs.dispose(); if (valYs) valYs.dispose();
-            if (stopped) { self.postMessage({ type: 'TRAINING_STOPPED' }); return; }
+            
+            // Clean up training tensors
+            try { xs.dispose(); } catch {}
+            try { ys.dispose(); } catch {}
+            
+            if (stopped) { 
+                try { if (valXs) valXs.dispose(); } catch {}
+                try { if (valYs) valYs.dispose(); } catch {}
+                self.postMessage({ type: 'TRAINING_STOPPED' }); 
+                return; 
+            }
 
             // ═══ Calculate Confusion Matrix on Validation Set ═══
             let confusionMatrix: number[][] = [];
             let perClassMetrics: Array<{ classIndex: number; precision: number; recall: number; f1: number; support: number }> = [];
+            let finalValLoss: number | null = null;
+            let finalValAccuracy: number | null = null;
             
-            if (valXs && valYs) {
-                const valPreds = model.predict(valXs) as tf.Tensor;
-                const valPredLabels = tf.argMax(valPreds, 1).dataSync();
-                const valTrueLabels = tf.argMax(valYs, 1).dataSync();
-                
-                // Initialize confusion matrix [true][pred]
-                confusionMatrix = Array(numClasses).fill(0).map(() => Array(numClasses).fill(0));
-                for (let i = 0; i < valTrueLabels.length; i++) {
-                    confusionMatrix[valTrueLabels[i]][valPredLabels[i]]++;
-                }
-                
-                // Calculate per-class metrics
-                for (let c = 0; c < numClasses; c++) {
-                    let tp = confusionMatrix[c][c];  // True Positives
-                    let fp = 0, fn = 0;
-                    for (let i = 0; i < numClasses; i++) {
-                        if (i !== c) {
-                            fp += confusionMatrix[i][c];  // False Positives (predicted c, actually i)
-                            fn += confusionMatrix[c][i];  // False Negatives (actually c, predicted i)
-                        }
-                    }
-                    const support = tp + fn;
-                    const precision = tp / (tp + fp + 0.0001);
-                    const recall = tp / (tp + fn + 0.0001);
-                    const f1 = 2 * (precision * recall) / (precision + recall + 0.0001);
+            // Calculate validation metrics manually after training to avoid SES lockdown bug
+            if (useValidation && valXs && valYs) {
+                try {
+                    // Use a synchronous scope for predictions to avoid async/await issues with tidy
+                    let valPreds: tf.Tensor | null = null;
+                    tf.tidy(() => {
+                        valPreds = model.predict(valXs!) as tf.Tensor;
+                        // Keep the tensor alive by returning it from tidy
+                        return valPreds;
+                    });
                     
-                    perClassMetrics.push({ classIndex: c, precision, recall, f1, support });
+                    if (!valPreds) {
+                        throw new Error('Failed to get predictions');
+                    }
+                    
+                    const valPredLabels = tf.argMax(valPreds, 1).dataSync();
+                    const valTrueLabels = tf.argMax(valYs, 1).dataSync();
+                    
+                    // Initialize confusion matrix [true][pred]
+                    confusionMatrix = Array(numClasses).fill(0).map(() => Array(numClasses).fill(0));
+                    for (let i = 0; i < valTrueLabels.length; i++) {
+                        confusionMatrix[valTrueLabels[i]][valPredLabels[i]]++;
+                    }
+                    
+                    // Calculate per-class metrics
+                    for (let c = 0; c < numClasses; c++) {
+                        let tp = confusionMatrix[c][c];  // True Positives
+                        let fp = 0, fn = 0;
+                        for (let i = 0; i < numClasses; i++) {
+                            if (i !== c) {
+                                fp += confusionMatrix[i][c];  // False Positives (predicted c, actually i)
+                                fn += confusionMatrix[c][i];  // False Negatives (actually c, predicted i)
+                            }
+                        }
+                        const support = tp + fn;
+                        const precision = tp / (tp + fp + 0.0001);
+                        const recall = tp / (tp + fn + 0.0001);
+                        const f1 = 2 * (precision * recall) / (precision + recall + 0.0001);
+                        
+                        perClassMetrics.push({ classIndex: c, precision, recall, f1, support });
+                    }
+                    
+                    // Calculate validation accuracy
+                    let correct = 0;
+                    for (let i = 0; i < valTrueLabels.length; i++) {
+                        if (valTrueLabels[i] === valPredLabels[i]) correct++;
+                    }
+                    finalValAccuracy = correct / valTrueLabels.length;
+                    
+                    // Note: Computing validation loss requires running through loss function
+                    // which may trigger the SES bug, so we skip it for now
+                    finalValLoss = null;
+                    
+                    try { (valPreds as tf.Tensor).dispose(); } catch {}
+                } catch (valErr) {
+                    console.warn('[Worker] Validation computation failed (SES lockdown):', valErr);
+                    // Continue without validation metrics
                 }
-                
-                valPreds.dispose();
+                try { valXs.dispose(); } catch {}
+                try { valYs.dispose(); } catch {}
             }
 
             let modelTopology, weightSpecs, weightData;
@@ -240,12 +305,17 @@ self.addEventListener('message', async (e) => {
             // Safely extract final metrics from history (acct for different key names)
             const finalLoss = Array.isArray(history.history.loss) ? history.history.loss[history.history.loss.length - 1] : (history.history['loss'] ?? null);
             const finalAccuracy = (history.history['accuracy'] && Array.isArray(history.history['accuracy'])) ? history.history['accuracy'][history.history['accuracy'].length - 1] : ((history.history['acc'] && Array.isArray(history.history['acc'])) ? history.history['acc'][history.history['acc'].length - 1] : null);
-            const finalValLoss = (history.history['val_loss'] && Array.isArray(history.history['val_loss'])) ? history.history['val_loss'][history.history['val_loss'].length - 1] : null;
-            const finalValAccuracy = (history.history['val_accuracy'] && Array.isArray(history.history['val_accuracy'])) ? history.history['val_accuracy'][history.history['val_accuracy'].length - 1] : ((history.history['val_acc'] && Array.isArray(history.history['val_acc'])) ? history.history['val_acc'][history.history['val_acc'].length - 1] : null);
+            // finalValLoss and finalValAccuracy are set during validation computation above
 
             self.postMessage({ type: 'TRAINING_COMPLETE', payload: { modelTopology, weightSpecs, weightData, finalLoss, finalAccuracy, finalValLoss, finalValAccuracy, confusionMatrix, perClassMetrics } });
         } catch (error: any) {
-            self.postMessage({ type: 'TRAINING_ERROR', payload: error.message || 'Unknown error' });
+            console.error('[Worker] Training error:', error);
+            const errorDetails = {
+                message: error?.message || 'Unknown error',
+                stack: error?.stack || '',
+                type: error?.constructor?.name || 'Error'
+            };
+            self.postMessage({ type: 'TRAINING_ERROR', payload: JSON.stringify(errorDetails) });
         }
     }
 });

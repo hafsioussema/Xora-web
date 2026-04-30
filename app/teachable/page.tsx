@@ -169,7 +169,8 @@ export default function TeachablePage() {
             workerRef.current = new Worker(new URL('./tf.worker.ts', import.meta.url));
             
             workerRef.current.onmessage = async (e) => {
-                const { type, payload } = e.data;
+                const { type, payload } = e.data || {};
+                if (!type) return;
                 
                 if (type === 'EPOCH_END') {
                     setCurrentEpoch(payload.epoch);
@@ -207,7 +208,17 @@ export default function TeachablePage() {
                         setIsTraining(false);
                     }
                 } else if (type === 'TRAINING_ERROR') {
-                    toast.error('Training failed: ' + payload);
+                    let errorMsg = payload;
+                    try {
+                        const parsed = JSON.parse(payload);
+                        errorMsg = parsed.message || payload;
+                        if (parsed.stack) {
+                            console.error('[Training Error Stack]', parsed.stack);
+                        }
+                    } catch {
+                        // payload is not JSON, use as-is
+                    }
+                    toast.error('Training failed: ' + errorMsg);
                     setIsTraining(false);
                 } else if (type === 'TRAINING_STOPPED') {
                     toast.info('Training stopped.');
@@ -874,6 +885,7 @@ export default function TeachablePage() {
                     labels: allLabels,
                     numClasses,
                     featureDim,
+                    backend: 'cpu',
                     modality,
                     hyperParams
                 }
