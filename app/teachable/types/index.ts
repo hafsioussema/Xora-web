@@ -129,10 +129,24 @@ export interface SaveProjectPayload {
   hyperparameters: HyperParams;
 }
 
+export interface ClassMetrics {
+  classIndex: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  support: number;
+}
+
 export interface TrainingCompletePayload {
   modelTopology: unknown;
   weightSpecs: unknown;
   weightData: ArrayBuffer | null;
+  finalLoss: number;
+  finalAccuracy: number;
+  finalValLoss: number | null;
+  finalValAccuracy: number | null;
+  confusionMatrix: number[][];
+  perClassMetrics: ClassMetrics[];
 }
 
 // ============================================================================

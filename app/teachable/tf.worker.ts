@@ -1,4 +1,82 @@
 import * as tf from '@tensorflow/tfjs';
+import '@tensorflow/tfjs-backend-cpu';
+import '@tensorflow/tfjs-backend-webgl';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Data Augmentation Functions
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Image data augmentation using TensorFlow.js
+ * Applies: rotation, horizontal flip, zoom, brightness/contrast jitter
+ */
+function augmentImage(
+    imageData: Float32Array, 
+    width: number, 
+    height: number, 
+    label: number,
+    numAugmentations: number = 3
+): { features: number[], labels: number[] }[] {
+    const augmented: { features: number[], labels: number[] }[] = [];
+    const original = { features: Array.from(imageData), labels: [label] };
+    augmented.push(original);
+
+    // Convert to tensor for augmentation
+    const imgTensor = tf.tensor3d(imageData, [height, width, 3]);
+
+    for (let i = 0; i < numAugmentations; i++) {
+        // Add batch dimension for image ops
+        let augTensor = imgTensor.expandDims(0) as tf.Tensor4D;
+
+        // Random rotation (-15 to +15 degrees)
+        const rotation = (Math.random() - 0.5) * 30 * (Math.PI / 180);
+        if (Math.abs(rotation) > 0.01) {
+            augTensor = tf.image.rotateWithOffset(augTensor, rotation, 0, 0.5);
+        }
+
+        // Random horizontal flip (50% chance)
+        if (Math.random() > 0.5) {
+            augTensor = tf.image.flipLeftRight(augTensor);
+        }
+
+        // Random zoom (0.9x to 1.1x scale) via crop and resize
+        const zoomFactor = 0.9 + Math.random() * 0.2;
+        const cropSize = [Math.floor(height * zoomFactor), Math.floor(width * zoomFactor)];
+        const startY = Math.floor((height - cropSize[0]) * Math.random());
+        const startX = Math.floor((width - cropSize[1]) * Math.random());
+        augTensor = tf.image.cropAndResize(
+            augTensor,
+            [[startY / height, startX / width, (startY + cropSize[0]) / height, (startX + cropSize[1]) / width]],
+            [0],
+            [height, width]
+        );
+
+        // Remove batch dimension for pixel ops
+        let augTensor3D = augTensor.squeeze([0]) as tf.Tensor3D;
+
+        // Random brightness jitter (-20% to +20%)
+        const brightnessDelta = (Math.random() - 0.5) * 0.4;
+        augTensor3D = tf.add(augTensor3D, brightnessDelta);
+
+        // Random contrast jitter (0.8x to 1.2x)
+        const contrastFactor = 0.8 + Math.random() * 0.4;
+        const mean = tf.mean(augTensor3D);
+        augTensor3D = tf.add(tf.mul(tf.sub(augTensor3D, mean), contrastFactor), mean);
+
+        // Clip to valid range
+        augTensor3D = tf.clipByValue(augTensor3D, 0, 1);
+
+        // Convert back to array
+        const augData = Array.from(augTensor3D.dataSync());
+        augmented.push({ features: augData, labels: [label] });
+        
+        augTensor.dispose();
+        augTensor3D.dispose();
+    }
+
+    imgTensor.dispose();
+    return augmented;
+}
 
 // Data augmentation for audio features
 function augmentFeatures(features: Float32Array, label: number): { features: number[], labels: number[] }[] {
@@ -11,7 +89,7 @@ function augmentFeatures(features: Float32Array, label: number): { features: num
     augmented.push({ features: Array.from(noiseAug), labels: [label] });
     // Random scaling (±10%)
     const scaleFactor = 0.9 + Math.random() * 0.2;
-    augmented.push({ features: features.map(f => f * scaleFactor), labels: [label] });
+    augmented.push({ features: Array.from(features).map(f => f * scaleFactor), labels: [label] });
     return augmented;
 }
 
@@ -42,13 +120,13 @@ self.addEventListener('message', async (e) => {
     const { type, payload } = e.data;
     if (type === 'TRAIN') {
         try {
-            const { features, labels, numClasses, featureDim, hyperParams } = payload;
+            const { features, labels, numClasses, featureDim, hyperParams, modality } = payload;
             await tf.setBackend('cpu').catch(() => {});
             await tf.ready();
 
-            // Augmentation for audio (256D)
+            // Use lightweight augmentation for image embeddings only when needed.
             let augFeatures: number[] = [], augLabels: number[] = [];
-            if (featureDim >= 128) {
+            if (modality === 'audio') {
                 const numSamples = features.length / featureDim;
                 for (let i = 0; i < numSamples; i++) {
                     const sample = new Float32Array(featureDim);
@@ -56,7 +134,10 @@ self.addEventListener('message', async (e) => {
                     const a = augmentFeatures(sample, labels[i]);
                     a.forEach(x => { augFeatures.push(...x.features); augLabels.push(...x.labels); });
                 }
-            } else { augFeatures = features; augLabels = labels; }
+            } else {
+                augFeatures = features;
+                augLabels = labels;
+            }
 
             // Split
             const { trainFeatures, trainLabels, valFeatures, valLabels } = splitData(augFeatures, augLabels, augLabels.length, featureDim);
@@ -67,35 +148,20 @@ self.addEventListener('message', async (e) => {
 
             // Model
             const model = tf.sequential();
-            if (featureDim >= 128) {
-                model.add(tf.layers.reshape({ inputShape: [featureDim], targetShape: [featureDim, 1] }));
-                model.add(tf.layers.conv1d({ filters: 32, kernelSize: 5, activation: 'relu', padding: 'same', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
-                model.add(tf.layers.batchNormalization());
-                model.add(tf.layers.maxPooling1d({ poolSize: 2 }));
-                model.add(tf.layers.conv1d({ filters: 64, kernelSize: 3, activation: 'relu', padding: 'same', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
-                model.add(tf.layers.batchNormalization());
-                model.add(tf.layers.maxPooling1d({ poolSize: 2 }));
-                model.add(tf.layers.flatten());
-                model.add(tf.layers.dense({ units: 256, activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
-                model.add(tf.layers.batchNormalization());
-                model.add(tf.layers.dropout({ rate: 0.4 }));
-                model.add(tf.layers.dense({ units: 128, activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
-                model.add(tf.layers.dropout({ rate: 0.3 }));
-                model.add(tf.layers.dense({ units: 64, activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
-                model.add(tf.layers.dropout({ rate: 0.2 }));
-            } else {
-                model.add(tf.layers.dense({ inputShape: [featureDim], units: Math.max(128, featureDim * 2), activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
-                model.add(tf.layers.batchNormalization());
-                model.add(tf.layers.dropout({ rate: 0.25 }));
-                model.add(tf.layers.dense({ units: 128, activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
-                model.add(tf.layers.batchNormalization());
-                model.add(tf.layers.dropout({ rate: 0.25 }));
-                model.add(tf.layers.dense({ units: 64, activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
-                model.add(tf.layers.dropout({ rate: 0.2 }));
-            }
+            const hidden1 = featureDim >= 512 ? 256 : Math.max(128, Math.floor(featureDim / 2));
+            const hidden2 = featureDim >= 512 ? 128 : Math.max(64, Math.floor(featureDim / 4));
+            model.add(tf.layers.dense({ inputShape: [featureDim], units: hidden1, activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
+            model.add(tf.layers.batchNormalization());
+            model.add(tf.layers.dropout({ rate: 0.25 }));
+            model.add(tf.layers.dense({ units: hidden2, activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
+            model.add(tf.layers.batchNormalization());
+            model.add(tf.layers.dropout({ rate: 0.2 }));
+            model.add(tf.layers.dense({ units: 64, activation: 'relu', kernelRegularizer: tf.regularizers.l2({ l2: 0.001 }) }));
+            model.add(tf.layers.dropout({ rate: 0.15 }));
             model.add(tf.layers.dense({ units: numClasses, activation: 'softmax' }));
 
-            model.compile({ optimizer: tf.train.adam(featureDim >= 128 ? hyperParams.learningRate * 0.6 : hyperParams.learningRate), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
+            const effectiveEpochs = modality === 'image' ? Math.min(hyperParams.epochs, 20) : hyperParams.epochs;
+            model.compile({ optimizer: tf.train.adam(hyperParams.learningRate), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
 
             // Early stopping
             let bestValLoss = Infinity, epochsNoImprove = 0;
@@ -104,7 +170,7 @@ self.addEventListener('message', async (e) => {
             self.addEventListener('message', stopListener);
 
             const history = await model.fit(xs, ys, {
-                epochs: hyperParams.epochs,
+                epochs: effectiveEpochs,
                 batchSize: Math.min(hyperParams.batchSize, trainLabels.length),
                 shuffle: true,
                 validationData: valXs && valYs ? [valXs, valYs] : undefined,
@@ -114,7 +180,10 @@ self.addEventListener('message', async (e) => {
                             if (logs.val_loss < bestValLoss - 0.001) { bestValLoss = logs.val_loss; epochsNoImprove = 0; }
                             else { epochsNoImprove++; if (epochsNoImprove >= 5) model.stopTraining = true; }
                         }
-                        self.postMessage({ type: 'EPOCH_END', payload: { epoch: epoch + 1, loss: logs?.loss || 0, accuracy: logs?.acc || 0, valLoss: logs?.val_loss || null, valAccuracy: logs?.val_acc || null, earlyStopped: epochsNoImprove >= 5 && !stopped } });
+                        // Normalize metric keys (tfjs may use 'acc' or 'accuracy')
+                        const acc = (logs as any)?.accuracy ?? (logs as any)?.acc ?? 0;
+                        const valAcc = (logs as any)?.val_accuracy ?? (logs as any)?.val_acc ?? null;
+                        self.postMessage({ type: 'EPOCH_END', payload: { epoch: epoch + 1, loss: logs?.loss || 0, accuracy: acc, valLoss: logs?.val_loss || null, valAccuracy: valAcc, earlyStopped: epochsNoImprove >= 5 && !stopped } });
                         await new Promise(r => setTimeout(r, 0));
                     },
                 },
@@ -124,6 +193,42 @@ self.addEventListener('message', async (e) => {
             xs.dispose(); ys.dispose(); if (valXs) valXs.dispose(); if (valYs) valYs.dispose();
             if (stopped) { self.postMessage({ type: 'TRAINING_STOPPED' }); return; }
 
+            // ═══ Calculate Confusion Matrix on Validation Set ═══
+            let confusionMatrix: number[][] = [];
+            let perClassMetrics: Array<{ classIndex: number; precision: number; recall: number; f1: number; support: number }> = [];
+            
+            if (valXs && valYs) {
+                const valPreds = model.predict(valXs) as tf.Tensor;
+                const valPredLabels = tf.argMax(valPreds, 1).dataSync();
+                const valTrueLabels = tf.argMax(valYs, 1).dataSync();
+                
+                // Initialize confusion matrix [true][pred]
+                confusionMatrix = Array(numClasses).fill(0).map(() => Array(numClasses).fill(0));
+                for (let i = 0; i < valTrueLabels.length; i++) {
+                    confusionMatrix[valTrueLabels[i]][valPredLabels[i]]++;
+                }
+                
+                // Calculate per-class metrics
+                for (let c = 0; c < numClasses; c++) {
+                    let tp = confusionMatrix[c][c];  // True Positives
+                    let fp = 0, fn = 0;
+                    for (let i = 0; i < numClasses; i++) {
+                        if (i !== c) {
+                            fp += confusionMatrix[i][c];  // False Positives (predicted c, actually i)
+                            fn += confusionMatrix[c][i];  // False Negatives (actually c, predicted i)
+                        }
+                    }
+                    const support = tp + fn;
+                    const precision = tp / (tp + fp + 0.0001);
+                    const recall = tp / (tp + fn + 0.0001);
+                    const f1 = 2 * (precision * recall) / (precision + recall + 0.0001);
+                    
+                    perClassMetrics.push({ classIndex: c, precision, recall, f1, support });
+                }
+                
+                valPreds.dispose();
+            }
+
             let modelTopology, weightSpecs, weightData;
             await model.save(tf.io.withSaveHandler(async (artifacts) => {
                 modelTopology = artifacts.modelTopology;
@@ -132,7 +237,13 @@ self.addEventListener('message', async (e) => {
                 return { modelArtifactsInfo: { dateSaved: new Date(), modelTopologyType: 'JSON' } };
             }));
 
-            self.postMessage({ type: 'TRAINING_COMPLETE', payload: { modelTopology, weightSpecs, weightData, finalLoss: history.history.loss[history.history.loss.length - 1], finalAccuracy: history.history.acc[history.history.acc.length - 1], finalValLoss: history.history.val_loss?.[history.history.val_loss.length - 1] || null, finalValAccuracy: history.history.val_acc?.[history.history.val_acc.length - 1] || null } });
+            // Safely extract final metrics from history (acct for different key names)
+            const finalLoss = Array.isArray(history.history.loss) ? history.history.loss[history.history.loss.length - 1] : (history.history['loss'] ?? null);
+            const finalAccuracy = (history.history['accuracy'] && Array.isArray(history.history['accuracy'])) ? history.history['accuracy'][history.history['accuracy'].length - 1] : ((history.history['acc'] && Array.isArray(history.history['acc'])) ? history.history['acc'][history.history['acc'].length - 1] : null);
+            const finalValLoss = (history.history['val_loss'] && Array.isArray(history.history['val_loss'])) ? history.history['val_loss'][history.history['val_loss'].length - 1] : null;
+            const finalValAccuracy = (history.history['val_accuracy'] && Array.isArray(history.history['val_accuracy'])) ? history.history['val_accuracy'][history.history['val_accuracy'].length - 1] : ((history.history['val_acc'] && Array.isArray(history.history['val_acc'])) ? history.history['val_acc'][history.history['val_acc'].length - 1] : null);
+
+            self.postMessage({ type: 'TRAINING_COMPLETE', payload: { modelTopology, weightSpecs, weightData, finalLoss, finalAccuracy, finalValLoss, finalValAccuracy, confusionMatrix, perClassMetrics } });
         } catch (error: any) {
             self.postMessage({ type: 'TRAINING_ERROR', payload: error.message || 'Unknown error' });
         }
