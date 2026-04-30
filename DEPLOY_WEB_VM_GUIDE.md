@@ -1,6 +1,6 @@
-# PromptChain Web - OVH Single-VM Deployment Guide
+# Xora Web - OVH Single-VM Deployment Guide
 
-This guide deploys the web stack from `PromptChain-web` repository.
+This guide deploys the web stack from `xora-web` repository.
 
 ## Stack
 
@@ -11,10 +11,10 @@ This guide deploys the web stack from `PromptChain-web` repository.
 ## 1) VM repo setup
 
 ```bash
-mkdir -p /opt/promptchain
-cd /opt/promptchain
-git clone <repo-url> PromptChain-web
-cd PromptChain-web
+mkdir -p /opt/xora
+cd /opt/xora
+git clone <repo-url> xora-web
+cd xora-web
 git checkout production
 ```
 
@@ -29,17 +29,17 @@ Set at minimum:
 - `NEXT_PUBLIC_API_URL=https://api.example.com`
 - `NEXT_PUBLIC_TRADING_API_URL=https://trading.example.com`
 - `NEXT_PUBLIC_N8N_URL=https://editor.example.com`
-- `PROMPTCHAIN_WEB_IMAGE=ghcr.io/<owner>/promptchain-web:latest`
+- `XORA_WEB_IMAGE=ghcr.io/<owner>/xora-web:latest`
 
 ## 3) Deploy web stack
 
 ```bash
-docker compose --project-name promptchain-web \
+docker compose --project-name xora-web \
   --env-file .env.prod \
   -f docker-compose.prod-vm.yml \
-  config > /tmp/promptchain-web-stack-config.yaml
+  config > /tmp/xora-web-stack-config.yaml
 
-docker compose --project-name promptchain-web \
+docker compose --project-name xora-web \
   --env-file .env.prod \
   -f docker-compose.prod-vm.yml \
   up -d --force-recreate promptchain-web

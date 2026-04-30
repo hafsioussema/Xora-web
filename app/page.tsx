@@ -15,6 +15,7 @@ import {
   Globe, Layers, ArrowUpRight,
 } from 'lucide-react';
 import styles from './page.module.css';
+import XoraLogo from './components/XoraLogo';
 
 /* ═══════ Floating Tags (Hero) ═══════ */
 const floatingTags = [
@@ -177,15 +178,7 @@ export default function Home() {
         transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
       >
         <div className={styles.navContainer}>
-          <motion.a href="#" className={styles.logo} whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-            <div className={styles.logoIcon}>
-              <Zap size={22} />
-              <div className={styles.logoGlow} />
-            </div>
-            <span className={styles.logoText}>
-              Prompt<span className={styles.logoAccent}>Chain</span>
-            </span>
-          </motion.a>
+          <XoraLogo size="md" showText={true} href="#" />
 
           <div className={styles.navLinks}>
             {navLinks.map((link, i) => (
@@ -632,14 +625,7 @@ export default function Home() {
         <div className={styles.footerContainer}>
           <div className={styles.footerTop}>
             <div className={styles.brand}>
-              <div className={styles.logo}>
-                <div className={styles.logoIcon}>
-                  <Zap size={18} />
-                </div>
-                <span className={styles.logoText}>
-                  Prompt<span className={styles.logoAccent}>Chain</span>
-                </span>
-              </div>
+              <XoraLogo size="md" showText={true} href="#" />
               <p className={styles.brandDesc}>
                 AI-powered blockchain ecosystem. Generate contracts,
                 trade, audit, and build — all in one platform.

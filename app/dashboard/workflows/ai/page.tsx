@@ -36,6 +36,7 @@ const PROVIDER_OPTIONS: Array<{ id: AiProvider; label: string }> = [
     { id: 'gemini', label: 'Gemini' },
     { id: 'openai', label: 'OpenAI' },
     { id: 'anthropic', label: 'Claude' },
+    { id: 'github', label: 'GitHub Copilot' },
 ];
 
 export default function AIWorkflowCreationPage() {
@@ -57,6 +58,9 @@ export default function AIWorkflowCreationPage() {
     const [models, setModels] = useState<AiProviderModel[]>([]);
     const [selectedModel, setSelectedModel] = useState<string>('');
     const [rememberApiKey, setRememberApiKey] = useState(false);
+    const [githubConnected, setGithubConnected] = useState(false);
+    const [githubLogin, setGithubLogin] = useState<string | null>(null);
+    const [githubConnecting, setGithubConnecting] = useState(false);
     const [result, setResult] = useState<AiGenerateResponse | null>(null);
 
     const [isRecording, setIsRecording] = useState(false);
@@ -67,16 +71,26 @@ export default function AIWorkflowCreationPage() {
     const audioStreamRef = useRef<MediaStream | null>(null);
 
     const isByokMode = billingMode === 'byok';
+    const isGithubProvider = provider === 'github';
 
     const canGenerate = useMemo(() => {
         if (!prompt.trim().length || generating) return false;
         if (!isByokMode) return true;
+        if (isGithubProvider) {
+            return githubConnected && !!selectedModel;
+        }
         return !!apiKey.trim() && !!selectedModel;
-    }, [prompt, generating, isByokMode, apiKey, selectedModel]);
+    }, [prompt, generating, isByokMode, isGithubProvider, githubConnected, apiKey, selectedModel]);
 
     const mapProviderError = (err: unknown): string => {
         const extracted = extractProviderError(err);
         const code = (extracted.code || '').toUpperCase();
+        if (code === 'GITHUB_OAUTH_REQUIRED') {
+            return 'Connect GitHub Copilot first, then load models.';
+        }
+        if (code === 'PROVIDER_PERMISSION_DENIED') {
+            return 'GitHub token lacks required permission (models:read). Re-authorize and approve access.';
+        }
         if (code === 'INVALID_API_KEY') {
             return 'Invalid API key. Please verify the key and provider permissions.';
         }
@@ -85,6 +99,9 @@ export default function AIWorkflowCreationPage() {
         }
         if (code === 'PROVIDER_RATE_LIMIT') {
             return `Rate limit reached. Please retry in ${extracted.retryAfter || 'a moment'}.`;
+        }
+        if (code === 'NO_GITHUB_MODELS_AVAILABLE_NOW') {
+            return extracted.detail || 'No GitHub models are currently available for your account. Please retry later.';
         }
         if (code === 'PROVIDER_QUOTA_EXCEEDED') {
             return 'Provider quota exceeded. Top up quota or switch provider.';
@@ -110,7 +127,63 @@ export default function AIWorkflowCreationPage() {
     };
 
     useEffect(() => {
+        if (!isByokMode || !isGithubProvider || !token) {
+            return;
+        }
+
+        let active = true;
+        const loadGithubStatus = async () => {
+            try {
+                const status = await workflowsApi.getGithubAuthStatus(token);
+                if (!active) return;
+                setGithubConnected(status.connected === true);
+                setGithubLogin(status.login || null);
+            } catch {
+                if (!active) return;
+                setGithubConnected(false);
+                setGithubLogin(null);
+            }
+        };
+
+        loadGithubStatus();
+        return () => {
+            active = false;
+        };
+    }, [isByokMode, isGithubProvider, token]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') {
+            return;
+        }
+
+        const url = new URL(window.location.href);
+        const connectedParam = url.searchParams.get('github_connected');
+        const errorParam = url.searchParams.get('error');
+        if (!connectedParam && !errorParam) {
+            return;
+        }
+
+        if (connectedParam === 'true') {
+            setGithubConnected(true);
+            setError(null);
+        }
+
+        if (errorParam && errorParam.startsWith('github_oauth')) {
+            setError('GitHub OAuth connection failed. Please approve access and try again.');
+        }
+
+        url.searchParams.delete('github_connected');
+        url.searchParams.delete('error');
+        window.history.replaceState({}, document.title, `${url.pathname}${url.search}`);
+    }, []);
+
+    useEffect(() => {
         if (typeof window === 'undefined') return;
+        if (isGithubProvider) {
+            setApiKey('');
+            setRememberApiKey(false);
+            return;
+        }
         const saved = window.localStorage.getItem(`ai-byok-key-${provider}`);
         if (saved) {
             setApiKey(saved);
@@ -119,7 +192,7 @@ export default function AIWorkflowCreationPage() {
             setApiKey('');
             setRememberApiKey(false);
         }
-    }, [provider]);
+    }, [provider, isGithubProvider]);
 
     useEffect(() => {
         if (billingMode === 'byok') {
@@ -160,8 +233,18 @@ export default function AIWorkflowCreationPage() {
     }, [prompt, token, billingMode]);
 
     const handleLoadModels = async () => {
-        if (!token || !apiKey.trim()) {
+        if (!token) {
+            setError('You must be logged in.');
+            return;
+        }
+
+        if (!isGithubProvider && !apiKey.trim()) {
             setError('Please enter your API key first.');
+            return;
+        }
+
+        if (isGithubProvider && !githubConnected) {
+            setError('Connect GitHub Copilot first to load models.');
             return;
         }
 
@@ -173,7 +256,7 @@ export default function AIWorkflowCreationPage() {
         try {
             const response = await workflowsApi.getAiProviderModels({
                 provider,
-                apiKey: apiKey.trim(),
+                apiKey: isGithubProvider ? undefined : apiKey.trim(),
             }, token);
 
             const incomingModels = Array.isArray(response.models) ? response.models : [];
@@ -187,6 +270,37 @@ export default function AIWorkflowCreationPage() {
             setError(mapProviderError(err));
         } finally {
             setLoadingModels(false);
+        }
+    };
+
+    const handleConnectGithub = async () => {
+        if (!token) {
+            setError('You must be logged in to connect GitHub Copilot.');
+            return;
+        }
+
+        setGithubConnecting(true);
+        setError(null);
+        try {
+            const response = await workflowsApi.getGithubAuthorizeUrl(token, '/dashboard/workflows/ai');
+            window.location.assign(response.authUrl);
+        } catch (err: unknown) {
+            setError(getErrorMessage(err, 'Failed to start GitHub OAuth flow.'));
+            setGithubConnecting(false);
+        }
+    };
+
+    const handleDisconnectGithub = async () => {
+        if (!token) return;
+        try {
+            await workflowsApi.disconnectGithubAuth(token);
+            setGithubConnected(false);
+            setGithubLogin(null);
+            setModels([]);
+            setSelectedModel('');
+            setError(null);
+        } catch (err: unknown) {
+            setError(getErrorMessage(err, 'Failed to disconnect GitHub account.'));
         }
     };
 
@@ -288,12 +402,12 @@ export default function AIWorkflowCreationPage() {
                     billingMode,
                     provider: billingMode === 'byok' ? provider : undefined,
                     model: billingMode === 'byok' ? selectedModel : undefined,
-                    apiKey: billingMode === 'byok' ? apiKey.trim() : undefined,
+                    apiKey: billingMode === 'byok' && !isGithubProvider ? apiKey.trim() : undefined,
                 },
                 token,
             );
 
-            if (billingMode === 'byok' && typeof window !== 'undefined') {
+            if (billingMode === 'byok' && !isGithubProvider && typeof window !== 'undefined') {
                 const storageKey = `ai-byok-key-${provider}`;
                 if (rememberApiKey) {
                     window.localStorage.setItem(storageKey, apiKey.trim());
@@ -336,6 +450,7 @@ export default function AIWorkflowCreationPage() {
                     triggerType: 'manual',
                     templateId: 'manual',
                     prompt,
+                    isActive: false,
                     metadata: {
                         aiGeneratedWorkflow: result.workflow,
                         aiExplanation: result.explanation,
@@ -485,21 +600,59 @@ export default function AIWorkflowCreationPage() {
 
                                 <div className={styles.aiFieldRow}>
                                     <label className={styles.aiFieldLabel}>API Key</label>
-                                    <input
-                                        className={styles.aiInput}
-                                        type="password"
-                                        value={apiKey}
-                                        onChange={(e) => setApiKey(e.target.value)}
-                                        placeholder={`Enter your ${provider.toUpperCase()} API key`}
-                                        disabled={generating || creating}
-                                    />
+                                    {isGithubProvider ? (
+                                        <div className={styles.aiOauthRow}>
+                                            {githubConnected ? (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.aiOauthConnectedBtn}
+                                                        disabled
+                                                    >
+                                                        Connected{githubLogin ? ` as @${githubLogin}` : ''}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.aiOauthDisconnectBtn}
+                                                        onClick={handleDisconnectGithub}
+                                                        disabled={generating || creating || githubConnecting}
+                                                    >
+                                                        Disconnect
+                                                    </button>
+                                                </>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className={styles.aiOauthConnectBtn}
+                                                    onClick={handleConnectGithub}
+                                                    disabled={generating || creating || githubConnecting}
+                                                >
+                                                    {githubConnecting ? 'Redirecting...' : 'Connect GitHub Copilot'}
+                                                </button>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <input
+                                            className={styles.aiInput}
+                                            type="password"
+                                            value={apiKey}
+                                            onChange={(e) => setApiKey(e.target.value)}
+                                            placeholder={`Enter your ${provider.toUpperCase()} API key`}
+                                            disabled={generating || creating}
+                                        />
+                                    )}
                                 </div>
 
                                 <button
                                     type="button"
                                     className={styles.aiLoadModelsBtn}
                                     onClick={handleLoadModels}
-                                    disabled={loadingModels || !apiKey.trim() || generating || creating}
+                                    disabled={
+                                        loadingModels
+                                        || generating
+                                        || creating
+                                        || (isGithubProvider ? !githubConnected : !apiKey.trim())
+                                    }
                                 >
                                     {loadingModels ? 'Loading models...' : 'Load Models'}
                                 </button>
@@ -522,21 +675,23 @@ export default function AIWorkflowCreationPage() {
                                     </div>
                                 )}
 
-                                <label className={styles.aiRememberRow}>
-                                    <input
-                                        type="checkbox"
-                                        checked={rememberApiKey}
-                                        onChange={(e) => {
-                                            const next = e.target.checked;
-                                            setRememberApiKey(next);
-                                            if (!next && typeof window !== 'undefined') {
-                                                window.localStorage.removeItem(`ai-byok-key-${provider}`);
-                                            }
-                                        }}
-                                        disabled={generating || creating}
-                                    />
-                                    Remember API key on this browser
-                                </label>
+                                {!isGithubProvider && (
+                                    <label className={styles.aiRememberRow}>
+                                        <input
+                                            type="checkbox"
+                                            checked={rememberApiKey}
+                                            onChange={(e) => {
+                                                const next = e.target.checked;
+                                                setRememberApiKey(next);
+                                                if (!next && typeof window !== 'undefined') {
+                                                    window.localStorage.removeItem(`ai-byok-key-${provider}`);
+                                                }
+                                            }}
+                                            disabled={generating || creating}
+                                        />
+                                        Remember API key on this browser
+                                    </label>
+                                )}
                             </div>
                         )}
 
@@ -584,7 +739,11 @@ export default function AIWorkflowCreationPage() {
                         )}
 
                         {billingMode === 'byok' && (
-                            <div className={styles.formHint}>BYOK mode: no PCT charge is applied.</div>
+                            <div className={styles.formHint}>
+                                {provider === 'github'
+                                    ? 'GitHub Copilot OAuth mode: no PCT charge is applied.'
+                                    : 'BYOK mode: no PCT charge is applied.'}
+                            </div>
                         )}
 
                     </section>

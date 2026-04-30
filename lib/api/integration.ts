@@ -1,6 +1,7 @@
 import axios from 'axios';
+import { apiClient, API_BASE } from '@/src/lib/api-client';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = API_BASE.replace(/\/api$/, '');
 
 import { AnalysisResponse } from '../../types/analysis';
 
@@ -108,7 +109,7 @@ export async function generateSmartContract(
     const body: any = { prompt, maxIterations };
     if (analysisResult) body.analysisResult = analysisResult;
 
-    const response = await axios.post(`${API_URL}/api/integration/analyze-and-generate`, body, {
+    const response = await apiClient.post(`/integration/analyze-and-generate`, body, {
       headers,
       timeout: 300000
     });
@@ -210,7 +211,7 @@ export async function validateIntegration(prompt: string): Promise<{
     console.log('[Frontend Debug] validateIntegration - Token:', token ? 'Yes' : 'No');
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-    const response = await axios.post(`${API_URL}/api/integration/validate`, {
+    const response = await apiClient.post(`/integration/validate`, {
       prompt,
     }, { headers });
     return response.data;
@@ -242,7 +243,7 @@ export async function auditContract(
     const token = localStorage.getItem('access_token');
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-    const response = await axios.post(`${API_URL}/api/security-audit/audit`, {
+    const response = await apiClient.post(`/security-audit/audit`, {
       code,
       contractName,
       forceRefresh,

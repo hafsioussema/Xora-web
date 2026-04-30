@@ -5,6 +5,7 @@
  */
 
 import axios, { AxiosInstance } from 'axios';
+import { API_SERVER_DOWN_EVENT, API_SERVER_UP_EVENT, AUTH_FORCE_LOGOUT_EVENT } from '@/constants/events';
 
 type RetryPolicy = {
     maxRetries: number;
@@ -474,6 +475,7 @@ class TradingApiService {
     private circuitFailureCount: number;
     private circuitOpenedAtMs: number;
     private readonly inFlightHotRequests: Map<string, Promise<any>>;
+    private serverDownNotified = false;
 
     constructor() {
         // Ensure we use absolute URLs and don't let Next.js interfere
@@ -506,10 +508,18 @@ class TradingApiService {
         });
 
         this.api.interceptors.response.use(
-            (response) => response,
+            (response) => {
+                this.emitServerUp();
+                return response;
+            },
             async (error) => {
                 const status = error?.response?.status;
                 const originalRequest = error?.config as (typeof error.config & { _retry?: boolean });
+
+                const isCanceled = error?.code === 'ERR_CANCELED';
+                if (!isCanceled && (!error?.response || status >= 500)) {
+                    this.emitServerDown();
+                }
 
                 if (status !== 401 || !originalRequest || originalRequest._retry) {
                     return Promise.reject(error);
@@ -518,6 +528,7 @@ class TradingApiService {
                 originalRequest._retry = true;
                 const refreshed = await this.refreshAuthToken();
                 if (!refreshed) {
+                    this.emitForceLogout();
                     return Promise.reject(error);
                 }
 
@@ -525,6 +536,7 @@ class TradingApiService {
                 if (newToken && originalRequest.headers) {
                     originalRequest.headers.Authorization = `Bearer ${newToken}`;
                 }
+                this.emitServerUp();
                 return this.api(originalRequest);
             }
         );
@@ -686,6 +698,7 @@ class TradingApiService {
                                     ...(token ? { Authorization: `Bearer ${token}` } : {}),
                                 },
                             });
+                            this.emitServerUp();
                             return data;
                         } catch (retryError) {
                             if (!this.isNetworkError(retryError)) throw retryError;
@@ -701,6 +714,27 @@ class TradingApiService {
         if (typeof window === 'undefined') return;
         sessionStorage.removeItem('access_token');
         sessionStorage.removeItem('refresh_token');
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+    }
+
+    private emitForceLogout(): void {
+        if (typeof window === 'undefined') return;
+        window.dispatchEvent(new Event(AUTH_FORCE_LOGOUT_EVENT));
+    }
+
+    private emitServerDown(): void {
+        if (typeof window === 'undefined') return;
+        if (this.serverDownNotified) return;
+        this.serverDownNotified = true;
+        window.dispatchEvent(new Event(API_SERVER_DOWN_EVENT));
+    }
+
+    private emitServerUp(): void {
+        if (typeof window === 'undefined') return;
+        if (!this.serverDownNotified) return;
+        this.serverDownNotified = false;
+        window.dispatchEvent(new Event(API_SERVER_UP_EVENT));
     }
 
     private getAccessToken(): string | null {
@@ -1412,6 +1446,15 @@ class TradingApiService {
                         true
                     );
                 }
+                this.emitForceLogout();
+            }
+
+            if (response.status >= 500) {
+                this.emitServerDown();
+            }
+
+            if (response.status === 401) {
+                this.emitForceLogout();
             }
             try {
                 const parsed = JSON.parse(text);
@@ -1421,6 +1464,8 @@ class TradingApiService {
             }
             throw new Error(text || `HTTP ${response.status}`);
         }
+
+        this.emitServerUp();
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
@@ -1802,4 +1847,3 @@ export interface MonteCarloResponse {
 }
 
 export const tradingApi = new TradingApiService();
-
