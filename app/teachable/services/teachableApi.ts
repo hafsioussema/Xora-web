@@ -249,6 +249,17 @@ export const teachableApi = {
   },
 
   /**
+   * Attempt to deduct PCT for advanced training (server-side)
+   */
+  deductTraining: async (
+    token: string | null
+  ): Promise<{ success: boolean; pctBalance: number; error?: string }> => {
+    return apiFetch(`/teachable/deduct-training`, {
+      method: 'POST',
+    }, token);
+  },
+
+  /**
    * Rate a dataset (auth required)
    */
   rateDataset: async (
