@@ -36,6 +36,7 @@ import { selectTemplate, getTemplateById, fillTemplate, fillTemplateAdvanced, ge
 import { AnalysisResponse } from '@/types/analysis';
 import { SmartContractTemplate, TemplateSelectionResult, AdvancedFillOptions } from '@/lib/api/templates';
 import { CodeGenerationResponse } from '@/lib/api/integration';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './smart-contract.module.css';
 
 export default function SmartContractPage() {
@@ -51,7 +52,7 @@ export default function SmartContractPage() {
   const [securityAudit, setSecurityAudit] = useState<SecurityAuditResult | null>(null); // Phase 3: AI-based
 
   // PCT balance & buy coins modal
-  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [pcttBalance, setPcttBalance] = useState<number>(0);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
   const [insufficientBalanceInfo, setInsufficientBalanceInfo] = useState<{ required: number; available: number } | null>(null);
 
@@ -99,17 +100,35 @@ export default function SmartContractPage() {
   const generationMode = useAIGeneration ? 'ai' : 'template';
 
   // Fetch PCT balance when wallet connects or after purchases
-  const refreshPctBalance = useCallback(async () => {
+  const refreshPctBalance = useCallback(async (): Promise<number> => {
+    if (!wallet.isConnected || !wallet.accountId) {
+      setPcttBalance(0);
+      return 0;
+    }
     try {
       const bal = await getAccountBalance();
-      setPctBalance(Number(bal.pctBalance) || 0);
+      const next = Number(bal.pcttBalance) || 0;
+      setPcttBalance(next);
+      return next;
     } catch {
-      setPctBalance(0);
+      setPcttBalance(0);
+      return 0;
     }
-  }, [getAccountBalance]);
+  }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
 
   useEffect(() => {
     refreshPctBalance();
+  }, [refreshPctBalance]);
+
+  // Keep balance fresh after on-chain pulls / buys without full-page reload.
+  useEffect(() => {
+    const onPcttBalanceChanged = () => {
+      void refreshPctBalance();
+    };
+    window.addEventListener('pctt-balance-changed', onPcttBalanceChanged);
+    return () => {
+      window.removeEventListener('pctt-balance-changed', onPcttBalanceChanged);
+    };
   }, [refreshPctBalance]);
 
   // Processing stages for AI progress overlay
@@ -367,11 +386,11 @@ Output ONLY valid JSON, NO additional text.`;
       // ── Pre-generation balance check ──
       const requiredCoins = budget && budget > 0 ? budget : costEstimation?.suggestedBudget || 20;
       if (wallet.isConnected && wallet.accountId) {
-        await refreshPctBalance();
-        if (pctBalance < requiredCoins) {
-          setInsufficientBalanceInfo({ required: requiredCoins, available: pctBalance });
+        const latestBalance = await refreshPctBalance();
+        if (latestBalance < requiredCoins) {
+          setInsufficientBalanceInfo({ required: requiredCoins, available: latestBalance });
           toast.error(
-            `Insufficient balance: ${pctBalance} PCT available, ${requiredCoins} PCT required. Please buy coins.`,
+            `Insufficient balance: ${latestBalance} ${TOKEN_SYMBOL} available, ${requiredCoins} ${TOKEN_SYMBOL} required. Please buy coins.`,
             { duration: 6000 }
           );
           setShowBuyCoins(true);
@@ -421,8 +440,8 @@ Output ONLY valid JSON, NO additional text.`;
               if (coinsUsed > 0 && wallet.isConnected && wallet.accountId) {
                 const deductResult = await deductCoins(coinsUsed, 'contract-generation-partial');
                 if (deductResult.success) {
-                  setPctBalance(deductResult.newBalance);
-                  toast.info(`💰 ${coinsUsed} PCT deducted — New balance: ${deductResult.newBalance} PCT`);
+                  setPcttBalance(deductResult.newBalance);
+                  toast.info(`💰 ${coinsUsed} ${TOKEN_SYMBOL} deducted — New balance: ${deductResult.newBalance} ${TOKEN_SYMBOL}`);
                 }
               }
               setIsProcessing(false);
@@ -464,9 +483,9 @@ Output ONLY valid JSON, NO additional text.`;
           if (coinsUsed > 0 && wallet.isConnected && wallet.accountId) {
             const deductResult = await deductCoins(coinsUsed, 'contract-generation');
             if (deductResult.success) {
-              setPctBalance(deductResult.newBalance);
+              setPcttBalance(deductResult.newBalance);
               toast.success(
-                `💰 ${coinsUsed} PCT deducted from your balance — New balance: ${deductResult.newBalance} PCT`,
+                `💰 ${coinsUsed} ${TOKEN_SYMBOL} deducted from your balance — New balance: ${deductResult.newBalance} ${TOKEN_SYMBOL}`,
                 { duration: 5000 }
               );
             } else if (deductResult.error?.includes('Insufficient')) {
@@ -477,8 +496,13 @@ Output ONLY valid JSON, NO additional text.`;
               );
               setInsufficientBalanceInfo({ required: coinsUsed, available: deductResult.newBalance });
               setShowBuyCoins(true);
+              // Treat as failed paid flow (don't silently allow generation)
+              setIsProcessing(false);
+              return;
             } else {
-              toast.warning(`⚠️ Deduction failed: ${deductResult.error}. The contract was still generated.`);
+              toast.error(`⚠️ Payment failed: ${deductResult.error || 'Could not charge PCTT'}. Please relink wallet / approve allowance and retry.`);
+              setIsProcessing(false);
+              return;
             }
           }
 
@@ -616,7 +640,7 @@ Output ONLY valid JSON, NO additional text.`;
         }}>
           <AlertTriangle size={18} style={{ color: '#ef4444', flexShrink: 0 }} />
           <span>
-            <strong>Insufficient balance:</strong> {insufficientBalanceInfo.available} PCT available, {insufficientBalanceInfo.required} PCT required.
+            <strong>Insufficient balance:</strong> {insufficientBalanceInfo.available} {TOKEN_SYMBOL} available, {insufficientBalanceInfo.required} {TOKEN_SYMBOL} required.
           </span>
           <button
             onClick={() => setShowBuyCoins(true)}
@@ -643,38 +667,40 @@ Output ONLY valid JSON, NO additional text.`;
       )}
 
       {/* PCT Balance Indicator */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        gap: '8px',
-        padding: '6px 20px',
-        background: 'rgba(0,0,0,0.15)',
-        borderBottom: '1px solid rgba(255,255,255,0.04)',
-        fontSize: '12px',
-      }}>
-        <Coins size={14} style={{ color: '#a78bfa' }} />
-        <span style={{ color: 'rgba(255,255,255,0.5)' }}>Balance:</span>
-        <span style={{ color: '#a78bfa', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
-          {pctBalance.toLocaleString()} PCT
-        </span>
-        <button
-          onClick={() => setShowBuyCoins(true)}
-          style={{
-            padding: '2px 10px',
-            borderRadius: '6px',
-            border: '1px solid rgba(0,240,255,0.2)',
-            background: 'rgba(0,240,255,0.06)',
-            color: 'rgba(0,240,255,0.8)',
-            fontSize: '10px',
-            fontWeight: 600,
-            cursor: 'pointer',
-            marginLeft: '4px',
-          }}
-        >
-          + Buy
-        </button>
-      </div>
+      {wallet.isConnected && (
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          gap: '8px',
+          padding: '6px 20px',
+          background: 'rgba(0,0,0,0.15)',
+          borderBottom: '1px solid rgba(255,255,255,0.04)',
+          fontSize: '12px',
+        }}>
+          <Coins size={14} style={{ color: '#a78bfa' }} />
+          <span style={{ color: 'rgba(255,255,255,0.5)' }}>Balance:</span>
+          <span style={{ color: '#a78bfa', fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>
+            {pcttBalance.toLocaleString()} {TOKEN_SYMBOL}
+          </span>
+          <button
+            onClick={() => setShowBuyCoins(true)}
+            style={{
+              padding: '2px 10px',
+              borderRadius: '6px',
+              border: '1px solid rgba(0,240,255,0.2)',
+              background: 'rgba(0,240,255,0.06)',
+              color: 'rgba(0,240,255,0.8)',
+              fontSize: '10px',
+              fontWeight: 600,
+              cursor: 'pointer',
+              marginLeft: '4px',
+            }}
+          >
+            + Buy
+          </button>
+        </div>
+      )}
 
       {/* Top Bar - Home & Pipeline Stepper */}
       <div className={styles.topBar}>
@@ -947,11 +973,13 @@ Output ONLY valid JSON, NO additional text.`;
                       <span className={styles.statLabel}>Coins deducted</span>
                     </div>
                   )}
-                  <div className={`${styles.statChip} ${styles.cyan}`}>
-                    <Coins size={16} />
-                    <span className={styles.statValue}>{pctBalance.toLocaleString()}</span>
-                    <span className={styles.statLabel}>PCT balance</span>
-                  </div>
+                  {wallet.isConnected && (
+                    <div className={`${styles.statChip} ${styles.cyan}`}>
+                      <Coins size={16} />
+                      <span className={styles.statValue}>{pcttBalance.toLocaleString()}</span>
+                      <span className={styles.statLabel}>{TOKEN_SYMBOL} balance</span>
+                    </div>
+                  )}
                 </div>
                 <div className={styles.quickActions}>
                   <button

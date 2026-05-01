@@ -15,6 +15,7 @@ import { apiService } from '@/services/api';
 import { GeneratedNFT } from '@/types/nft';
 import TopBar from '@/app/components/TopBar';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import NFTDetailsModal from './NFTDetailsModal';
 import styles from './my-nfts.module.css';
 

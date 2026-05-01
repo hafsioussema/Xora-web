@@ -12,6 +12,7 @@ import styles from './AgentInterface.module.css';
 import { apiService } from '@/services/api';
 import { ChatMessage, ChatSession } from './types';
 import { toast } from 'sonner';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 const WELCOME_MESSAGE: ChatMessage = {
   id: 'welcome',
@@ -492,7 +493,7 @@ export default function AgentInterface() {
           {
             id: `${Date.now()}-402`,
             role: 'model',
-            content: `**Insufficient PCT balance**\n\nYou need **${(data as any).requiredPct} PCT** but only have **${(data as any).availablePct} PCT**.\n\n→ [Buy PCT](/smart-contract)`,
+            content: `**Insufficient ${TOKEN_SYMBOL} balance**\n\nYou need **${(data as any).requiredPct} ${TOKEN_SYMBOL}** but only have **${(data as any).availablePct} ${TOKEN_SYMBOL}**.\n\n→ [Buy ${TOKEN_SYMBOL}](/smart-contract)`,
             type: 'text',
           },
         ]);

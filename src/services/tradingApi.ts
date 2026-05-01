@@ -4,8 +4,29 @@
  * Does NOT modify or depend on the existing api.ts service.
  */
 
-import axios, { AxiosInstance } from 'axios';
-import { API_SERVER_DOWN_EVENT, API_SERVER_UP_EVENT, AUTH_FORCE_LOGOUT_EVENT } from '@/constants/events';
+import axios, { AxiosError, AxiosInstance } from 'axios';
+import { TradingLogger } from '@/lib/tradingLogger';
+
+export class AppError extends Error {
+    constructor(
+        public message: string,
+        public status?: number,
+        public responseData?: any
+    ) {
+        super(message);
+        this.name = 'AppError';
+    }
+}
+
+export type TradingApiFailureSeverity = 'retryable' | 'degraded' | 'fatal';
+
+export interface TradingApiFailure {
+    severity: TradingApiFailureSeverity;
+    operation: string;
+    message: string;
+    code?: string;
+    status?: number;
+}
 
 type RetryPolicy = {
     maxRetries: number;
@@ -107,6 +128,45 @@ export interface WeeklyAnalyticsReportsResponse {
     status: 'ok';
     count: number;
     items: WeeklyAnalyticsReport[];
+}
+
+export interface NLStrategyCondition {
+    indicator: string;
+    operator: 'lt' | 'lte' | 'gt' | 'gte' | 'crosses_above' | 'crosses_below' | string;
+    value: number | null;
+    period: number | null;
+}
+
+export interface NLStrategyParseResponse {
+    status: 'ok' | 'error';
+    parser_used?: 'llm' | 'heuristic' | 'none';
+    strategy?: {
+        name: string;
+        description: string;
+        symbol: string;
+        timeframe: string;
+        entry_logic: 'all' | 'any';
+        entry_conditions: NLStrategyCondition[];
+        exit: {
+            stop_loss_pct: number;
+            take_profit_pct: number;
+        };
+    };
+    backtest_payload?: {
+        strategy_name: 'nl_strategy';
+        symbol: string;
+        timeframe: string;
+        walk_forward: boolean;
+        parameters: Record<string, unknown>;
+    };
+    llm_error?: string;
+    message?: string;
+}
+
+export interface NLStrategyParseAndRunResponse {
+    status: 'ok' | 'error';
+    parsed: NLStrategyParseResponse;
+    backtest?: Record<string, unknown>;
 }
 
 export interface BacktestReliabilityResponse {
@@ -434,7 +494,7 @@ function isLoopbackHost(hostname: string): boolean {
     return LOOPBACK_HOSTS.has(hostname.toLowerCase());
 }
 
-function resolveTradingApiBase(): string {
+export function resolveTradingApiBase(): string {
     const configured = process.env.NEXT_PUBLIC_TRADING_API_URL;
     const runtimeDefault = `http://${runtimeHost}:8001`;
 
@@ -461,12 +521,14 @@ function resolveTradingApiBase(): string {
     }
 }
 
-const TRADING_API_BASE = resolveTradingApiBase();
+export const TRADING_API_BASE = resolveTradingApiBase();
 const AUTH_API_BASE =
     (process.env.NEXT_PUBLIC_API_URL || `http://${runtimeHost}:3001`) + '/api';
 
 class TradingApiService {
     private api: AxiosInstance;
+    private accessTokenMemory: string | null;
+    private refreshTokenMemory: string | null;
     private readonly baseCandidates: string[];
     private readonly retryPolicy: RetryPolicy;
     private readonly circuitFailureThreshold: number;
@@ -475,7 +537,7 @@ class TradingApiService {
     private circuitFailureCount: number;
     private circuitOpenedAtMs: number;
     private readonly inFlightHotRequests: Map<string, Promise<any>>;
-    private serverDownNotified = false;
+    private latestFailure: TradingApiFailure | null;
 
     constructor() {
         // Ensure we use absolute URLs and don't let Next.js interfere
@@ -485,8 +547,10 @@ class TradingApiService {
             headers: {
                 'Content-Type': 'application/json',
             },
-            withCredentials: false,
+            withCredentials: true,
         });
+        this.accessTokenMemory = null;
+        this.refreshTokenMemory = null;
         this.baseCandidates = this.computeBaseCandidates(TRADING_API_BASE);
         this.retryPolicy = {
             maxRetries: 2,
@@ -498,18 +562,23 @@ class TradingApiService {
         this.circuitFailureCount = 0;
         this.circuitOpenedAtMs = 0;
         this.inFlightHotRequests = new Map();
+        this.latestFailure = null;
+
+        this.hydrateTokensFromStorage();
 
         this.api.interceptors.request.use((config) => {
             const token = this.getAccessToken();
             if (token) {
                 config.headers.Authorization = `Bearer ${token}`;
             }
+            config.headers['x-correlation-id'] = TradingLogger.getCorrelationId();
             return config;
         });
 
         this.api.interceptors.response.use(
             (response) => {
-                this.emitServerUp();
+                // Clear stale degradation state once a real API response succeeds.
+                this.clearLatestFailure();
                 return response;
             },
             async (error) => {
@@ -522,13 +591,19 @@ class TradingApiService {
                 }
 
                 if (status !== 401 || !originalRequest || originalRequest._retry) {
-                    return Promise.reject(error);
+                    let errorMessage = 'An unexpected error occurred';
+                    if (axios.isAxiosError(error)) {
+                        errorMessage = error.response?.data?.detail || error.response?.data?.message || error.message;
+                    } else if (error instanceof Error) {
+                        errorMessage = error.message;
+                    }
+                    return Promise.reject(new AppError(errorMessage, status, error?.response?.data));
                 }
 
                 originalRequest._retry = true;
                 const refreshed = await this.refreshAuthToken();
                 if (!refreshed) {
-                    this.emitForceLogout();
+                    this.clearTokens();
                     return Promise.reject(error);
                 }
 
@@ -541,6 +616,62 @@ class TradingApiService {
             }
         );
 
+    }
+
+    private hydrateTokensFromStorage(): void {
+        if (typeof window === 'undefined') return;
+
+        const storedAccessToken =
+            localStorage.getItem('access_token') ||
+            sessionStorage.getItem('access_token') ||
+            localStorage.getItem('token') ||
+            sessionStorage.getItem('token');
+
+        const storedRefreshToken =
+            localStorage.getItem('refresh_token') ||
+            sessionStorage.getItem('refresh_token');
+
+        if (storedAccessToken) {
+            this.accessTokenMemory = storedAccessToken;
+        }
+        if (storedRefreshToken) {
+            this.refreshTokenMemory = storedRefreshToken;
+        }
+    }
+
+    getLatestFailure(): TradingApiFailure | null {
+        return this.latestFailure;
+    }
+
+    clearLatestFailure(): void {
+        this.latestFailure = null;
+    }
+
+    private classifyFailure(operation: string, error: unknown): TradingApiFailure {
+        if (axios.isAxiosError(error)) {
+            const status = error.response?.status;
+            const detail = error.response?.data?.error || error.response?.data?.detail || error.response?.data?.message;
+            const message = typeof detail === 'string' ? detail : error.message || 'Request failed';
+            const code = typeof detail === 'object' && detail?.code ? String(detail.code) : undefined;
+            if (!status || status === 408 || status === 429 || status >= 500) {
+                return { severity: 'retryable', operation, message, code, status };
+            }
+            if (status === 401 || status === 403) {
+                return { severity: 'degraded', operation, message, code, status };
+            }
+            return { severity: 'fatal', operation, message, code, status };
+        }
+        return {
+            severity: 'fatal',
+            operation,
+            message: error instanceof Error ? error.message : 'Unknown failure',
+        };
+    }
+
+    private recordFailure(operation: string, error: unknown): TradingApiFailure {
+        const failure = this.classifyFailure(operation, error);
+        this.latestFailure = failure;
+        return failure;
     }
 
     private computeBaseCandidates(primaryBase: string): string[] {
@@ -698,7 +829,7 @@ class TradingApiService {
                                     ...(token ? { Authorization: `Bearer ${token}` } : {}),
                                 },
                             });
-                            this.emitServerUp();
+                            this.clearLatestFailure();
                             return data;
                         } catch (retryError) {
                             if (!this.isNetworkError(retryError)) throw retryError;
@@ -711,37 +842,64 @@ class TradingApiService {
     }
 
     private clearTokens(): void {
-        if (typeof window === 'undefined') return;
-        sessionStorage.removeItem('access_token');
-        sessionStorage.removeItem('refresh_token');
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
-    }
-
-    private emitForceLogout(): void {
-        if (typeof window === 'undefined') return;
-        window.dispatchEvent(new Event(AUTH_FORCE_LOGOUT_EVENT));
-    }
-
-    private emitServerDown(): void {
-        if (typeof window === 'undefined') return;
-        if (this.serverDownNotified) return;
-        this.serverDownNotified = true;
-        window.dispatchEvent(new Event(API_SERVER_DOWN_EVENT));
-    }
-
-    private emitServerUp(): void {
-        if (typeof window === 'undefined') return;
-        if (!this.serverDownNotified) return;
-        this.serverDownNotified = false;
-        window.dispatchEvent(new Event(API_SERVER_UP_EVENT));
+        this.accessTokenMemory = null;
+        this.refreshTokenMemory = null;
+        if (typeof window !== 'undefined') {
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('refresh_token');
+            sessionStorage.removeItem('access_token');
+            sessionStorage.removeItem('refresh_token');
+        }
     }
 
     private getAccessToken(): string | null {
-        if (typeof window === 'undefined') return null;
-        const localToken = localStorage.getItem('access_token');
-        if (localToken) return localToken;
-        return sessionStorage.getItem('access_token');
+        let token = this.accessTokenMemory;
+        if (!token && typeof window !== 'undefined') {
+            token =
+                localStorage.getItem('access_token') ||
+                sessionStorage.getItem('access_token') ||
+                localStorage.getItem('token') ||
+                sessionStorage.getItem('token');
+            if (token) {
+                this.accessTokenMemory = token;
+            }
+        }
+        if (!token) return null;
+        return this.isJwtExpired(token) ? null : token;
+    }
+
+    private hasAuthToken(): boolean {
+        const token = this.getAccessToken();
+        // Cookie-based auth may be HttpOnly, so token is not always visible to JS.
+        return (typeof token === 'string' && token.trim().length > 0) || typeof window !== 'undefined';
+    }
+
+    setSessionTokens(accessToken: string, refreshToken?: string): void {
+        this.setTokens(accessToken, refreshToken);
+    }
+
+    private isJwtExpired(token: string): boolean {
+        const t = (token || '').trim();
+        if (!t) return true;
+
+        try {
+            const parts = t.split('.');
+            if (parts.length < 2) return false;
+            const payloadRaw = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+            const padded = payloadRaw + '='.repeat((4 - (payloadRaw.length % 4)) % 4);
+            const payload = JSON.parse(atob(padded));
+            const exp = Number(payload?.exp);
+            if (!Number.isFinite(exp) || exp <= 0) return false;
+
+            const nowSec = Math.floor(Date.now() / 1000);
+            const isExpired = exp <= nowSec;
+            if (isExpired) {
+                this.clearTokens();
+            }
+            return isExpired;
+        } catch {
+            return false;
+        }
     }
 
     private shouldSendUserId(userId?: string): boolean {
@@ -753,27 +911,34 @@ class TradingApiService {
     }
 
     private getRefreshToken(): string | null {
-        if (typeof window === 'undefined') return null;
-        const localToken = localStorage.getItem('refresh_token');
-        if (localToken) return localToken;
-        return sessionStorage.getItem('refresh_token');
+        if (!this.refreshTokenMemory && typeof window !== 'undefined') {
+            this.refreshTokenMemory =
+                localStorage.getItem('refresh_token') ||
+                sessionStorage.getItem('refresh_token');
+        }
+        return this.refreshTokenMemory;
     }
 
-    private setTokens(accessToken: string, refreshToken: string): void {
-        if (typeof window === 'undefined') return;
-        localStorage.setItem('access_token', accessToken);
-        localStorage.setItem('refresh_token', refreshToken);
-        sessionStorage.setItem('access_token', accessToken);
-        sessionStorage.setItem('refresh_token', refreshToken);
+    private setTokens(accessToken: string, refreshToken?: string): void {
+        this.accessTokenMemory = accessToken;
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('access_token', accessToken);
+            sessionStorage.setItem('access_token', accessToken);
+        }
+        if (refreshToken) {
+            this.refreshTokenMemory = refreshToken;
+            if (typeof window !== 'undefined') {
+                localStorage.setItem('refresh_token', refreshToken);
+                sessionStorage.setItem('refresh_token', refreshToken);
+            }
+        }
     }
 
     private async refreshAuthToken(): Promise<boolean> {
         const refreshToken = this.getRefreshToken();
-        if (!refreshToken) return false;
         try {
-            const response = await axios.post(`${AUTH_API_BASE}/auth/refresh`, {
-                refresh_token: refreshToken,
-            });
+            const body = refreshToken ? { refresh_token: refreshToken } : {};
+            const response = await axios.post(`${AUTH_API_BASE}/auth/refresh`, body, { withCredentials: true });
             const accessToken = response?.data?.access_token;
             const nextRefreshToken = response?.data?.refresh_token || refreshToken;
             if (!accessToken) return false;
@@ -801,6 +966,16 @@ class TradingApiService {
         timeframe: string = '1h',
         limit: number = 200
     ) {
+        if (!this.hasAuthToken()) {
+            this.latestFailure = {
+                severity: 'degraded',
+                operation: 'getCandles',
+                message: 'Authentication required for market candles',
+                code: 'AUTH_REQUIRED',
+                status: 401,
+            };
+            return [];
+        }
         try {
             const data = await this.hotGetWithDedupe<any[]>(`/api/v1/data/market/${this.encSym(symbol)}`, {
                 params: { timeframe, limit },
@@ -812,11 +987,22 @@ class TradingApiService {
             // Ensure we return an array
             if (!Array.isArray(data)) {
                 console.warn('[tradingApi.getCandles] Response is not an array:', typeof data);
+                this.latestFailure = {
+                    severity: 'degraded',
+                    operation: 'getCandles',
+                    message: 'Unexpected candles response shape',
+                    code: 'INVALID_RESPONSE_SHAPE',
+                };
                 return [];
             }
 
             return data;
         } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                this.recordFailure('getCandles', error);
+                return [];
+            }
+            this.recordFailure('getCandles', error);
             console.error('[tradingApi.getCandles] Error fetching candles:', error);
             if (axios.isAxiosError(error)) {
                 if (error.code === 'ECONNABORTED') {
@@ -856,6 +1042,16 @@ class TradingApiService {
 
     /** GET /api/v1/ml/predictions/{symbol}/latest */
     async getLatestPrediction(symbol: string = 'HBAR/USDT', timeframe: string = '1h') {
+        if (!this.hasAuthToken()) {
+            this.latestFailure = {
+                severity: 'degraded',
+                operation: 'getLatestPrediction',
+                message: 'Authentication required for prediction',
+                code: 'AUTH_REQUIRED',
+                status: 401,
+            };
+            return null;
+        }
         try {
             const data = await this.hotGetWithDedupe<any>(`/api/v1/ml/predictions/${this.encSym(symbol)}/latest`, {
                 params: { timeframe },
@@ -863,11 +1059,31 @@ class TradingApiService {
             });
             return data;
         } catch (error) {
-            if (axios.isAxiosError(error) && error.code === 'ECONNABORTED') {
-                console.warn('[tradingApi.getLatestPrediction] Timeout — returning null');
+            if (axios.isAxiosError(error)) {
+                if (error.code === 'ECONNABORTED') {
+                    this.recordFailure('getLatestPrediction', error);
+                    console.warn('[tradingApi.getLatestPrediction] Timeout — returning null');
+                    return null;
+                }
+                if (error.response?.status === 401 || error.response?.status === 403) {
+                    this.recordFailure('getLatestPrediction', error);
+                    console.warn(`[tradingApi.getLatestPrediction] Unauthorized (${error.response?.status}) — returning null`);
+                    return null;
+                }
+                if (error.response?.status === 404) {
+                    this.recordFailure('getLatestPrediction', error);
+                    console.warn('[tradingApi.getLatestPrediction] Not found (404) — returning null');
+                    return null;
+                }
+                this.recordFailure('getLatestPrediction', error);
+                console.warn('[tradingApi.getLatestPrediction] Request failed — returning null', {
+                    status: error.response?.status,
+                    code: error.code,
+                });
                 return null;
             }
-            console.error('[tradingApi.getLatestPrediction] Error:', error);
+            console.warn('[tradingApi.getLatestPrediction] Non-Axios error — returning null');
+            this.recordFailure('getLatestPrediction', error);
             return null; // graceful fallback so UI stays functional
         }
     }
@@ -901,13 +1117,28 @@ class TradingApiService {
 
     /** GET /api/v1/explain/latest/{symbol} */
     async getLatestExplanation(symbol: string, timeframe: string = '1h') {
+        if (!this.hasAuthToken()) {
+            this.latestFailure = {
+                severity: 'degraded',
+                operation: 'getLatestExplanation',
+                message: 'Authentication required for explanation',
+                code: 'AUTH_REQUIRED',
+                status: 401,
+            };
+            return null;
+        }
         try {
             const data = await this.hotGetWithDedupe<any>(`/api/v1/explain/latest/${this.encSym(symbol)}`, {
                 params: { timeframe },
                 timeout: 15000,
             });
             return data;
-        } catch {
+        } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                this.recordFailure('getLatestExplanation', error);
+                return null;
+            }
+            this.recordFailure('getLatestExplanation', error);
             return null;
         }
     }
@@ -943,13 +1174,28 @@ class TradingApiService {
 
     /** GET /api/v1/risk/assessment/{symbol} */
     async getRiskAssessment(symbol: string, timeframe: string = '1h') {
+        if (!this.hasAuthToken()) {
+            this.latestFailure = {
+                severity: 'degraded',
+                operation: 'getRiskAssessment',
+                message: 'Authentication required for risk assessment',
+                code: 'AUTH_REQUIRED',
+                status: 401,
+            };
+            return null;
+        }
         try {
             const data = await this.hotGetWithDedupe<any>(`/api/v1/risk/assessment/${this.encSym(symbol)}`, {
                 params: { timeframe },
                 timeout: 15000,
             });
             return data;
-        } catch {
+        } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                this.recordFailure('getRiskAssessment', error);
+                return null;
+            }
+            this.recordFailure('getRiskAssessment', error);
             return null;
         }
     }
@@ -958,13 +1204,28 @@ class TradingApiService {
 
     /** GET /api/v1/risk/alerts */
     async getAlerts(limit: number = 20) {
+        if (!this.hasAuthToken()) {
+            this.latestFailure = {
+                severity: 'degraded',
+                operation: 'getAlerts',
+                message: 'Authentication required for alerts',
+                code: 'AUTH_REQUIRED',
+                status: 401,
+            };
+            return [];
+        }
         try {
             const data = await this.hotGetWithDedupe<any[]>('/api/v1/risk/alerts', {
                 params: { limit },
                 timeout: 10000,
             });
             return data;
-        } catch {
+        } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                this.recordFailure('getAlerts', error);
+                return [];
+            }
+            this.recordFailure('getAlerts', error);
             return [];
         }
     }
@@ -991,6 +1252,80 @@ class TradingApiService {
             timeframe: '1h',
             walk_forward: true,
             ...params,
+        });
+        return data;
+    }
+
+    /** POST /api/v1/backtest/nl/parse */
+    async parseNaturalLanguageStrategy(params: {
+        text: string;
+        symbol?: string;
+        timeframe?: string;
+        preferLlm?: boolean;
+    }) {
+        try {
+            const { data } = await this.api.post<NLStrategyParseResponse>('/api/v1/backtest/nl/parse', {
+                text: params.text,
+                symbol: params.symbol || 'HBAR/USDT',
+                timeframe: params.timeframe || '1h',
+                prefer_llm: params.preferLlm ?? true,
+            });
+            return data;
+        } catch (error) {
+            if (axios.isAxiosError(error)) {
+                const detail = (error.response?.data as any)?.detail;
+                if (typeof detail === 'string' && detail.trim().length > 0) {
+                    return {
+                        status: 'error',
+                        parser_used: 'none',
+                        message: detail,
+                    } satisfies NLStrategyParseResponse;
+                }
+                if (error.response?.status === 404) {
+                    return {
+                        status: 'error',
+                        parser_used: 'none',
+                        message: 'NL parser endpoint not found on backend (restart API on port 8001).',
+                    } satisfies NLStrategyParseResponse;
+                }
+            }
+            return {
+                status: 'error',
+                parser_used: 'none',
+                message: 'Unable to parse strategy right now. Please retry.',
+            } satisfies NLStrategyParseResponse;
+        }
+    }
+
+    /** POST /api/v1/backtest/nl/parse-and-run */
+    async parseAndRunNaturalLanguageStrategy(params: {
+        text: string;
+        symbol?: string;
+        timeframe?: string;
+        preferLlm?: boolean;
+        walkForward?: boolean;
+        startDate?: string;
+        endDate?: string;
+    }) {
+        if (!this.hasAuthToken()) {
+            return {
+                status: 'error',
+                parsed: {
+                    status: 'error',
+                    parser_used: 'none',
+                    message: 'Session expired or missing login',
+                },
+            } satisfies NLStrategyParseAndRunResponse;
+        }
+
+        const { data } = await this.api.post<NLStrategyParseAndRunResponse>('/api/v1/backtest/nl/parse-and-run', {
+            text: params.text,
+            symbol: params.symbol || 'HBAR/USDT',
+            timeframe: params.timeframe || '1h',
+            prefer_llm: params.preferLlm ?? true,
+            walk_forward: params.walkForward ?? true,
+            start_date: params.startDate,
+            end_date: params.endDate,
         });
         return data;
     }
@@ -1035,6 +1370,15 @@ class TradingApiService {
 
     /** POST /api/v1/decisions/recommend */
     async recommendDecision(payload: DecisionRecommendPayload) {
+        if (!this.hasAuthToken()) {
+            const unauthorizedError = {
+                response: {
+                    status: 401,
+                    data: { detail: 'Session expired or missing login' },
+                },
+            };
+            throw unauthorizedError;
+        }
         const { data } = await this.api.post('/api/v1/decisions/recommend', {
             risk_per_trade_pct: 2,
             max_exposure_pct: 25,
@@ -1046,10 +1390,55 @@ class TradingApiService {
 
     /** GET /api/v1/decisions/signal-quality-report */
     async getSignalQualityReport(params?: { symbol?: string; timeframe?: string }) {
-        const { data } = await this.api.get<SignalQualityReportResponse>('/api/v1/decisions/signal-quality-report', {
-            params,
-        });
-        return data;
+        if (!this.hasAuthToken()) {
+            this.latestFailure = {
+                severity: 'degraded',
+                operation: 'getSignalQualityReport',
+                message: 'Authentication required for signal quality',
+                code: 'AUTH_REQUIRED',
+                status: 401,
+            };
+            return {
+                status: 'ok' as const,
+                report: {
+                    generated_at: new Date().toISOString(),
+                    total_signals: 0,
+                    closed_signals: 0,
+                    wins: 0,
+                    losses: 0,
+                    neutral: 0,
+                    win_rate_closed: 0,
+                    buckets: [],
+                },
+            };
+        }
+
+        try {
+            const { data } = await this.api.get<SignalQualityReportResponse>('/api/v1/decisions/signal-quality-report', {
+                params,
+            });
+            return data;
+        } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                this.recordFailure('getSignalQualityReport', error);
+                console.warn('[tradingApi.getSignalQualityReport] Unauthorized — returning empty report');
+                return {
+                    status: 'ok' as const,
+                    report: {
+                        generated_at: new Date().toISOString(),
+                        total_signals: 0,
+                        closed_signals: 0,
+                        wins: 0,
+                        losses: 0,
+                        neutral: 0,
+                        win_rate_closed: 0,
+                        buckets: [],
+                    },
+                };
+            }
+            this.recordFailure('getSignalQualityReport', error);
+            throw error;
+        }
     }
 
     /** POST /api/v1/decisions/adaptive-weights/recalibrate */
@@ -1099,12 +1488,53 @@ class TradingApiService {
 
     /** GET /api/v1/decisions/history */
     async getDecisionHistory(params?: { limit?: number; cursor?: string; symbol?: string; timeframe?: string }) {
-        const { data } = await this.api.get<DecisionHistoryResponse>('/api/v1/decisions/history', { params });
-        return data;
+        if (!this.hasAuthToken()) {
+            return {
+                status: 'ok' as const,
+                count: 0,
+                items: [],
+                next_cursor: null,
+                has_more: false,
+            };
+        }
+
+        const safeLimit = Math.max(1, Math.min(200, Number(params?.limit ?? 50)));
+        const safeSymbol = typeof params?.symbol === 'string' && params.symbol.trim().length > 0
+            ? params.symbol.trim().toUpperCase()
+            : undefined;
+        const safeTimeframe = typeof params?.timeframe === 'string' && params.timeframe.trim().length > 0
+            ? params.timeframe.trim().toLowerCase()
+            : undefined;
+
+        try {
+            const { data } = await this.api.get<DecisionHistoryResponse>('/api/v1/decisions/history', {
+                params: {
+                    limit: safeLimit,
+                    cursor: params?.cursor,
+                    symbol: safeSymbol,
+                    timeframe: safeTimeframe,
+                },
+            });
+            return data;
+        } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                return {
+                    status: 'ok' as const,
+                    count: 0,
+                    items: [],
+                    next_cursor: null,
+                    has_more: false,
+                };
+            }
+            throw error;
+        }
     }
 
     /** GET /api/v1/decisions/explainability/{decision_id} */
     async getDecisionExplainability(decisionId: string) {
+        if (!this.hasAuthToken()) {
+            return { status: 'unauthorized', explainability: null as unknown as DecisionExplainabilityStandard };
+        }
         const { data } = await this.api.get<{ status: string; explainability: DecisionExplainabilityStandard }>(
             `/api/v1/decisions/explainability/${encodeURIComponent(decisionId)}`,
         );
@@ -1420,21 +1850,46 @@ class TradingApiService {
         if (sessionId) payload.session_id = sessionId;
 
         const token = this.getAccessToken();
-        const response = await fetch(`${TRADING_API_BASE}/api/v1/chat/stream`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...(token ? {
-                    Authorization: `Bearer ${token}`,
-                } : {}),
-            },
-            body: JSON.stringify(payload),
-            signal: handlers.signal,
-        });
+        const streamPath = '/api/v1/chat/stream';
+        const streamBases = this.computeBaseCandidates(TRADING_API_BASE);
+        let response: Response | null = null;
+        let lastNetworkError: unknown = null;
+
+        for (const baseURL of streamBases) {
+            try {
+                const attempt = await fetch(`${baseURL}${streamPath}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-correlation-id': TradingLogger.getCorrelationId(),
+                        ...(token ? {
+                            Authorization: `Bearer ${token}`,
+                        } : {}),
+                    },
+                    body: JSON.stringify(payload),
+                    signal: handlers.signal,
+                });
+
+                response = attempt;
+                if (response.ok && response.body) {
+                    break;
+                }
+            } catch (error) {
+                lastNetworkError = error;
+                continue;
+            }
+        }
+
+        if (!response) {
+            if (lastNetworkError instanceof Error) {
+                throw lastNetworkError;
+            }
+            throw new Error('Unable to reach backend chat stream endpoint');
+        }
 
         if (!response.ok || !response.body) {
             const text = await response.text().catch(() => '');
-            if (!hasRetried && /Invalid or expired token/i.test(text || '')) {
+            if (!hasRetried && /Invalid or expired token|Missing authentication token/i.test(text || '')) {
                 const refreshed = await this.refreshAuthToken();
                 if (refreshed) {
                     return this.streamMessage(
@@ -1514,6 +1969,9 @@ class TradingApiService {
     }
 
     async listChatSessions(userId: string = 'default') {
+        if (!this.hasAuthToken()) {
+            return { status: 'ok', count: 0, items: [] };
+        }
         const params: any = {};
         if (this.shouldSendUserId(userId)) params.user_id = userId;
         const { data } = await this.api.get('/api/v1/chat/sessions', {
@@ -1523,6 +1981,9 @@ class TradingApiService {
     }
 
     async createChatSession(userId: string = 'default', title?: string) {
+        if (!this.hasAuthToken()) {
+            return { status: 'unauthorized', session_id: undefined };
+        }
         const payload: any = { title };
         if (this.shouldSendUserId(userId)) payload.user_id = userId;
         const { data } = await this.api.post('/api/v1/chat/sessions', payload);
@@ -1534,6 +1995,9 @@ class TradingApiService {
         userId: string = 'default',
         options?: { limit?: number; before?: string }
     ) {
+        if (!this.hasAuthToken()) {
+            return { status: 'unauthorized', session_id: sessionId, messages: [] };
+        }
         const params: any = {};
         if (this.shouldSendUserId(userId)) params.user_id = userId;
         if (typeof options?.limit === 'number') params.limit = options.limit;
@@ -1587,10 +2051,20 @@ class TradingApiService {
 
     /** GET /api/v1/sandbox/account */
     async getSandboxAccount(userId: string = 'default') {
-        const { data } = await this.api.get('/api/v1/sandbox/account', {
-            params: this.userScopeParams(userId),
-        });
-        return data;
+        if (!this.hasAuthToken()) {
+            return null;
+        }
+        try {
+            const { data } = await this.api.get('/api/v1/sandbox/account', {
+                params: this.userScopeParams(userId),
+            });
+            return data;
+        } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                return null;
+            }
+            throw error;
+        }
     }
 
     /** POST /api/v1/sandbox/order */
@@ -1637,6 +2111,9 @@ class TradingApiService {
         sortDir?: 'asc' | 'desc';
         source?: 'orders' | 'trades';
     }, userId: string = 'default'): Promise<SandboxOrdersResponse> {
+        if (!this.hasAuthToken()) {
+            return { status: 'success', count: 0, items: [], source: 'orders' };
+        }
         try {
             const data = await this.hotGetWithDedupe<SandboxOrdersResponse>('/api/v1/sandbox/orders', {
                 params: {
@@ -1653,6 +2130,9 @@ class TradingApiService {
             });
             return data;
         } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                return { status: 'success', count: 0, items: [], source: 'orders' };
+            }
             if (axios.isAxiosError(error) && error.code === 'ECONNABORTED') {
                 console.warn('[tradingApi.getSandboxOrders] Timeout — returning empty');
             } else {
@@ -1674,10 +2154,20 @@ class TradingApiService {
 
     /** GET /api/v1/strategies */
     async listStrategies(userId: string = 'default') {
-        const { data } = await this.api.get('/api/v1/strategies', {
-            params: this.userScopeParams(userId),
-        });
-        return data;
+        if (!this.hasAuthToken()) {
+            return [];
+        }
+        try {
+            const { data } = await this.api.get('/api/v1/strategies', {
+                params: this.userScopeParams(userId),
+            });
+            return data;
+        } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                return [];
+            }
+            throw error;
+        }
     }
 
     /** POST /api/v1/strategies */
@@ -1761,10 +2251,20 @@ class TradingApiService {
 
     /** GET /api/v1/strategies/:id/signals */
     async getStrategySignals(strategyId: string, limit: number = 50, userId: string = 'default') {
-        const { data } = await this.api.get(`/api/v1/strategies/${strategyId}/signals`, {
-            params: { limit, ...this.userScopeParams(userId) },
-        });
-        return data;
+        if (!this.hasAuthToken()) {
+            return [];
+        }
+        try {
+            const { data } = await this.api.get(`/api/v1/strategies/${strategyId}/signals`, {
+                params: { limit, ...this.userScopeParams(userId) },
+            });
+            return data;
+        } catch (error) {
+            if (axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+                return [];
+            }
+            throw error;
+        }
     }
 
     /** POST /api/v1/strategies/signals/:id/confirm */
@@ -1782,7 +2282,8 @@ class TradingApiService {
         try {
             const data = await this.hotGetWithDedupe<any>('/', { timeout: 5000 });
             return data;
-        } catch {
+        } catch (error) {
+            this.recordFailure('healthCheck', error);
             return null;
         }
     }

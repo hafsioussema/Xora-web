@@ -13,6 +13,7 @@ import type {
   TrainingCompletePayload,
   CoinDeductResult,
 } from '../types';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 // API URL
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3001') + '/api';
@@ -175,7 +176,7 @@ export function useTeachable({ onError }: UseTeachableOptions = {}) {
     // Deduct coins
     const result = await deductCoins(50, 'Teachable Advanced Training');
     if (!result.success) {
-      throw new Error(result.error || 'Insufficient PCT for Advanced Training.');
+      throw new Error(result.error || `Insufficient ${TOKEN_SYMBOL} for Advanced Training.`);
     }
 
     setIsTraining(true);

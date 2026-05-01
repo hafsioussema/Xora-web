@@ -15,7 +15,7 @@ export default function TeachableTopBar() {
     const pathname = usePathname();
     const { user, logout } = useAuthStore();
     const { wallet, connectWallet, disconnectWallet, getAccountBalance } = useHederaWeb3();
-    const [pctBalance, setPctBalance] = useState<string | null>(null);
+    const [pcttBalance, setPcttBalance] = useState<string | null>(null);
     const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
     const [profileOpen, setProfileOpen] = useState(false);
 
@@ -32,9 +32,9 @@ export default function TeachableTopBar() {
     const fetchBalance = useCallback(async () => {
         try {
             const bal = await getAccountBalance();
-            setPctBalance(bal.pctBalance);
+            setPcttBalance(bal.pcttBalance);
         } catch {
-            setPctBalance('0');
+            setPcttBalance('0');
         }
     }, [getAccountBalance]);
 
@@ -48,16 +48,16 @@ export default function TeachableTopBar() {
         const handlePctUpdate = (e: Event) => {
             const event = e as CustomEvent<number | string | undefined>;
             if (event.detail !== undefined) {
-                setPctBalance(event.detail.toString());
+                setPcttBalance(event.detail.toString());
             } else {
                 void fetchBalance();
             }
         };
 
-        window.addEventListener('pct-balance-changed', handlePctUpdate);
+        window.addEventListener('pctt-balance-changed', handlePctUpdate);
         return () => {
             window.clearTimeout(initialRefresh);
-            window.removeEventListener('pct-balance-changed', handlePctUpdate);
+            window.removeEventListener('pctt-balance-changed', handlePctUpdate);
         };
     }, [wallet.isConnected, wallet.accountId, fetchBalance]);
 
@@ -113,9 +113,9 @@ export default function TeachableTopBar() {
                                 {wallet.network === 'mainnet' ? 'MAINNET' : 'TESTNET'}
                             </div>
                             <div className={styles.walletAccountId}>{wallet.accountId}</div>
-                            {pctBalance !== null && (
+                            {pcttBalance !== null && (
                                 <div className={styles.pctBalanceBadge}>
-                                    {pctBalance} PCT
+                                    {pcttBalance} PCT
                                 </div>
                             )}
                             <button 
@@ -134,9 +134,9 @@ export default function TeachableTopBar() {
                         </div>
                     ) : (
                         <>
-                            {pctBalance !== null && (
+                            {pcttBalance !== null && (
                                 <div className={styles.pctBalanceBadge}>
-                                    {pctBalance} PCT
+                                    {pcttBalance} PCT
                                 </div>
                             )}
                             <button

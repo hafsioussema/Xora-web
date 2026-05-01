@@ -6,6 +6,7 @@ import { Loader2, Wand2, ArrowUp } from 'lucide-react';
 import { useWebMakerStore } from '@/src/store/webMakerStore';
 import { WEBMAKER_CODEGEN_MODELS } from '@/src/lib/webMakerModels';
 import { apiService, WebMakerBillingStatus } from '@/src/services/api';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import { v4 as uuidv4 } from 'uuid';
 import styles from '@/app/web-maker/web-maker.module.css';
 
@@ -114,7 +115,7 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
               ? 'Updating...'
               : billing.nextChargeType === 'trial'
                 ? `Free trial: ${billing.freeTrialUsed}/${billing.freeTrialLimit}`
-                : `Next: ${billing.pctCost} PCT`}
+                : `Next: ${billing.pcttCost} ${TOKEN_SYMBOL}`}
           </div>
         )}
       </div>
@@ -255,7 +256,7 @@ export function ChatPanel({ onSendMessage }: ChatPanelProps) {
 
         <p className={styles.inputHint}>
           <kbd>Enter</kbd> to send
-          {billing && ` · Balance: ${billing.pctBalance} PCT`}
+          {billing && ` · Balance: ${billing.pcttBalance} ${TOKEN_SYMBOL}`}
         </p>
       </div>
     </div>

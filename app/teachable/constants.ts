@@ -4,6 +4,7 @@
  */
 
 import type { HyperParams, Modality } from './types';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 // ============================================================================
 // API Configuration
@@ -122,7 +123,7 @@ export const ERROR_MESSAGES = {
   notEnoughSamples: 'Add samples to at least 2 classes to start training.',
   modelNotTrained: 'Train your model first using Advanced Training.',
   insufficientFunds: (cost: number) =>
-    `Insufficient PCT. You need ${cost} PCT for this operation.`,
+    `Insufficient ${TOKEN_SYMBOL}. You need ${cost} ${TOKEN_SYMBOL} for this operation.`,
   trainingFailed: (error: string) => `Training failed: ${error}`,
   deploymentFailed: 'Deployment failed. Please try again.',
   saveFailed: 'Failed to save project. Please try again.',

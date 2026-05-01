@@ -1,9 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
   BarChart3, Brain, TrendingUp, Wallet, Zap, FlaskConical,
-  ArrowRight, Clock, AlertCircle, CheckCircle2, TrendingDown, MessageCircle
+  ArrowRight, Clock, AlertCircle, CheckCircle2, TrendingDown, MessageCircle, Users
 } from 'lucide-react';
 import { Tab, useTradingStore } from '@/store/useTradingStore';
 import styles from './dashboard-hub.module.css';
@@ -21,7 +22,7 @@ interface DashboardHubProps {
   symbol: string;
   timeframe: string;
   currentPrice: number;
-  prediction: string;
+  prediction: string | null | undefined;
   confidence: number;
   riskLevel: string;
   riskScore: number;
@@ -53,6 +54,8 @@ export default function DashboardHub({
   backtestStats,
 }: DashboardHubProps) {
   const { setActiveTab } = useTradingStore();
+  const normalizedPrediction = (prediction ?? 'WAIT').toString().toUpperCase();
+  const predictionStatusClass = styles[`status_${normalizedPrediction.toLowerCase()}`] || '';
 
   // Format lastUpdated
   const formatLastUpdated = (date: string | Date): string => {
@@ -82,8 +85,8 @@ export default function DashboardHub({
     },
     {
       title: 'AI Prediction',
-      value: prediction,
-      status: prediction === 'BUY' ? 'bullish' : prediction === 'SELL' ? 'bearish' : 'neutral',
+      value: normalizedPrediction,
+      status: normalizedPrediction === 'BUY' ? 'bullish' : normalizedPrediction === 'SELL' ? 'bearish' : 'neutral',
       icon: <Brain size={20} />,
       color: '#8b5cf6',
     },
@@ -132,7 +135,7 @@ export default function DashboardHub({
       icon: <Brain size={24} />,
       color: '#8b5cf6',
       action: () => handleNavigateTo('decision'),
-      highlight: prediction !== 'WAIT',
+      highlight: normalizedPrediction !== 'WAIT',
     },
     {
       id: 'history',
@@ -174,6 +177,16 @@ export default function DashboardHub({
       icon: <MessageCircle size={24} />,
       color: '#6366f1',
       action: () => handleNavigateTo('chat'),
+      href: undefined,
+    },
+    {
+      id: 'social',
+      label: 'Social Trading',
+      description: 'Follow top traders · Copy AI-verified signals · Earn PCTT',
+      icon: <Users size={24} />,
+      color: '#00ff87',
+      action: () => handleNavigateTo('social'),
+      highlight: true,
     },
   ];
 
@@ -195,8 +208,8 @@ export default function DashboardHub({
             </div>
             <div className={styles.headerStat}>
               <span className={styles.statLabel}>AI Decision</span>
-              <span className={`${styles.statValue} ${styles[`status_${prediction.toLowerCase()}`]}`}>
-                {prediction}
+              <span className={`${styles.statValue} ${predictionStatusClass}`}>
+                {normalizedPrediction}
               </span>
             </div>
             <div className={styles.headerStat}>
@@ -242,36 +255,65 @@ export default function DashboardHub({
           Explore detailed views for deeper analysis
         </p>
         <div className={styles.navigationGrid}>
-          {navigationCards.map((card, idx) => (
-            <motion.button
-              key={card.id}
-              className={`${styles.navCard} ${card.highlight ? styles.navCardHighlight : ''}`}
-              onClick={card.action}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.05 }}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              <div className={styles.navCardHeader}>
-                <div className={styles.navCardIcon} style={{ color: card.color }}>
-                  {card.icon}
-                </div>
-                {card.badge && (
-                  <div className={styles.navCardBadge}>
-                    {card.badge}
+          {navigationCards.map((card, idx) => {
+            const inner = (
+              <>
+                <div className={styles.navCardHeader}>
+                  <div className={styles.navCardIcon} style={{ color: card.color }}>
+                    {card.icon}
                   </div>
-                )}
-              </div>
-              <div className={styles.navCardContent}>
-                <h3 className={styles.navCardTitle}>{card.label}</h3>
-                <p className={styles.navCardDescription}>{card.description}</p>
-              </div>
-              <div className={styles.navCardArrow}>
-                <ArrowRight size={18} />
-              </div>
-            </motion.button>
-          ))}
+                  {(card as any).badge && (
+                    <div className={styles.navCardBadge}>
+                      {(card as any).badge}
+                    </div>
+                  )}
+                </div>
+                <div className={styles.navCardContent}>
+                  <h3 className={styles.navCardTitle}>{card.label}</h3>
+                  <p className={styles.navCardDescription}>{card.description}</p>
+                </div>
+                <div className={styles.navCardArrow}>
+                  <ArrowRight size={18} />
+                </div>
+              </>
+            );
+
+            if ((card as any).href) {
+              return (
+                <motion.div
+                  key={card.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.05 }}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <Link
+                    href={(card as any).href}
+                    className={`${styles.navCard} ${card.highlight ? styles.navCardHighlight : ''}`}
+                    style={{ display: 'flex', textDecoration: 'none', color: 'inherit' }}
+                  >
+                    {inner}
+                  </Link>
+                </motion.div>
+              );
+            }
+
+            return (
+              <motion.button
+                key={card.id}
+                className={`${styles.navCard} ${card.highlight ? styles.navCardHighlight : ''}`}
+                onClick={card.action}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.05 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                {inner}
+              </motion.button>
+            );
+          })}
         </div>
       </div>
 

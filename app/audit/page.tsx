@@ -18,6 +18,7 @@ import { aiEdit, aiBatchFix, compileCheck, CompileCheckResult, EditResult, updat
 import DeploymentPanel from '@/components/contract/generate/DeploymentPanel';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './audit.module.css';
 
 /* ═══════════════════════════════════════════════════
@@ -208,15 +209,15 @@ export default function AuditPage() {
 
   // ── PCT state ──
   const { getAccountBalance } = useHederaWeb3();
-  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [pcttBalance, setPcttBalance] = useState<number>(0);
   const [showBuyModal, setShowBuyModal] = useState(false);
 
   const refreshPctBalance = useCallback(async () => {
     try {
       const bal = await getAccountBalance();
-      setPctBalance(Number(bal.pctBalance) || 0);
+      setPcttBalance(Number(bal.pcttBalance) || 0);
     } catch {
-      setPctBalance(0);
+      setPcttBalance(0);
     }
   }, [getAccountBalance]);
 
@@ -597,8 +598,8 @@ export default function AuditPage() {
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(10, Math.ceil(lines * 0.10));
     
-    if (pctBalance < cost) {
-      toast.error(`Insufficient PCT balance. You need ${cost} PCT to audit this contract.`);
+    if (pcttBalance < cost) {
+      toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to audit this contract.`);
       setShowBuyModal(true);
       return;
     }
@@ -632,11 +633,11 @@ export default function AuditPage() {
       setAuditStage(4);
       await new Promise(r => setTimeout(r, stageDelays[4]));
 
-      if (result.pctNewBalance !== undefined) {
-         setPctBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
-      setAuditResult(result);  // ← STOCKER LE RÉSULTAT !
-      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} PCT`);
+      setAuditResult(result);
+      toast.success(`Audit complete — Score: ${result.overallScore}/100. Cost: ${cost} ${TOKEN_SYMBOL}`);
     } catch (err: any) {
       if (err.message && err.message.toLowerCase().includes('balance')) {
         setShowBuyModal(true);
@@ -761,8 +762,8 @@ export default function AuditPage() {
     // Check Balance for AI Fix
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(5, Math.ceil(lines * 0.05));
-    if (pctBalance < cost) {
-      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use Auto-Fix.`);
+    if (pcttBalance < cost) {
+      toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to use Auto-Fix.`);
       setShowBuyModal(true);
       return;
     }
@@ -807,10 +808,10 @@ export default function AuditPage() {
         suggestedCode: result.editedCode,
         explanation: result.explanation,
       });
-      if (result.pctNewBalance !== undefined) {
-         setPctBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
-      toast.success(`AI suggestion ready for: ${vuln.title} (Cost: ${cost} PCT)`);
+      toast.success(`AI suggestion ready for: ${vuln.title} (Cost: ${cost} ${TOKEN_SYMBOL})`);
     } catch (err: any) {
       if (err.message && err.message.toLowerCase().includes('balance')) {
         setShowBuyModal(true);
@@ -875,8 +876,8 @@ export default function AuditPage() {
     // Check Balance for Custom AI Edit
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(5, Math.ceil(lines * 0.05));
-    if (pctBalance < cost) {
-      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use AI Edit.`);
+    if (pcttBalance < cost) {
+      toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to use AI Edit.`);
       setShowBuyModal(true);
       return;
     }
@@ -902,10 +903,10 @@ export default function AuditPage() {
       setFixInstruction('');
       setCompileResult(null);
       if (preEditCode) setShowDiff(true);
-      if (result.pctNewBalance !== undefined) {
-         setPctBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
-      toast.success(`AI fix applied (Cost: ${cost} PCT)`);
+      toast.success(`AI fix applied (Cost: ${cost} ${TOKEN_SYMBOL})`);
 
       // Persist custom fix to DB
       if (selectedContractId) {
@@ -1213,9 +1214,9 @@ export default function AuditPage() {
           <div className={styles.balancePill}>
             <Coins size={14} className={styles.balanceIcon} />
             <span className={styles.balanceNum}>
-              {pctBalance !== null ? Math.floor(pctBalance).toLocaleString() : '...'}
+              {pcttBalance !== null ? Math.floor(pcttBalance).toLocaleString() : '...'}
             </span>
-            <span className={styles.balanceLabel}>PCT</span>
+            <span className={styles.balanceLabel}>{TOKEN_SYMBOL}</span>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1476,7 +1477,7 @@ export default function AuditPage() {
                         </div>
                         {pastedCode.trim() && (
                           <span className={styles.auditCostBadge} style={{ fontSize: '0.75rem', opacity: 0.8, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <Coins size={12} /> {Math.max(10, Math.ceil(pastedCode.split('\n').filter(l => l.trim()).length * 0.10))} PCT
+                            <Coins size={12} /> {Math.max(10, Math.ceil(pastedCode.split('\n').filter(l => l.trim()).length * 0.10))} {TOKEN_SYMBOL}
                           </span>
                         )}
                       </div>

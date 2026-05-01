@@ -9,6 +9,7 @@ import { clusterApiUrl } from '@solana/web3.js';
 import { AUTH_LOGOUT_HARD_EVENT } from '@/constants/events';
 
 // Default styles that can be overridden by your app
+// @ts-ignore - CSS import for wallet styles
 import '@solana/wallet-adapter-react-ui/styles.css';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,7 +36,7 @@ export const SolanaWeb3Provider: FC<{ children: ReactNode }> = ({ children }) =>
 
     return (
         <TypedConnectionProvider endpoint={endpoint}>
-            <TypedWalletProvider wallets={wallets} autoConnect>
+            <TypedWalletProvider wallets={wallets}>
                 <TypedWalletModalProvider>
                     <SolanaWalletSessionResetListener />
                     {children}
