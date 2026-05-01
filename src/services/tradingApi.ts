@@ -585,6 +585,11 @@ class TradingApiService {
                 const status = error?.response?.status;
                 const originalRequest = error?.config as (typeof error.config & { _retry?: boolean });
 
+                const isCanceled = error?.code === 'ERR_CANCELED';
+                if (!isCanceled && (!error?.response || status >= 500)) {
+                    this.emitServerDown();
+                }
+
                 if (status !== 401 || !originalRequest || originalRequest._retry) {
                     let errorMessage = 'An unexpected error occurred';
                     if (axios.isAxiosError(error)) {
@@ -606,6 +611,7 @@ class TradingApiService {
                 if (newToken && originalRequest.headers) {
                     originalRequest.headers.Authorization = `Bearer ${newToken}`;
                 }
+                this.emitServerUp();
                 return this.api(originalRequest);
             }
         );
@@ -1895,6 +1901,15 @@ class TradingApiService {
                         true
                     );
                 }
+                this.emitForceLogout();
+            }
+
+            if (response.status >= 500) {
+                this.emitServerDown();
+            }
+
+            if (response.status === 401) {
+                this.emitForceLogout();
             }
             try {
                 const parsed = JSON.parse(text);
@@ -1904,6 +1919,8 @@ class TradingApiService {
             }
             throw new Error(text || `HTTP ${response.status}`);
         }
+
+        this.emitServerUp();
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
@@ -2331,4 +2348,3 @@ export interface MonteCarloResponse {
 }
 
 export const tradingApi = new TradingApiService();
-

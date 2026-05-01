@@ -58,6 +58,21 @@
     margin-left: auto;
 }
 
+.inlinePctPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.08);
+    color: #00f0ff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+
 .analyzeButton:hover:not(:disabled) {
     background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
     box-shadow: 0 8px 16px rgba(59, 130, 246, 0.4);
@@ -216,6 +231,114 @@
     max-height: 520px;
 }
 
+.assistantUsageBar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 240, 255, 0.2);
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.08) 0%, rgba(0, 150, 255, 0.04) 100%);
+    color: #c8f7ff;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.chatTimeline {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 120px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.chatStateLine {
+    font-size: 12px;
+    color: #9fddea;
+    background: rgba(15, 23, 42, 0.55);
+    border: 1px dashed rgba(0, 240, 255, 0.25);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.chatMessage {
+    max-width: 88%;
+    border-radius: 12px;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+}
+
+.chatMessageUser {
+    margin-left: auto;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.18) 0%, rgba(0, 150, 255, 0.12) 100%);
+    border-color: rgba(0, 240, 255, 0.24);
+}
+
+.chatMessageAssistant {
+    margin-right: auto;
+    background: rgba(15, 23, 42, 0.65);
+    border-color: rgba(148, 163, 184, 0.28);
+}
+
+.chatMessageRole {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #8dd8e7;
+    margin-bottom: 4px;
+}
+
+.chatMessageText {
+    color: #e5f8ff;
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.typingIndicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+}
+
+.typingDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #8dd8e7;
+    opacity: 0.35;
+    animation: assistantTypingBlink 1.2s infinite ease-in-out;
+}
+
+.typingDot:nth-child(2) {
+    animation-delay: 0.15s;
+}
+
+.typingDot:nth-child(3) {
+    animation-delay: 0.3s;
+}
+
+@keyframes assistantTypingBlink {
+    0%,
+    80%,
+    100% {
+        transform: translateY(0);
+        opacity: 0.35;
+    }
+
+    40% {
+        transform: translateY(-2px);
+        opacity: 1;
+    }
+}
+
 .floatingInput {
     background: linear-gradient(180deg, rgba(15, 23, 42, 0.8) 0%, rgba(10, 15, 30, 0.9) 100%);
     border: 1.5px solid rgba(0, 240, 255, 0.2);
@@ -279,6 +402,34 @@
     display: flex;
     gap: 10px;
     padding: 0;
+}
+
+.floatingSecondaryBtn {
+    flex: 1;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #dbeafe;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: all 0.2s;
+}
+
+.floatingSecondaryBtn:hover:not(:disabled) {
+    border-color: rgba(0, 240, 255, 0.45);
+    color: #effbff;
+    transform: translateY(-2px);
+}
+
+.floatingSecondaryBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .floatingApplyBtn {
@@ -1247,5 +1398,9 @@
         width: 100%;
         min-width: 0;
         margin-left: 0;
+    }
+
+    .inlinePctPill {
+        order: 3;
     }
 }

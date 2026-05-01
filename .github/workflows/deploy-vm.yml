@@ -1,0 +1,57 @@
+name: Deploy Web stack to Production VM
+
+on:
+  workflow_run:
+    workflows: ["Build and Push Web Docker Image"]
+    types:
+      - completed
+    branches: [ "production" ]
+  workflow_dispatch:
+
+concurrency:
+  group: xora-web-deploy-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+
+    steps:
+      - name: Deploy Web stack via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USERNAME }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            set -euo pipefail
+
+            SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
+            TAG="sha-${SHA}"
+            WEB_IMAGE="ghcr.io/${{ github.repository_owner }}/xora-web:${TAG}"
+
+            cd /opt/xora/xora-web
+
+            echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
+
+            export XORA_WEB_IMAGE="${WEB_IMAGE}"
+
+            docker compose --env-file .env.prod -f docker-compose.prod-vm.yml config > /tmp/xora-web-stack-config.yaml
+            docker compose --project-name xora-web --env-file .env.prod -f docker-compose.prod-vm.yml pull promptchain-web
+            docker compose --project-name xora-web --env-file .env.prod -f docker-compose.prod-vm.yml up -d --force-recreate promptchain-web
+
+            echo "Running smoke checks..."
+            for i in $(seq 1 30); do
+              if curl -fsS "http://127.0.0.1:3000" >/dev/null 2>&1; then
+                echo "Smoke checks passed."
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                echo "Smoke checks failed after retries."
+                exit 1
+              fi
+              sleep 2
+            done
+
+            docker image prune -af --filter "until=168h"

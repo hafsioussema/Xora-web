@@ -1,6 +1,7 @@
-import axios from 'axios';
+import { apiClient, API_BASE } from '@/src/lib/api-client';
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
+const API_URL = API_BASE;
+const axios = apiClient;
 
 export interface CreateWorkflowPayload {
     name: string;
@@ -32,6 +33,61 @@ export interface WorkflowAiEditResponse {
     message: string;
     suggestion?: string;
     workflow?: Record<string, unknown>;
+}
+
+export type WorkflowAssistantMessageType = 'message' | 'clarification' | 'proposal' | 'status';
+
+export interface WorkflowAssistantMessage {
+    id: string;
+    role: 'user' | 'assistant';
+    content: string;
+    type: WorkflowAssistantMessageType;
+    createdAt: string;
+}
+
+export interface WorkflowAssistantUsage {
+    todayUserMessages: number;
+    freeDailyLimit: number;
+    willChargeOnApply: boolean;
+}
+
+export interface WorkflowAssistantThreadResponse {
+    success: boolean;
+    workflowId: string;
+    readyToApply: boolean;
+    pendingInstruction?: string | null;
+    pendingSuggestion?: string | null;
+    messages: WorkflowAssistantMessage[];
+    usage: WorkflowAssistantUsage;
+}
+
+export interface WorkflowAssistantSendResponse {
+    success: boolean;
+    assistantMessage: WorkflowAssistantMessage;
+    thread: Omit<WorkflowAssistantThreadResponse, 'success'>;
+}
+
+export interface WorkflowAssistantApplyResponse {
+    success: boolean;
+    message: string;
+    workflow?: Record<string, unknown>;
+    appliedInstruction: string;
+    thread: Omit<WorkflowAssistantThreadResponse, 'success'>;
+    billing?: {
+        charged: boolean;
+        waived?: boolean;
+        reason?: string;
+        threshold?: number;
+        todayUserMessages?: number;
+        chargedPct?: number;
+        balanceAfter?: number;
+    };
+}
+
+export interface GithubOAuthStatusResponse {
+    connected: boolean;
+    login?: string;
+    scope?: string;
 }
 
 export interface TemplateVariable {
@@ -91,6 +147,52 @@ export interface PctPricingEstimate {
     canAffordMinimum: boolean;
 }
 
+export type AiBillingMode = 'pct' | 'byok';
+export type AiProvider = 'gemini' | 'openai' | 'anthropic' | 'github';
+
+export interface AiProviderModel {
+    id: string;
+    displayName: string;
+}
+
+export interface AiProviderModelsResponse {
+    success: boolean;
+    provider: AiProvider;
+    models: AiProviderModel[];
+    defaultModel?: string;
+}
+
+export interface AiGeneratePayload {
+    prompt: string;
+    platform?: string;
+    integrations?: string[];
+    billingMode?: AiBillingMode;
+    provider?: AiProvider;
+    model?: string;
+    apiKey?: string;
+}
+
+export interface AiGenerateResponse {
+    success: boolean;
+    workflow: any;
+    explanation: string;
+    suggestedName: string;
+    billing?: {
+        charged?: boolean;
+        mode?: AiBillingMode;
+        provider?: AiProvider;
+        model?: string;
+        chargedPct?: number;
+    };
+}
+
+export interface ProviderError {
+    code?: string;
+    message: string;
+    detail?: string;
+    retryAfter?: string;
+}
+
 export interface PaymentRequirement {
     isPaymentRequired: boolean;
     message: string;
@@ -120,6 +222,16 @@ export function extractPaymentRequirement(error: any): PaymentRequirement {
         minPct: data?.billing?.minPct,
         maxPct: data?.billing?.maxPct,
     };
+}
+
+export function extractProviderError(error: any): ProviderError {
+    const data = error?.response?.data || {};
+    const code = data?.code || undefined;
+    const message = data?.message || error?.message || 'Request failed';
+    const detail = data?.detail || undefined;
+    const retryAfter = data?.retryAfter || undefined;
+
+    return { code, message, detail, retryAfter };
 }
 
 export const workflowsApi = {
@@ -219,12 +331,43 @@ export const workflowsApi = {
         });
     },
 
-    aiGenerate: async (data: {
-        prompt: string;
-        platform?: string;
-        integrations?: string[];
-    }, token: string): Promise<{ success: boolean; workflow: any; explanation: string; suggestedName: string }> => {
+    aiGenerate: async (data: AiGeneratePayload, token: string): Promise<AiGenerateResponse> => {
         const response = await axios.post(`${API_URL}/ai/generate`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getAiProviderModels: async (
+        data: { provider: AiProvider; apiKey?: string },
+        token: string,
+    ): Promise<AiProviderModelsResponse> => {
+        const response = await axios.post(`${API_URL}/ai/providers/models`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getGithubAuthorizeUrl: async (
+        token: string,
+        returnTo: string = '/dashboard/workflows/ai',
+    ): Promise<{ authUrl: string }> => {
+        const response = await axios.get(`${API_URL}/github-auth/authorize`, {
+            headers: { Authorization: `Bearer ${token}` },
+            params: { returnTo },
+        });
+        return response.data;
+    },
+
+    getGithubAuthStatus: async (token: string): Promise<GithubOAuthStatusResponse> => {
+        const response = await axios.get(`${API_URL}/github-auth/status`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    disconnectGithubAuth: async (token: string): Promise<{ message: string }> => {
+        const response = await axios.post(`${API_URL}/github-auth/disconnect`, {}, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
@@ -272,6 +415,38 @@ export const workflowsApi = {
         token: string,
     ): Promise<WorkflowAiEditResponse> => {
         const response = await axios.post(`${API_URL}/workflows/${workflowId}/ai-edit`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    getWorkflowAssistantThread: async (
+        workflowId: string,
+        token: string,
+    ): Promise<WorkflowAssistantThreadResponse> => {
+        const response = await axios.get(`${API_URL}/workflows/${workflowId}/assistant/thread`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    sendWorkflowAssistantMessage: async (
+        workflowId: string,
+        data: { message: string },
+        token: string,
+    ): Promise<WorkflowAssistantSendResponse> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/assistant/message`, data, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        return response.data;
+    },
+
+    applyWorkflowAssistantChanges: async (
+        workflowId: string,
+        data: { instruction?: string },
+        token: string,
+    ): Promise<WorkflowAssistantApplyResponse> => {
+        const response = await axios.post(`${API_URL}/workflows/${workflowId}/assistant/apply`, data, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;

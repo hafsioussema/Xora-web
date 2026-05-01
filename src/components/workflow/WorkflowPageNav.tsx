@@ -5,6 +5,7 @@ import { ArrowLeft, Coins } from 'lucide-react';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { usePctBalance } from '@/hooks/usePctBalance';
 import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
+import XoraLogo from '@/app/components/XoraLogo';
 import styles from './WorkflowPageNav.module.css';
 
 interface WorkflowPageNavProps {
@@ -28,6 +29,9 @@ export default function WorkflowPageNav({
   return (
     <div className={wrapperClassName}>
       <div className={styles.left}>
+        <div style={{ marginRight: '16px' }}>
+          <XoraLogo size="sm" showText={true} href="/dashboard/workflows" />
+        </div>
         <button className={styles.backBtn} onClick={onBack}>
           <ArrowLeft size={15} />
           {backLabel}

@@ -6,15 +6,13 @@ import { Web3Provider } from "@/context/web3";
 import { HederaWeb3Provider } from "@/context/hedera-web3";
 import { Toaster } from 'sonner';
 import AuthGuard from "@/components/AuthGuard";
+import ServerDownGate from '@/components/system/ServerDownGate';
 
 export const metadata: Metadata = {
-  title: "PromptChain — AI-Powered Smart Contract Generation",
+  title: "Xora — AI-Powered Workflow Automation",
   description:
-    "Generate, test, audit, and deploy secure smart contracts using 13 specialized AI agents. From plain language to production-ready code in minutes.",
-  keywords: ['smart contracts', 'AI', 'blockchain', 'Solidity', 'Web3', 'DeFi', 'multi-agent'],
-  icons: {
-    icon: "/favicon.ico",
-  },
+    "Build autonomous bots and workflows with AI. Generate n8n workflows from text, images, or sketches in minutes.",
+  keywords: ['AI', 'workflows', 'automation', 'n8n', 'bots', 'telegram', 'whatsapp'],
 };
 
 export default function RootLayout({
@@ -29,6 +27,8 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
         />
+        <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+        <link rel="apple-touch-icon" href="/logoWithBackAndName.png" />
       </head>
 
       <body className="antialiased" style={{ position: 'relative', minHeight: '100vh', overflowX: 'hidden' }}>
@@ -40,6 +40,7 @@ export default function RootLayout({
                 {children}
               </div>
             </AuthGuard>
+            <ServerDownGate />
             <Toaster position="top-right" theme="dark" richColors />
           </HederaWeb3Provider>
         </Web3Provider>

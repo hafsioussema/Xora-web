@@ -1,6 +1,7 @@
 import axios from 'axios';
+import { apiClient, API_BASE } from '@/src/lib/api-client';
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
+const API_URL = API_BASE;
 
 // ── Types ──
 
@@ -102,8 +103,8 @@ function getAuthHeaders() {
 }
 
 export async function parseStructure(code: string): Promise<ContractStructure> {
-  const res = await axios.post(
-    `${API_URL}/codegen/editor/parse-structure`,
+  const res = await apiClient.post(
+    `/codegen/editor/parse-structure`,
     { code },
     { headers: getAuthHeaders() }
   );
@@ -115,7 +116,7 @@ export async function aiEdit(
   instruction: string,
   selection?: { startLine: number; endLine: number },
 ): Promise<EditResult> {
-  const res = await axios.post(`${API_URL}/codegen/editor/ai-edit`, {
+  const res = await apiClient.post(`/codegen/editor/ai-edit`, {
     code,
     instruction,
     selection,
@@ -131,7 +132,7 @@ export async function aiBatchFix(
   code: string,
   vulnerabilities: { title: string; description: string; recommendation: string; lineNumbers?: number[] }[],
 ): Promise<EditResult> {
-  const res = await axios.post(`${API_URL}/codegen/editor/batch-fix`, {
+  const res = await apiClient.post(`/codegen/editor/batch-fix`, {
     code,
     vulnerabilities,
   }, { headers: getAuthHeaders(), timeout: 300_000 });
@@ -139,8 +140,8 @@ export async function aiBatchFix(
 }
 
 export async function compileCheck(code: string): Promise<CompileCheckResult> {
-  const res = await axios.post(
-    `${API_URL}/codegen/editor/compile-check`,
+  const res = await apiClient.post(
+    `/codegen/editor/compile-check`,
     { code },
     { headers: getAuthHeaders() }
   );
@@ -160,8 +161,8 @@ export interface CompileFullResult {
  * Full compilation — returns ABI + bytecode needed for deployment.
  */
 export async function compileFull(code: string, contractName?: string): Promise<CompileFullResult> {
-  const res = await axios.post(
-    `${API_URL}/codegen/editor/compile-full`,
+  const res = await apiClient.post(
+    `/codegen/editor/compile-full`,
     { code, contractName },
     { headers: getAuthHeaders() }
   );
@@ -177,8 +178,8 @@ export async function updateContractCode(
   solidityCode: string,
   contractName?: string,
 ): Promise<void> {
-  await axios.post(
-    `${API_URL}/contracts/${contractId}/code`,
+  await apiClient.post(
+    `/contracts/${contractId}/code`,
     { solidityCode, contractName },
     { headers: getAuthHeaders() },
   );

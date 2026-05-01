@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { workflowsApi } from '@/lib/api/workflows';
 import { useAuthStore } from '@/context/auth';
-import { Loader2, AlertCircle, ExternalLink, RefreshCw } from 'lucide-react';
+import { Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface WorkflowEditorProps {
   workflowId: string;
@@ -18,24 +18,45 @@ export function WorkflowEditor({ workflowId, onError, refreshKey, isLoading, onR
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [iframeUrl, setIframeUrl] = useState<string | null>(null);
-  const [sessionToken, setSessionToken] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const loadKeyRef = useRef<string | null>(null);
+  const requestSeqRef = useRef(0);
+
+  const extractErrorMessage = (err: unknown): string => {
+    if (typeof err === 'object' && err !== null) {
+      const maybeError = err as {
+        response?: { data?: { message?: string } };
+        message?: string;
+      };
+      return maybeError.response?.data?.message || maybeError.message || 'Failed to create editor session';
+    }
+    return 'Failed to create editor session';
+  };
 
   const loadEditorSession = async () => {
     if (!token) return;
-    
+    const requestId = ++requestSeqRef.current;
+
     setLoading(true);
     setError(null);
 
     try {
       const data = await workflowsApi.createEditorSession(workflowId, token);
 
-      setIframeUrl(data.iframeUrl);
-      setSessionToken(data.sessionToken);
+      if (requestId !== requestSeqRef.current) {
+        return;
+      }
+
+      const cacheBustedIframeUrl = `${data.iframeUrl}${data.iframeUrl.includes('?') ? '&' : '?'}pcBoot=${Date.now()}`;
+
+      setIframeUrl(cacheBustedIframeUrl);
       setLoading(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      if (requestId !== requestSeqRef.current) {
+        return;
+      }
       console.error('Editor session error:', err);
-      const errorMsg = err.response?.data?.message || err.message || 'Failed to create editor session';
+      const errorMsg = extractErrorMessage(err);
       setError(errorMsg);
       setLoading(false);
       onError?.(errorMsg);
@@ -43,14 +64,15 @@ export function WorkflowEditor({ workflowId, onError, refreshKey, isLoading, onR
   };
 
   useEffect(() => {
-    loadEditorSession();
+    if (!token) return;
 
-    // Cleanup session on unmount
-    return () => {
-      if (sessionToken && token) {
-        workflowsApi.revokeEditorSession(sessionToken, token).catch(console.error);
-      }
-    };
+    const key = `${workflowId}|${refreshKey ?? 0}`;
+    if (loadKeyRef.current === key) {
+      return;
+    }
+
+    loadKeyRef.current = key;
+    loadEditorSession();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workflowId, token, refreshKey]);
 
@@ -61,17 +83,11 @@ export function WorkflowEditor({ workflowId, onError, refreshKey, isLoading, onR
     }
   }, [loading, isLoading, onRefreshComplete]);
 
-  const openInNewTab = () => {
-    if (iframeUrl) {
-      window.open(iframeUrl, '_blank');
-    }
-  };
-
   if (loading) {
     return (
       <div style={{ height: '700px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#0B0E14', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)' }}>
         <Loader2 className="animate-spin mb-4" size={32} color="#0ea5e9" />
-        <p style={{ color: '#94a3b8', fontSize: '14px' }}>Connexion sécurisée à l'éditeur en cours...</p>
+        <p style={{ color: '#94a3b8', fontSize: '14px' }}>Connexion sécurisée à l&apos;éditeur en cours...</p>
       </div>
     );
   }
@@ -129,6 +145,7 @@ export function WorkflowEditor({ workflowId, onError, refreshKey, isLoading, onR
               background: 'transparent'
             }}
             title="n8n Visual Editor"
+            key={iframeUrl}
           />
         )}
 

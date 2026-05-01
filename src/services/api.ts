@@ -14,6 +14,7 @@ import {
   LiveNFTListing, LiveListingsResponse,
 } from '@/types/marketplace';
 import { ChatMessage } from '@/components/chat/types';
+import { API_SERVER_DOWN_EVENT, API_SERVER_UP_EVENT, AUTH_FORCE_LOGOUT_EVENT } from '@/constants/events';
 
 export interface WebMakerBillingStatus {
   pcttCost: number;
@@ -50,6 +51,7 @@ class ApiService {
   private api: AxiosInstance;
   private readonly BASE_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + '/api';
   private onUnauthorized: (() => void) | null = null;
+  private serverDownNotified = false;
 
   constructor() {
     this.api = axios.create({
@@ -68,23 +70,36 @@ class ApiService {
     );
 
     this.api.interceptors.response.use(
-      (response) => response,
+      (response) => {
+        this.emitServerUp();
+        return response;
+      },
       async (error) => {
-        const originalRequest = error.config;
+        const originalRequest = error.config || {};
+        const status = error?.response?.status;
         const isLogoutRequest = originalRequest.url?.includes('/auth/logout');
         const isLoginRequest = originalRequest.url?.includes('/auth/login');
+        const isRefreshRequest = originalRequest.url?.includes('/auth/refresh');
 
-        if (error.response?.status === 401 && !originalRequest._retry && !isLogoutRequest && !isLoginRequest) {
+        const isCanceled = error?.code === 'ERR_CANCELED';
+        if (!isCanceled && (!error?.response || status >= 500)) {
+          this.emitServerDown();
+        }
+
+        if (status === 401 && !originalRequest._retry && !isLogoutRequest && !isLoginRequest && !isRefreshRequest) {
           originalRequest._retry = true;
           try {
             const refreshToken = this.getRefreshToken();
             if (!refreshToken) throw new Error('No refresh token available');
             const response = await axios.post(`${this.BASE_URL}/auth/refresh`, { refresh_token: refreshToken });
             this.setTokens(response.data.access_token, response.data.refresh_token);
+            originalRequest.headers = originalRequest.headers || {};
             originalRequest.headers.Authorization = `Bearer ${response.data.access_token}`;
+            this.emitServerUp();
             return this.api(originalRequest);
           } catch (refreshError) {
             this.clearTokens();
+            this.emitForceLogout();
             // Trigger redirection via callback
             if (this.onUnauthorized) {
               this.onUnauthorized();
@@ -92,6 +107,15 @@ class ApiService {
             throw refreshError;
           }
         }
+
+        if (status === 401) {
+          this.clearTokens();
+          this.emitForceLogout();
+          if (this.onUnauthorized) {
+            this.onUnauthorized();
+          }
+        }
+
         return Promise.reject(error);
       }
     );
@@ -103,6 +127,25 @@ class ApiService {
    */
   setUnauthorizedCallback(callback: () => void): void {
     this.onUnauthorized = callback;
+  }
+
+  private emitForceLogout(): void {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new Event(AUTH_FORCE_LOGOUT_EVENT));
+  }
+
+  private emitServerDown(): void {
+    if (typeof window === 'undefined') return;
+    if (this.serverDownNotified) return;
+    this.serverDownNotified = true;
+    window.dispatchEvent(new Event(API_SERVER_DOWN_EVENT));
+  }
+
+  private emitServerUp(): void {
+    if (typeof window === 'undefined') return;
+    if (!this.serverDownNotified) return;
+    this.serverDownNotified = false;
+    window.dispatchEvent(new Event(API_SERVER_UP_EVENT));
   }
 
   // ====== AUTHENTIFICATION ======
@@ -495,6 +538,22 @@ class ApiService {
 
   isAuthenticated(): boolean {
     return this.getAccessToken() !== null;
+  }
+
+  // ====== TEACHABLE ======
+
+  async deductTeachableTraining(): Promise<{ success: boolean; pctBalance: number; error?: string }> {
+    try {
+      const response = await this.api.post('/teachable/deduct-training');
+      return response.data;
+    } catch (error: any) {
+      return { success: false, pctBalance: 0, error: error.response?.data?.message || error.message };
+    }
+  }
+
+  async confirmDatasetPurchase(datasetId: string): Promise<any> {
+    const response = await this.api.post(`/teachable/dataset/${datasetId}/confirm-purchase`);
+    return response.data;
   }
 
   /** Omni-Chain chat history (MongoDB-backed, JWT required) */

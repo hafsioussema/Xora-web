@@ -62,6 +62,8 @@ function clearPersistedAccountOnly() {
 }
 
 // ─── Interfaces ──────────────────────────────────────────
+import { AUTH_LOGOUT_HARD_EVENT } from '@/constants/events';
+import { getApiBase } from '@/lib/runtime-config';
 
 interface HederaWalletState {
   accountId: string | null;
@@ -99,6 +101,8 @@ interface HederaWeb3ContextType {
 const HederaWeb3Context = createContext<HederaWeb3ContextType | undefined>(undefined);
 
 // ─── Provider ────────────────────────────────────────────
+
+const API_BASE = getApiBase();
 
 export function HederaWeb3Provider({ children }: { children: ReactNode }) {
   const coreApiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
@@ -499,12 +503,12 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
       console.log('[HederaWeb3] response.receipt?.status:', response?.receipt?.status?.toString());
       console.log('[HederaWeb3] response.success:', response?.success);
       console.log('[HederaWeb3] response.error:', response?.error);
-      
+
       // Strict success check: must have explicit success signal
       const receiptSuccess = response?.receipt?.status?.toString() === 'SUCCESS';
       const explicitSuccess = response?.success === true;
       const noError = !response?.error;
-      
+
       console.log(`[HederaWeb3] receiptSuccess=${receiptSuccess}, explicitSuccess=${explicitSuccess}, noError=${noError}`);
 
       if (!receiptSuccess && !explicitSuccess) {
@@ -619,8 +623,8 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
 
           const pcttDecimals = parseInt(
             process.env.NEXT_PUBLIC_PCTT_DECIMALS ||
-              process.env.NEXT_PUBLIC_HEDERA_TEST_TOKEN_DECIMALS ||
-              '2',
+            process.env.NEXT_PUBLIC_HEDERA_TEST_TOKEN_DECIMALS ||
+            '2',
             10,
           );
           const rawAmountNeeded = Math.round(amount * Math.pow(10, pcttDecimals));

@@ -2,7 +2,7 @@
 
 .container {
     /* Design System Variables */
-    --neon-cyan: #00f2ff;
+    --neon-cyan: #00f0ff;
     --neon-green: #00ff87;
     --neon-purple: #a855f7;
     --text-primary: #ffffff;
@@ -50,12 +50,15 @@
 .contentWrapper {
     position: relative;
     z-index: 20;
-    /* Ensure on top of 3D cards */
     max-width: 70rem;
-    /* Wider max width */
     margin: 0 auto;
-    padding: 8rem 1rem 10rem 1rem;
+    padding: 4rem 1rem 4rem 1rem;
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 64px);
 }
 
 .pageTitle {
@@ -75,8 +78,8 @@
     position: relative;
     padding: 0.25rem 1rem;
     /* Smaller padding */
-    border: 2px solid #00f2ff;
-    color: #00f2ff;
+    border: 2px solid #00f0ff;
+    color: #00f0ff;
     border-radius: 0.75rem;
     transform: skewX(-10deg);
     margin: 0 0.75rem;
@@ -101,14 +104,190 @@
 
 /* Controls */
 .controlsContainer {
-    max-width: 54rem;
-    /* Match target */
+    width: 100%;
+    max-width: 70rem;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 1.5rem;
     position: relative;
     z-index: 30;
+}
+
+.chatPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    width: 100%;
+}
+
+.sidebarPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    width: 100%;
+    align-items: center;
+}
+
+.chatBoard {
+    width: 100%;
+    max-width: 820px;
+    background: rgba(10, 12, 20, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 1.75rem;
+    padding: 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    max-height: calc(100vh - 220px);
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 1023px) {
+    .controlsContainer {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebarPanel {
+        width: 100%;
+    }
+}
+
+/* Centered conversation column like ChatGPT */
+.chatBoard {
+    align-items: center;
+}
+
+.chatFeed {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.inputGroup {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.chatHeader {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.chatFeed {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    overflow-y: auto;
+    padding-right: 0.5rem;
+    /* let feed grow inside board */
+    flex: 1 1 auto;
+}
+
+.chatMessage {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.chatMessageUser {
+    align-items: flex-end;
+}
+
+.chatMessageAssistant {
+    align-items: flex-start;
+}
+
+.messageMeta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.messageAvatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 0.85rem;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.06);
+    color: #cbd5e1;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.avatarUser { background: linear-gradient(135deg, rgba(0,242,255,0.14), rgba(59,130,246,0.08)); color: #e6feff; border-color: rgba(0,242,255,0.12); }
+.avatarAssistant { background: linear-gradient(135deg, rgba(168,85,247,0.12), rgba(99,102,241,0.06)); color: #f3e8ff; border-color: rgba(168,85,247,0.14); }
+
+.messageTime {
+    font-size: 0.7rem;
+    color: #64748b;
+}
+
+.userBubble {
+    max-width: 70%;
+    margin-left: auto;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(14, 165, 233, 0.08));
+    border: 1px solid rgba(56, 189, 248, 0.12);
+    color: #e2e8f0;
+    padding: 0.9rem 1.15rem;
+    border-radius: 1.25rem 1.25rem 0.75rem 1.25rem;
+    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.6);
+}
+
+.assistantBubble {
+    max-width: 78%;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #cbd5e1;
+    padding: 1rem 1.25rem;
+    border-radius: 1.5rem 1.5rem 1.5rem 0.75rem;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+}
+
+/* Conversation image styling inside assistant bubbles */
+.assistantBubble img {
+    border-radius: 12px;
+    width: 100%;
+    max-height: 320px;
+    object-fit: cover;
+    display: block;
+}
+
+.assistantBubble .text-slate-300 {
+    margin-top: 0.5rem;
+}
+
+.typingBubble {
+    padding-bottom: 1.15rem;
+}
+
+.chatEmpty {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    color: #94a3b8;
+    padding: 2.5rem 1.8rem;
+    border-radius: 2rem;
+    text-align: center;
+}
+
+.chatEmptyTitle {
+    font-size: 1.75rem;
+    font-weight: 600;
+    color: #f8fafc;
 }
 
 .inputGroup {
@@ -122,6 +301,7 @@
     box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.4);
     padding: 0.5rem;
     /* Inner padding */
+    margin-top: 0.5rem;
 }
 
 .inputBox {
@@ -154,14 +334,134 @@
 .actionRow {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: space-between;
     gap: 1rem;
     padding: 0.75rem 1.5rem 1rem 1.5rem;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 
+/* Composer styling similar to ChatGPT */
+.composer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: 100%;
+    flex-wrap: wrap;
+}
+
+.sendBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: linear-gradient(135deg, #00f0ff, #06b6d4);
+    color: #001217;
+    padding: 0.65rem 0.9rem;
+    border-radius: 0.6rem;
+    border: none;
+    cursor: pointer;
+    font-weight: 800;
+    box-shadow: 0 6px 20px rgba(0,242,255,0.12);
+}
+
+.sendBtn:active { transform: translateY(1px); }
+
+/* Assistant typing/response subtle animation */
+.typingBubble { opacity: 0.98; animation: pulseIn 220ms ease-out; }
+@keyframes pulseIn { from { transform: translateY(6px); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+
+/* Small rounded tails for bubbles */
+.userBubble { position: relative; }
+.userBubble::after {
+    content: '';
+    position: absolute;
+    right: -8px;
+    bottom: 6px;
+    width: 12px;
+    height: 12px;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(14, 165, 233, 0.08));
+    transform: rotate(45deg);
+    border-bottom-left-radius: 2px;
+    box-shadow: 0 6px 14px rgba(2,6,23,0.6);
+}
+
+.assistantBubble { position: relative; }
+.assistantBubble::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    bottom: 6px;
+    width: 12px;
+    height: 12px;
+    background: rgba(255,255,255,0.06);
+    transform: rotate(45deg);
+    border-bottom-right-radius: 2px;
+}
+
+/* Responsive tweaks */
+@media (max-width: 767px) {
+    .contentWrapper { padding: 3.5rem 1rem 4.5rem 1rem; }
+    .chatBoard { padding: 1rem; max-height: calc(100vh - 200px); }
+    .chatHeader h2 { font-size: 1.25rem; }
+    .chatFeed { gap: 0.6rem; }
+    .userBubble, .assistantBubble { max-width: 88%; padding: 0.7rem 1rem; }
+    .nftTitle { font-size: 0.95rem; }
+    .textarea { height: 4.25rem; padding: 0.9rem; }
+    .generateBtn { padding: 0.6rem 1rem; font-size: 0.85rem; }
+}
+
+.sidebarCard {
+    background: rgba(10, 12, 20, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 1.5rem;
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    width: 100%;
+    max-width: 820px;
+}
+
+.panelHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.panelSection {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.panelLabel {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: #94a3b8;
+}
+
+.controlBtnActive {
+    background: rgba(0, 242, 255, 0.12);
+    border-color: rgba(0, 242, 255, 0.4);
+    color: #fff;
+}
+
+.stepBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    cursor: pointer;
+}
+
 .generateBtn {
-    background-color: #00f2ff;
+    background-color: #00f0ff;
     color: #000;
     font-weight: 800;
     padding: 0.75rem 2rem;
@@ -207,7 +507,7 @@
 }
 
 .toolBtn:hover {
-    color: #00f2ff;
+    color: #00f0ff;
     background: rgba(0, 242, 255, 0.05);
 }
 
