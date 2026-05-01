@@ -119,6 +119,8 @@ export default function NftGenerator() {
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deletingNft, setDeletingNft] = useState<GeneratedNFT | null>(null);
 
+    const requiresApiKey = selectedModel.provider !== 'free';
+
     // Custom Notification System (replaces toast)
     type NotificationType = 'success' | 'error' | 'info';
     interface Notification {
@@ -415,6 +417,11 @@ export default function NftGenerator() {
     const handleGenerate = async () => {
         if (!prompt.trim()) {
             showNotification('Please enter a prompt', 'error');
+            return;
+        }
+
+        if (requiresApiKey && !apiKey.trim()) {
+            showNotification('Please enter your personal API key for this pro model', 'error');
             return;
         }
 
@@ -887,10 +894,12 @@ export default function NftGenerator() {
                                             <button
                                                 onClick={handleGenerate}
                                                 style={{ padding: '12px 16px' }}
-                                                className={`rounded-xl flex items-center justify-center transition-all ${prompt.trim() && !isGenerating
+                                                className={`rounded-xl flex items-center justify-center transition-all ${
+                                                    prompt.trim() && !isGenerating && (!requiresApiKey || apiKey.trim())
                                                         ? 'bg-gradient-to-br from-[#00f0ff] to-[#06b6d4] text-[#001217] shadow-lg shadow-[#00f0ff]/20 hover:scale-105 active:scale-95'
                                                         : 'bg-[#0f0f2e] text-[#94a3b8] cursor-not-allowed'
-                                                    }`}
+                                                }`}
+                                                disabled={!prompt.trim() || isGenerating || (requiresApiKey && !apiKey.trim())}
                                             >
                                                 {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                                             </button>
@@ -932,8 +941,14 @@ export default function NftGenerator() {
                                             {MODEL_OPTIONS.map((model) => (
                                                 <button
                                                     key={model.modelId} style={{ padding: '12px 16px' }}
-                                                    onClick={() => setSelectedModel(model)}
-                                                    className={`w-full rounded-lg text-xs flex items-center justify-between gap-2 transition-all ${selectedModel.modelId === model.modelId
+                                                    onClick={() => {
+                                                        setSelectedModel(model);
+                                                        if (model.provider === 'free') {
+                                                            setApiKey('');
+                                                        }
+                                                    }}
+                                                    className={`w-full rounded-lg text-xs flex items-center justify-between gap-2 transition-all ${
+                                                        selectedModel.modelId === model.modelId
                                                             ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30'
                                                             : 'bg-[#0f0f2e] text-[#94a3b8] border border-transparent hover:border-[#25d1f4]/30'
                                                         }`}
@@ -961,6 +976,9 @@ export default function NftGenerator() {
                                                     className="flex-1 bg-transparent text-xs text-[#f0f0f0] outline-none placeholder:text-[#94a3b8]/50"
                                                 />
                                             </div>
+                                            <p className="text-[10px] text-amber-300/80 leading-relaxed">
+                                                Use your own API key for this pro model. The app will not fall back to a shared key.
+                                            </p>
                                         </div>
                                     )}
 
@@ -1776,9 +1794,6 @@ export default function NftGenerator() {
                                     </div>
                                 </div>
                             </div>
-                            <button onClick={() => setIsGenModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}>
-                                <X size={20} />
-                            </button>
                         </div>
 
                         {/* Progress Bar */}
@@ -1885,11 +1900,12 @@ export default function NftGenerator() {
             )}
 
             {/* Custom Notification Container */}
-            <div className="fixed top-24 right-6 z-[300] flex flex-col gap-3 pointer-events-none">
+            <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 pointer-events-none">
+                <div className="flex flex-col gap-3 items-stretch">
                 {notifications.map((notif) => (
                     <div
                         key={notif.id}
-                        className="pointer-events-auto animate-in slide-in-from-right fade-in duration-300"
+                        className="pointer-events-auto animate-in zoom-in-95 fade-in duration-300"
                         style={{
                             background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
                             border: `1px solid ${notif.type === 'success' ? 'rgba(34,197,94,0.3)' : notif.type === 'error' ? 'rgba(239,68,68,0.3)' : 'rgba(0,240,255,0.3)'}`,
@@ -1926,19 +1942,24 @@ export default function NftGenerator() {
                         <button
                             onClick={() => setNotifications(prev => prev.filter(n => n.id !== notif.id))}
                             style={{
-                                background: 'none',
+                                background: 'linear-gradient(135deg, #00f0ff, #06b6d4)',
                                 border: 'none',
                                 cursor: 'pointer',
-                                color: 'rgba(255,255,255,0.4)',
-                                padding: 4,
-                                display: 'flex',
+                                color: '#001217',
+                                padding: '8px 14px',
+                                borderRadius: '10px',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                letterSpacing: '0.08em',
+                                textTransform: 'uppercase',
                                 flexShrink: 0,
                             }}
                         >
-                            <X size={14} />
+                            OK
                         </button>
                     </div>
                 ))}
+                </div>
             </div>
 
             {/* Overlay Border */}
