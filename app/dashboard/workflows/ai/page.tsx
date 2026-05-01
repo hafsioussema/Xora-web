@@ -450,6 +450,7 @@ export default function AIWorkflowCreationPage() {
                     triggerType: 'manual',
                     templateId: 'manual',
                     prompt,
+                    isActive: false,
                     metadata: {
                         aiGeneratedWorkflow: result.workflow,
                         aiExplanation: result.explanation,

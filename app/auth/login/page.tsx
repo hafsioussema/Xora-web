@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuthStore } from '@/context/auth';
 import { Mail, Lock, AlertCircle, Loader2, ArrowRight, Zap } from 'lucide-react';
 import { toast } from 'sonner';
+import XoraLogo from '@/app/components/XoraLogo';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -82,30 +83,8 @@ export default function LoginPage() {
       <div style={{ position: 'relative', zIndex: 10, width: '100%', maxWidth: '520px' }}>
 
         {/* Logo Area */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '40px' }}>
-          <div style={{
-            position: 'relative',
-            width: 42,
-            height: 42,
-            background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.15), rgba(139, 92, 246, 0.15))',
-            border: '1px solid rgba(0, 240, 255, 0.3)',
-            borderRadius: 12,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--neon-cyan)',
-          }}>
-            <Zap size={22} />
-          </div>
-          <h1 style={{
-            fontFamily: "'Space Grotesk', sans-serif",
-            fontSize: '1.5rem',
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-            color: 'var(--text-primary)',
-          }}>
-            Prompt<span className="gradient-text" style={{ WebkitTextFillColor: 'transparent' }}>Chain</span>
-          </h1>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '40px' }}>
+          <XoraLogo size="lg" showText={true} href="/" />
         </div>
 
         {/* Glass Card */}

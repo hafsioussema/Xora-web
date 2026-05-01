@@ -224,15 +224,13 @@ export default function EventsPage() {
                                                 <div className={styles.partnersRow}>
                                                     {event.partners.map((partner, i) => (
                                                         <div key={`${partner.name}-${i}`} className={styles.partnerChip}>
-                                                            {partner.logo ? (
+                                                                    <div className={styles.partnerLogo}>
                                                                 <img
                                                                     src={partner.logo}
                                                                     alt={partner.name}
                                                                     className={styles.partnerLogoImg}
                                                                 />
-                                                            ) : (
-                                                                <span className={styles.partnerLogo}>⚡</span>
-                                                            )}
+                                                            </div>
                                                             {partner.name}
                                                         </div>
                                                     ))}

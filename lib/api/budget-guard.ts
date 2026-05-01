@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { apiClient, API_BASE } from '@/src/lib/api-client';
 import type {
   CostEstimation,
   BudgetValidation,
@@ -8,7 +9,7 @@ import type {
   ExecutionMode,
 } from '../../types/budget-guard';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = API_BASE.replace(/\/api$/, '');
 
 /**
  * Estimate the coin cost for a given prompt (no generation).
@@ -19,7 +20,7 @@ export async function estimateCost(prompt: string): Promise<{
   const token = localStorage.getItem('access_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-  const response = await axios.post(`${API_URL}/api/budget-guard/estimate`, { prompt }, { headers });
+  const response = await apiClient.post(`/budget-guard/estimate`, { prompt }, { headers });
   return response.data;
 }
 
@@ -37,8 +38,8 @@ export async function validateBudget(
   const token = localStorage.getItem('access_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-  const response = await axios.post(
-    `${API_URL}/api/budget-guard/validate`,
+  const response = await apiClient.post(
+    `/budget-guard/validate`,
     { prompt, maxBudget },
     { headers },
   );
@@ -57,8 +58,8 @@ export async function generateWithBudget(
   const token = localStorage.getItem('access_token');
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-  const response = await axios.post(
-    `${API_URL}/api/budget-guard/generate`,
+  const response = await apiClient.post(
+    `/budget-guard/generate`,
     { prompt, maxBudget, executionMode, maxIterations },
     { headers, timeout: 300000 },
   );

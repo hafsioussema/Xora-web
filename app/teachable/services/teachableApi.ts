@@ -249,6 +249,17 @@ export const teachableApi = {
   },
 
   /**
+   * Attempt to deduct PCT for advanced training (server-side)
+   */
+  deductTraining: async (
+    token: string | null
+  ): Promise<{ success: boolean; pctBalance: number; error?: string }> => {
+    return apiFetch(`/teachable/deduct-training`, {
+      method: 'POST',
+    }, token);
+  },
+
+  /**
    * Rate a dataset (auth required)
    */
   rateDataset: async (
@@ -326,7 +337,7 @@ export const modelExportUtils = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'promptchain-teachable-model.json';
+    a.download = 'xora-teachable-model.json';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
