@@ -40,17 +40,17 @@ interface InputBarProps {
     placeholder?: string;
 }
 
-// Quick prompt templates
+// Quick prompt templates — Multi-symbol (BTC, ETH, HBAR)
 const QUICK_PROMPTS: QuickPrompt[] = [
     { 
         icon: <DollarSign className={styles.quickIcon} />, 
-        label: 'Check HBAR Price', 
-        prompt: 'What is the current price of HBAR?' 
+        label: 'BTC Price', 
+        prompt: 'What is the current price of BTC?' 
     },
     { 
         icon: <BarChart3 className={styles.quickIcon} />, 
-        label: 'AI Prediction', 
-        prompt: 'What is the AI prediction for HBAR?' 
+        label: 'ETH Prediction', 
+        prompt: 'What is the AI prediction for ETH?' 
     },
     { 
         icon: <Zap className={styles.quickIcon} />, 
@@ -64,12 +64,12 @@ const QUICK_PROMPTS: QuickPrompt[] = [
     },
     { 
         icon: <ShieldAlert className={styles.quickIcon} />, 
-        label: 'Risk Analysis', 
-        prompt: 'What is the risk level for HBAR?' 
+        label: 'BTC Risk', 
+        prompt: 'What is the risk level for BTC?' 
     },
     { 
         icon: <MessageCircle className={styles.quickIcon} />, 
-        label: 'Explain Market', 
+        label: 'HBAR Market', 
         prompt: 'Explain the current HBAR market conditions' 
     },
 ];

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
   DefaultQuickActions,
@@ -1072,7 +1072,7 @@ function ScreenshotSketchPage() {
         onClose={() => setShowBuyCoins(false)}
         onPurchaseComplete={async () => {
           const balance = await getAccountBalance();
-          setAnalysisBalance(Number(balance.pctBalance || 0));
+          setAnalysisBalance(Number(balance.pcttBalance || 0));
         }}
       />
     </div>

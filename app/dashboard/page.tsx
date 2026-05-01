@@ -10,12 +10,14 @@ import {
   Code2, BrainCircuit, Dumbbell, GitBranch, Layers,
   Server, Database, Bot, Globe,
   Rocket, Coins, CalendarClock, Tag,
+  Activity,
   ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft, Wallet,
   Wand2,
 } from 'lucide-react';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import XoraLogo from '@/app/components/XoraLogo';
 import styles from './dashboard.module.css';
@@ -93,7 +95,7 @@ export default function DashboardPage() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
-  const [pctBalance, setPctBalance] = useState<string | null>(null);
+  const [pcttBalance, setPcttBalance] = useState<string | null>(null);
   const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
   const [loadingStats, setLoadingStats] = useState(true);
@@ -108,9 +110,9 @@ export default function DashboardPage() {
   const refreshPctBalance = useCallback(async () => {
     try {
       const bal = await getAccountBalance();
-      setPctBalance(bal.pctBalance);
+      setPcttBalance(bal.pcttBalance);
     } catch {
-      setPctBalance('0');
+      setPcttBalance('0');
     }
   }, [getAccountBalance]);
 
@@ -122,16 +124,16 @@ export default function DashboardPage() {
     const handlePctUpdate = (e: Event) => {
       const event = e as CustomEvent<number | string | undefined>;
       if (event.detail !== undefined) {
-        setPctBalance(event.detail.toString());
+        setPcttBalance(event.detail.toString());
       } else {
         void refreshPctBalance();
       }
     };
 
-    window.addEventListener('pct-balance-changed', handlePctUpdate);
+    window.addEventListener('pctt-balance-changed', handlePctUpdate);
     return () => {
       window.clearTimeout(initialRefresh);
-      window.removeEventListener('pct-balance-changed', handlePctUpdate);
+      window.removeEventListener('pctt-balance-changed', handlePctUpdate);
     };
   }, [wallet.isConnected, wallet.accountId, refreshPctBalance]);
 
@@ -207,13 +209,13 @@ export default function DashboardPage() {
                 <button
                   className={styles.buyCoinsBtn}
                   onClick={() => setBuyCoinsOpen(true)}
-                  title="Buy PCT Tokens"
+                  title={`Buy ${TOKEN_SYMBOL} Tokens`}
                 >
                   <Coins size={14} /> Buy
                 </button>
-                {pctBalance !== null && (
+                {pcttBalance !== null && (
                   <span className={styles.pctBalanceBadge}>
-                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} PCT
+                    <Coins size={12} /> {Number(pcttBalance).toLocaleString()} {TOKEN_SYMBOL}
                   </span>
                 )}
                 <button
@@ -226,9 +228,9 @@ export default function DashboardPage() {
               </div>
             ) : (
               <>
-                {pctBalance !== null && (
+                {pcttBalance !== null && (
                   <span className={styles.pctBalanceBadge}>
-                    <Coins size={12} /> {Number(pctBalance).toLocaleString()} PCT
+                    <Coins size={12} /> {Number(pcttBalance).toLocaleString()} PCT
                   </span>
                 )}
                 <button
@@ -278,9 +280,16 @@ export default function DashboardPage() {
                       <span className={styles.roleBadge}>{user?.role}</span>
                     </div>
                     <div className={styles.profileDivider} />
-                    <a href="#" className={styles.profileMenuItem}>
-                      <Settings size={16} /> Settings
-                    </a>
+                    <button
+                      type="button"
+                      className={styles.profileMenuItem}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        router.push('/trading-assistant/profile');
+                      }}
+                    >
+                      <Settings size={16} /> Behavior analysis
+                    </button>
                     <button className={styles.logoutBtn} onClick={handleLogout}>
                       <LogOut size={16} /> Logout
                     </button>

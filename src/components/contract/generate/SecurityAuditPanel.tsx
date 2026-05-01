@@ -4,6 +4,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { SecurityAuditResult, Vulnerability, auditContract } from '@/lib/api/integration';
 import { Coins } from 'lucide-react';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { toast } from 'sonner';
 import styles from './SecurityAuditPanel.module.css';
@@ -27,15 +28,15 @@ export default function SecurityAuditPanel({
   const [expandedVuln, setExpandedVuln] = useState<string | null>(null);
 
   const { getAccountBalance } = useHederaWeb3();
-  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [pcttBalance, setPcttBalance] = useState<number>(0);
   const [showBuyModal, setShowBuyModal] = useState(false);
 
   const refreshPctBalance = useCallback(async () => {
     try {
       const bal = await getAccountBalance();
-      setPctBalance(Number(bal.pctBalance) || 0);
+      setPcttBalance(Number(bal.pcttBalance) || 0);
     } catch {
-      setPctBalance(0);
+      setPcttBalance(0);
     }
   }, [getAccountBalance]);
 
@@ -50,8 +51,8 @@ export default function SecurityAuditPanel({
     const lines = code.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(10, Math.ceil(lines * 0.10));
     
-    if (pctBalance < cost) {
-      toast.error(`Insufficient PCT balance. You need ${cost} PCT to audit this contract.`);
+    if (pcttBalance < cost) {
+      toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to audit this contract.`);
       setShowBuyModal(true);
       return;
     }
@@ -67,8 +68,8 @@ export default function SecurityAuditPanel({
         throw new Error('No result returned from audit');
       }
       
-      if (result.pctNewBalance !== undefined) {
-         setPctBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
       toast.success(`Audit complete! Score: ${result.overallScore}/100`);
       setAudit(result);

@@ -86,11 +86,17 @@
   background: rgba(255, 193, 7, 0.06);
 }
 
+.costConfirmMeta {
+  color: #fde68a;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
 .costConfirmActions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: 0.85rem;
+  margin-top: 0.7rem;
 }
 
 .costConfirmBtn {

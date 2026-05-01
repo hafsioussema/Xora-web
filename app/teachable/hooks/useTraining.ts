@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import type { LayersModel } from '@tensorflow/tfjs';
 import type { HyperParams, TrainingLog, TeachableClass, TrainingCompletePayload, EpochEndPayload } from '../types';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 type DeductCoinsFn = (amount: number, reason: string) => Promise<{ success: boolean; error?: string }>;
 
@@ -54,7 +55,7 @@ export function useTraining({
     // Deduct coins for training
     const result = await deductCoins(50, 'Teachable Advanced Training');
     if (!result.success) {
-      onError?.(new Error(result.error || 'Insufficient PCT for Advanced Training'));
+      onError?.(new Error(result.error || `Insufficient ${TOKEN_SYMBOL} for Advanced Training`));
       return;
     }
 

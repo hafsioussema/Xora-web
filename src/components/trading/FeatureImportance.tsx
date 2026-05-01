@@ -77,6 +77,7 @@ export default function FeatureImportance({
         ? Math.max(...features.map((f) => f.importance))
         : 1;
     const computedAtLabel = formatComputedAt(computedAt);
+    const showNarrative = Boolean(narrative && narrative.trim().length > 0);
 
     return (
         <div className={styles.card}>
@@ -87,36 +88,36 @@ export default function FeatureImportance({
                 </div>
             </div>
 
+            {showNarrative && (
+                <div style={{
+                    padding: '12px 16px',
+                    background: 'rgba(255, 149, 0, 0.04)',
+                    borderRadius: '8px',
+                    borderLeft: '3px solid rgba(255, 149, 0, 0.6)',
+                    fontSize: '0.82rem',
+                    color: '#d1d5db',
+                    lineHeight: 1.5,
+                    marginBottom: '16px',
+                }}>
+                    <div style={{ fontWeight: 700, color: '#ff9500', marginBottom: '6px', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        Model Summary
+                    </div>
+                    {narrative}
+                    <div style={{ marginTop: '8px', fontSize: '0.72rem', color: '#9ca3af' }}>
+                        Generated from stored model explanations and feature analysis, not from the chat assistant.
+                    </div>
+                </div>
+            )}
+
             {loading ? (
                 <div className={styles.loadingPulse}>Analyzing market drivers…</div>
             ) : features.length === 0 ? (
                 <div className={styles.emptyState}>
                     <Sparkles size={24} className={styles.emptyIcon} />
-                    <span>No market analysis available yet</span>
+                    <span>{showNarrative ? 'Market drivers are being summarized' : 'No market analysis available yet'}</span>
                 </div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-
-                    {narrative && (
-                        <div style={{
-                            padding: '12px 16px',
-                            background: 'rgba(255, 149, 0, 0.04)',
-                            borderRadius: '8px',
-                            borderLeft: '3px solid rgba(255, 149, 0, 0.6)',
-                            fontSize: '0.82rem',
-                            color: '#d1d5db',
-                            lineHeight: 1.5
-                        }}>
-                            <div style={{ fontWeight: 700, color: '#ff9500', marginBottom: '6px', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                Model Summary
-                            </div>
-                            {narrative}
-                            <div style={{ marginTop: '8px', fontSize: '0.72rem', color: '#9ca3af' }}>
-                                Generated from stored model explanations and feature analysis, not from the chat assistant.
-                            </div>
-                        </div>
-                    )}
-
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                         {features.slice(0, 6).map((f, i) => {
                             const barPct = (f.importance / maxImportance) * 100;

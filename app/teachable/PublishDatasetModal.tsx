@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Upload, Loader2, Tag, Coins, Database } from 'lucide-react';
 import { toast } from 'sonner';
@@ -275,7 +276,7 @@ export default function PublishDatasetModal({
                                     }}
                                 />
                                 <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: 4 }}>
-                                    {price === 0 ? 'Free for everyone' : `You earn ${Math.round(price * 0.9)} PCT (10% platform fee)`}
+                                    {price === 0 ? 'Free for everyone' : `You earn ${Math.round(price * 0.9)} ${TOKEN_SYMBOL} (10% platform fee)`}
                                 </div>
                             </div>
                         </div>

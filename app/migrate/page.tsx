@@ -33,6 +33,7 @@ import {
   PENDING_MIGRATION_FROM_CHAT_KEY,
   PENDING_MIG_SOURCE_BACKUP_KEY,
 } from '@/lib/omni-chain-migration-handoff';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 /* ═══════════════════════════════════════════════════
    Cross-Chain Smart Contract Migration Hub
@@ -86,8 +87,8 @@ export default function MigratePage() {
   const [showSourceChains, setShowSourceChains] = useState(false);
 
   // PCT Integration
-  const { getAccountBalance } = useHederaWeb3();
-  const [pctBalance, setPctBalance] = useState<number>(0);
+  const { wallet, getAccountBalance } = useHederaWeb3();
+  const [pcttBalance, setPcttBalance] = useState<number>(0);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
   const [insufficientBalanceInfo, setInsufficientBalanceInfo] = useState<{ required: number; available: number } | null>(null);
 
@@ -96,13 +97,15 @@ export default function MigratePage() {
 
   // Fetch PCT balance
   const refreshPctBalance = useCallback(async () => {
-    try {
-      const bal = await getAccountBalance();
-      setPctBalance(Number(bal.pctBalance) || 0);
-    } catch {
-      setPctBalance(0);
+    if (wallet.isConnected && wallet.accountId) {
+      try {
+        const bal = await getAccountBalance();
+        setPcttBalance(Number(bal.pcttBalance) || 0);
+      } catch {
+        setPcttBalance(0);
+      }
     }
-  }, [getAccountBalance]);
+  }, [wallet.isConnected, wallet.accountId, getAccountBalance]);
 
   useEffect(() => {
     refreshPctBalance();
@@ -235,8 +238,8 @@ export default function MigratePage() {
       return;
     }
 
-    if (estimation && pctBalance < estimation.estimatedCost) {
-      setInsufficientBalanceInfo({ required: estimation.estimatedCost, available: pctBalance });
+    if (estimation && pcttBalance < estimation.estimatedCost) {
+      setInsufficientBalanceInfo({ required: estimation.estimatedCost, available: pcttBalance });
       setShowBuyCoins(true);
       return;
     }
@@ -284,9 +287,9 @@ export default function MigratePage() {
       updatePipeline('review', 'done');
 
       setResult(migrationResult);
-      if (migrationResult.pctCost !== undefined && migrationResult.pctNewBalance !== undefined) {
-        toast.success(`Migration complete! -${migrationResult.pctCost} PCT`);
-        setPctBalance(migrationResult.pctNewBalance);
+      if (migrationResult.pcttCost !== undefined && migrationResult.pcttNewBalance !== undefined) {
+        toast.success(`Migration complete! -${migrationResult.pcttCost} ${TOKEN_SYMBOL}`);
+        setPcttBalance(migrationResult.pcttNewBalance);
       } else {
         toast.success(`Migration complete! ${migrationResult.stats.confidenceScore}% confidence`);
       }
@@ -301,7 +304,7 @@ export default function MigratePage() {
       setIsProcessing(false);
       setProcessingMessage('');
     }
-  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline, fetchDeployInfo, estimation, pctBalance]);
+  }, [sourceCode, targetChain, sourceChainOverride, preserveComments, optimizeForTarget, includeTests, customInstructions, pipeline, updatePipeline, fetchDeployInfo, estimation, pcttBalance]);
 
   // ── Copy to clipboard ──
   const handleCopy = useCallback((text: string) => {
@@ -364,10 +367,12 @@ export default function MigratePage() {
         <span className={styles.title}>⚡ Cross-Chain Migration Engine</span>
         <span className={styles.badge}>16 CHAINS</span>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div className={styles.balancePill} onClick={() => setShowBuyCoins(true)}>
-            <Coins size={14} className={styles.coinIcon} />
-            <span>{pctBalance.toLocaleString()} PCT</span>
-          </div>
+          {wallet.isConnected && (
+            <div className={styles.balancePill} onClick={() => setShowBuyCoins(true)}>
+              <Coins size={14} className={styles.coinIcon} />
+              <span>{pcttBalance.toLocaleString()} {TOKEN_SYMBOL}</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -607,7 +612,7 @@ export default function MigratePage() {
                       <Loader2 size={12} className="animate-spin" />
                     ) : (
                       <>
-                        <Coins size={12} /> {estimation?.estimatedCost} PCT
+                        <Coins size={12} /> {estimation?.estimatedCost} {TOKEN_SYMBOL}
                       </>
                     )}
                   </motion.div>

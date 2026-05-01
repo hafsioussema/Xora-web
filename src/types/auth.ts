@@ -2,6 +2,33 @@
  * Types d'authentification utilisés dans l'application
  */
 
+export interface NotificationSettings {
+  in_app?: {
+    enabled?: boolean;
+    granularity?: 'all' | 'important' | 'critical';
+  };
+  email?: {
+    enabled?: boolean;
+    digestFrequency?: 'realtime' | 'hourly' | 'daily' | 'weekly';
+  };
+  sms?: {
+    enabled?: boolean;
+  };
+  push?: {
+    enabled?: boolean;
+    granularity?: 'all' | 'important' | 'critical';
+  };
+  telegram?: {
+    enabled?: boolean;
+    handle?: string;
+  };
+  webhook?: {
+    enabled?: boolean;
+    url?: string;
+    secret?: string;
+  };
+}
+
 export interface User {
   id: string;
   email?: string;
@@ -11,6 +38,26 @@ export interface User {
   bio?: string;
   walletAddress?: string | null;
   credits?: number;
+
+
+  traderLevel?: 'beginner' | 'intermediate' | 'expert';
+  preferredMarkets?: string[];
+  riskTolerance?: 'conservative' | 'medium' | 'aggressive';
+  currency?: 'USD' | 'EUR' | 'GBP' | 'JPY' | 'CAD' | 'CHF';
+  timezone?: string;
+  locale?: string;
+  notificationChannels?: Array<'in_app' | 'email' | 'sms' | 'push' | 'telegram' | 'webhook'>;
+  notificationSettings?: NotificationSettings;
+  onboardingComplete?: boolean;
+  sessionCount?: number;
+  sandboxTradeCount?: number;
+  walletAnalysis?: {
+    inferredLevel?: 'beginner' | 'intermediate' | 'expert';
+    inferredRiskTolerance?: 'conservative' | 'medium' | 'aggressive';
+    inferredPreferredMarkets?: string[];
+    confidence?: number;
+    analyzedAt?: string;
+  };
   googleTokens?: {
     accessToken: string;
     refreshToken: string;
@@ -44,6 +91,15 @@ export interface UpdateProfileData {
   lastName?: string;
   bio?: string;
   profilePicture?: string;
+  traderLevel?: 'beginner' | 'intermediate' | 'expert';
+  preferredMarkets?: string[];
+  riskTolerance?: 'conservative' | 'medium' | 'aggressive';
+  currency?: 'USD' | 'EUR' | 'GBP' | 'JPY' | 'CAD' | 'CHF';
+  timezone?: string;
+  locale?: string;
+  notificationChannels?: Array<'in_app' | 'email' | 'sms' | 'push' | 'telegram' | 'webhook'>;
+  notificationSettings?: NotificationSettings;
+  onboardingComplete?: boolean;
 }
 
 export interface AuthContextType {

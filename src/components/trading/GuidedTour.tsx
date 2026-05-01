@@ -468,7 +468,7 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
                 spotlight: {
                     borderRadius: '12px',
                     boxShadow: '0 0 0 2px rgba(0, 240, 255, 0.35), 0 0 24px rgba(0, 240, 255, 0.25)',
-                },
+                } as any,
                 buttonNext: {
                     background: 'linear-gradient(135deg, rgba(0, 240, 255, 0.24), rgba(14, 165, 233, 0.2))',
                     border: '1px solid rgba(0, 240, 255, 0.5)',
@@ -517,7 +517,7 @@ export default function GuidedTour({ activeTab, forcePlayTrigger = 0 }: GuidedTo
                     borderTop: '1px solid rgba(255, 255, 255, 0.08)',
                     paddingTop: '12px',
                 },
-            }}
+            } as any}
         />
     );
 }

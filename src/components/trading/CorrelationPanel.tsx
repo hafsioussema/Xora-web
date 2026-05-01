@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { GitFork, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { tradingApi } from '@/services/tradingApi';
 import styles from './trading.module.css';
 
 interface CorrelationPanelProps {
@@ -52,51 +53,34 @@ export default function CorrelationPanel({ symbol }: CorrelationPanelProps) {
         setItems(pairs.map(s => ({ symbol: s, correlation: 0, loading: true })));
 
         try {
-            const apiBase = process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8001';
-            const token = localStorage.getItem('token') || '';
-
-            // Fetch base symbol candles from backend API
-            const baseResponse = await fetch(
-                `${apiBase}/api/v1/data/candles/${encodeURIComponent(symbol)}?timeframe=1h&limit=${CANDLE_LIMIT}`,
-                { headers: { 'Authorization': `Bearer ${token}` } }
+            const baseCandles = await tradingApi.getCandles(symbol, '1h', CANDLE_LIMIT);
+            const baseCloses = Array.isArray(baseCandles)
+                ? baseCandles
+                    .map((c: any) => Number(c?.close))
+                    .filter((v: number) => Number.isFinite(v) && v > 0)
+                : [];
+            const baseReturns = baseCloses.slice(1).map((close, i) =>
+                (close - baseCloses[i]) / baseCloses[i]
             );
-            if (!baseResponse.ok) throw new Error('Failed to fetch base candles');
-            
-            const baseData = await baseResponse.json();
-            const baseOHLCV = baseData.candles?.map((c: any) => [
-                new Date(c.time).getTime(),
-                c.open,
-                c.high,
-                c.low,
-                c.close,
-                c.volume,
-            ]) || [];
 
-            const baseReturns = baseOHLCV.slice(1).map((c: number[], i: number) =>
-                ((c[4] - baseOHLCV[i][4]) / baseOHLCV[i][4])
-            );
+            if (baseReturns.length < 2) {
+                setItems(pairs.map(s => ({ symbol: s, correlation: 0, loading: false })));
+                setLastUpdated(new Date());
+                return;
+            }
 
             const corrs = await Promise.allSettled(
                 pairs.map(async (pair) => {
-                    const response = await fetch(
-                        `${apiBase}/api/v1/data/candles/${encodeURIComponent(pair)}?timeframe=1h&limit=${CANDLE_LIMIT}`,
-                        { headers: { 'Authorization': `Bearer ${token}` } }
+                    const pairCandles = await tradingApi.getCandles(pair, '1h', CANDLE_LIMIT);
+                    const closes = Array.isArray(pairCandles)
+                        ? pairCandles
+                            .map((c: any) => Number(c?.close))
+                            .filter((v: number) => Number.isFinite(v) && v > 0)
+                        : [];
+                    const returns = closes.slice(1).map((close, i) =>
+                        (close - closes[i]) / closes[i]
                     );
-                    if (!response.ok) return 0;
-                    
-                    const pairData = await response.json();
-                    const ohlcv = pairData.candles?.map((c: any) => [
-                        new Date(c.time).getTime(),
-                        c.open,
-                        c.high,
-                        c.low,
-                        c.close,
-                        c.volume,
-                    ]) || [];
-
-                    const returns = ohlcv.slice(1).map((c: number[], i: number) =>
-                        ((c[4] - ohlcv[i][4]) / ohlcv[i][4])
-                    );
+                    if (returns.length < 2) return 0;
                     return pearsonCorrelation(baseReturns, returns);
                 })
             );

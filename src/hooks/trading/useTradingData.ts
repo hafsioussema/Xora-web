@@ -3,14 +3,46 @@
 import { useCallback, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { tradingApi } from '@/services/tradingApi';
+import type { TradingApiFailure } from '@/services/tradingApi';
 import { TradingLogger } from '@/lib/tradingLogger';
+
+import { Candle } from './useBackendStreamData';
+
+export interface IndicatorData {
+    rsi?: number;
+    macd?: { histogram?: number, macd?: number, signal?: number } | number;
+    bollinger?: { upper?: number, lower?: number, middle?: number } | number;
+    [key: string]: any;
+}
+
+export interface FeatureImportance {
+    feature_name: string;
+    importance: number;
+    direction: 'positive' | 'negative' | 'neutral';
+    interpretation?: string;
+}
+
+export interface Factor {
+    name?: string;
+    feature_name?: string;
+    value?: number | string;
+    interpretation?: string;
+}
+
+export interface Alert {
+    id?: string;
+    message: string;
+    level?: string;
+    timestamp?: string | number;
+    [key: string]: any;
+}
 
 export interface TradingData {
     prediction: string | null;
     confidence: number;
     historicalWinRate: number | null;
     modelType: string;
-    indicators: any;
+    indicators: IndicatorData | null;
     reasons: string[];
     riskScore: number;
     riskLevel: string;
@@ -18,20 +50,26 @@ export interface TradingData {
     stopLoss: Record<string, unknown> | null;
     allocation: Record<string, unknown> | null;
     drawdown: Record<string, unknown> | null;
-    featureImportances: any[];
-    factors: any[];
+    featureImportances: FeatureImportance[];
+    factors: Factor[];
     narrative: string;
-    candles: any[];
-    alerts: any[];
+    candles: Candle[];
+    alerts: Alert[];
     lastUpdated: Date | null;
     predictionGeneratedAt: Date | null;
     riskGeneratedAt: Date | null;
     explanationGeneratedAt: Date | null;
     backendOnline: boolean;
+    degradation: TradingApiFailure | null;
 }
 
 const POLL_INTERVAL = 60_000;
 const STORAGE_PREFIX = 'tradingDataSnapshot';
+
+function hasClientAccessToken(): boolean {
+    // Cookie-based auth may be HttpOnly and not readable in JS.
+    return typeof window !== 'undefined';
+}
 
 function parseTimestamp(...values: unknown[]): Date | null {
     for (const value of values) {
@@ -44,8 +82,71 @@ function parseTimestamp(...values: unknown[]): Date | null {
     return null;
 }
 
+function normalizeFeatureImportanceDirection(value: unknown): 'positive' | 'negative' | 'neutral' {
+    if (typeof value !== 'string') return 'neutral';
+    const normalized = value.toLowerCase();
+    if (normalized.includes('bull') || normalized.includes('positive') || normalized.includes('buy')) return 'positive';
+    if (normalized.includes('bear') || normalized.includes('negative') || normalized.includes('sell')) return 'negative';
+    return 'neutral';
+}
+
+function buildFallbackFeatureImportances(factors: Factor[] | undefined): FeatureImportance[] {
+    if (!Array.isArray(factors) || factors.length === 0) return [];
+
+    return factors
+        .filter((factor) => factor && typeof factor === 'object')
+        .slice(0, 6)
+        .map((factor, index) => {
+            const label = typeof factor.name === 'string' && factor.name.trim().length > 0
+                ? factor.name
+                : typeof factor.feature_name === 'string' && factor.feature_name.trim().length > 0
+                    ? factor.feature_name
+                    : `Factor ${index + 1}`;
+            const interpretation = typeof factor.interpretation === 'string' ? factor.interpretation : '';
+            const direction = normalizeFeatureImportanceDirection(interpretation);
+            return {
+                feature_name: label,
+                importance: Number.isFinite(Number(factor.value)) ? Math.max(1, Math.abs(Number(factor.value))) : (6 - index),
+                direction,
+                interpretation: interpretation || (direction === 'positive' ? 'Bullish factor' : direction === 'negative' ? 'Bearish factor' : 'Relevant factor'),
+            };
+        });
+}
+
 function getStorageKey(symbol: string, timeframe: string): string {
     return `${STORAGE_PREFIX}:${symbol}:${timeframe}`;
+}
+
+export function evictStaleTradingData() {
+    if (typeof window === 'undefined') return;
+    try {
+        const now = Date.now();
+        const maxAge = 24 * 60 * 60 * 1000; // 24 hours
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key?.startsWith(STORAGE_PREFIX)) {
+                const raw = localStorage.getItem(key);
+                if (raw) {
+                    try {
+                        const parsed = JSON.parse(raw);
+                        const lastUpdated = parseTimestamp(parsed.lastUpdated)?.getTime() || 0;
+                        if (now - lastUpdated > maxAge) {
+                            keysToRemove.push(key);
+                        }
+                    } catch {
+                        keysToRemove.push(key);
+                    }
+                }
+            }
+        }
+        keysToRemove.forEach((k) => localStorage.removeItem(k));
+    } catch {}
+}
+
+if (typeof window !== 'undefined') {
+    // We wrap in requestAnimationFrame to wait for idle
+    requestAnimationFrame(() => evictStaleTradingData());
 }
 
 function readCachedTradingData(symbol: string, timeframe: string): TradingData | null {
@@ -112,6 +213,40 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
         queryKey: ['tradingData', symbol, timeframe],
         queryFn: async () => {
             const cached = readCachedTradingData(symbol, timeframe);
+            if (!hasClientAccessToken()) {
+                return {
+                    prediction: cached?.prediction || null,
+                    confidence: cached?.confidence || 0,
+                    historicalWinRate: cached?.historicalWinRate ?? null,
+                    modelType: cached?.modelType || '',
+                    indicators: cached?.indicators || null,
+                    reasons: cached?.reasons || [],
+                    riskScore: cached?.riskScore || 0,
+                    riskLevel: cached?.riskLevel || 'unknown',
+                    positionSizing: cached?.positionSizing || null,
+                    stopLoss: cached?.stopLoss || null,
+                    allocation: cached?.allocation || null,
+                    drawdown: cached?.drawdown || null,
+                    featureImportances: cached?.featureImportances || [],
+                    factors: cached?.factors || [],
+                    narrative: cached?.narrative || '',
+                    candles: cached?.candles || [],
+                    alerts: cached?.alerts || [],
+                    lastUpdated: cached?.lastUpdated || null,
+                    predictionGeneratedAt: cached?.predictionGeneratedAt || null,
+                    riskGeneratedAt: cached?.riskGeneratedAt || null,
+                    explanationGeneratedAt: cached?.explanationGeneratedAt || null,
+                    backendOnline: false,
+                    degradation: {
+                        severity: 'degraded',
+                        operation: 'auth',
+                        message: 'Authentication required to load trading data',
+                        code: 'AUTH_REQUIRED',
+                        status: 401,
+                    },
+                };
+            }
+
             const health = await tradingApi.healthCheck();
             const backendOnline = health !== null;
 
@@ -139,6 +274,12 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                     riskGeneratedAt: cached?.riskGeneratedAt || null,
                     explanationGeneratedAt: cached?.explanationGeneratedAt || null,
                     backendOnline: false,
+                    degradation: tradingApi.getLatestFailure() ?? {
+                        severity: 'retryable',
+                        operation: 'healthCheck',
+                        message: 'Trading backend unavailable',
+                        code: 'BACKEND_UNAVAILABLE',
+                    },
                 };
             }
 
@@ -193,11 +334,14 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
             }
 
             const predictionGeneratedAt =
-                parseTimestamp(pred?.created_at, pred?.timestamp, pred?.generated_at) ?? cached?.predictionGeneratedAt ?? null;
+                parseTimestamp(pred?.created_at, pred?.timestamp, pred?.generated_at) ?? (pred ? (cached?.predictionGeneratedAt ?? null) : null);
             const riskGeneratedAt =
-                parseTimestamp(risk?.created_at, risk?.timestamp, risk?.generated_at) ?? cached?.riskGeneratedAt ?? null;
+                parseTimestamp(risk?.created_at, risk?.timestamp, risk?.generated_at) ?? (risk ? (cached?.riskGeneratedAt ?? null) : null);
             const explanationGeneratedAt =
-                parseTimestamp(explain?.created_at, explain?.timestamp, explain?.generated_at) ?? cached?.explanationGeneratedAt ?? null;
+                parseTimestamp(explain?.created_at, explain?.timestamp, explain?.generated_at) ?? (explain ? (cached?.explanationGeneratedAt ?? null) : null);
+            const explainFeatureImportances = Array.isArray(explain?.feature_importances) && explain.feature_importances.length > 0
+                ? explain.feature_importances
+                : buildFallbackFeatureImportances(explain?.factors || cached?.factors || []);
             const signalTimestamps = [predictionGeneratedAt, riskGeneratedAt, explanationGeneratedAt]
                 .filter((value): value is Date => value instanceof Date)
                 .sort((a, b) => a.getTime() - b.getTime());
@@ -218,7 +362,9 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 stopLoss: risk?.stop_loss || cached?.stopLoss || null,
                 allocation: risk?.allocation || cached?.allocation || null,
                 drawdown: risk?.drawdown || cached?.drawdown || null,
-                featureImportances: explain?.feature_importances || cached?.featureImportances || [],
+                featureImportances: explainFeatureImportances.length > 0
+                    ? explainFeatureImportances
+                    : cached?.featureImportances || [],
                 factors: explain?.factors || cached?.factors || [],
                 narrative: explain?.narrative || cached?.narrative || '',
                 candles: chartCandles,
@@ -228,6 +374,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
                 riskGeneratedAt,
                 explanationGeneratedAt,
                 backendOnline,
+                degradation: tradingApi.getLatestFailure(),
             };
 
             persistTradingData(symbol, timeframe, merged);
@@ -263,6 +410,7 @@ export function useTradingData(symbol: string = 'HBAR/USDT', timeframe: string =
         allocation: null, drawdown: null, featureImportances: [], factors: [],
         narrative: '', candles: [], alerts: [], backendOnline: false, lastUpdated: null,
         predictionGeneratedAt: null, riskGeneratedAt: null, explanationGeneratedAt: null,
+        degradation: null,
     };
 
     return { ...safeData, loading: isLoading, error: error ? (error as Error).message : null, refresh: refetch, acknowledgeAlert };

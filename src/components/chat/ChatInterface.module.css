@@ -68,6 +68,12 @@
   font-family: 'Space Grotesk', sans-serif;
 }
 
+.rootCompact {
+  height: 100%;
+  min-height: 0;
+  border-radius: 12px;
+}
+
 /* ═══════ SIDEBAR ═══════════════════════════════════════════ */
 
 .sidebar {
@@ -985,6 +991,190 @@
   padding: 12px 16px;
   border-top: 1px solid rgba(255,255,255,0.08);
   background: rgba(255,255,255,0.025);
+}
+
+.sendBtnWrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sendFeePill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 240, 255, 0.18);
+  background: rgba(0, 240, 255, 0.08);
+  color: #7dd3fc;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nlPreviewCard {
+  max-width: 800px;
+  margin: 0 auto 12px;
+  border: 1px solid rgba(0, 240, 255, 0.25);
+  background: rgba(0, 240, 255, 0.06);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.nlPreviewHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.nlPreviewHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nlAutoRunLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #bae6fd;
+  cursor: pointer;
+  user-select: none;
+}
+
+.nlAutoRunLabel input {
+  accent-color: #22c55e;
+}
+
+.nlAutoRunRow {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(186, 230, 253, 0.28);
+  border-radius: 10px;
+  background: rgba(2, 132, 199, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nlAutoRunText {
+  font-size: 12px;
+  color: #dbeafe;
+  font-weight: 600;
+}
+
+.nlAutoRunLabelStrong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #dcfce7;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.nlAutoRunLabelStrong input {
+  accent-color: #22c55e;
+}
+
+.nlPreviewTitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: #dbeafe;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.nlPreviewMeta {
+  font-size: 11px;
+  color: #93c5fd;
+}
+
+.nlPreviewBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nlConditionRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #e5e7eb;
+}
+
+.nlConditionIndex {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(2, 132, 199, 0.28);
+  color: #dbeafe;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nlPreviewActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.nlConfirmBtn {
+  border: 1px solid rgba(34, 197, 94, 0.55);
+  background: rgba(34, 197, 94, 0.2);
+  color: #dcfce7;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nlConfirmBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.nlConfirmFeePill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #bbf7d0;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nlCancelBtn {
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.nlPreviewError {
+  margin-top: 8px;
+  color: #fda4af;
+  font-size: 12px;
 }
 
 .editBanner {
