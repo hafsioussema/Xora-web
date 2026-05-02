@@ -42,9 +42,6 @@ import ModelMetrics from './ModelMetrics';
 
 import styles from './teachable.module.css';
 
-export default function TeachablePage() {
-    const { deductCoins } = useHederaWeb3();
-
 // Module-level global cache - survives component unmount/remount
 const globalModelCache: {
     mobilenet: mobilenet.MobileNet | null;
@@ -863,7 +860,7 @@ export default function TeachablePage() {
                 toast.error(result.error || `Insufficient ${TOKEN_SYMBOL} for Advanced Training.`);
                 return;
             }
-            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: deduction.pctBalance }));
+            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.pctBalance }));
         } catch (err: any) {
             toast.error('Payment failed: ' + (err.message || `Could not deduct ${TOKEN_SYMBOL}.`));
             return;
