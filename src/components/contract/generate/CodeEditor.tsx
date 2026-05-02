@@ -21,7 +21,7 @@ contract PromptToken is ERC20, ERC20Burnable, Ownable {
     /// @notice Track total minted supply
     uint256 public totalMinted;
 
-    constructor() ERC20("PromptToken", "PCT") Ownable(msg.sender) {
+    constructor() ERC20("PromptToken", "PCTT") Ownable(msg.sender) {
         // Initial mint to deployer
         _mint(msg.sender, 100_000 * 10**18);
         totalMinted = 100_000 * 10**18;

@@ -15,7 +15,7 @@ const codeLines = [
     'contract PromptToken is ERC20, Ownable {',
     '    uint256 public constant MAX_SUPPLY = 1_000_000 * 10**18;',
     '    ',
-    '    constructor() ERC20("PromptToken", "PCT") {',
+    '    constructor() ERC20("PromptToken", "PCTT") {',
     '        _mint(msg.sender, MAX_SUPPLY);',
     '    }',
     '',

@@ -104,7 +104,7 @@ class ChainGPTEventsService {
                         reward: pricePool.price || '—',
                     },
                     partners: [
-                        { name: 'ChainGPT', logo: 'https://static.nft.chaingpt.org/cgpt-favicon_32px.png' },
+                        { name: 'ChainGPT', logo: '/images/chaingpt-logo.png' },
                         ...(event.logo ? [{ name: event.title?.split(' ')[0] || 'Partner', logo: event.logo }] : []),
                     ],
                     link: event.slug ? `https://nft.chaingpt.org/events/${event.slug}` : '#',

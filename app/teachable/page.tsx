@@ -1,9 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import Webcam from 'react-webcam';
 import * as tf from '@tensorflow/tfjs';
+import '@tensorflow/tfjs-backend-cpu';
+import '@tensorflow/tfjs-backend-webgl';
 import * as mobilenet from '@tensorflow-models/mobilenet';
 import * as knnClassifier from '@tensorflow-models/knn-classifier';
 import { toast } from 'sonner';
@@ -14,9 +17,11 @@ import {
 } from 'lucide-react';
 import AnimatedBackground from '@/app/components/AnimatedBackground';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 
 // New architecture imports
 import { teachableApi, getAuthToken } from './services/teachableApi';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { TeachableErrorBoundary } from './components/ErrorBoundary';
 import type { ClassLabel, TeachableClass, HyperParams, TrainingLog } from './types';
 import { API_URL, COSTS } from './constants';
@@ -30,16 +35,38 @@ import ApiDeployModal from './ApiDeployModal';
 import TeachableTopBar from './TeachableTopBar';
 import AudioCollector from './AudioCollector';
 import AudioPreviewPanel from './AudioPreviewPanel';
-import PoseCollector from './PoseCollector';
+import PoseCollector from './PoseCollectorMediaPipe';
+import { PoseProvider } from './context/PoseContext';
 import PublishDatasetModal from './PublishDatasetModal';
+import ModelMetrics from './ModelMetrics';
 
 import styles from './teachable.module.css';
 
-// Initialize TensorFlow.js
-tf.setBackend('webgl').then(() => tf.ready());
+export default function TeachablePage() {
+    const { deductCoins } = useHederaWeb3();
+
+// Module-level global cache - survives component unmount/remount
+const globalModelCache: {
+    mobilenet: mobilenet.MobileNet | null;
+    loading: boolean;
+} = { mobilenet: null, loading: false };
+
+// Initialize TensorFlow.js with a deterministic backend order.
+const tfReadyPromise = (async () => {
+    try {
+        const webglReady = await tf.setBackend('webgl');
+        if (!webglReady) {
+            await tf.setBackend('cpu');
+        }
+    } catch {
+        await tf.setBackend('cpu');
+    }
+    await tf.ready();
+})();
 
 export default function TeachablePage() {
     const { deductCoins } = useHederaWeb3();
+    const [showBuyModal, setShowBuyModal] = useState(false);
     
     // Model refs (shared across hooks)
     const classifierRef = useRef<knnClassifier.KNNClassifier | null>(null);
@@ -67,34 +94,86 @@ export default function TeachablePage() {
     const [deployedEndpoint, setDeployedEndpoint] = useState('');
     const [deployedClassLabels, setDeployedClassLabels] = useState<ClassLabel[]>([]);
     const [hyperParams, setHyperParams] = useState<HyperParams>({ epochs: 50, learningRate: 0.001, batchSize: 16 });
-    
+
     // Classes state
     const [classes, setClasses] = useState<TeachableClass[]>([
         { id: 'class0', name: 'Class 1', count: 0, samples: [], features: [] },
         { id: 'class1', name: 'Class 2', count: 0, samples: [], features: [] },
     ]);
+    const [pendingImportedClasses, setPendingImportedClasses] = useState<TeachableClass[] | null>(null);
     
     // Training state
     const [trainingLogs, setTrainingLogs] = useState<TrainingLog[]>([]);
     const [currentEpoch, setCurrentEpoch] = useState(0);
     const stopTrainingRef = useRef(false);
     
+    // Metrics state
+    const [trainingMetrics, setTrainingMetrics] = useState<{
+        confusionMatrix: number[][];
+        perClassMetrics: Array<{ classIndex: number; precision: number; recall: number; f1: number; support: number }>;
+        finalAccuracy: number;
+        finalValAccuracy: number;
+        finalLoss: number;
+        finalValLoss: number | null;
+    } | null>(null);
+    const [showMetrics, setShowMetrics] = useState(false);
+    
     // Predictions state
     const [predictions, setPredictions] = useState<Record<string, number>>({});
-    
+
     // Recording state
     const [recordingClass, setRecordingClass] = useState<string | null>(null);
 
     // Init models and worker
     useEffect(() => {
-        async function loadModels() {
+        async function initTensorFlow() {
             try {
+                await tf.setBackend('webgl');
+            } catch {
+                await tf.setBackend('cpu');
+            }
+            await tf.ready();
+        }
+
+        async function loadModels() {
+            await tfReadyPromise;
+
+            // Use cached model if available
+            if (globalModelCache.mobilenet) {
+                featureExtractorRef.current = globalModelCache.mobilenet;
                 classifierRef.current = knnClassifier.create();
-                featureExtractorRef.current = await mobilenet.load({ version: 2, alpha: 1.0 });
+                setIsReady(true);
+                return;
+            }
+            
+            // Prevent duplicate loading
+            if (globalModelCache.loading) {
+                // Wait for loading to complete
+                const checkCache = setInterval(() => {
+                    if (globalModelCache.mobilenet) {
+                        clearInterval(checkCache);
+                        featureExtractorRef.current = globalModelCache.mobilenet;
+                        classifierRef.current = knnClassifier.create();
+                        setIsReady(true);
+                    }
+                }, 100);
+                return;
+            }
+            
+            globalModelCache.loading = true;
+            
+            try {
+                await initTensorFlow();
+                classifierRef.current = knnClassifier.create();
+                const mobilenetModel = await mobilenet.load({ version: 2, alpha: 1.0 });
+                featureExtractorRef.current = mobilenetModel;
+                globalModelCache.mobilenet = mobilenetModel;
                 setIsReady(true);
             } catch (error) {
                 console.error('Failed to load TF models', error);
                 toast.error('Failed to load AI models. Please use Chrome/Edge or enable WebGL.');
+            } finally {
+                globalModelCache.loading = false;
             }
         }
         loadModels();
@@ -102,9 +181,10 @@ export default function TeachablePage() {
         // Initialize Web Worker
         if (typeof window !== 'undefined') {
             workerRef.current = new Worker(new URL('./tf.worker.ts', import.meta.url));
-            
+
             workerRef.current.onmessage = async (e) => {
-                const { type, payload } = e.data;
+                const { type, payload } = e.data || {};
+                if (!type) return;
                 
                 if (type === 'EPOCH_END') {
                     setCurrentEpoch(payload.epoch);
@@ -116,13 +196,25 @@ export default function TeachablePage() {
                 } else if (type === 'TRAINING_COMPLETE') {
                     try {
                         // Reconstitute the model from artifacts
-                        const { modelTopology, weightSpecs, weightData } = payload;
+                        const { modelTopology, weightSpecs, weightData, confusionMatrix, perClassMetrics, finalAccuracy, finalValAccuracy, finalLoss, finalValLoss } = payload;
                         const ioHandler = tf.io.fromMemory(
                             modelTopology,
                             weightSpecs,
                             weightData ? weightData.buffer : undefined
                         );
                         transferModelRef.current = await tf.loadLayersModel(ioHandler) as tf.Sequential;
+                        
+                        // Store training metrics
+                        setTrainingMetrics({
+                            confusionMatrix: confusionMatrix || [],
+                            perClassMetrics: perClassMetrics || [],
+                            finalAccuracy: finalAccuracy || 0,
+                            finalValAccuracy: finalValAccuracy || 0,
+                            finalLoss: finalLoss || 0,
+                            finalValLoss: finalValLoss || null,
+                        });
+                        setShowMetrics(true);
+                        
                         toast.success('Advanced training complete! Model ready for export.');
                     } catch (err: any) {
                         toast.error('Failed to load trained model: ' + err.message);
@@ -130,7 +222,17 @@ export default function TeachablePage() {
                         setIsTraining(false);
                     }
                 } else if (type === 'TRAINING_ERROR') {
-                    toast.error('Training failed: ' + payload);
+                    let errorMsg = payload;
+                    try {
+                        const parsed = JSON.parse(payload);
+                        errorMsg = parsed.message || payload;
+                        if (parsed.stack) {
+                            console.error('[Training Error Stack]', parsed.stack);
+                        }
+                    } catch {
+                        // payload is not JSON, use as-is
+                    }
+                    toast.error('Training failed: ' + errorMsg);
                     setIsTraining(false);
                 } else if (type === 'TRAINING_STOPPED') {
                     toast.info('Training stopped.');
@@ -161,6 +263,66 @@ export default function TeachablePage() {
             setClasses(prev => prev.filter(c => !c.isBackground));
         }
     }, [modality]);
+    const searchParams = useSearchParams();
+    const router = useRouter();
+
+    // Handle dataset import from URL param (marketplace)
+    useEffect(() => {
+        const importDatasetId = searchParams.get('import_dataset');
+        if (!importDatasetId) return;
+
+        const loadDataset = async () => {
+            try {
+                const token = getAuthToken();
+                if (!token) {
+                    toast.error('Please log in to load datasets from marketplace');
+                    return;
+                }
+                
+                // Use useDataset to get full samples data (requires auth)
+                const result = await teachableApi.useDataset(importDatasetId, token);
+                        if (result.requiresPayment) {
+                            // Attempt server-side PCT deduction first
+                            try {
+                                const purchase = await teachableApi.confirmDatasetPurchase(importDatasetId, token);
+                                // proceed with purchased dataset
+                                Object.assign(result, purchase);
+                            } catch (err: any) {
+                                // Backend deduction failed (likely insufficient PCT)
+                                toast.error('Insufficient PCT balance. Connect your wallet to purchase more PCT.');
+                                setShowBuyModal(true);
+                                return;
+                            }
+                        }
+                
+                if (result.modality) setModality(result.modality as Modality);
+                if (result.name) setProjectName(`Imported: ${result.name}`);
+
+                if (result.classes && Array.isArray(result.classes)) {
+                    const loaded: TeachableClass[] = result.classes.map((c: any, i: number) => ({
+                        id: `class${Date.now()}_${i}`,
+                        name: c.name,
+                        count: c.samples?.length || 0,
+                        samples: c.samples || [],
+                        features: [],
+                    }));
+                    setClasses(loaded);
+                    setPendingImportedClasses(loaded);
+                    toast.success(`Loaded "${result.name}" from marketplace`);
+                }
+                
+                // Clear the URL param
+                router.replace('/teachable', { scroll: false });
+            } catch (err: any) {
+                console.error('Failed to load dataset from marketplace:', err);
+                toast.error('Failed to load dataset: ' + (err.message || 'Unknown error'));
+            }
+        };
+
+        loadDataset();
+    }, [searchParams, router]);
+
+    // Legacy: Handle dataset import from sessionStorage
     useEffect(() => {
         try {
             const stored = sessionStorage.getItem('loadDataset');
@@ -180,9 +342,10 @@ export default function TeachablePage() {
                     features: [],
                 }));
                 setClasses(loaded);
+                setPendingImportedClasses(loaded);
             }
         } catch (e) {
-            console.error('Failed to load dataset from marketplace:', e);
+            console.error('Failed to load dataset from sessionStorage:', e);
         }
     }, []);
 
@@ -217,6 +380,104 @@ export default function TeachablePage() {
         }
     }, [isReady]);
 
+    const hydrateImportedImageClasses = useCallback(async (importedClasses: TeachableClass[]) => {
+        if (modality !== 'image' || !featureExtractorRef.current || !classifierRef.current) {
+            setPendingImportedClasses(importedClasses);
+            return;
+        }
+
+        const hydratedClasses: TeachableClass[] = [];
+
+        for (const importedClass of importedClasses) {
+            const classFeatures: Float32Array[] = [];
+
+            for (const sampleSrc of importedClass.samples || []) {
+                try {
+                    const img = new Image();
+                    img.crossOrigin = 'anonymous';
+                    img.src = sampleSrc;
+
+                    await new Promise<void>((resolve, reject) => {
+                        img.onload = () => resolve();
+                        img.onerror = () => reject(new Error('Failed to load imported sample image'));
+                    });
+
+                    const tensor = tf.browser.fromPixels(img);
+                    const features = featureExtractorRef.current.infer(tensor, true);
+                    const featureData = features.dataSync() as Float32Array;
+                    classifierRef.current.addExample(features, importedClass.id);
+                    classFeatures.push(new Float32Array(featureData));
+                    tensor.dispose();
+                    features.dispose();
+                } catch (err) {
+                    console.warn('Skipping imported sample during hydration:', err);
+                }
+            }
+
+            hydratedClasses.push({
+                ...importedClass,
+                features: classFeatures,
+            });
+        }
+
+        setClasses(hydratedClasses);
+        setPendingImportedClasses(null);
+    }, [modality]);
+
+    useEffect(() => {
+        if (!pendingImportedClasses || modality !== 'image') return;
+        if (!isReady || !featureExtractorRef.current || !classifierRef.current) return;
+
+        let cancelled = false;
+
+        const runHydration = async () => {
+            const hydratedClasses: TeachableClass[] = [];
+
+            for (const importedClass of pendingImportedClasses) {
+                const classFeatures: Float32Array[] = [];
+
+                for (const sampleSrc of importedClass.samples || []) {
+                    try {
+                        const img = new Image();
+                        img.crossOrigin = 'anonymous';
+                        img.src = sampleSrc;
+
+                        await new Promise<void>((resolve, reject) => {
+                            img.onload = () => resolve();
+                            img.onerror = () => reject(new Error('Failed to load imported sample image'));
+                        });
+
+                        const tensor = tf.browser.fromPixels(img);
+                        const features = featureExtractorRef.current!.infer(tensor, true);
+                        const featureData = features.dataSync() as Float32Array;
+                        classifierRef.current!.addExample(features, importedClass.id);
+                        classFeatures.push(new Float32Array(featureData));
+                        tensor.dispose();
+                        features.dispose();
+                    } catch (err) {
+                        console.warn('Skipping imported sample during hydration:', err);
+                    }
+                }
+
+                hydratedClasses.push({
+                    ...importedClass,
+                    features: classFeatures,
+                });
+            }
+
+            if (!cancelled) {
+                setClasses(hydratedClasses);
+                setPendingImportedClasses(null);
+            }
+        };
+
+        runHydration();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [pendingImportedClasses, modality, isReady]);
+
     // ─── Audio/Pose: Add raw-feature samples (batch) ───
     const addRawSamples = useCallback((classId: string, samples: { features: Float32Array; thumbnail: string; audioUrl: string; quality: 'good' | 'fair' | 'poor' }[]) => {
         if (!classifierRef.current || samples.length === 0) return;
@@ -232,13 +493,13 @@ export default function TeachablePage() {
                 const newFeatures = [...(c.features || []), ...samples.map(s => new Float32Array(s.features))];
                 const newAudioUrls = [...(c.audioUrls || []), ...samples.map(s => s.audioUrl).filter(Boolean)];
                 const newQualities = [...(c.sampleQualities || []), ...samples.map(s => s.quality)];
-                return { 
-                    ...c, 
-                    count: c.count + samples.length, 
-                    samples: [...newSamples, ...c.samples], 
-                    features: newFeatures, 
-                    audioUrls: newAudioUrls, 
-                    sampleQualities: newQualities 
+                return {
+                    ...c,
+                    count: c.count + samples.length,
+                    samples: [...newSamples, ...c.samples],
+                    features: newFeatures,
+                    audioUrls: newAudioUrls,
+                    sampleQualities: newQualities
                 };
             }
             return c;
@@ -248,7 +509,7 @@ export default function TeachablePage() {
     // ─── Audio/Pose Prediction Handlers ───
     const handleAudioPredictionFeatures = useCallback(async (features: Float32Array) => {
         if (!classifierRef.current || !isPredicting || modality !== 'audio') return;
-        
+
         try {
             const tensor = tf.tensor2d([Array.from(features)]);
             const res = await classifierRef.current.predictClass(tensor);
@@ -261,7 +522,7 @@ export default function TeachablePage() {
 
     const handlePosePredictionFeatures = useCallback(async (features: Float32Array) => {
         if (!classifierRef.current || !isPredicting || modality !== 'pose') return;
-        
+
         try {
             const tensor = tf.tensor2d([Array.from(features)]);
             const res = await classifierRef.current.predictClass(tensor);
@@ -479,9 +740,9 @@ export default function TeachablePage() {
 
     const removeClass = (classId: string) => {
         // Prevent deletion of Background Noise class
-        if (classId === '_background') { 
-            toast.error('Background Noise class is required for audio models.'); 
-            return; 
+        if (classId === '_background') {
+            toast.error('Background Noise class is required for audio models.');
+            return;
         }
         if (classes.length <= 1) { toast.error('You need at least one class.'); return; }
         try { classifierRef.current?.clearClass(classId); } catch (e) { /* ignore */ }
@@ -533,24 +794,24 @@ export default function TeachablePage() {
                     const resized = tf.image.resizeBilinear(img, [128, 128]);
                     const normalized = tf.div(resized, 255);
                     const gray = tf.sum(normalized, -1, true) as tf.Tensor3D;
-                    
+
                     const features = tf.tidy(() => {
                         const sobelXKernel = tf.tensor2d([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
                         const sobelYKernel = tf.tensor2d([[-1, -2, -1], [0, 0, 0], [1, 2, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
                         const gradX = tf.conv2d(gray, sobelXKernel, [1, 1], 'same');
                         const gradY = tf.conv2d(gray, sobelYKernel, [1, 1], 'same');
                         const magnitude = tf.sqrt(tf.add(tf.square(gradX), tf.square(gradY)));
-                        
+
                         // Create a 64-dim feature vector similar to training
                         const pooled = tf.image.resizeBilinear(magnitude as tf.Tensor3D, [8, 8]);
                         return pooled.reshape([64]);
                     });
-                    
+
                     if (features) {
                         const res = await classifierRef.current.predictClass(features);
                         setPredictions(res.confidences);
                     }
-                    
+
                     img.dispose();
                     resized.dispose();
                     normalized.dispose();
@@ -561,7 +822,7 @@ export default function TeachablePage() {
         } catch (e) {
             // Ignore silent prediction errors
         }
-        
+
         requestRef.current = requestAnimationFrame(predictLoop);
     };
 
@@ -599,12 +860,12 @@ export default function TeachablePage() {
         try {
             const result = await deductCoins(50, 'Teachable Advanced Training');
             if (!result.success) {
-                toast.error(result.error || 'Insufficient PCT for Advanced Training.');
+                toast.error(result.error || `Insufficient ${TOKEN_SYMBOL} for Advanced Training.`);
                 return;
             }
-            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.newBalance }));
+            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: deduction.pctBalance }));
         } catch (err: any) {
-            toast.error('Payment failed: ' + (err.message || 'Could not deduct PCT.'));
+            toast.error('Payment failed: ' + (err.message || `Could not deduct ${TOKEN_SYMBOL}.`));
             return;
         }
         setIsTraining(true);
@@ -634,6 +895,8 @@ export default function TeachablePage() {
                     labels: allLabels,
                     numClasses,
                     featureDim,
+                    backend: 'cpu',
+                    modality,
                     hyperParams
                 }
             });
@@ -811,7 +1074,7 @@ export default function TeachablePage() {
     return (
         <div className={styles.page}>
             <AnimatedBackground />
-            
+
             <TeachableTopBar />
 
             <main className={styles.main}>
@@ -900,16 +1163,18 @@ export default function TeachablePage() {
                                             </div>
                                         )}
                                         {modality === 'pose' && (
-                                            <div className={styles.modalityCollectorInline}>
-                                                <PoseCollector
-                                                    classId={c.id}
-                                                    isReady={isReady}
-                                                    webcamVideo={webcamRef.current?.video || null}
-                                                    onSample={(classId, features, thumbnail) => addRawSamples(classId, [{ features, thumbnail, audioUrl: '', quality: 'good' }])}
-                                                    isPredicting={isPredicting}
-                                                    onPredictionFeatures={handlePosePredictionFeatures}
-                                                />
-                                            </div>
+                                            <PoseProvider webcamVideo={webcamRef.current?.video || null}>
+                                                <div className={styles.modalityCollectorInline}>
+                                                    <PoseCollector
+                                                        classId={c.id}
+                                                        isReady={isReady}
+                                                        webcamVideo={webcamRef.current?.video || null}
+                                                        onSample={(classId, features, thumbnail) => addRawSamples(classId, [{ features, thumbnail, audioUrl: '', quality: 'good' }])}
+                                                        isPredicting={isPredicting}
+                                                        onPredictionFeatures={handlePosePredictionFeatures}
+                                                    />
+                                                </div>
+                                            </PoseProvider>
                                         )}
                                         <button
                                             className={`${styles.deleteClassBtn} ${c.isBackground ? styles.disabledDeleteBtn : ''}`}
@@ -927,8 +1192,8 @@ export default function TeachablePage() {
                                 {((modality === 'audio' && c.samples && c.samples.length > 0) || (modality !== 'audio' && c.samples && c.samples.length > 0)) && (
                                     <div className={styles.sampleGrid}>
                                         {(modality === 'audio' ? (c.samples || []) : c.samples).map((src, idx) => (
-                                            <div 
-                                                key={idx} 
+                                            <div
+                                                key={idx}
                                                 className={modality === 'audio' ? styles.spectrogramThumbnail : styles.sampleWrapper}
                                                 onClick={() => {
                                                     if (modality === 'audio' && c.audioUrls?.[idx]) {
@@ -939,8 +1204,8 @@ export default function TeachablePage() {
                                                 title={modality === 'audio' ? `Play sample #${idx + 1}` : undefined}
                                             >
                                                 {modality === 'audio' ? (
-                                                    <img 
-                                                        src={src} 
+                                                    <img
+                                                        src={src}
                                                         alt={`Spectrogram ${idx + 1}`}
                                                         className={styles.spectrogramImg}
                                                     />
@@ -957,11 +1222,14 @@ export default function TeachablePage() {
                                                 >
                                                     <X size={12} strokeWidth={3} />
                                                 </button>
-                                                {modality === 'audio' && c.sampleQualities?.[idx] && (
-                                                    <div className={`${styles.qualityBadge} ${styles[`quality${c.sampleQualities[idx]}`]}`}>
-                                                        {c.sampleQualities[idx]}
-                                                    </div>
-                                                )}
+                                                {modality === 'audio' && c.sampleQualities?.[idx] && (() => {
+                                                    const qualityClassName = styles[`quality${c.sampleQualities[idx] as string}` as keyof typeof styles];
+                                                    return (
+                                                        <div className={`${styles.qualityBadge} ${qualityClassName}`}>
+                                                            {c.sampleQualities[idx]}
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
                                         ))}
                                     </div>
@@ -987,7 +1255,7 @@ export default function TeachablePage() {
                             {modality === 'audio' ? (
                                 <>
                                     <h2 className={styles.panelTitle}><Mic size={18} /> Audio Input</h2>
-                                    <AudioPreviewPanel 
+                                    <AudioPreviewPanel
                                         isPredicting={isPredicting}
                                         onPredictionFeatures={handleAudioPredictionFeatures}
                                         predictions={predictions}
@@ -995,46 +1263,48 @@ export default function TeachablePage() {
                                     />
                                 </>
                             ) : modality === 'pose' ? (
-                                <>
-                                    <h2 className={styles.panelTitle}><User size={18} /> Pose Input</h2>
-                                    <div className={styles.webcamWrap}>
-                                        <div className={styles.cameraToggle}>
-                                            <button
-                                                className={styles.cameraToggleBtn}
-                                                onClick={() => setCameraEnabled(!cameraEnabled)}
-                                                title={cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On'}
-                                            >
-                                                {cameraEnabled ? <Camera size={16} /> : <CameraOff size={16} />}
-                                                {cameraEnabled ? 'On' : 'Off'}
-                                            </button>
-                                        </div>
-                                        {!isReady && (
-                                            <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, background: 'rgba(0,0,0,0.5)' }}>
-                                                <span style={{ color: '#94a3b8' }}>Loading TensorFlow models...</span>
-                                            </div>
-                                        )}
-                                        {cameraEnabled ? (
-                                            <Webcam
-                                                ref={webcamRef}
-                                                audio={false}
-                                                className={styles.webcam}
-                                                videoConstraints={{ facingMode: "user" }}
-                                                screenshotFormat="image/jpeg"
-                                            />
-                                        ) : (
-                                            <div className={styles.cameraOffState}>
-                                                <CameraOff size={48} />
-                                                <p>Camera is off</p>
-                                                <button 
-                                                    className={styles.cameraToggleBtnLarge}
-                                                    onClick={() => setCameraEnabled(true)}
+                                <PoseProvider webcamVideo={webcamRef.current?.video || null}>
+                                    <>
+                                        <h2 className={styles.panelTitle}><User size={18} /> Pose Input</h2>
+                                        <div className={styles.webcamWrap}>
+                                            <div className={styles.cameraToggle}>
+                                                <button
+                                                    className={styles.cameraToggleBtn}
+                                                    onClick={() => setCameraEnabled(!cameraEnabled)}
+                                                    title={cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On'}
                                                 >
-                                                    <Camera size={18} /> Turn Camera On
+                                                    {cameraEnabled ? <Camera size={16} /> : <CameraOff size={16} />}
+                                                    {cameraEnabled ? 'On' : 'Off'}
                                                 </button>
                                             </div>
-                                        )}
-                                    </div>
-                                </>
+                                            {!isReady && (
+                                                <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10, background: 'rgba(0,0,0,0.5)' }}>
+                                                    <span style={{ color: '#94a3b8' }}>Loading TensorFlow models...</span>
+                                                </div>
+                                            )}
+                                            {cameraEnabled ? (
+                                                <Webcam
+                                                    ref={webcamRef}
+                                                    audio={false}
+                                                    className={styles.webcam}
+                                                    videoConstraints={{ facingMode: "user" }}
+                                                    screenshotFormat="image/jpeg"
+                                                />
+                                            ) : (
+                                                <div className={styles.cameraOffState}>
+                                                    <CameraOff size={48} />
+                                                    <p>Camera is off</p>
+                                                    <button 
+                                                        className={styles.cameraToggleBtnLarge}
+                                                        onClick={() => setCameraEnabled(true)}
+                                                    >
+                                                        <Camera size={18} /> Turn Camera On
+                                                    </button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </>
+                                </PoseProvider>
                             ) : (
                                 <>
                                     <h2 className={styles.panelTitle}><Video size={18} /> Camera Input</h2>
@@ -1066,7 +1336,7 @@ export default function TeachablePage() {
                                             <div className={styles.cameraOffState}>
                                                 <CameraOff size={48} />
                                                 <p>Camera is off</p>
-                                                <button 
+                                                <button
                                                     className={styles.cameraToggleBtnLarge}
                                                     onClick={() => setCameraEnabled(true)}
                                                 >
@@ -1126,12 +1396,12 @@ export default function TeachablePage() {
                             )}
 
                             {trainingMode === 'quick' ? (
-                                <button 
-                                    className={styles.trainBtn} 
-                                    onClick={togglePrediction} 
+                                <button
+                                    className={styles.trainBtn}
+                                    onClick={togglePrediction}
                                     disabled={!isReady || (modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)))}
-                                    title={modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)) 
-                                        ? 'Collect more samples before training' 
+                                    title={modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8))
+                                        ? 'Collect more samples before training'
                                         : 'Start live prediction'}
                                 >
                                     {isPredicting ? 'Stop Preview' : 'Train & Preview Live'}
@@ -1142,14 +1412,14 @@ export default function TeachablePage() {
                                         className={styles.trainBtn}
                                         onClick={trainAdvanced}
                                         disabled={!isReady || isTraining || (modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)))}
-                                        title={modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8)) 
-                                            ? 'Collect more samples before training' 
-                                            : 'Start advanced training (50 PCT)'}
+                                        title={modality === 'audio' && classes.some(c => c.count < (c.isBackground ? 20 : 8))
+                                            ? 'Collect more samples before training'
+                                            : `Start advanced training (50 ${TOKEN_SYMBOL})`}
                                     >
                                         {isTraining ? (
                                             <><Loader2 size={18} className={styles.spinIcon} /> Training...</>
                                         ) : (
-                                            <><BrainCircuit size={18} /> Train Model (50 PCT)</>
+                                            <><BrainCircuit size={18} /> Train Model (50 {TOKEN_SYMBOL})</>
                                         )}
                                     </button>
                                     {transferModelRef.current && !isTraining && (
@@ -1178,6 +1448,34 @@ export default function TeachablePage() {
                                     </motion.div>
                                 )}
                             </AnimatePresence>
+
+                            {/* Model Performance Metrics */}
+                            {showMetrics && trainingMetrics && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className={styles.metricsPanel}
+                                >
+                                    <div className={styles.metricsHeader}>
+                                        <h3>Model Performance</h3>
+                                        <button 
+                                            className={styles.closeMetricsBtn}
+                                            onClick={() => setShowMetrics(false)}
+                                        >
+                                            <X size={16} />
+                                        </button>
+                                    </div>
+                                    <ModelMetrics
+                                        confusionMatrix={trainingMetrics.confusionMatrix}
+                                        perClassMetrics={trainingMetrics.perClassMetrics}
+                                        classNames={classes.map(c => c.name)}
+                                        finalAccuracy={trainingMetrics.finalAccuracy}
+                                        finalValAccuracy={trainingMetrics.finalValAccuracy}
+                                        finalLoss={trainingMetrics.finalLoss}
+                                        finalValLoss={trainingMetrics.finalValLoss}
+                                    />
+                                </motion.div>
+                            )}
 
                             {/* Predictions */}
                             {isPredicting && (
@@ -1223,7 +1521,7 @@ export default function TeachablePage() {
                                 )}
                                 <button className={`${styles.exportBtn} ${styles.exportBtnApi}`} onClick={deployAsApi} disabled={isDeploying}>
                                     {isDeploying ? <Loader2 size={16} className={styles.spinIcon} /> : <Key size={16} />}
-                                    Export as API (100 PCT)
+                                    Export as API (100 {TOKEN_SYMBOL})
                                 </button>
                                 <button className={styles.exportBtn} onClick={() => toast.success('Smart Contract template generated! Deploy via Contracts page.')}>
                                     <Zap size={16} /> Link to Smart Contract
@@ -1273,6 +1571,17 @@ export default function TeachablePage() {
                 classes={classes}
                 modality={modality}
                 projectName={projectName}
+            />
+
+            <BuyCoinsModal
+                isOpen={showBuyModal}
+                onClose={() => setShowBuyModal(false)}
+                onPurchaseComplete={() => {
+                    setShowBuyModal(false);
+                    toast.success('Purchase complete. You can retry the action now.');
+                    // Let other parts of the app refresh balances if needed
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: null }));
+                }}
             />
         </div>
     );

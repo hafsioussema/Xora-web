@@ -1,7 +1,11 @@
 'use client';
 
 import { Play, Loader2, FlaskConical, HelpCircle, RefreshCw, SlidersHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './trading.module.css';
+
+const BACKTEST_FEE_PCT = 4;
+const MARKET_REFRESH_FEE_PCT = 1;
 
 interface BacktestFormProps {
     symbol: string;
@@ -340,7 +344,8 @@ export default function BacktestForm({
                         title="Fetch latest market data from Binance"
                     >
                         {refreshing ? <Loader2 size={14} className="spinning" /> : <RefreshCw size={14} />}
-                        {refreshing ? 'Updating…' : 'Update Data'}
+                        <span className={styles.runBtnMainLabel}>{refreshing ? 'Updating…' : 'Update Data'}</span>
+                        {!refreshing && <span className={styles.feeChip}>{MARKET_REFRESH_FEE_PCT} {TOKEN_SYMBOL}</span>}
                     </button>
 
                     <button
@@ -353,7 +358,8 @@ export default function BacktestForm({
                         }}
                     >
                         {running ? <Loader2 size={14} className="spinning" /> : <Play size={14} />}
-                        {running ? 'Running…' : 'Run Backtest'}
+                        <span className={styles.runBtnMainLabel}>{running ? 'Running…' : 'Run Backtest'}</span>
+                        {!running && <span className={styles.feeChip}>{BACKTEST_FEE_PCT} {TOKEN_SYMBOL}</span>}
                     </button>
                 </div>
 

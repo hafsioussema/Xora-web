@@ -25,7 +25,7 @@ export default function AnimatedBackground() {
   const animFrameRef = useRef<number>(0);
   const lastFrameTsRef = useRef(0);
 
-  const shouldRender = pathname === '/' || pathname.startsWith('/auth');
+  const shouldRender = true;
 
   const initParticles = useCallback((width: number, height: number) => {
     const count = Math.min(Math.floor((width * height) / 26000), 55);

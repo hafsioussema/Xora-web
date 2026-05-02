@@ -14,6 +14,7 @@ import { useTradingStore } from '@/store/useTradingStore';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import { toast } from 'sonner';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import styles from './ChatInterface.module.css';
 
 /* â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -35,6 +36,17 @@ interface PendingSuggestion {
     id: string;
     text: string;
 }
+
+interface NLStrategyPreview {
+    rawText: string;
+    symbol: string;
+    timeframe: string;
+    parsed: any;
+    running: boolean;
+    error?: string;
+}
+
+const NL_BACKTEST_FEE = 6;
 
 interface ChatSession {
     session_id: string;
@@ -63,12 +75,12 @@ const SOURCE_LABELS: Record<string, string> = {
 /* â”€â”€â”€ Suggested Prompts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 const QUICK_PROMPTS = [
-    { icon: <DollarSign className="w-4 h-4" />, label: 'Check HBAR Price', prompt: 'What is the current price of HBAR?' },
-    { icon: <BarChart3 className="w-4 h-4" />, label: 'AI Prediction', prompt: 'What is the AI prediction for HBAR?' },
+    { icon: <DollarSign className="w-4 h-4" />, label: 'BTC Price', prompt: 'What is the current price of BTC?' },
+    { icon: <BarChart3 className="w-4 h-4" />, label: 'ETH Prediction', prompt: 'What is the AI prediction for ETH?' },
     { icon: <TrendingUp className="w-4 h-4" />, label: 'My Portfolio', prompt: 'Show my portfolio' },
-    { icon: <ShieldAlert className="w-4 h-4" />, label: 'Risk Analysis', prompt: 'What is the risk level for HBAR?' },
-    { icon: <MessageCircle className="w-4 h-4" />, label: 'Explain Market', prompt: 'Explain the current HBAR market conditions' },
-    { icon: <MessageCircle className="w-4 h-4" />, label: 'Should I Buy?', prompt: 'Should I buy HBAR now? Explain the setup, risk, and what would invalidate it.' },
+    { icon: <ShieldAlert className="w-4 h-4" />, label: 'BTC Risk', prompt: 'What is the risk level for BTC?' },
+    { icon: <MessageCircle className="w-4 h-4" />, label: 'HBAR Market', prompt: 'Explain the current HBAR market conditions' },
+    { icon: <MessageCircle className="w-4 h-4" />, label: 'Should I Buy?', prompt: 'Should I buy ETH now? Explain the setup, risk, and what would invalidate it.' },
 ];
 
 /* â”€â”€â”€ Tool Badge Labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -310,25 +322,97 @@ function getUserIdFromStoredToken(): string {
     return '';
 }
 
+function looksLikeNlBacktestPrompt(text: string): boolean {
+    const t = text.toLowerCase();
+    const hasIndicator = /\b(rsi|macd|ema|sma|bollinger|volume|cross|overbought|oversold)\b/.test(t);
+    const hasIntent = /\b(backtest|strategy|simulate|run test|entry|exit|buy when|sell when)\b/.test(t);
+    return hasIndicator && hasIntent;
+}
+
+function extractSymbolAndTimeframe(text: string): { symbol: string; timeframe: string } {
+    const symbolMatch = text.match(/\b([A-Za-z0-9]{2,12})\s*\/\s*([A-Za-z0-9]{2,12})\b/);
+    const timeframeMatch = text.match(/\b(1m|5m|15m|30m|1h|4h|1d)\b/i);
+    const symbol = symbolMatch ? `${symbolMatch[1].toUpperCase()}/${symbolMatch[2].toUpperCase()}` : 'HBAR/USDT';
+    const timeframe = timeframeMatch ? timeframeMatch[1].toLowerCase() : '1h';
+    return { symbol, timeframe };
+}
+
+function formatStrategyPreviewMarkdown(parsed: any): string {
+    const strategy = parsed?.strategy || {};
+    const conditions = Array.isArray(strategy.entry_conditions) ? strategy.entry_conditions : [];
+    const lines = conditions.map((c: any, idx: number) => {
+        const indicator = String(c?.indicator || 'indicator');
+        const operator = String(c?.operator || 'op');
+        const value = c?.value ?? 'n/a';
+        const period = c?.period != null ? ` (period ${c.period})` : '';
+        return `${idx + 1}. ${indicator} ${operator} ${value}${period}`;
+    });
+
+    return [
+        '### NL Strategy Parsed',
+        `- Symbol: ${strategy.symbol || 'HBAR/USDT'}`,
+        `- Timeframe: ${strategy.timeframe || '1h'}`,
+        `- Entry logic: ${strategy.entry_logic || 'all'}`,
+        `- Stop loss: ${strategy?.exit?.stop_loss_pct ?? 2}%`,
+        `- Take profit: ${strategy?.exit?.take_profit_pct ?? 5}%`,
+        '',
+        '**Extracted conditions**',
+        ...(lines.length > 0 ? lines : ['1. No explicit conditions found (fallback defaults applied).']),
+        '',
+        'Review below, then click **Confirm Run** to execute backtest.',
+    ].join('\n');
+}
+
 /* â”€â”€â”€ Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-export default function ChatInterface() {
-    const { getAccountBalance } = useHederaWeb3();
+interface ChatInterfaceProps {
+    compact?: boolean;
+}
+
+export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
+    const { wallet, getAccountBalance, deductCoins } = useHederaWeb3();
     const USER_ID = useMemo(() => getUserIdFromStoredToken(), []);
     const { pendingPrompt, setPendingPrompt } = useTradingStore();
     
-    // PCT Tracking
-    const [pctBalance, setPctBalance] = useState<number>(0);
+    // PCTT Tracking
+    const [pcttBalance, setPcttBalance] = useState<number>(0);
     const [showBuyModal, setShowBuyModal] = useState(false);
 
     const refreshPctBalance = useCallback(async () => {
         try {
-            const bal = await getAccountBalance();
-            setPctBalance(Number(bal.pctBalance) || 0);
+            const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '');
+            if (wallet?.isConnected && wallet?.accountId) {
+                const bal = await getAccountBalance();
+                setPcttBalance(Number(bal.pcttBalance) || 0);
+                return;
+            }
+            const token = sessionStorage.getItem('access_token') || localStorage.getItem('access_token');
+            if (!token) {
+                setPcttBalance(0);
+                return;
+            }
+            const meRes = await fetch(`${apiBase}/api/users/me`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (!meRes.ok) {
+                setPcttBalance(0);
+                return;
+            }
+            const me = await meRes.json();
+            const linked = typeof me.walletAddress === 'string' ? me.walletAddress.trim() : '';
+            if (linked) {
+                const balRes = await fetch(`${apiBase}/api/exchange/balance/${encodeURIComponent(linked)}`);
+                if (balRes.ok) {
+                    const onChain = await balRes.json();
+                    setPcttBalance(Number(onChain.pcttBalance) || 0);
+                    return;
+                }
+            }
+            setPcttBalance(0);
         } catch {
-            setPctBalance(0);
+            setPcttBalance(0);
         }
-    }, [getAccountBalance]);
+    }, [wallet?.isConnected, wallet?.accountId, getAccountBalance]);
 
     useEffect(() => {
         refreshPctBalance();
@@ -347,6 +431,8 @@ export default function ChatInterface() {
     const [copiedToast, setCopiedToast] = useState(false);
     const [suggestedPrompts, setSuggestedPrompts] = useState<PendingSuggestion[]>([]);
     const [showHistorySidebar, setShowHistorySidebar] = useState(false);
+    const [nlStrategyPreview, setNlStrategyPreview] = useState<NLStrategyPreview | null>(null);
+    const [nlAutoRunEnabled, setNlAutoRunEnabled] = useState(false);
 
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const messageListRef = useRef<HTMLDivElement>(null);
@@ -361,10 +447,15 @@ export default function ChatInterface() {
     ) => Promise<void>>(async () => { });
     const sessionsRequestIdRef = useRef(0);
     const sessionDetailRequestIdRef = useRef(0);
+    const sessionsRef = useRef<ChatSession[]>([]);
 
     useEffect(() => {
         messagesRef.current = messages;
     }, [messages]);
+
+    useEffect(() => {
+        sessionsRef.current = sessions;
+    }, [sessions]);
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -497,13 +588,13 @@ export default function ChatInterface() {
             return items;
         } catch (err) {
             console.warn('[ChatInterface] Failed to load sessions:', err);
-            return sessions;
+            return sessionsRef.current;
         } finally {
             if (isMountedRef.current && requestId === sessionsRequestIdRef.current) {
                 setSessionsLoading(false);
             }
         }
-    }, [resolveUserId, sessions]);
+    }, [resolveUserId]);
 
     const openSession = useCallback(async (nextSessionId: string) => {
         if (!nextSessionId) return;
@@ -540,6 +631,81 @@ export default function ChatInterface() {
         }
     }, [resolveUserId, loadSessions]);
 
+    const runNlStrategyBacktest = useCallback(async (preview: NLStrategyPreview, autoTriggered: boolean = false) => {
+        setNlStrategyPreview({ ...preview, running: true, error: '' });
+
+        const assistantId = `a-run-${Date.now()}`;
+        setMessages(prev => [...prev, {
+            id: assistantId,
+            role: 'assistant',
+            content: '',
+            engine: undefined,
+            confidence: undefined,
+            sources: [],
+            tool: 'backtesting',
+            toolOutput: undefined,
+            thought: undefined,
+            timestamp: new Date(),
+        }]);
+
+        try {
+            const result = await tradingApi.parseAndRunNaturalLanguageStrategy({
+                text: preview.rawText,
+                symbol: preview.symbol,
+                timeframe: preview.timeframe,
+                preferLlm: true,
+                walkForward: true,
+            });
+
+            const backtest: any = result?.backtest || {};
+            const metrics: any = backtest?.results || {};
+            const totalTrades = Number(metrics?.total_trades || 0);
+            const totalReturnPct = Number(metrics?.total_return_pct || 0);
+            const sharpe = Number(metrics?.sharpe_ratio || 0);
+            const winRate = Number(metrics?.win_rate || 0) * 100;
+
+            const report = [
+                autoTriggered ? '### Backtest Auto-Run Completed' : '### Backtest Completed',
+                `- Backtest ID: ${backtest?.backtest_id || 'n/a'}`,
+                `- Strategy: ${backtest?.strategy_name || 'nl_strategy'}`,
+                `- Symbol/TF: ${backtest?.symbol || preview.symbol} / ${backtest?.timeframe || preview.timeframe}`,
+                `- Trades: ${totalTrades}`,
+                `- Return: ${totalReturnPct.toFixed(2)}%`,
+                `- Sharpe: ${sharpe.toFixed(2)}`,
+                `- Win Rate: ${winRate.toFixed(1)}%`,
+            ].join('\n');
+
+            setMessages(prev => prev.map(m => (
+                m.id === assistantId
+                    ? {
+                        ...m,
+                        content: report,
+                        engine: 'ollama',
+                        timestamp: new Date(),
+                    }
+                    : m
+            )));
+            setNlStrategyPreview(null);
+        } catch (err: any) {
+            const detail = err?.response?.data?.detail;
+            const msg = typeof detail === 'string' && detail.trim().length > 0
+                ? detail
+                : 'Failed to run backtest from NL strategy.';
+
+            setMessages(prev => prev.map(m => (
+                m.id === assistantId
+                    ? {
+                        ...m,
+                        content: `Backtest run failed: ${msg}`,
+                        timestamp: new Date(),
+                    }
+                    : m
+            )));
+
+            setNlStrategyPreview({ ...preview, running: false, error: msg });
+        }
+    }, []);
+
     /* â”€ Handlers â”€ */
     const sendMessage = async (
         text: string,
@@ -548,10 +714,10 @@ export default function ChatInterface() {
         const trimmed = text.trim().slice(0, 1000);
         if (!trimmed || isLoading) return;
 
-        // Check flat 2 PCT fee
+        // Check flat 2 PCTT fee (balance gate only — deduction happens after successful response)
         const AI_CHAT_FEE = 2;
-        if (pctBalance < AI_CHAT_FEE) {
-            toast.error(`Insufficient balance. You need ${AI_CHAT_FEE} PCT to chat with AI.`);
+        if (pcttBalance < AI_CHAT_FEE) {
+            toast.error(`Insufficient balance. You need ${AI_CHAT_FEE} ${TOKEN_SYMBOL} to chat with AI.`);
             setShowBuyModal(true);
             return;
         }
@@ -574,6 +740,90 @@ export default function ChatInterface() {
         setMessages(prev => [...prev, userMsg]);
         setInput('');
         setIsLoading(true);
+
+        if (looksLikeNlBacktestPrompt(trimmed)) {
+            const assistantId = `a-${Date.now()}`;
+            setMessages(prev => [...prev, {
+                id: assistantId,
+                role: 'assistant',
+                content: '',
+                engine: undefined,
+                confidence: undefined,
+                sources: [],
+                tool: undefined,
+                toolOutput: undefined,
+                thought: undefined,
+                timestamp: new Date(),
+            }]);
+
+            try {
+                const { symbol, timeframe } = extractSymbolAndTimeframe(trimmed);
+                const parsed = await tradingApi.parseNaturalLanguageStrategy({
+                    text: trimmed,
+                    symbol,
+                    timeframe,
+                    preferLlm: true,
+                });
+
+                if (!isMountedRef.current) return;
+
+                if (parsed?.status !== 'ok' || !parsed?.strategy) {
+                    setMessages(prev => prev.map(m => (
+                        m.id === assistantId
+                            ? {
+                                ...m,
+                                content: parsed?.message || 'Unable to parse strategy from your message. Try adding explicit RSI/MACD/EMA rules.',
+                                timestamp: new Date(),
+                            }
+                            : m
+                    )));
+                    setNlStrategyPreview(null);
+                    return;
+                }
+
+                setMessages(prev => prev.map(m => (
+                    m.id === assistantId
+                        ? {
+                            ...m,
+                            content: formatStrategyPreviewMarkdown(parsed),
+                            tool: 'backtesting',
+                            engine: parsed?.parser_used === 'llm' ? 'ollama' : 'fallback',
+                            timestamp: new Date(),
+                        }
+                        : m
+                )));
+
+                const previewData: NLStrategyPreview = {
+                    rawText: trimmed,
+                    symbol: parsed?.strategy?.symbol || symbol,
+                    timeframe: parsed?.strategy?.timeframe || timeframe,
+                    parsed,
+                    running: false,
+                };
+
+                setNlStrategyPreview(previewData);
+                if (nlAutoRunEnabled) {
+                    await runNlStrategyBacktest(previewData, true);
+                }
+            } catch (err) {
+                if (!isMountedRef.current) return;
+                setMessages(prev => prev.map(m => (
+                    m.id === assistantId
+                        ? {
+                            ...m,
+                            content: 'Failed to parse NL strategy. Please try again with clearer indicator rules.',
+                            timestamp: new Date(),
+                        }
+                        : m
+                )));
+                setNlStrategyPreview(null);
+            } finally {
+                if (!isMountedRef.current) return;
+                setIsLoading(false);
+                textareaRef.current?.focus();
+            }
+            return;
+        }
 
         const assistantId = `a-${Date.now()}`;
         setMessages(prev => [...prev, {
@@ -706,6 +956,20 @@ export default function ChatInterface() {
 
             if (!isMountedRef.current) return;
             loadSessions();
+
+            // ── Post-pay: charge 2 PCTT after successful AI response ──
+            try {
+                const deductResult = await deductCoins(AI_CHAT_FEE, 'ai-chat');
+                if (deductResult.success) {
+                    setPcttBalance(deductResult.newBalance);
+                } else if (deductResult.error?.includes('allowance') || deductResult.error?.includes('Allowance')) {
+                    toast.error(`PCTT charge failed: please approve spending allowance and try again.`);
+                } else {
+                    console.warn('[ChatInterface] PCTT deduction failed:', deductResult.error);
+                }
+            } catch (chargeErr) {
+                console.warn('[ChatInterface] PCTT charge error (non-blocking):', chargeErr);
+            }
             refreshPctBalance();
         } catch (err) {
             if ((err as any)?.code === 'ERR_CANCELED') {
@@ -769,6 +1033,18 @@ export default function ChatInterface() {
     };
 
     sendMessageRef.current = sendMessage;
+
+    const confirmNlStrategyRun = useCallback(async () => {
+        if (!nlStrategyPreview || nlStrategyPreview.running) return;
+        await runNlStrategyBacktest(nlStrategyPreview, false);
+    }, [nlStrategyPreview, runNlStrategyBacktest]);
+
+    const handleNlAutoRunToggle = useCallback(async (enabled: boolean) => {
+        setNlAutoRunEnabled(enabled);
+        if (enabled && nlStrategyPreview && !nlStrategyPreview.running) {
+            await runNlStrategyBacktest(nlStrategyPreview, true);
+        }
+    }, [nlStrategyPreview, runNlStrategyBacktest]);
 
     const copyMessage = async (content: string) => {
         try {
@@ -989,7 +1265,7 @@ export default function ChatInterface() {
 
     /* â”€â”€â”€ Render â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
     return (
-        <div className={styles.root}>
+        <div className={`${styles.root} ${compact ? styles.rootCompact : ''}`}>
             <BuyCoinsModal isOpen={showBuyModal} onClose={() => setShowBuyModal(false)} />
             {/* â•â•â•â•â•â•â•â• SIDEBAR â•â•â•â•â•â•â•â• */}
             <div className={styles.sidebar} style={{
@@ -1116,7 +1392,7 @@ export default function ChatInterface() {
                 {hasRecentFallback && (
                     <div className={styles.fallbackBanner}>
                         <AlertTriangle style={{ width: 14, height: 14 }} />
-                        Running in local fallback for some messages. Start/recheck Ollama to get full AI responses.
+                        Gemini is unavailable for some messages; deterministic local parser fallback is active.
                     </div>
                 )}
 
@@ -1261,6 +1537,68 @@ export default function ChatInterface() {
                 </div>
 
                 <div className={styles.inputBar}>
+                    {nlStrategyPreview && (
+                        <div className={styles.nlPreviewCard}>
+                            <div className={styles.nlPreviewHeader}>
+                                <span className={styles.nlPreviewTitle}>Strategy Preview</span>
+                                <div className={styles.nlPreviewHeaderRight}>
+                                    <label className={styles.nlAutoRunLabel}>
+                                        <input
+                                            type="checkbox"
+                                            checked={nlAutoRunEnabled}
+                                            onChange={(e) => { void handleNlAutoRunToggle(e.target.checked); }}
+                                        />
+                                        Auto-run direct
+                                    </label>
+                                    <span className={styles.nlPreviewMeta}>{nlStrategyPreview.symbol} · {nlStrategyPreview.timeframe}</span>
+                                </div>
+                            </div>
+                            <div className={styles.nlPreviewBody}>
+                                {Array.isArray(nlStrategyPreview?.parsed?.strategy?.entry_conditions) && nlStrategyPreview.parsed.strategy.entry_conditions.length > 0
+                                    ? nlStrategyPreview.parsed.strategy.entry_conditions.slice(0, 6).map((cond: any, idx: number) => (
+                                        <div key={`nl-cond-${idx}`} className={styles.nlConditionRow}>
+                                            <span className={styles.nlConditionIndex}>{idx + 1}</span>
+                                            <span>{String(cond?.indicator || 'indicator')} {String(cond?.operator || 'op')} {cond?.value ?? 'n/a'}</span>
+                                        </div>
+                                    ))
+                                    : <div className={styles.nlConditionRow}>No extracted conditions</div>
+                                }
+                            </div>
+                            <div className={styles.nlAutoRunRow}>
+                                <span className={styles.nlAutoRunText}>Auto-run direct</span>
+                                <label className={styles.nlAutoRunLabelStrong}>
+                                    <input
+                                        type="checkbox"
+                                        checked={nlAutoRunEnabled}
+                                        onChange={(e) => { void handleNlAutoRunToggle(e.target.checked); }}
+                                    />
+                                    {nlAutoRunEnabled ? 'ON' : 'OFF'}
+                                </label>
+                            </div>
+                            {nlStrategyPreview.error && <div className={styles.nlPreviewError}>{nlStrategyPreview.error}</div>}
+                            <div className={styles.nlPreviewActions}>
+                                <button
+                                    type="button"
+                                    className={styles.nlConfirmBtn}
+                                    onClick={confirmNlStrategyRun}
+                                    disabled={nlStrategyPreview.running}
+                                >
+                                    <span>{nlStrategyPreview.running ? 'Running...' : 'Confirm Run'}</span>
+                                    {!nlStrategyPreview.running && (
+                                        <span className={styles.nlConfirmFeePill}>{NL_BACKTEST_FEE} {TOKEN_SYMBOL}</span>
+                                    )}
+                                </button>
+                                <button
+                                    type="button"
+                                    className={styles.nlCancelBtn}
+                                    onClick={() => setNlStrategyPreview(null)}
+                                    disabled={nlStrategyPreview.running}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    )}
                     {suggestedPrompts.length > 0 && !isLoading && (
                         <div className={styles.suggestionTray}>
                             <div className={styles.suggestionLabel}>Continue with</div>
@@ -1298,19 +1636,22 @@ export default function ChatInterface() {
                             rows={1}
                             maxLength={1000}
                         />
-                        <button
-                            type="submit"
-                            disabled={!input.trim() || isLoading}
-                            className={`${styles.sendBtn} ${input.trim() && !isLoading ? styles.sendBtnActive : styles.sendBtnDisabled}`}
-                        >
-                            <Send style={{ width: 18, height: 18 }} />
-                        </button>
+                        <div className={styles.sendBtnWrap}>
+                            <span className={styles.sendFeePill}>2 {TOKEN_SYMBOL}</span>
+                            <button
+                                type="submit"
+                                disabled={!input.trim() || isLoading}
+                                className={`${styles.sendBtn} ${input.trim() && !isLoading ? styles.sendBtnActive : styles.sendBtnDisabled}`}
+                            >
+                                <Send style={{ width: 18, height: 18 }} />
+                            </button>
+                        </div>
                     </form>
                     <div className={styles.inputHints}>
                         <span>Shift+Enter new line Â· Ctrl+K focus Â· Ctrl+N new chat</span>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                             <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--text-tertiary)' }}>
-                                <Coins size={12} /> 2 PCT / msg
+                                <Coins size={12} /> 2 {TOKEN_SYMBOL} / msg
                             </span>
                             <span className={`${styles.charCount} ${input.length > 900 ? styles.charCountWarn : ''}`}>
                                 {input.length > 0 && `${input.length} / 1000`}

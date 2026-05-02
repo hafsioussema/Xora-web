@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/context/auth';
 import { useHederaWeb3 } from '@/context/hedera-web3';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import {
     ChevronDown, ChevronUp, Wand2, Plus, Paperclip,
     Loader2, Download, Settings,
@@ -117,6 +118,8 @@ export default function NftGenerator() {
     // Delete confirmation modal state
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deletingNft, setDeletingNft] = useState<GeneratedNFT | null>(null);
+
+    const requiresApiKey = selectedModel.provider !== 'free';
 
     // Custom Notification System (replaces toast)
     type NotificationType = 'success' | 'error' | 'info';
@@ -240,7 +243,7 @@ export default function NftGenerator() {
         }
 
         const dateStr = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        
+
         // Generate title from first user message
         const firstUserMessage = messageHistory.find(m => m.role === 'user');
         let title = 'New Chat';
@@ -369,10 +372,10 @@ export default function NftGenerator() {
         let pending = [...jobIds];
         setGenProgress({ total: jobIds.length, completed: 0, failed: 0 });
         setCompletedNfts([]);
-        
+
         while (pending.length > 0) {
             await new Promise(r => setTimeout(r, 2500)); // Poll every 2.5s
-            
+
             for (let i = pending.length - 1; i >= 0; i--) {
                 try {
                     const status = await apiService.getJobStatus(pending[i]);
@@ -398,7 +401,7 @@ export default function NftGenerator() {
                     console.error('Polling error', e);
                 }
             }
-            
+
             // Check if all done
             if (pending.length === 0) {
                 setGenStatus('completed');
@@ -414,6 +417,11 @@ export default function NftGenerator() {
     const handleGenerate = async () => {
         if (!prompt.trim()) {
             showNotification('Please enter a prompt', 'error');
+            return;
+        }
+
+        if (requiresApiKey && !apiKey.trim()) {
+            showNotification('Please enter your personal API key for this pro model', 'error');
             return;
         }
 
@@ -533,11 +541,10 @@ export default function NftGenerator() {
                                 if (window.innerWidth < 1024) setShowHistory(false);
                             }}
                             style={{ padding: '12px 16px' }}
-                            className={`w-full flex items-center gap-3 rounded-xl transition-all ${
-                                !currentChatId && messageHistory.length === 0
+                            className={`w-full flex items-center gap-3 rounded-xl transition-all ${!currentChatId && messageHistory.length === 0
                                     ? 'bg-gradient-to-r from-[#00f0ff]/10 to-transparent border-l-2 border-[#00f0ff] text-[#00f0ff]'
                                     : 'text-[#94a3b8] hover:bg-[#111f22] hover:text-[#f0f0f0] border border-transparent hover:border-[#25d1f4]/10'
-                            }`}
+                                }`}
                         >
                             <Plus size={16} />
                             <span className="text-sm font-medium">New Chat</span>
@@ -550,11 +557,10 @@ export default function NftGenerator() {
                             return (
                                 <div
                                     key={chat.id}
-                                    className={`group relative p-3 rounded-xl cursor-pointer transition-all ${
-                                        currentChatId === chat.id
+                                    className={`group relative p-3 rounded-xl cursor-pointer transition-all ${currentChatId === chat.id
                                             ? 'bg-gradient-to-r from-[#00f0ff]/10 to-transparent border-l-2 border-[#00f0ff]'
                                             : 'hover:bg-[#111f22] border border-transparent hover:border-[#25d1f4]/10'
-                                    }`}
+                                        }`}
                                     onClick={() => {
                                         setCurrentChatId(chat.id);
                                         setMessageHistory(chat.messages);
@@ -709,9 +715,8 @@ export default function NftGenerator() {
                                     return (
                                         <div key={message.id} className={`flex gap-4 max-w-[90%] ${isUser ? 'flex-row-reverse self-end' : ''}`}>
                                             {showMeta && (
-                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                                                    isUser ? 'bg-[rgba(255,255,255,0.05)]' : 'bg-[#00f0ff]/10'
-                                                }`}>
+                                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${isUser ? 'bg-[rgba(255,255,255,0.05)]' : 'bg-[#00f0ff]/10'
+                                                    }`}>
                                                     {isUser ? <User size={14} className="text-[#94a3b8]" /> : <Bot size={14} className="text-[#00f0ff]" />}
                                                 </div>
                                             )}
@@ -723,12 +728,11 @@ export default function NftGenerator() {
                                                         {isUser ? 'You' : 'Neural Assistant'} · {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                     </span>
                                                 )}
-                                                <div className={`inline-block text-left ${
-                                                    isUser
+                                                <div className={`inline-block text-left ${isUser
                                                         ? 'bg-[#00f0ff]/10 rounded-2xl rounded-tr-none border border-[#00f0ff]/20'
                                                         : ''
-                                                }`}
-                                                style={isUser ? { padding: '16px' } : undefined}
+                                                    }`}
+                                                    style={isUser ? { padding: '16px' } : undefined}
                                                 >
                                                     {message.imageUrl && !isUser ? (
                                                         <div className="flex flex-col gap-3">
@@ -891,10 +895,11 @@ export default function NftGenerator() {
                                                 onClick={handleGenerate}
                                                 style={{ padding: '12px 16px' }}
                                                 className={`rounded-xl flex items-center justify-center transition-all ${
-                                                    prompt.trim() && !isGenerating
+                                                    prompt.trim() && !isGenerating && (!requiresApiKey || apiKey.trim())
                                                         ? 'bg-gradient-to-br from-[#00f0ff] to-[#06b6d4] text-[#001217] shadow-lg shadow-[#00f0ff]/20 hover:scale-105 active:scale-95'
                                                         : 'bg-[#0f0f2e] text-[#94a3b8] cursor-not-allowed'
                                                 }`}
+                                                disabled={!prompt.trim() || isGenerating || (requiresApiKey && !apiKey.trim())}
                                             >
                                                 {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
                                             </button>
@@ -936,12 +941,17 @@ export default function NftGenerator() {
                                             {MODEL_OPTIONS.map((model) => (
                                                 <button
                                                     key={model.modelId} style={{ padding: '12px 16px' }}
-                                                    onClick={() => setSelectedModel(model)}
+                                                    onClick={() => {
+                                                        setSelectedModel(model);
+                                                        if (model.provider === 'free') {
+                                                            setApiKey('');
+                                                        }
+                                                    }}
                                                     className={`w-full rounded-lg text-xs flex items-center justify-between gap-2 transition-all ${
                                                         selectedModel.modelId === model.modelId
                                                             ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30'
                                                             : 'bg-[#0f0f2e] text-[#94a3b8] border border-transparent hover:border-[#25d1f4]/30'
-                                                    }`}
+                                                        }`}
                                                 >
                                                     <span className="truncate">{model.name}</span>
                                                     <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded shrink-0 ${model.provider === 'free' ? 'bg-green-500/20 text-green-400' : 'bg-amber-500/20 text-amber-400'}`}>
@@ -966,6 +976,9 @@ export default function NftGenerator() {
                                                     className="flex-1 bg-transparent text-xs text-[#f0f0f0] outline-none placeholder:text-[#94a3b8]/50"
                                                 />
                                             </div>
+                                            <p className="text-[10px] text-amber-300/80 leading-relaxed">
+                                                Use your own API key for this pro model. The app will not fall back to a shared key.
+                                            </p>
                                         </div>
                                     )}
 
@@ -975,21 +988,19 @@ export default function NftGenerator() {
                                         <div className="grid grid-cols-2 gap-2">
                                             <button
                                                 onClick={() => setCollectionMode('single')} style={{ padding: '10px 0' }}
-                                                className={`rounded-lg text-xs font-medium transition-all ${
-                                                    collectionMode === 'single'
+                                                className={`rounded-lg text-xs font-medium transition-all ${collectionMode === 'single'
                                                         ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30'
                                                         : 'bg-[#0f0f2e] text-[#94a3b8] border border-transparent hover:border-[#25d1f4]/30'
-                                                }`}
+                                                    }`}
                                             >
                                                 Single
                                             </button>
                                             <button
                                                 onClick={() => setCollectionMode('collection')} style={{ padding: '10px 0' }}
-                                                className={`rounded-lg text-xs font-medium transition-all ${
-                                                    collectionMode === 'collection'
+                                                className={`rounded-lg text-xs font-medium transition-all ${collectionMode === 'collection'
                                                         ? 'bg-[#00f0ff]/10 text-[#00f0ff] border border-[#00f0ff]/30'
                                                         : 'bg-[#0f0f2e] text-[#94a3b8] border border-transparent hover:border-[#25d1f4]/30'
-                                                }`}
+                                                    }`}
                                             >
                                                 Collection
                                             </button>
@@ -1025,11 +1036,10 @@ export default function NftGenerator() {
                                         <label className="text-[10px] text-[#94a3b8] uppercase tracking-widest font-medium">Style Preset</label>
                                         <button
                                             onClick={() => setIsStyleModalOpen(true)} style={{ padding: '12px 16px' }}
-                                            className={`w-full flex items-center justify-between rounded-lg text-xs transition-all border ${
-                                                selectedStyle !== 'none'
+                                            className={`w-full flex items-center justify-between rounded-lg text-xs transition-all border ${selectedStyle !== 'none'
                                                     ? 'bg-[#00f0ff]/10 text-[#00f0ff] border-[#00f0ff]/30'
                                                     : 'bg-[#0f0f2e] text-[#94a3b8] border-transparent hover:border-[#25d1f4]/30'
-                                            }`}
+                                                }`}
                                         >
                                             <span className="flex items-center gap-2">
                                                 <Sparkles size={12} />
@@ -1772,8 +1782,8 @@ export default function NftGenerator() {
                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 }}>
                                     {genStatus === 'generating' ? <Loader2 size={18} className="animate-spin" style={{ color: '#00f0ff' }} /> :
-                                     genStatus === 'completed' ? <Check size={18} style={{ color: '#4ade80' }} /> :
-                                     <AlertTriangle size={18} style={{ color: '#f87171' }} />}
+                                        genStatus === 'completed' ? <Check size={18} style={{ color: '#4ade80' }} /> :
+                                            <AlertTriangle size={18} style={{ color: '#f87171' }} />}
                                 </div>
                                 <div>
                                     <div style={{ fontFamily: 'Space Grotesk, sans-serif', fontWeight: 800, fontSize: '1.1rem', color: '#fff' }}>
@@ -1784,9 +1794,6 @@ export default function NftGenerator() {
                                     </div>
                                 </div>
                             </div>
-                            <button onClick={() => setIsGenModalOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}>
-                                <X size={20} />
-                            </button>
                         </div>
 
                         {/* Progress Bar */}
@@ -1801,8 +1808,8 @@ export default function NftGenerator() {
                                     height: '100%',
                                     width: `${genProgress.total > 0 ? ((genProgress.completed + genProgress.failed) / genProgress.total) * 100 : 0}%`,
                                     background: genStatus === 'failed' ? 'linear-gradient(90deg, #ef4444, #dc2626)' :
-                                                genStatus === 'completed' ? 'linear-gradient(90deg, #22c55e, #16a34a)' :
-                                                'linear-gradient(90deg, #00f0ff, #8b5cf6)',
+                                        genStatus === 'completed' ? 'linear-gradient(90deg, #22c55e, #16a34a)' :
+                                            'linear-gradient(90deg, #00f0ff, #8b5cf6)',
                                     borderRadius: '4px',
                                     transition: 'width 0.3s ease',
                                 }} />
@@ -1842,8 +1849,8 @@ export default function NftGenerator() {
                         }}>
                             <div style={{ fontSize: '0.9rem', color: '#fff', lineHeight: 1.5 }}>
                                 {genStatus === 'generating' ? 'Your NFTs are being generated. This may take a moment...' :
-                                 genStatus === 'completed' ? 'All NFTs have been generated successfully!' :
-                                 'Some generations failed. Check your available credits and try again.'}
+                                    genStatus === 'completed' ? 'All NFTs have been generated successfully!' :
+                                        'Some generations failed. Check your available credits and try again.'}
                             </div>
                         </div>
                     </div>
@@ -1893,11 +1900,12 @@ export default function NftGenerator() {
             )}
 
             {/* Custom Notification Container */}
-            <div className="fixed top-24 right-6 z-[300] flex flex-col gap-3 pointer-events-none">
+            <div className="fixed inset-0 z-[300] flex items-center justify-center p-4 pointer-events-none">
+                <div className="flex flex-col gap-3 items-stretch">
                 {notifications.map((notif) => (
                     <div
                         key={notif.id}
-                        className="pointer-events-auto animate-in slide-in-from-right fade-in duration-300"
+                        className="pointer-events-auto animate-in zoom-in-95 fade-in duration-300"
                         style={{
                             background: 'linear-gradient(145deg, #0f0f1e, #14142a)',
                             border: `1px solid ${notif.type === 'success' ? 'rgba(34,197,94,0.3)' : notif.type === 'error' ? 'rgba(239,68,68,0.3)' : 'rgba(0,240,255,0.3)'}`,
@@ -1923,8 +1931,8 @@ export default function NftGenerator() {
                             flexShrink: 0,
                         }}>
                             {notif.type === 'success' ? <Check size={16} style={{ color: '#4ade80' }} /> :
-                             notif.type === 'error' ? <X size={16} style={{ color: '#f87171' }} /> :
-                             <Sparkles size={16} style={{ color: '#00f0ff' }} />}
+                                notif.type === 'error' ? <X size={16} style={{ color: '#f87171' }} /> :
+                                    <Sparkles size={16} style={{ color: '#00f0ff' }} />}
                         </div>
                         <div style={{ flex: 1 }}>
                             <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#fff', lineHeight: 1.4 }}>
@@ -1934,19 +1942,24 @@ export default function NftGenerator() {
                         <button
                             onClick={() => setNotifications(prev => prev.filter(n => n.id !== notif.id))}
                             style={{
-                                background: 'none',
+                                background: 'linear-gradient(135deg, #00f0ff, #06b6d4)',
                                 border: 'none',
                                 cursor: 'pointer',
-                                color: 'rgba(255,255,255,0.4)',
-                                padding: 4,
-                                display: 'flex',
+                                color: '#001217',
+                                padding: '8px 14px',
+                                borderRadius: '10px',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                letterSpacing: '0.08em',
+                                textTransform: 'uppercase',
                                 flexShrink: 0,
                             }}
                         >
-                            <X size={14} />
+                            OK
                         </button>
                     </div>
                 ))}
+                </div>
             </div>
 
             {/* Overlay Border */}

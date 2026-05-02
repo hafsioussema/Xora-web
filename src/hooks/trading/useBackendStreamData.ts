@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { TradingLogger } from '@/lib/tradingLogger';
+import { resolveTradingApiBase } from '@/services/tradingApi';
 
 export interface Candle {
   time?: number;
@@ -55,6 +56,16 @@ export const useBackendStreamData = ({
   const isUnmountedRef = useRef(false);
   const subscriptionRef = useRef<Set<string>>(new Set());
 
+  const getAccessToken = useCallback((): string => {
+    if (typeof window === 'undefined') return '';
+    return (
+      localStorage.getItem('access_token') ||
+      sessionStorage.getItem('access_token') ||
+      localStorage.getItem('token') ||
+      ''
+    );
+  }, []);
+
   useEffect(() => {
     isUnmountedRef.current = false;
     return () => {
@@ -67,7 +78,7 @@ export const useBackendStreamData = ({
     if (!isUnmountedRef.current) setLoading(true);
 
     try {
-      const apiBase = process.env.NEXT_PUBLIC_TRADING_API_URL || 'http://localhost:8001';
+      const apiBase = resolveTradingApiBase();
       const url = new URL(`${apiBase}/api/v1/data/market/${encodeURIComponent(symbol)}`);
       url.searchParams.set('timeframe', timeframe);
       url.searchParams.set('limit', String(limit));
@@ -86,19 +97,29 @@ export const useBackendStreamData = ({
        console.debug(`[useBackendStreamData] API health check passed (${healthResponse.status})`);
      } catch (healthError) {
        console.warn(`[useBackendStreamData] API health check failed:`, healthError);
-       Logger.logError({
-         action: 'api_health_check_failed',
-         symbol,
-         apiBase,
-         error: healthError instanceof Error ? healthError.message : String(healthError),
-       });
-       throw new Error(`Backend API not reachable at ${apiBase}. Ensure the backend server is running on port 8001.`);
+       TradingLogger.logEvent(
+         'api_health_check_failed',
+         {
+           symbol,
+           apiBase,
+           error: healthError instanceof Error ? healthError.message : String(healthError),
+         },
+         'warn'
+       );
      }
 
+      const token = getAccessToken();
+      if (!token) {
+        if (!isUnmountedRef.current) {
+          setError('Authentication required for market data');
+        }
+        TradingLogger.logEvent('candles_fetch_skipped_no_auth', { symbol, timeframe }, 'warn');
+        return;
+      }
       const response = await fetch(url.toString(), {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
+          'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
       });
@@ -135,7 +156,7 @@ export const useBackendStreamData = ({
         const tickerResponse = await fetch(tickerUrl, {
           method: 'GET',
           headers: {
-            'Authorization': `Bearer ${localStorage.getItem('token') || ''}`,
+            'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
         });
@@ -144,7 +165,9 @@ export const useBackendStreamData = ({
           const quoteVol = Number(
             ticker.quoteVolume ?? ticker.quote_volume ?? ticker.volume ?? 0
           );
-          setQuoteVolume24h(Number.isFinite(quoteVol) ? quoteVol : 0);
+          if (Number.isFinite(quoteVol) && quoteVol > 0) {
+            setQuoteVolume24h(quoteVol);
+          }
         }
       } catch {
         // Keep last known volume when ticker endpoint is unavailable.
@@ -158,13 +181,13 @@ export const useBackendStreamData = ({
         TradingLogger.logEvent(
           'candles_fetch_failed',
           { symbol, timeframe, error: errorMsg, timestamp: new Date().toISOString() },
-          'error'
+          'warn'
         );
       }
     } finally {
       if (!isUnmountedRef.current) setLoading(false);
     }
-  }, [symbol, timeframe, limit]);
+  }, [symbol, timeframe, limit, getAccessToken]);
 
   // Resolve websocket URL
   const resolveWsUrl = useCallback((nextSymbol: string) => {
@@ -217,11 +240,11 @@ export const useBackendStreamData = ({
       if (disposed || wsRef.current) return;
 
       const wsUrl = resolveWsUrl(symbol);
-      const token = localStorage.getItem('token') || '';
+      const token = getAccessToken();
 
       try {
-        const fullWsUrl = `${wsUrl}?token=${encodeURIComponent(token)}`;
-        console.debug(`[useBackendStreamData] Connecting WebSocket: ${wsUrl}`);
+        const fullWsUrl = wsUrl;
+        console.debug(`[useBackendStreamData] Connecting WebSocket: ${fullWsUrl}`);
         const ws = new WebSocket(fullWsUrl);
 
         ws.onopen = () => {
@@ -229,6 +252,7 @@ export const useBackendStreamData = ({
             ws.close();
             return;
           }
+          ws.send(JSON.stringify({ type: 'auth', token }));
           setWsConnected(true);
           reconnectAttemptsRef.current = 0;
           setReconnectAttempts(0);
@@ -280,7 +304,7 @@ export const useBackendStreamData = ({
             TradingLogger.logEvent(
               'backend_stream_error',
               { symbol, error: errorDetail, wsUrl: wsUrl },
-              'error'
+              'warn'
             );
           }
         };
@@ -311,7 +335,7 @@ export const useBackendStreamData = ({
       } catch (err) {
         if (!disposed) {
           setError(err instanceof Error ? err.message : 'WebSocket connection failed');
-          TradingLogger.logEvent('backend_stream_connect_failed', { symbol, error: String(err) }, 'error');
+          TradingLogger.logEvent('backend_stream_connect_failed', { symbol, error: String(err) }, 'warn');
         }
       }
     };
@@ -326,7 +350,7 @@ export const useBackendStreamData = ({
       closeSocket();
       subscriptionRef.current.clear();
     };
-  }, [symbol, resolveWsUrl, closeSocket, fetchHistoricalCandles]);
+  }, [symbol, resolveWsUrl, closeSocket, fetchHistoricalCandles, getAccessToken]);
 
   return {
     candles,

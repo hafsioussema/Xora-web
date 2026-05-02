@@ -12,6 +12,7 @@ import {
 import { toast } from 'sonner';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import {
   parseStructure,
   aiEdit,
@@ -43,14 +44,14 @@ interface StructureNode {
 export default function VisualEditor({ code, onCodeChange, contractName }: VisualEditorProps) {
   const { getAccountBalance } = useHederaWeb3();
   const [showBuyModal, setShowBuyModal] = useState(false);
-  const [pctBalance, setPctBalance] = useState<number>(0);
+  const [pcttBalance, setPcttBalance] = useState<number>(0);
 
   const refreshPctBalance = useCallback(async () => {
     try {
       const bal = await getAccountBalance();
-      setPctBalance(Number(bal.pctBalance) || 0);
+      setPcttBalance(Number(bal.pcttBalance) || 0);
     } catch {
-      setPctBalance(0);
+      setPcttBalance(0);
     }
   }, [getAccountBalance]);
 
@@ -296,8 +297,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
 
     const lines = currentCode.split('\n').filter(l => l.trim()).length;
     const cost = Math.max(5, Math.ceil(lines * 0.05));
-    if (pctBalance < cost) {
-      toast.error(`Insufficient PCT balance. You need ${cost} PCT to use AI Edit.`);
+    if (pcttBalance < cost) {
+      toast.error(`Insufficient ${TOKEN_SYMBOL} balance. You need ${cost} ${TOKEN_SYMBOL} to use AI Edit.`);
       setShowBuyModal(true);
       return;
     }
@@ -308,8 +309,8 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
     try {
       const result = await aiEdit(currentCode, aiInstruction);
       setLastEditResult(result);
-      if (result.pctNewBalance !== undefined) {
-         setPctBalance(result.pctNewBalance);
+      if (result.pcttNewBalance !== undefined) {
+         setPcttBalance(result.pcttNewBalance);
       }
 
       if (result.editedCode && result.editedCode.trim()) {
@@ -595,7 +596,7 @@ export default function VisualEditor({ code, onCodeChange, contractName }: Visua
                 autoFocus
               />
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.75rem', color: 'var(--text-tertiary)', paddingRight: 8 }}>
-                <Coins size={12} /> {Math.max(5, Math.ceil((currentCode.split('\n').filter(l => l.trim()).length) * 0.05))} PCT
+                <Coins size={12} /> {Math.max(5, Math.ceil((currentCode.split('\n').filter(l => l.trim()).length) * 0.05))} {TOKEN_SYMBOL}
               </div>
               <motion.button
                 className={styles.aiSendBtn}
