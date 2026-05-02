@@ -259,7 +259,7 @@ export default function PublishDatasetModal({
                             <div style={{ flex: 1 }}>
                                 <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#e2e8f0', display: 'block', marginBottom: 6 }}>
                                     <Coins size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-                                    Price (PCT)
+                                    Price (PCTT)
                                 </label>
                                 <input
                                     type="number"
