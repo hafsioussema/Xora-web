@@ -38,7 +38,7 @@ export default function TeachableTopBar() {
         }
     }, [getAccountBalance]);
 
-    // Fetch PCT balance for authenticated user
+    // Fetch PCTT balance for authenticated user
     useEffect(() => {
         const initialRefresh = window.setTimeout(() => {
             void fetchBalance();
@@ -115,7 +115,7 @@ export default function TeachableTopBar() {
                             <div className={styles.walletAccountId}>{wallet.accountId}</div>
                             {pcttBalance !== null && (
                                 <div className={styles.pctBalanceBadge}>
-                                    {pcttBalance} PCT
+                                    {pcttBalance} PCTT
                                 </div>
                             )}
                             <button 
@@ -136,7 +136,7 @@ export default function TeachableTopBar() {
                         <>
                             {pcttBalance !== null && (
                                 <div className={styles.pctBalanceBadge}>
-                                    {pcttBalance} PCT
+                                    {pcttBalance} PCTT
                                 </div>
                             )}
                             <button

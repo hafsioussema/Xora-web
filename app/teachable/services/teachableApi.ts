@@ -249,7 +249,7 @@ export const teachableApi = {
   },
 
   /**
-   * Attempt to deduct PCT for advanced training (server-side)
+   * Attempt to deduct PCTT for advanced training (server-side)
    */
   deductTraining: async (
     token: string | null
