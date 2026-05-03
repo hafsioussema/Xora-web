@@ -647,6 +647,27 @@ class TradingApiService {
         this.latestFailure = null;
     }
 
+    private emitServerDown(): void {
+        if (typeof window !== 'undefined') {
+            const event = new CustomEvent('trading-api:server-down');
+            window.dispatchEvent(event);
+        }
+    }
+
+    private emitServerUp(): void {
+        if (typeof window !== 'undefined') {
+            const event = new CustomEvent('trading-api:server-up');
+            window.dispatchEvent(event);
+        }
+    }
+
+    private emitForceLogout(): void {
+        if (typeof window !== 'undefined') {
+            const event = new CustomEvent('trading-api:force-logout');
+            window.dispatchEvent(event);
+        }
+    }
+
     private classifyFailure(operation: string, error: unknown): TradingApiFailure {
         if (axios.isAxiosError(error)) {
             const status = error.response?.status;
