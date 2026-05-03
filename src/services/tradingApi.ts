@@ -568,10 +568,18 @@ class TradingApiService {
 
         this.api.interceptors.request.use((config) => {
             const token = this.getAccessToken();
+            const userId = this.getDebugUserId();
+            const headers = (config.headers ?? {}) as any;
+
             if (token) {
-                config.headers.Authorization = `Bearer ${token}`;
+                headers.Authorization = `Bearer ${token}`;
             }
-            config.headers['x-correlation-id'] = TradingLogger.getCorrelationId();
+            if (userId) {
+                headers['x-user-id'] = userId;
+            }
+
+            config.headers = headers;
+            (config.headers as any)['x-correlation-id'] = TradingLogger.getCorrelationId();
             return config;
         });
 
@@ -843,11 +851,13 @@ class TradingApiService {
                         if (baseURL === TRADING_API_BASE) continue;
                         try {
                             const token = this.getAccessToken();
+                            const userId = this.getDebugUserId();
                             const { data } = await axios.get<T>(`${baseURL}${path}`, {
                                 ...config,
                                 headers: {
                                     'Content-Type': 'application/json',
                                     ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                                    ...(userId ? { 'x-user-id': userId } : {}),
                                 },
                             });
                             this.clearLatestFailure();
@@ -887,6 +897,67 @@ class TradingApiService {
         }
         if (!token) return null;
         return this.isJwtExpired(token) ? null : token;
+    }
+
+    private getStoredUserId(): string | null {
+        if (typeof window === 'undefined') return null;
+
+        const directCandidates = [
+            localStorage.getItem('user_id'),
+            sessionStorage.getItem('user_id'),
+        ];
+
+        for (const candidate of directCandidates) {
+            const trimmed = candidate?.trim();
+            if (trimmed) return trimmed;
+        }
+
+        const authStoreRaw = localStorage.getItem('auth-store');
+        if (authStoreRaw) {
+            try {
+                const authStore = JSON.parse(authStoreRaw);
+                const user = authStore?.state?.user || authStore?.user;
+                const nestedCandidates = [
+                    user?.user_id,
+                    user?.userId,
+                    user?.sub,
+                    user?.id,
+                    user?._id,
+                ];
+                for (const candidate of nestedCandidates) {
+                    if (typeof candidate === 'string' && candidate.trim()) {
+                        return candidate.trim();
+                    }
+                }
+            } catch {
+                // ignore malformed persisted auth state
+            }
+        }
+
+        const token = this.accessTokenMemory || localStorage.getItem('access_token') || sessionStorage.getItem('access_token') || localStorage.getItem('token') || sessionStorage.getItem('token');
+        if (!token) return null;
+
+        try {
+            const parts = token.split('.');
+            if (parts.length < 2) return null;
+            const payloadRaw = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+            const padded = payloadRaw + '='.repeat((4 - (payloadRaw.length % 4)) % 4);
+            const payload = JSON.parse(atob(padded));
+            const candidates = [payload?.user_id, payload?.userId, payload?.sub, payload?.id];
+            for (const candidate of candidates) {
+                if (typeof candidate === 'string' && candidate.trim()) {
+                    return candidate.trim();
+                }
+            }
+        } catch {
+            // ignore invalid token payloads and fall through
+        }
+
+        return null;
+    }
+
+    private getDebugUserId(): string | null {
+        return this.getStoredUserId();
     }
 
     private hasAuthToken(): boolean {
@@ -1871,6 +1942,7 @@ class TradingApiService {
         if (sessionId) payload.session_id = sessionId;
 
         const token = this.getAccessToken();
+        const userId_ = this.getDebugUserId();
         const streamPath = '/api/v1/chat/stream';
         const streamBases = this.computeBaseCandidates(TRADING_API_BASE);
         let response: Response | null = null;
@@ -1878,15 +1950,20 @@ class TradingApiService {
 
         for (const baseURL of streamBases) {
             try {
+                const headers: Record<string, string> = {
+                    'Content-Type': 'application/json',
+                    'x-correlation-id': TradingLogger.getCorrelationId(),
+                };
+                if (token) {
+                    headers.Authorization = `Bearer ${token}`;
+                }
+                if (userId_) {
+                    headers['x-user-id'] = userId_;
+                }
+
                 const attempt = await fetch(`${baseURL}${streamPath}`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'x-correlation-id': TradingLogger.getCorrelationId(),
-                        ...(token ? {
-                            Authorization: `Bearer ${token}`,
-                        } : {}),
-                    },
+                    headers,
                     body: JSON.stringify(payload),
                     signal: handlers.signal,
                 });
