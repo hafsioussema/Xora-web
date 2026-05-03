@@ -5,13 +5,16 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 # package-lock.json is intentionally gitignored in this repo, so CI builds may not have it.
 # Use npm install (not npm ci) to support lockfile-less builds.
-RUN npm install --ignore-scripts --no-audit --no-fund --include=optional && \
+RUN npm install --legacy-peer-deps --ignore-scripts --no-audit --no-fund --include=optional && \
     ARCH="$(uname -m)" && \
     if [ "$ARCH" = "x86_64" ]; then \
-      npm install --no-save --ignore-scripts --no-audit --no-fund lightningcss-linux-x64-musl @tailwindcss/oxide-linux-x64-musl; \
+      EXTRA_PKGS="lightningcss-linux-x64-musl @tailwindcss/oxide-linux-x64-musl react-is"; \
     elif [ "$ARCH" = "aarch64" ]; then \
-      npm install --no-save --ignore-scripts --no-audit --no-fund lightningcss-linux-arm64-musl @tailwindcss/oxide-linux-arm64-musl; \
-    fi
+      EXTRA_PKGS="lightningcss-linux-arm64-musl @tailwindcss/oxide-linux-arm64-musl react-is"; \
+    else \
+      EXTRA_PKGS="react-is"; \
+    fi && \
+    npm install --legacy-peer-deps --no-save --ignore-scripts --no-audit --no-fund ${EXTRA_PKGS}
 
 FROM node:22-alpine AS builder
 

@@ -42,9 +42,6 @@ import ModelMetrics from './ModelMetrics';
 
 import styles from './teachable.module.css';
 
-export default function TeachablePage() {
-    const { deductCoins } = useHederaWeb3();
-
 // Module-level global cache - survives component unmount/remount
 const globalModelCache: {
     mobilenet: mobilenet.MobileNet | null;
@@ -282,14 +279,14 @@ export default function TeachablePage() {
                 // Use useDataset to get full samples data (requires auth)
                 const result = await teachableApi.useDataset(importDatasetId, token);
                         if (result.requiresPayment) {
-                            // Attempt server-side PCT deduction first
+                            // Attempt server-side PCTT deduction first
                             try {
                                 const purchase = await teachableApi.confirmDatasetPurchase(importDatasetId, token);
                                 // proceed with purchased dataset
                                 Object.assign(result, purchase);
                             } catch (err: any) {
-                                // Backend deduction failed (likely insufficient PCT)
-                                toast.error('Insufficient PCT balance. Connect your wallet to purchase more PCT.');
+                                // Backend deduction failed (likely insufficient PCTT)
+                                toast.error('Insufficient PCTT balance. Connect your wallet to purchase more PCTT.');
                                 setShowBuyModal(true);
                                 return;
                             }
@@ -863,7 +860,7 @@ export default function TeachablePage() {
                 toast.error(result.error || `Insufficient ${TOKEN_SYMBOL} for Advanced Training.`);
                 return;
             }
-            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: deduction.pctBalance }));
+            window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: result.newBalance }));
         } catch (err: any) {
             toast.error('Payment failed: ' + (err.message || `Could not deduct ${TOKEN_SYMBOL}.`));
             return;
@@ -1051,7 +1048,7 @@ export default function TeachablePage() {
             if (!res.ok) {
                 // Read exact backned error message
                 const errData = await res.json().catch(() => ({}));
-                throw new Error(errData.message || 'Deployment failed. Insufficient PCT?');
+                throw new Error(errData.message || 'Deployment failed. Insufficient PCTT?');
             }
             const data = await res.json();
 

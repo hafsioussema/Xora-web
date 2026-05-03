@@ -128,14 +128,6 @@ export default function TopBar() {
                         >
                             <ShoppingCart size={16} /> Market
                         </Link>
-                        <div className={styles.navDivider} />
-
-                        <Link
-                            href="/exchange"
-                            className={`${styles.navLink} ${pathname === '/exchange' ? styles.navLinkActive : ''}`}
-                        >
-                            <ArrowLeftRight size={16} /> Exchange
-                        </Link>
                     </nav>
                 </div>
 

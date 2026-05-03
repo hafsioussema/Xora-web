@@ -20,9 +20,9 @@ import NFTDetailsModal from './NFTDetailsModal';
 import styles from './my-nfts.module.css';
 
 // Chain-specific mint costs (must match backend NFTService constants)
-const MINT_PCT_COST_EVM = 50;
-const MINT_PCT_COST_HEDERA = 2;
-const MINT_PCT_COST_SOLANA = 1;
+const MINT_PCTT_COST_EVM = 50;
+const MINT_PCTT_COST_HEDERA = 2;
+const MINT_PCTT_COST_SOLANA = 1;
 
 export default function MyNFTsPage() {
     const router = useRouter();
@@ -42,7 +42,50 @@ export default function MyNFTsPage() {
     const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
 
     // Hedera Wallet
-    const { wallet: hederaWallet, associateToken, connectWallet: connectHedera, deductCoins } = useHederaWeb3();
+    const { wallet: hederaWallet, associateToken, connectWallet: connectHedera, deductCoins, approveTokenAllowance, getAccountBalance } = useHederaWeb3();
+
+    // Helper to check and approve PCTT allowance before minting
+    const ensurePcttAllowance = async (amount: number) => {
+        if (!hederaWallet.isConnected || !hederaWallet.accountId) {
+            throw new Error('Wallet not connected');
+        }
+        
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3001';
+        
+        // Check current allowance
+        const allowanceRes = await fetch(`${API_URL}/api/exchange/allowance-status/${hederaWallet.accountId}`);
+        if (!allowanceRes.ok) {
+            throw new Error('Failed to check allowance status');
+        }
+        
+        const allowanceData = await allowanceRes.json();
+        const pcttDecimals = parseInt(process.env.NEXT_PUBLIC_PCTT_DECIMALS || process.env.NEXT_PUBLIC_HEDERA_TEST_TOKEN_DECIMALS || '2', 10);
+        const rawAmountNeeded = Math.round(amount * Math.pow(10, pcttDecimals));
+        
+        if (allowanceData.allowance < rawAmountNeeded) {
+            toast.loading('Approving PCTT spending allowance...', { id: 'allowance-approval' });
+            
+            const approved = await approveTokenAllowance(allowanceData.tokenId, allowanceData.spenderId, 100000);
+            if (!approved) {
+                throw new Error('Allowance approval denied by user');
+            }
+            
+            // Wait for mirror node to reflect the new allowance
+            await new Promise(resolve => setTimeout(resolve, 5000));
+            
+            // Verify allowance was set
+            const verifyRes = await fetch(`${API_URL}/api/exchange/allowance-status/${hederaWallet.accountId}`);
+            const verifyData = await verifyRes.json();
+            
+            if (verifyData.allowance < rawAmountNeeded) {
+                throw new Error('Allowance approval did not propagate. Please try again.');
+            }
+            
+            toast.success('Allowance approved!', { id: 'allowance-approval' });
+        }
+        
+        return true;
+    };
 
     useEffect(() => {
         loadData();
@@ -89,7 +132,7 @@ export default function MyNFTsPage() {
         }
     };
 
-    // ═══════ Hedera Mint (Server-Side) — 25 PCT ═══════
+    // ═══════ Hedera Mint (Server-Side) — 2 PCTT ═══════
     const handleMint = async (nft: GeneratedNFT) => {
         if (nft.isDeployed) {
             toast.info('This NFT is already minted on Hedera');
@@ -104,14 +147,17 @@ export default function MyNFTsPage() {
 
         setMintingId(nft.id);
         try {
+            // Check/approve PCTT allowance first
+            await ensurePcttAllowance(MINT_PCTT_COST_HEDERA);
+            
             const accountId = hederaWallet.accountId;
             toast.loading('Minting & transferring NFT to your wallet...', { id: `hedera-mint-${nft.id}` });
 
             const result = await apiService.mintNFT(nft.id, accountId || undefined);
             if (result.success) {
-                const pctBalance = (result as any).pctBalance;
-                if (pctBalance !== undefined) {
-                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pctBalance }));
+                const pcttBalance = (result as any).pcttBalance;
+                if (pcttBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pcttBalance }));
                 }
                 const wasTransferred = !!result.transferredTo;
                 toast.success(
@@ -139,7 +185,7 @@ export default function MyNFTsPage() {
         }
     };
 
-    // ═══════ EVM Mint (Server-Side) — 25 PCT ═══════
+    // ═══════ EVM Mint (Server-Side) — 50 PCTT ═══════
     const handleEvmMint = async (nft: GeneratedNFT) => {
         if (nft.web3Minted) {
             toast.info('This NFT is already minted on EVM');
@@ -154,13 +200,16 @@ export default function MyNFTsPage() {
 
         setEvmMintingId(nft.id);
         try {
+            // Check/approve PCTT allowance first
+            await ensurePcttAllowance(MINT_PCTT_COST_EVM);
+            
             toast.loading('Minting NFT on EVM (server-side)...', { id: `evm-mint-${nft.id}` });
             const result = await apiService.mintOnEvm(nft.id);
 
             if (result.success) {
-                const pctBalance = (result as any).pctBalance;
-                if (pctBalance !== undefined) {
-                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pctBalance }));
+                const pcttBalance = (result as any).pcttBalance;
+                if (pcttBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pcttBalance }));
                 }
                 toast.success(
                     <div>
@@ -179,7 +228,7 @@ export default function MyNFTsPage() {
         }
     };
 
-    // ═══════ Solana Mint (Server-Side) — 25 PCT ═══════
+    // ═══════ Solana Mint (Server-Side) — 1 PCTT ═══════
     const handleSolanaMint = async (nft: GeneratedNFT) => {
         if (nft.solanaMinted) {
             toast.info('This NFT is already minted on Solana');
@@ -194,13 +243,16 @@ export default function MyNFTsPage() {
 
         setSolanaMintingId(nft.id);
         try {
+            // Check/approve PCTT allowance first
+            await ensurePcttAllowance(MINT_PCTT_COST_SOLANA);
+            
             toast.loading('Minting NFT on Solana (server-side)...', { id: `solana-mint-${nft.id}` });
             const result = await apiService.mintOnSolanaServer(nft.id);
 
             if (result.success) {
-                const pctBalance = (result as any).pctBalance;
-                if (pctBalance !== undefined) {
-                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pctBalance }));
+                const pcttBalance = (result as any).pcttBalance;
+                if (pcttBalance !== undefined) {
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: pcttBalance }));
                 }
                 toast.success(
                     <div>
@@ -407,7 +459,7 @@ export default function MyNFTsPage() {
                                                         disabled={evmMintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-blue-500 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(59,130,246,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-blue-400"
                                                     >
-                                                        {evmMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST_EVM} PCT TO EVM
+                                                        {evmMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCTT_COST_EVM} PCTT TO EVM
                                                     </button>
                                                 )}
 
@@ -428,7 +480,7 @@ export default function MyNFTsPage() {
                                                         disabled={mintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-[#00ff87] text-black font-extrabold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(0,255,135,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-[#00f2ff]"
                                                     >
-                                                        {mintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Hexagon size={14} />} {MINT_PCT_COST_HEDERA} PCT TO HEDERA
+                                                        {mintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Hexagon size={14} />} {MINT_PCTT_COST_HEDERA} PCTT TO HEDERA
                                                     </button>
                                                 )}
 
@@ -449,7 +501,7 @@ export default function MyNFTsPage() {
                                                         disabled={solanaMintingId === nft.id}
                                                         className="w-full h-10 rounded-xl bg-purple-600 text-white font-bold text-[11px] tracking-wider flex items-center justify-center gap-2 hover:shadow-[0_4px_20px_rgba(168,85,247,0.5)] hover:-translate-y-0.5 transition-all disabled:opacity-50 uppercase shadow-lg border border-purple-400"
                                                     >
-                                                        {solanaMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCT_COST_SOLANA} PCT TO SOLANA
+                                                        {solanaMintingId === nft.id ? <Loader2 size={14} className="animate-spin" /> : <Wallet size={14} />} {MINT_PCTT_COST_SOLANA} PCTT TO SOLANA
                                                     </button>
                                                 )}
                                             </div>
