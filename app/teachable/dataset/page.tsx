@@ -14,6 +14,7 @@ import TeachableTopBar from '../TeachableTopBar';
 import { teachableApi, getAuthToken } from '../services/teachableApi';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
+import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
 import type {
     DatasetListing, BrowseDatasetsFilters, DatasetClassPreview,
     Modality, DATASET_CATEGORIES
@@ -274,7 +275,7 @@ function DatasetDetailModal({ dataset, onClose, onUse }: {
                             </div>
                             <div className={styles.modalStatItem}>
                                 <div className={styles.modalStatValue}>
-                                    {dataset.price === 0 ? 'FREE' : `${dataset.price} PCT`}
+                                    {dataset.price === 0 ? 'FREE' : `${dataset.price} PCTT`}
                                 </div>
                                 <div className={styles.modalStatLabel}>Price</div>
                             </div>
@@ -442,7 +443,7 @@ export default function DatasetMarketplacePage() {
                 try {
                     confirmed = await teachableApi.confirmDatasetPurchase(dataset._id, token);
                 } catch (err: any) {
-                    toast.error(err.response?.data?.message || err.message || 'Payment failed. Insufficient PCT?');
+                    toast.error(err.response?.data?.message || err.message || 'Payment failed. Insufficient PCTT?');
                     setShowBuyModal(true);
                     return;
                 }

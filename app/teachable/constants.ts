@@ -72,8 +72,8 @@ export const FFT_SIZE = 256;
 // ============================================================================
 
 export const COSTS = {
-  advancedTraining: 50, // PCT
-  apiDeployment: 100, // PCT
+  advancedTraining: 50, // PCTT
+  apiDeployment: 100, // PCTT
 } as const;
 
 // ============================================================================

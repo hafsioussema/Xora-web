@@ -41,7 +41,23 @@ export default function RootLayout({
               </div>
             </AuthGuard>
             <ServerDownGate />
-            <Toaster position="top-right" theme="dark" richColors />
+            <Toaster 
+              position="top-center"
+              theme="dark"
+              richColors
+              toastOptions={{
+                style: {
+                  background: 'linear-gradient(135deg, #0d0f1a 0%, #1a1d2e 100%)',
+                  border: '1px solid rgba(139, 92, 246, 0.3)',
+                  borderRadius: '16px',
+                  boxShadow: '0 20px 60px rgba(0, 0, 0, 0.5), 0 0 30px rgba(139, 92, 246, 0.1)',
+                  padding: '1.5rem 2rem',
+                  minWidth: '320px',
+                  maxWidth: '420px',
+                  textAlign: 'center',
+                },
+              }}
+            />
           </HederaWeb3Provider>
         </Web3Provider>
       </body>
