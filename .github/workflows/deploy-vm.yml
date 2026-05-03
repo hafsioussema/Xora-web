@@ -28,10 +28,10 @@ jobs:
             set -euo pipefail
 
             SHA="${{ github.event.workflow_run.head_sha || github.sha }}"
-            TAG="sha-${SHA}"
+            TAG="sha-${SHA:0:7}"
             WEB_IMAGE="ghcr.io/${{ github.repository_owner }}/xora-web:${TAG}"
 
-            cd /opt/xora/xora-web
+            cd /opt/xora/Xora-web
 
             echo "${{ secrets.GHCR_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME }}" --password-stdin
 

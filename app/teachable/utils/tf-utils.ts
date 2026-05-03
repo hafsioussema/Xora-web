@@ -9,6 +9,8 @@ import * as tf from '@tensorflow/tfjs';
  */
 export async function checkWebGLAvailability(): Promise<boolean> {
   try {
+    // Ensure backend is initialized before checking (SES lockdown protection)
+    await tf.ready();
     const backend = tf.getBackend();
     return backend === 'webgl';
   } catch {

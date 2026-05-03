@@ -342,6 +342,7 @@ type Tab = 'browse' | 'my';
 export default function DatasetMarketplacePage() {
     const router = useRouter();
     const { deductCoins } = useHederaWeb3();
+    const [showBuyModal, setShowBuyModal] = useState(false);
 
     // Tab state
     const [tab, setTab] = useState<Tab>('browse');
@@ -442,6 +443,7 @@ export default function DatasetMarketplacePage() {
                     confirmed = await teachableApi.confirmDatasetPurchase(dataset._id, token);
                 } catch (err: any) {
                     toast.error(err.response?.data?.message || err.message || 'Payment failed. Insufficient PCT?');
+                    setShowBuyModal(true);
                     return;
                 }
 
@@ -746,6 +748,16 @@ export default function DatasetMarketplacePage() {
                     />
                 )}
             </AnimatePresence>
+
+            <BuyCoinsModal
+                isOpen={showBuyModal}
+                onClose={() => setShowBuyModal(false)}
+                onPurchaseComplete={() => {
+                    setShowBuyModal(false);
+                    toast.success('Purchase complete. You can retry the dataset purchase now.');
+                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: null }));
+                }}
+            />
         </div>
     );
 }
