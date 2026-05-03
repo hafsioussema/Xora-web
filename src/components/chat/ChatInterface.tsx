@@ -979,6 +979,7 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
             console.error('[ChatInterface] sendMessage error:', err);
             const e = err as any;
             let content = 'The backend returned an error while processing your message.';
+            const errorMessage = typeof e?.message === 'string' ? e.message.trim() : '';
 
             const partial = sanitizeAssistantText(streamedText || '');
             if (partial) {
@@ -999,7 +1000,17 @@ export default function ChatInterface({ compact = false }: ChatInterfaceProps) {
                 return;
             }
 
-            if (!e?.response) {
+            if (errorMessage) {
+                if (/gemini|quota|billing|rate limit|stream failed|http\s*429/i.test(errorMessage)) {
+                    content = errorMessage;
+                } else if (/auth validation endpoint unavailable|misconfigured/i.test(errorMessage)) {
+                    content = `Backend auth configuration error: ${errorMessage}`;
+                } else if (!e?.response && /network|failed to fetch|unable to reach backend|timeout/i.test(errorMessage)) {
+                    content = 'Network error: unable to contact backend API.';
+                } else if (!e?.response) {
+                    content = errorMessage;
+                }
+            } else if (!e?.response) {
                 content = 'Network error: unable to contact backend API.';
             } else {
                 const detail = e.response?.data?.detail;
