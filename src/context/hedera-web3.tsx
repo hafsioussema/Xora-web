@@ -150,6 +150,7 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return;
     const token = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
     if (!token) return; // only link for authenticated users
+    const currentNetwork = networkRef.current;
     try {
       const res = await fetch(`${coreApiBase}/api/users/link-hedera-wallet`, {
         method: 'POST',
@@ -157,14 +158,23 @@ export function HederaWeb3Provider({ children }: { children: ReactNode }) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ accountId }),
+        body: JSON.stringify({ accountId, network: currentNetwork }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        console.warn('[HederaWeb3] Failed to link Hedera wallet:', err?.message || res.statusText);
+        const message = err?.message || err?.error || res.statusText;
+        console.warn('[HederaWeb3] Failed to link Hedera wallet:', message);
+        toast.error(`Failed to link Hedera wallet: ${message}`);
+      } else {
+        const payload = await res.json().catch(() => ({}));
+        if (!payload?.success) {
+          console.warn('[HederaWeb3] Unexpected link-hedera-wallet response:', payload);
+          toast.error('Failed to confirm Hedera wallet link on backend');
+        }
       }
     } catch (e) {
       console.warn('[HederaWeb3] Failed to link Hedera wallet:', e);
+      toast.error('Failed to link Hedera wallet. Please try reconnecting HashPack.');
     }
   }, [coreApiBase]);
 

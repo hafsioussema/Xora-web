@@ -52,7 +52,7 @@ export default function AIWorkflowCreationPage() {
     const [estimatePct, setEstimatePct] = useState<number | null>(null);
     const [currentBalance, setCurrentBalance] = useState<number | null>(null);
     const [showBuyCoins, setShowBuyCoins] = useState(false);
-    const [billingMode, setBillingMode] = useState<AiBillingMode>('pct');
+    const [billingMode, setBillingMode] = useState<AiBillingMode>('pctt');
     const [provider, setProvider] = useState<AiProvider>('gemini');
     const [apiKey, setApiKey] = useState('');
     const [models, setModels] = useState<AiProviderModel[]>([]);
@@ -213,7 +213,7 @@ export default function AIWorkflowCreationPage() {
     }, []);
 
     useEffect(() => {
-        if (billingMode !== 'pct') return;
+        if (billingMode !== 'pctt') return;
         if (!token || !prompt.trim()) {
             setEstimatePct(null);
             return;
@@ -382,7 +382,7 @@ export default function AIWorkflowCreationPage() {
         setResult(null);
 
         try {
-            if (billingMode === 'pct') {
+            if (billingMode === 'pctt') {
                 const estimate = await workflowsApi.estimateAiGenerate(prompt, token);
                 setEstimatePct(estimate.estimatedPct);
                 setCurrentBalance(estimate.currentBalance);
@@ -422,7 +422,7 @@ export default function AIWorkflowCreationPage() {
                 setError('Generation failed. Please try a different prompt.');
             }
         } catch (err: unknown) {
-            if (billingMode === 'pct') {
+            if (billingMode === 'pctt') {
                 const payment = extractPaymentRequirement(err);
                 if (payment.isPaymentRequired) {
                     setError(payment.detail || payment.message);
@@ -560,8 +560,8 @@ export default function AIWorkflowCreationPage() {
                         <div className={styles.aiBillingModeRow}>
                             <button
                                 type="button"
-                                className={`${styles.aiModeBtn} ${billingMode === 'pct' ? styles.aiModeBtnActive : ''}`}
-                                onClick={() => setBillingMode('pct')}
+                                className={`${styles.aiModeBtn} ${billingMode === 'pctt' ? styles.aiModeBtnActive : ''}`}
+                                onClick={() => setBillingMode('pctt')}
                                 disabled={generating || creating}
                             >
                                 PCT Billing
@@ -731,7 +731,7 @@ export default function AIWorkflowCreationPage() {
                             )}
                         </button>
 
-                        {billingMode === 'pct' && estimatePct !== null && (
+                        {billingMode === 'pctt' && estimatePct !== null && (
                             <div className={styles.formHint}>
                                 Estimated charge: {estimatePct} PCT
                                 {currentBalance !== null ? ` • Balance: ${currentBalance} PCT` : ''}
