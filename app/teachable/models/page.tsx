@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bot, ArrowLeft, Key, ExternalLink, Copy, Check, Trash2, RefreshCw, Loader2 } from 'lucide-react';
+import { Bot, ArrowLeft, Key, Copy, Check, Trash2, RefreshCw, Loader2, Code, Play } from 'lucide-react';
 import { teachableApi, getAuthToken } from '../services/teachableApi';
 import TeachableTopBar from '../TeachableTopBar';
 import styles from '../teachable.module.css';
@@ -24,6 +24,7 @@ interface DeployedApi {
     apiKey: string;
     endpointUrl: string;
     modality: string;
+    apiCallCount: number;
     createdAt: string;
 }
 
@@ -35,6 +36,7 @@ export default function MyModelsPage() {
     const [error, setError] = useState<string | null>(null);
     const [copiedKey, setCopiedKey] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<'projects' | 'apis'>('projects');
+    const [selectedApi, setSelectedApi] = useState<DeployedApi | null>(null);
 
     useEffect(() => {
         loadData();
@@ -251,22 +253,6 @@ export default function MyModelsPage() {
                                             </div>
                                             <div style={{ display: 'flex', gap: '0.5rem' }}>
                                                 <button
-                                                    onClick={() => router.push(`/teachable?project=${project._id}`)}
-                                                    style={{
-                                                        padding: '0.5rem 1rem',
-                                                        background: 'rgba(139, 92, 246, 0.2)',
-                                                        border: '1px solid rgba(139, 92, 246, 0.3)',
-                                                        borderRadius: '8px',
-                                                        color: '#8b5cf6',
-                                                        cursor: 'pointer',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        gap: '0.5rem',
-                                                    }}
-                                                >
-                                                    <ExternalLink size={14} /> Open
-                                                </button>
-                                                <button
                                                     onClick={() => deleteProject(project._id)}
                                                     style={{
                                                         padding: '0.5rem',
@@ -329,6 +315,21 @@ export default function MyModelsPage() {
                                                         {api.modality.toUpperCase()} • Deployed {new Date(api.createdAt).toLocaleDateString()}
                                                     </p>
                                                 </div>
+                                                <button
+                                                    onClick={() => setSelectedApi(api)}
+                                                    style={{
+                                                        padding: '0.5rem 1rem',
+                                                        background: 'rgba(0, 240, 255, 0.1)',
+                                                        border: '1px solid rgba(0, 240, 255, 0.3)',
+                                                        borderRadius: '8px',
+                                                        color: '#00f0ff',
+                                                        cursor: 'pointer',
+                                                        fontSize: '0.85rem',
+                                                        marginRight: '0.5rem',
+                                                    }}
+                                                >
+                                                    <Code size={14} style={{ marginRight: '0.5rem' }} /> API Docs
+                                                </button>
                                                 <button
                                                     onClick={() => revokeApi(api.projectId)}
                                                     style={{
@@ -434,6 +435,152 @@ export default function MyModelsPage() {
                             </div>
                         )}
                     </>
+                )}
+
+                {/* API Docs Modal */}
+                {selectedApi && (
+                    <div style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(0, 0, 0, 0.8)',
+                        backdropFilter: 'blur(8px)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1000,
+                        padding: '1rem',
+                    }} onClick={() => setSelectedApi(null)}>
+                        <div style={{
+                            background: '#0d0f1a',
+                            border: '1px solid rgba(0, 240, 255, 0.2)',
+                            borderRadius: '16px',
+                            width: '100%',
+                            maxWidth: '700px',
+                            maxHeight: '90vh',
+                            overflow: 'auto',
+                            padding: '2rem',
+                        }} onClick={(e) => e.stopPropagation()}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+                                <h2 style={{ color: 'white', margin: 0 }}>API Documentation</h2>
+                                <button
+                                    onClick={() => setSelectedApi(null)}
+                                    style={{
+                                        background: 'none',
+                                        border: 'none',
+                                        color: '#94a3b8',
+                                        cursor: 'pointer',
+                                        fontSize: '1.5rem',
+                                    }}
+                                >×</button>
+                            </div>
+
+                            <div style={{ marginBottom: '1.5rem' }}>
+                                <h3 style={{ color: '#00f0ff', fontSize: '1rem', marginBottom: '0.5rem' }}>{selectedApi.projectName}</h3>
+                                <p style={{ color: '#94a3b8', fontSize: '0.9rem' }}>
+                                    {selectedApi.modality.toUpperCase()} Model • {selectedApi.apiCallCount} calls made
+                                </p>
+                            </div>
+
+                            <div style={{ marginBottom: '1.5rem' }}>
+                                <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.75rem', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+                                    Endpoint
+                                </label>
+                                <code style={{
+                                    display: 'block',
+                                    padding: '0.75rem 1rem',
+                                    background: 'rgba(0, 0, 0, 0.3)',
+                                    borderRadius: '8px',
+                                    color: '#8b5cf6',
+                                    fontFamily: 'monospace',
+                                    fontSize: '0.85rem',
+                                    wordBreak: 'break-all',
+                                }}>
+                                    POST {selectedApi.endpointUrl}
+                                </code>
+                            </div>
+
+                            <div style={{ marginBottom: '1.5rem' }}>
+                                <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.75rem', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+                                    Headers
+                                </label>
+                                <pre style={{
+                                    padding: '1rem',
+                                    background: 'rgba(0, 0, 0, 0.3)',
+                                    borderRadius: '8px',
+                                    color: '#e2e8f0',
+                                    fontFamily: 'monospace',
+                                    fontSize: '0.85rem',
+                                    overflow: 'auto',
+                                    margin: 0,
+                                }}>{`Content-Type: application/json
+X-API-Key: ${selectedApi.apiKey}`}</pre>
+                            </div>
+
+                            <div style={{ marginBottom: '1.5rem' }}>
+                                <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.75rem', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+                                    Request Body (Image Model Example)
+                                </label>
+                                <pre style={{
+                                    padding: '1rem',
+                                    background: 'rgba(0, 0, 0, 0.3)',
+                                    borderRadius: '8px',
+                                    color: '#e2e8f0',
+                                    fontFamily: 'monospace',
+                                    fontSize: '0.85rem',
+                                    overflow: 'auto',
+                                    margin: 0,
+                                }}>{`{
+  "data": [0.1, 0.2, 0.3, ...] // Array of 1024 features from MobileNet
+}`}</pre>
+                            </div>
+
+                            <div style={{ marginBottom: '1.5rem' }}>
+                                <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.75rem', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+                                    Example cURL
+                                </label>
+                                <pre style={{
+                                    padding: '1rem',
+                                    background: 'rgba(0, 0, 0, 0.3)',
+                                    borderRadius: '8px',
+                                    color: '#e2e8f0',
+                                    fontFamily: 'monospace',
+                                    fontSize: '0.8rem',
+                                    overflow: 'auto',
+                                    margin: 0,
+                                    whiteSpace: 'pre-wrap',
+                                    wordBreak: 'break-all',
+                                }}>{`curl -X POST \\
+  ${selectedApi.endpointUrl} \\
+  -H 'Content-Type: application/json' \\
+  -H 'X-API-Key: ${selectedApi.apiKey}' \\
+  -d '{"data":[0.1,0.2,0.3,...]}'`}</pre>
+                            </div>
+
+                            <div>
+                                <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.75rem', marginBottom: '0.5rem', textTransform: 'uppercase' }}>
+                                    Response
+                                </label>
+                                <pre style={{
+                                    padding: '1rem',
+                                    background: 'rgba(0, 0, 0, 0.3)',
+                                    borderRadius: '8px',
+                                    color: '#e2e8f0',
+                                    fontFamily: 'monospace',
+                                    fontSize: '0.85rem',
+                                    overflow: 'auto',
+                                    margin: 0,
+                                }}>{`{
+  "class": "ClassName",
+  "confidence": 0.95,
+  "probabilities": {
+    "ClassA": 0.05,
+    "ClassB": 0.95,
+    "ClassC": 0.00
+  }
+}`}</pre>
+                            </div>
+                        </div>
+                    </div>
                 )}
             </main>
         </div>

@@ -439,7 +439,7 @@ export default function NftGenerator() {
         setIsGenerating(true);
         try {
             // Cost logic is now fully handled by the backend
-            // The request will fail with a 400 error if there isn't enough PCT balance.
+            // The request will fail with a 400 error if there isn't enough PCTT balance.
 
             // Auto-chain context: If no manual reference image is provided, grab the last generated NFT
             // and pass its database ID so the backend can look up the image directly (no IPFS needed)
@@ -916,7 +916,7 @@ export default function NftGenerator() {
                                 <div className="flex items-center justify-between text-sm mb-3">
                                     <span className="text-[#94a3b8]">Generation Cost</span>
                                     <span className={selectedModel.provider === 'free' ? 'text-green-400 font-bold' : 'text-amber-400 font-bold'}>
-                                        {selectedModel.provider === 'free' ? 'FREE' : `${collectionMode === 'single' ? 10 : 10 * supply} PCT`}
+                                        {selectedModel.provider === 'free' ? 'FREE' : `${collectionMode === 'single' ? 10 : 10 * supply} PCTT`}
                                     </span>
                                 </div>
                                 {generatedNFTs.length > 0 && (
