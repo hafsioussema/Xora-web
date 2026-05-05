@@ -47,7 +47,7 @@ export default function WorkflowPageNav({
       {pcttBalance !== null && (
         <button className={styles.pctPill} onClick={() => setBuyCoinsOpen(true)} title={`Buy ${TOKEN_SYMBOL}`}>
           <Coins size={13} />
-          {Number(pcttBalance).toLocaleString()} {TOKEN_SYMBOL}
+          {Number.isFinite(Number(pcttBalance)) ? Number(pcttBalance).toLocaleString() : '0'} {TOKEN_SYMBOL}
         </button>
       )}
 

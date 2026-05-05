@@ -37,6 +37,8 @@ export interface User {
   role?: 'user' | 'admin' | 'developer';
   bio?: string;
   walletAddress?: string | null;
+  hederaAccountId?: string | null;
+  hederaNetwork?: 'mainnet' | 'testnet' | 'previewnet' | null;
   credits?: number;
 
 
