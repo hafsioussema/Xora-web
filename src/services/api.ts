@@ -3,7 +3,7 @@
  * Centralise toutes les requêtes HTTP vers PromptChain API
  */
 
-import axios, { AxiosInstance } from 'axios';
+import axios, { AxiosHeaders, AxiosInstance } from 'axios';
 import { SiweMessage } from 'siwe';
 import { AuthResponse, LoginCredentials, RegisterCredentials, UpdateProfileData, User } from '@/types/auth';
 import { Web3NonceResponse, Web3VerifyRequest, Web3LoginResponse } from '@/types/web3';
@@ -63,7 +63,13 @@ class ApiService {
     this.api.interceptors.request.use(
       (config) => {
         const token = this.getAccessToken();
-        if (token) config.headers.Authorization = `Bearer ${token}`;
+        const userId = this.getDebugUserId();
+        const headers = AxiosHeaders.from(config.headers);
+
+        if (token) headers.set('Authorization', `Bearer ${token}`);
+        if (userId) headers.set('x-user-id', userId);
+
+        config.headers = headers;
         return config;
       },
       (error) => Promise.reject(error)
@@ -520,6 +526,57 @@ class ApiService {
 
   getAccessToken(): string | null {
     return typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+  }
+
+  private getDebugUserId(): string | null {
+    if (typeof window === 'undefined') return null;
+
+    const directCandidates = [
+      localStorage.getItem('user_id'),
+      sessionStorage.getItem('user_id'),
+    ];
+
+    for (const candidate of directCandidates) {
+      const trimmed = candidate?.trim();
+      if (trimmed) return trimmed;
+    }
+
+    const authStoreRaw = localStorage.getItem('auth-store');
+    if (authStoreRaw) {
+      try {
+        const authStore = JSON.parse(authStoreRaw);
+        const user = authStore?.state?.user || authStore?.user;
+        const nestedCandidates = [user?.user_id, user?.userId, user?.sub, user?.id, user?._id];
+        for (const candidate of nestedCandidates) {
+          if (typeof candidate === 'string' && candidate.trim()) {
+            return candidate.trim();
+          }
+        }
+      } catch {
+        // ignore malformed persisted auth state
+      }
+    }
+
+    const token = this.getAccessToken();
+    if (!token) return null;
+
+    try {
+      const parts = token.split('.');
+      if (parts.length < 2) return null;
+      const payloadRaw = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = payloadRaw + '='.repeat((4 - (payloadRaw.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded));
+      const candidates = [payload?.user_id, payload?.userId, payload?.sub, payload?.id];
+      for (const candidate of candidates) {
+        if (typeof candidate === 'string' && candidate.trim()) {
+          return candidate.trim();
+        }
+      }
+    } catch {
+      // ignore invalid token payloads and fall through
+    }
+
+    return null;
   }
 
   private getRefreshToken(): string | null {

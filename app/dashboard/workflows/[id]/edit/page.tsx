@@ -22,7 +22,7 @@ const NAV_SYNC_TIMEOUT_MS = 1600;
 
 export default function EditWorkflowPage() {
   const { token } = useAuthStore();
-  const { pctBalance } = usePctBalance();
+  const { pcttBalance } = usePctBalance();
   const router = useRouter();
   const params = useParams();
   const id = params.id as string;
@@ -282,10 +282,10 @@ export default function EditWorkflowPage() {
           )}
         </button>
 
-        {pctBalance !== null && (
+        {pcttBalance !== null && (
           <div className={styles.inlinePctPill} title="Current PCT balance">
             <Coins size={13} />
-            {Number(pctBalance).toLocaleString()} PCT
+            {Number.isFinite(Number(pcttBalance)) ? Number(pcttBalance).toLocaleString() : '0'} PCT
           </div>
         )}
 

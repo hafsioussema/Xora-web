@@ -147,7 +147,7 @@ export interface PctPricingEstimate {
     canAffordMinimum: boolean;
 }
 
-export type AiBillingMode = 'pct' | 'byok';
+export type AiBillingMode = 'pctt' | 'byok';
 export type AiProvider = 'gemini' | 'openai' | 'anthropic' | 'github';
 
 export interface AiProviderModel {
@@ -170,6 +170,11 @@ export interface AiGeneratePayload {
     provider?: AiProvider;
     model?: string;
     apiKey?: string;
+}
+
+function normalizeBillingMode(mode?: AiBillingMode): 'pctt' | 'byok' | undefined {
+    if (!mode) return undefined;
+    return mode === 'byok' ? 'byok' : 'pctt';
 }
 
 export interface AiGenerateResponse {
@@ -332,7 +337,11 @@ export const workflowsApi = {
     },
 
     aiGenerate: async (data: AiGeneratePayload, token: string): Promise<AiGenerateResponse> => {
-        const response = await axios.post(`${API_URL}/ai/generate`, data, {
+        const payload = {
+            ...data,
+            billingMode: normalizeBillingMode(data.billingMode),
+        };
+        const response = await axios.post(`${API_URL}/ai/generate`, payload, {
             headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
