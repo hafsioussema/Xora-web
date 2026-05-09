@@ -38,6 +38,7 @@ export default function TraderProfilePage() {
             <ArrowRight size={16} />
           </Link>
           <Link href="/trading-assistant" className={styles.backLink}>Back to Trading Assistant</Link>
+          <Link href="/dashboard" className={styles.backLink}>Back to Dashboard</Link>
         </div>
       </div>
 

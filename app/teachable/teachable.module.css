@@ -2936,6 +2936,7 @@
 
 .metricsTabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     padding: 0.25rem;
     background: rgba(255, 255, 255, 0.04);
@@ -2955,6 +2956,7 @@
     border-radius: 8px;
     cursor: pointer;
     transition: all 0.2s;
+    white-space: nowrap;
 }
 
 .metricsTab:hover {
@@ -3072,6 +3074,44 @@
     margin-top: 0.5rem;
 }
 
+.tableHeader5 {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.7rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tableRow5 {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    color: #e2e8f0;
+    border-radius: 6px;
+}
+
+.tableRow5:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.tableFooter5 {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #94a3b8;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    margin-top: 0.5rem;
+}
+
 .className {
     color: #c4b5fd;
     font-weight: 500;
@@ -3103,11 +3143,24 @@
     gap: 0.5rem;
     padding: 0.5rem 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    width: max-content;
 }
 
 .matrixEmpty {
-    width: 120px;
-    min-width: 120px;
+    width: 90px;
+    min-width: 90px;
+}
+
+.matrixRowLabel {
+    width: 90px;
+    min-width: 90px;
+    font-size: 0.65rem;
+    color: #64748b;
+    text-transform: uppercase;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .matrixLabel {
@@ -3126,6 +3179,7 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    width: max-content;
 }
 
 .matrixCell {
