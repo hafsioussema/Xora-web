@@ -57,6 +57,7 @@ export default function TeachablePage() {
     const [isTraining, setIsTraining] = useState(false);
     const [isPredicting, setIsPredicting] = useState(false);
     const [cameraEnabled, setCameraEnabled] = useState(false);
+    const [webcamReady, setWebcamReady] = useState(false);
     const [modality, setModality] = useState<Modality>('image');
     const [trainingMode, setTrainingMode] = useState<'quick' | 'advanced'>('quick');
     const [projectName, setProjectName] = useState('My Teachable Model');
@@ -275,13 +276,23 @@ export default function TeachablePage() {
                 if (result.name) setProjectName(`Imported: ${result.name}`);
 
                 if (result.classes && Array.isArray(result.classes)) {
-                    const loaded: TeachableClass[] = result.classes.map((c: any, i: number) => ({
-                        id: `class${Date.now()}_${i}`,
-                        name: c.name,
-                        count: c.samples?.length || 0,
-                        samples: c.samples || [],
-                        features: [],
-                    }));
+                    const isAudioDataset = result.modality === 'audio';
+                    const loaded: TeachableClass[] = result.classes.map((c: any, i: number) => {
+                        // Detect background noise classes by name for audio datasets
+                        const isBg = isAudioDataset && (
+                            c.name?.toLowerCase() === 'background noise' || 
+                            c.name?.toLowerCase() === '_background' ||
+                            c.isBackground === true
+                        );
+                        return {
+                            id: isBg ? '_background' : `class${Date.now()}_${i}`,
+                            name: c.name,
+                            count: c.samples?.length || 0,
+                            samples: c.samples || [],
+                            features: [],
+                            ...(isBg ? { isBackground: true } : {}),
+                        };
+                    });
                     setClasses(loaded);
                     setPendingImportedClasses(loaded);
                     toast.success(`Loaded "${result.name}" from marketplace`);
@@ -310,13 +321,22 @@ export default function TeachablePage() {
             if (data.name) setProjectName(data.name);
 
             if (data.classes && Array.isArray(data.classes)) {
-                const loaded: typeof classes = data.classes.map((c: { name: string; samples: string[] }, i: number) => ({
-                    id: `class${Date.now()}_${i}`,
-                    name: c.name,
-                    count: c.samples.length,
-                    samples: c.samples,
-                    features: [],
-                }));
+                const isAudioDataset = data.modality === 'audio';
+                const loaded: typeof classes = data.classes.map((c: { name: string; samples: string[]; isBackground?: boolean }, i: number) => {
+                    const isBg = isAudioDataset && (
+                        c.name?.toLowerCase() === 'background noise' ||
+                        c.name?.toLowerCase() === '_background' ||
+                        c.isBackground === true
+                    );
+                    return {
+                        id: isBg ? '_background' : `class${Date.now()}_${i}`,
+                        name: c.name,
+                        count: c.samples.length,
+                        samples: c.samples,
+                        features: [],
+                        ...(isBg ? { isBackground: true } : {}),
+                    };
+                });
                 setClasses(loaded);
                 setPendingImportedClasses(loaded);
             }
@@ -401,37 +421,84 @@ export default function TeachablePage() {
     }, [modality]);
 
     useEffect(() => {
-        if (!pendingImportedClasses || modality !== 'image') return;
+        if (!pendingImportedClasses) return;
         if (!isReady || !featureExtractorRef.current || !classifierRef.current) return;
 
         let cancelled = false;
 
         const runHydration = async () => {
             const hydratedClasses: TeachableClass[] = [];
+            const totalSamples = pendingImportedClasses.reduce((s, c) => s + (c.samples?.length || 0), 0);
+            let processedSamples = 0;
+            
+            console.log(`[Hydration] Starting hydration for ${pendingImportedClasses.length} classes, ${totalSamples} samples, modality=${modality}`);
+            toast.info(`Hydrating ${totalSamples} imported samples...`);
 
             for (const importedClass of pendingImportedClasses) {
                 const classFeatures: Float32Array[] = [];
 
                 for (const sampleSrc of importedClass.samples || []) {
+                    if (cancelled) break;
                     try {
                         const img = new Image();
                         img.crossOrigin = 'anonymous';
                         img.src = sampleSrc;
 
                         await new Promise<void>((resolve, reject) => {
-                            img.onload = () => resolve();
-                            img.onerror = () => reject(new Error('Failed to load imported sample image'));
+                            const timeout = setTimeout(() => reject(new Error('Image load timeout')), 10000);
+                            img.onload = () => { clearTimeout(timeout); resolve(); };
+                            img.onerror = () => { clearTimeout(timeout); reject(new Error('Failed to load imported sample image')); };
                         });
 
-                        const tensor = tf.browser.fromPixels(img);
-                        const features = featureExtractorRef.current!.infer(tensor, true);
-                        const featureData = features.dataSync() as Float32Array;
-                        classifierRef.current!.addExample(features, importedClass.id);
+                        let featureData: Float32Array;
+                        
+                        if (modality === 'pose') {
+                            // Use MobileNet features for pose (same as image mode)
+                            const featureDataTensor = tf.tidy(() => {
+                                const tensor = tf.browser.fromPixels(img);
+                                const features = featureExtractorRef.current!.infer(tensor, true);
+                                return features;
+                            });
+                            
+                            featureData = featureDataTensor.dataSync() as Float32Array;
+                            classifierRef.current!.addExample(featureDataTensor, importedClass.id);
+                            featureDataTensor.dispose();
+                        } else if (modality === 'audio') {
+                            const featureDataTensor = tf.tidy(() => {
+                                const tensor = tf.browser.fromPixels(img);
+                                const resized = tf.image.resizeBilinear(tensor, [16, 16]);
+                                const gray = tf.mean(resized, -1);
+                                return gray;
+                            });
+                            
+                            const rawData = featureDataTensor.dataSync() as Float32Array;
+                            featureDataTensor.dispose();
+                            
+                            const maxVal = Math.max(...rawData, 0.001);
+                            featureData = new Float32Array(256);
+                            for (let i = 0; i < 256; i++) {
+                                featureData[i] = rawData[i] / maxVal;
+                            }
+                            
+                            const featureTensor = tf.tensor2d([Array.from(featureData)]);
+                            classifierRef.current!.addExample(featureTensor, importedClass.id);
+                            featureTensor.dispose();
+                        } else {
+                            const featureDataTensor = tf.tidy(() => {
+                                const tensor = tf.browser.fromPixels(img);
+                                const features = featureExtractorRef.current!.infer(tensor, true);
+                                return features;
+                            });
+                            
+                            featureData = featureDataTensor.dataSync() as Float32Array;
+                            classifierRef.current!.addExample(featureDataTensor, importedClass.id);
+                            featureDataTensor.dispose();
+                        }
+                        
                         classFeatures.push(new Float32Array(featureData));
-                        tensor.dispose();
-                        features.dispose();
+                        processedSamples++;
                     } catch (err) {
-                        console.warn('Skipping imported sample during hydration:', err);
+                        console.warn(`[Hydration] Skipping sample for class "${importedClass.name}":`, err);
                     }
                 }
 
@@ -442,8 +509,14 @@ export default function TeachablePage() {
             }
 
             if (!cancelled) {
+                console.log(`[Hydration] Complete: ${processedSamples}/${totalSamples} samples hydrated`);
                 setClasses(hydratedClasses);
                 setPendingImportedClasses(null);
+                if (processedSamples > 0) {
+                    toast.success(`Dataset hydrated: ${processedSamples} samples ready for training`);
+                } else {
+                    toast.warning('No samples could be hydrated from this dataset');
+                }
             }
         };
 
@@ -580,7 +653,10 @@ export default function TeachablePage() {
                     img.onload = () => {
                         const tensor = tf.browser.fromPixels(img);
                         const features = featureExtractorRef.current?.infer(tensor, true);
-                        if (features) classifierRef.current?.addExample(features, classId);
+                        if (features) {
+                            classifierRef.current?.addExample(features, classId);
+                            features.dispose();
+                        }
                         tensor.dispose();
                     };
                 });
@@ -755,6 +831,7 @@ export default function TeachablePage() {
                             const res = await classifierRef.current.predictClass(features);
                             setPredictions(res.confidences);
                         }
+                        features.dispose();
                     }
                     img.dispose();
                 }
@@ -762,37 +839,29 @@ export default function TeachablePage() {
                 // Audio prediction is handled by AudioCollector component
                 // Features are passed via onPredictionFeatures callback
             } else if (modality === 'pose' && webcamRef.current?.video) {
-                // Pose prediction - extract features and classify
+                // Pose prediction - use MobileNet features (same as image mode)
                 const video = webcamRef.current.video;
-                if (video.readyState === 4) {
-                    // Use PoseCollector's feature extraction logic inline
+                if (video.readyState === 4 && featureExtractorRef.current) {
                     const img = tf.browser.fromPixels(video);
-                    const resized = tf.image.resizeBilinear(img, [128, 128]);
-                    const normalized = tf.div(resized, 255);
-                    const gray = tf.sum(normalized, -1, true) as tf.Tensor3D;
-
-                    const features = tf.tidy(() => {
-                        const sobelXKernel = tf.tensor2d([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
-                        const sobelYKernel = tf.tensor2d([[-1, -2, -1], [0, 0, 0], [1, 2, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
-                        const gradX = tf.conv2d(gray, sobelXKernel, [1, 1], 'same');
-                        const gradY = tf.conv2d(gray, sobelYKernel, [1, 1], 'same');
-                        const magnitude = tf.sqrt(tf.add(tf.square(gradX), tf.square(gradY)));
-
-                        // Create a 64-dim feature vector similar to training
-                        const pooled = tf.image.resizeBilinear(magnitude as tf.Tensor3D, [8, 8]);
-                        return pooled.reshape([64]);
-                    });
-
+                    const features = featureExtractorRef.current.infer(img, true);
                     if (features) {
-                        const res = await classifierRef.current.predictClass(features);
-                        setPredictions(res.confidences);
+                        if (trainingMode === 'advanced' && transferModelRef.current) {
+                            const pred = transferModelRef.current.predict(features) as tf.Tensor;
+                            const probabilities = await pred.data();
+                            const preds: Record<string, number> = {};
+                            const classesWithData = classes.filter(c => (c.features?.length || 0) > 0);
+                            classesWithData.forEach((c, i) => {
+                                preds[c.id] = probabilities[i] || 0;
+                            });
+                            setPredictions(preds);
+                            pred.dispose();
+                        } else {
+                            const res = await classifierRef.current.predictClass(features);
+                            setPredictions(res.confidences);
+                        }
+                        features.dispose();
                     }
-
                     img.dispose();
-                    resized.dispose();
-                    normalized.dispose();
-                    gray.dispose();
-                    features.dispose();
                 }
             }
         } catch (e) {
@@ -824,9 +893,13 @@ export default function TeachablePage() {
 
     // ─── Advanced Training ───
     const trainAdvanced = async () => {
+        console.log('[trainAdvanced] Current classes:', classes.map(c => ({
+            id: c.id, count: c.count, featuresLen: c.features?.length || 0
+        })));
+        
         const classesWithData = classes.filter(c => (c.features?.length || 0) > 0);
         if (classesWithData.length < 2) {
-            toast.error('Need samples in at least 2 classes for advanced training.');
+            toast.error(`Need samples in at least 2 classes. Found data in ${classesWithData.length} classes.`);
             return;
         }
         if (!workerRef.current) {
@@ -1109,7 +1182,7 @@ export default function TeachablePage() {
                                                     onMouseLeave={stopRecording}
                                                     onTouchStart={(e) => { e.preventDefault(); startRecording(c.id); }}
                                                     onTouchEnd={(e) => { e.preventDefault(); stopRecording(); }}
-                                                    disabled={!isReady}
+                                                    disabled={!isReady || !webcamReady}
                                                 >
                                                     <Camera size={16} />
                                                     {recordingClass === c.id ? 'Recording...' : 'Hold to Record'}
@@ -1142,11 +1215,12 @@ export default function TeachablePage() {
                                             <div className={styles.modalityCollectorInline}>
                                                 <PoseCollector
                                                     classId={c.id}
-                                                    isReady={isReady}
-                                                    webcamVideo={webcamRef.current?.video || null}
+                                                    isReady={isReady && webcamReady}
+                                                    webcamVideo={webcamReady ? webcamRef.current?.video || null : null}
                                                     onSample={(classId, features, thumbnail) => addRawSamples(classId, [{ features, thumbnail, audioUrl: '', quality: 'good' }])}
                                                     isPredicting={isPredicting}
                                                     onPredictionFeatures={handlePosePredictionFeatures}
+                                                    featureExtractor={featureExtractorRef.current}
                                                 />
                                             </div>
                                         )}
@@ -1243,7 +1317,7 @@ export default function TeachablePage() {
                                         <div className={styles.cameraToggle}>
                                             <button
                                                 className={styles.cameraToggleBtn}
-                                                onClick={() => setCameraEnabled(!cameraEnabled)}
+                                                onClick={() => { setCameraEnabled(!cameraEnabled); if (cameraEnabled) setWebcamReady(false); }}
                                                 title={cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On'}
                                             >
                                                 {cameraEnabled ? <Camera size={16} /> : <CameraOff size={16} />}
@@ -1262,6 +1336,7 @@ export default function TeachablePage() {
                                                 className={styles.webcam}
                                                 videoConstraints={{ facingMode: "user" }}
                                                 screenshotFormat="image/jpeg"
+                                                onUserMedia={() => setWebcamReady(true)}
                                             />
                                         ) : (
                                             <div className={styles.cameraOffState}>
@@ -1284,7 +1359,7 @@ export default function TeachablePage() {
                                         <div className={styles.cameraToggle}>
                                             <button
                                                 className={styles.cameraToggleBtn}
-                                                onClick={() => setCameraEnabled(!cameraEnabled)}
+                                                onClick={() => { setCameraEnabled(!cameraEnabled); if (cameraEnabled) setWebcamReady(false); }}
                                                 title={cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On'}
                                             >
                                                 {cameraEnabled ? <Camera size={16} /> : <CameraOff size={16} />}
