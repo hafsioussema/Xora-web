@@ -41,7 +41,7 @@ const solutionCategories = [
     items: [
       { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live', href: '/smart-contract' },
       { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live', href: '/audit' },
-      { icon: <ArrowRightLeft size={22} />, label: 'Cross-Chain Migration', desc: 'Migrate contracts between 16 blockchains', status: 'new', href: '/migrate' },
+      { icon: <ArrowRightLeft size={22} />, label: 'Cross-Chain Migration', desc: 'Migrate contracts between 16 blockchains', status: 'live', href: '/migrate' },
       { icon: <CalendarClock size={22} />, label: 'Contract History', desc: 'Browse & manage generated contracts', status: 'live', href: '/history' },
     ],
   },
@@ -50,9 +50,9 @@ const solutionCategories = [
     subtitle: 'Next-gen tools & autonomous agents',
     color: '#8b5cf6',
     items: [
-      { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta', href: '/nft-generator' },
-      { icon: <Wand2 size={22} />, label: 'Web Maker', desc: 'Generate UI with AI (v0.dev style)', status: 'new', href: '/web-maker' },
-      { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
+      { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'live', href: '/nft-generator' },
+      { icon: <Wand2 size={22} />, label: 'Web Maker', desc: 'Generate UI with AI (v0.dev style)', status: 'live', href: '/web-maker' },
+      { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'live', href: '/dashboard/workflows' },
       { icon: <BrainCircuit size={22} />, label: 'Teachable AI Agent', desc: 'Train custom vision AI models in browser', status: 'live', href: '/teachable' },
     ],
   },
