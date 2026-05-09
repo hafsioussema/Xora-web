@@ -367,6 +367,10 @@ export default function DatasetMarketplacePage() {
     // My datasets
     const [myDatasets, setMyDatasets] = useState<DatasetListing[]>([]);
     const [myLoading, setMyLoading] = useState(false);
+    
+    // Delete Modal State
+    const [datasetToDelete, setDatasetToDelete] = useState<string | null>(null);
+    const [deleteLoading, setDeleteLoading] = useState(false);
 
     // ── Browse Datasets ──
     const fetchDatasets = useCallback(async (pg = 1) => {
@@ -448,9 +452,9 @@ export default function DatasetMarketplacePage() {
                     return;
                 }
 
-                const confirmedPctBalance = (confirmed as any).pctBalance;
+                const confirmedPctBalance = (confirmed as any).pcttBalance;
                 if (confirmedPctBalance !== undefined) {
-                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: confirmedPctBalance }));
+                    window.dispatchEvent(new CustomEvent('pctt-balance-changed', { detail: confirmedPctBalance }));
                 }
 
                 if (confirmed.classes) {
@@ -471,17 +475,25 @@ export default function DatasetMarketplacePage() {
     };
 
     // ── Delete My Dataset ──
-    const handleDeleteDataset = async (datasetId: string) => {
+    const handleDeleteDataset = (datasetId: string) => {
+        setDatasetToDelete(datasetId);
+    };
+
+    const confirmDelete = async () => {
+        if (!datasetToDelete) return;
         const token = getAuthToken();
         if (!token) return;
-        if (!confirm('Are you sure you want to delete this dataset?')) return;
 
+        setDeleteLoading(true);
         try {
-            await teachableApi.deleteDataset(datasetId, token);
+            await teachableApi.deleteDataset(datasetToDelete, token);
             toast.success('Dataset deleted.');
             fetchMyDatasets();
         } catch {
             toast.error('Failed to delete dataset.');
+        } finally {
+            setDeleteLoading(false);
+            setDatasetToDelete(null);
         }
     };
 
@@ -748,6 +760,52 @@ export default function DatasetMarketplacePage() {
                         onUse={() => handleUseDataset(selectedDataset)}
                     />
                 )}
+                {datasetToDelete && (
+                    <motion.div
+                        className={styles.modalOverlay}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        onClick={() => !deleteLoading && setDatasetToDelete(null)}
+                    >
+                        <motion.div
+                            className={styles.modalContent}
+                            style={{ maxWidth: '400px' }}
+                            initial={{ opacity: 0, y: 30, scale: 0.95 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: 30, scale: 0.95 }}
+                            transition={{ duration: 0.25 }}
+                            onClick={e => e.stopPropagation()}
+                        >
+                            <div className={styles.modalHeader} style={{ paddingBottom: '0' }}>
+                                <div className={styles.modalTitle} style={{ fontSize: '1.2rem' }}>Delete Dataset?</div>
+                            </div>
+                            <div className={styles.modalBody} style={{ paddingBottom: '1rem' }}>
+                                <p className={styles.modalDescription}>
+                                    Are you sure you want to delete this dataset? This action cannot be undone.
+                                </p>
+                            </div>
+                            <div className={styles.modalActions}>
+                                <button
+                                    className={styles.rateBtn}
+                                    style={{ flex: 1, textAlign: 'center' }}
+                                    onClick={() => setDatasetToDelete(null)}
+                                    disabled={deleteLoading}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    className={styles.useBtn}
+                                    style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)', boxShadow: 'none' }}
+                                    onClick={confirmDelete}
+                                    disabled={deleteLoading}
+                                >
+                                    {deleteLoading ? <Loader2 size={16} className="animate-spin" /> : 'Delete'}
+                                </button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
             </AnimatePresence>
 
             <BuyCoinsModal
@@ -756,7 +814,7 @@ export default function DatasetMarketplacePage() {
                 onPurchaseComplete={() => {
                     setShowBuyModal(false);
                     toast.success('Purchase complete. You can retry the dataset purchase now.');
-                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: null }));
+                    window.dispatchEvent(new CustomEvent('pctt-balance-changed', { detail: null }));
                 }}
             />
         </div>

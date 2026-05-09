@@ -12,22 +12,131 @@ interface PoseCollectorProps {
     onSample: (classId: string, features: Float32Array, thumbnail: string) => void;
     isPredicting?: boolean;
     onPredictionFeatures?: (features: Float32Array) => void;
+    featureExtractor?: any; // MobileNet model reference
 }
 
 /**
- * Enhanced Pose Collector with HOG-like feature extraction
- * Extracts 64-dimensional pose features including:
- * - 32 gradient histogram features
- * - 16 shape/context features
- * - 16 edge density features
+ * Pose feature extraction using MobileNet embeddings.
+ * MobileNet produces rich 1024-dim visual features that capture high-level
+ * pose/body structure information — far more discriminative than raw gradients.
+ * 
+ * Falls back to a gradient-based approach if MobileNet is not available.
  */
+export const extractPoseFeatures = async (
+    video: HTMLVideoElement | HTMLImageElement,
+    featureExtractor?: any
+): Promise<Float32Array | null> => {
+    // Guard: video element readiness
+    if (video instanceof HTMLVideoElement) {
+        if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+            return null;
+        }
+    } else if (video instanceof HTMLImageElement) {
+        if (!video || video.width === 0 || video.height === 0) {
+            return null;
+        }
+    }
+    
+    try {
+        // ─── Primary: MobileNet Embeddings (1024-dim) ───
+        if (featureExtractor) {
+            const featureData = tf.tidy(() => {
+                const img = tf.browser.fromPixels(video);
+                const features = featureExtractor.infer(img, true);
+                return features;
+            });
+            
+            const data = await featureData.data() as Float32Array;
+            featureData.dispose();
+            return new Float32Array(data);
+        }
+
+        // ─── Fallback: Gradient-based features (64-dim) ───
+        let featuresTensor: tf.Tensor | null = null;
+        featuresTensor = tf.tidy(() => {
+            const img = tf.browser.fromPixels(video);
+            const resized = tf.image.resizeBilinear(img, [128, 128]);
+            const normalized = tf.div(resized, 255);
+            const gray = tf.sum(normalized, -1, true) as tf.Tensor3D;
+            
+            // Compute gradients using Sobel filters
+            const sobelXKernel = tf.tensor2d([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
+            const sobelYKernel = tf.tensor2d([[-1, -2, -1], [0, 0, 0], [1, 2, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
+            
+            const gradX = tf.conv2d(gray, sobelXKernel, [1, 1], 'same');
+            const gradY = tf.conv2d(gray, sobelYKernel, [1, 1], 'same');
+            
+            // Gradient magnitude and orientation
+            const magnitude = tf.sqrt(tf.add(tf.square(gradX), tf.square(gradY)));
+            const orientation = tf.atan2(gradY, gradX);
+            
+            // Divide into 4x4 grid cells and compute histograms
+            const cellSize = 32; // 128 / 4 = 32
+            const histogramFeatures: tf.Tensor[] = [];
+            
+            for (let row = 0; row < 4; row++) {
+                for (let col = 0; col < 4; col++) {
+                    const y = row * cellSize;
+                    const x = col * cellSize;
+                    
+                    const cellMag = tf.slice(magnitude, [y, x, 0], [cellSize, cellSize, 1]);
+                    const cellOrient = tf.slice(orientation, [y, x, 0], [cellSize, cellSize, 1]);
+                    
+                    const meanMag = tf.mean(cellMag).reshape([1]);
+                    const meanOrient = tf.mean(cellOrient).reshape([1]);
+                    
+                    histogramFeatures.push(meanMag);
+                    histogramFeatures.push(meanOrient);
+                }
+            }
+            
+            const globalMag = tf.mean(magnitude).reshape([1]);
+            const globalOrientStd = tf.moments(orientation).variance.sqrt().reshape([1]);
+            
+            const edgeDensity = tf.div(tf.sum(tf.greater(magnitude, 0.1)), tf.scalar(128 * 128)).reshape([1]);
+            const edgeCountHorizontal = tf.sum(tf.greater(tf.abs(gradX), 0.2)).reshape([1]);
+            const edgeCountVertical = tf.sum(tf.greater(tf.abs(gradY), 0.2)).reshape([1]);
+            
+            const quadrants = [
+                tf.mean(tf.slice(magnitude, [0, 0, 0], [64, 64, 1])).reshape([1]),
+                tf.mean(tf.slice(magnitude, [0, 64, 0], [64, 64, 1])).reshape([1]),
+                tf.mean(tf.slice(magnitude, [64, 0, 0], [64, 64, 1])).reshape([1]),
+                tf.mean(tf.slice(magnitude, [64, 64, 0], [64, 64, 1])).reshape([1])
+            ];
+            
+            return tf.concat([...histogramFeatures, globalMag, globalOrientStd, edgeDensity, edgeCountHorizontal, edgeCountVertical, ...quadrants]);
+        });
+        
+        const featureData = await featuresTensor.data() as Float32Array;
+        featuresTensor.dispose();
+        
+        // Ensure exactly 64 features
+        const finalFeatures = new Float32Array(64);
+        for (let i = 0; i < Math.min(featureData.length, 64); i++) {
+            finalFeatures[i] = featureData[i];
+        }
+        
+        // Normalize
+        const maxVal = Math.max(...finalFeatures, 0.001);
+        for (let i = 0; i < 64; i++) {
+            finalFeatures[i] = finalFeatures[i] / maxVal;
+        }
+        
+        return finalFeatures;
+    } catch (err) {
+        console.error('Pose feature extraction failed:', err);
+        return null;
+    }
+};
+
 export default function PoseCollector({ 
     classId, 
     isReady, 
     webcamVideo, 
     onSample,
     isPredicting = false,
-    onPredictionFeatures
+    onPredictionFeatures,
+    featureExtractor
 }: PoseCollectorProps) {
     const [isCapturing, setIsCapturing] = useState(false);
     const predictionFrameRef = useRef<number>();
@@ -39,7 +148,7 @@ export default function PoseCollector({
                 if (!webcamVideo || !isPredicting) return;
                 
                 try {
-                    const features = await extractPoseFeatures(webcamVideo);
+                    const features = await extractPoseFeatures(webcamVideo, featureExtractor);
                     if (features && onPredictionFeatures) {
                         onPredictionFeatures(features);
                     }
@@ -57,106 +166,14 @@ export default function PoseCollector({
                 cancelAnimationFrame(predictionFrameRef.current);
             }
         };
-    }, [isPredicting, webcamVideo, onPredictionFeatures]);
-
-    // Extract enhanced pose features using HOG-like gradient analysis
-    const extractPoseFeatures = async (video: HTMLVideoElement): Promise<Float32Array | null> => {
-        try {
-            const img = tf.browser.fromPixels(video);
-            
-            // Resize to standard size
-            const resized = tf.image.resizeBilinear(img, [128, 128]);
-            const normalized = tf.div(resized, 255);
-            
-            // Convert to grayscale
-            const gray = tf.sum(normalized, -1, true) as tf.Tensor3D;
-            
-            const features = tf.tidy(() => {
-                // Compute gradients using Sobel filters
-                const sobelXKernel = tf.tensor2d([[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
-                const sobelYKernel = tf.tensor2d([[-1, -2, -1], [0, 0, 0], [1, 2, 1]]).expandDims(-1).expandDims(-1) as tf.Tensor4D;
-                
-                const gradX = tf.conv2d(gray, sobelXKernel, [1, 1], 'same');
-                const gradY = tf.conv2d(gray, sobelYKernel, [1, 1], 'same');
-                
-                // Gradient magnitude and orientation
-                const magnitude = tf.sqrt(tf.add(tf.square(gradX), tf.square(gradY)));
-                const orientation = tf.atan2(gradY, gradX);
-                
-                // Divide into 4x4 grid cells and compute histograms
-                const cellSize = 32; // 128 / 4 = 32
-                const numBins = 8; // 8 orientation bins
-                const histogramFeatures: tf.Tensor[] = [];
-                
-                for (let row = 0; row < 4; row++) {
-                    for (let col = 0; col < 4; col++) {
-                        const y = row * cellSize;
-                        const x = col * cellSize;
-                        
-                        // Extract cell
-                        const cellMag = tf.slice(magnitude, [y, x, 0], [cellSize, cellSize, 1]);
-                        const cellOrient = tf.slice(orientation, [y, x, 0], [cellSize, cellSize, 1]);
-                        
-                        // Compute histogram for this cell
-                        // Simplified: use mean magnitude and orientation as features
-                        const meanMag = tf.mean(cellMag).reshape([1]);
-                        const meanOrient = tf.mean(cellOrient).reshape([1]);
-                        
-                        histogramFeatures.push(meanMag);
-                        histogramFeatures.push(meanOrient);
-                    }
-                }
-                
-                // Also compute global features - all reshaped to 1D for concat
-                const globalMag = tf.mean(magnitude).reshape([1]);
-                const globalOrientStd = tf.moments(orientation).variance.sqrt().reshape([1]);
-                
-                // Concatenate all features (32 from cells + 2 global = 34)
-                // Pad to 64 dimensions with additional shape features
-                const edgeDensity = tf.div(tf.sum(tf.greater(magnitude, 0.1)), tf.scalar(128 * 128)).reshape([1]);
-                const edgeCountHorizontal = tf.sum(tf.greater(tf.abs(gradX), 0.2)).reshape([1]);
-                const edgeCountVertical = tf.sum(tf.greater(tf.abs(gradY), 0.2)).reshape([1]);
-                
-                // Additional spatial features - all reshaped
-                const quadrants = [
-                    tf.mean(tf.slice(magnitude, [0, 0, 0], [64, 64, 1])).reshape([1]),      // Top-left
-                    tf.mean(tf.slice(magnitude, [0, 64, 0], [64, 64, 1])).reshape([1]),     // Top-right
-                    tf.mean(tf.slice(magnitude, [64, 0, 0], [64, 64, 1])).reshape([1]),     // Bottom-left
-                    tf.mean(tf.slice(magnitude, [64, 64, 0], [64, 64, 1])).reshape([1])    // Bottom-right
-                ];
-                
-                return tf.concat([...histogramFeatures, globalMag, globalOrientStd, edgeDensity, edgeCountHorizontal, edgeCountVertical, ...quadrants]);
-            });
-            
-            const featureData = await features.data() as Float32Array;
-            
-            // Ensure exactly 64 features
-            const finalFeatures = new Float32Array(64);
-            for (let i = 0; i < Math.min(featureData.length, 64); i++) {
-                finalFeatures[i] = featureData[i];
-            }
-            // Normalize
-            const maxVal = Math.max(...finalFeatures, 0.001);
-            for (let i = 0; i < 64; i++) {
-                finalFeatures[i] = finalFeatures[i] / maxVal;
-            }
-            
-            // Dispose tensors
-            img.dispose();
-            resized.dispose();
-            normalized.dispose();
-            gray.dispose();
-            features.dispose();
-            
-            return finalFeatures;
-        } catch (err) {
-            console.error('Pose feature extraction failed:', err);
-            return null;
-        }
-    };
+    }, [isPredicting, webcamVideo, onPredictionFeatures, featureExtractor]);
 
     // Create thumbnail with skeleton overlay
     const createThumbnail = useCallback(async (video: HTMLVideoElement): Promise<string> => {
+        if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+            return '';
+        }
+        
         const canvas = document.createElement('canvas');
         canvas.width = 120;
         canvas.height = 90;
@@ -257,7 +274,7 @@ export default function PoseCollector({
         setIsCapturing(true);
         
         try {
-            const features = await extractPoseFeatures(webcamVideo);
+            const features = await extractPoseFeatures(webcamVideo, featureExtractor);
             if (features) {
                 const thumbnail = await createThumbnail(webcamVideo);
                 onSample(classId, features, thumbnail);
@@ -267,7 +284,7 @@ export default function PoseCollector({
         } finally {
             setIsCapturing(false);
         }
-    }, [webcamVideo, isReady, classId, onSample, createThumbnail]);
+    }, [webcamVideo, isReady, classId, onSample, createThumbnail, featureExtractor]);
 
     return (
         <div className={styles.poseCollector}>

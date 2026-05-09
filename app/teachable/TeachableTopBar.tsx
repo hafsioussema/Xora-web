@@ -67,11 +67,11 @@ export default function TeachableTopBar() {
                 {/* Left: Logo + Navigation */}
                 <div className={styles.topBarLeft}>
                     <div className={styles.logoLink}>
-                        <div className={styles.logoIcon}>
-                            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>link</span>
+                        <div className={styles.logoIcon} style={{ background: 'transparent' }}>
+                            <img src="/images/logos/logo.png" alt="Xora" style={{ width: 32, height: 32 }} />
                         </div>
                         <span className={styles.logoText}>
-                            X<span className={styles.logoAccent}>ora</span>
+                            Xor<span className={styles.logoAccent}>a</span>
                         </span>
                     </div>
 
@@ -90,12 +90,14 @@ export default function TeachableTopBar() {
                         >
                             <Wrench size={16} /> Builder
                         </Link>
+                        <div className={styles.navDivider} />
                         <Link
                             href="/teachable/models"
                             className={`${styles.navLink} ${isMyModels ? styles.navLinkActive : ''}`}
                         >
                             <FolderOpen size={16} /> My Models
                         </Link>
+                        <div className={styles.navDivider} />
                         <Link
                             href="/teachable/dataset"
                             className={`${styles.navLink} ${isDataset ? styles.navLinkActive : ''}`}

@@ -158,7 +158,7 @@ export default function ModelMetrics({
                     </div>
                     {confusionMatrix.map((row, i) => (
                         <div key={i} className={styles.matrixRow}>
-                            <span className={styles.matrixLabel} title={classNames[i]}>
+                            <span className={styles.matrixRowLabel} title={classNames[i]}>
                                 {classNames[i].slice(0, 8)}{classNames[i].length > 8 ? '...' : ''}
                             </span>
                             {row.map((val, j) => (
@@ -184,7 +184,7 @@ export default function ModelMetrics({
                     animate={{ opacity: 1 }}
                 >
                     <div className={styles.metricsTable}>
-                        <div className={styles.tableHeader}>
+                        <div className={styles.tableHeader5}>
                             <span>Class</span>
                             <span>Precision</span>
                             <span>Recall</span>
@@ -192,7 +192,7 @@ export default function ModelMetrics({
                             <span>Support</span>
                         </div>
                         {perClassMetrics.map((m, i) => (
-                            <div key={i} className={styles.tableRow}>
+                            <div key={i} className={styles.tableRow5}>
                                 <span className={styles.className}>{classNames[i] || `Class ${i}`}</span>
                                 <span className={m.precision > 0.8 ? styles.good : m.precision > 0.5 ? styles.ok : styles.poor}>
                                     {formatPercent(m.precision)}
@@ -206,14 +206,14 @@ export default function ModelMetrics({
                                 <span>{m.support}</span>
                             </div>
                         ))}
-                        <div className={styles.tableFooter}>
+                        <div className={styles.tableFooter5}>
                             <span>Macro Avg</span>
                             <span>{formatPercent(macroAvg.precision)}</span>
                             <span>{formatPercent(macroAvg.recall)}</span>
                             <span>{formatPercent(macroAvg.f1)}</span>
                             <span>-</span>
                         </div>
-                        <div className={styles.tableFooter}>
+                        <div className={styles.tableFooter5}>
                             <span>Weighted Avg</span>
                             <span>{formatPercent(weightedAvg.precision)}</span>
                             <span>{formatPercent(weightedAvg.recall)}</span>
