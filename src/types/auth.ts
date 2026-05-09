@@ -89,6 +89,8 @@ export interface RegisterCredentials {
 }
 
 export interface UpdateProfileData {
+  email?: string;
+  password?: string;
   firstName?: string;
   lastName?: string;
   bio?: string;

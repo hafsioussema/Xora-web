@@ -25,56 +25,35 @@ import styles from './dashboard.module.css';
 /* ═══════ Solutions Data ═══════ */
 const solutionCategories = [
   {
-    title: 'AI HUB',
-    subtitle: 'Try in our Web App',
+    title: 'DEFI & TRADING',
+    subtitle: 'Market analysis & insights',
     color: '#00f0ff',
     items: [
-      { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live', href: '/smart-contract' },
-      { icon: <ShieldCheck size={22} />, label: 'Smart Budget Guard', desc: 'AI contract gen with budget control', status: 'new', href: '/budget-guard' },
       { icon: <TrendingUp size={22} />, label: 'AI Trading Assistant', desc: 'AI-powered trading signals & bots', status: 'live', href: '/trading-assistant' },
-      { icon: <CalendarClock size={22} />, label: 'Contract History', desc: 'Browse & manage generated contracts', status: 'live', href: '/history' },
-      { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta', href: '/nft-generator' },
-      { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live', href: '/news' },
       { icon: <MessageSquare size={22} />, label: 'Web3 AI Chatbot', desc: 'Your personal crypto & blockchain expert', status: 'live', href: '/chat' },
-      { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
-      { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live', href: '/audit' },
-      { icon: <ArrowRightLeft size={22} />, label: 'Cross-Chain Migration', desc: 'Migrate contracts between 16 blockchains', status: 'new', href: '/migrate' },
-      { icon: <Wand2 size={22} />, label: 'Web Maker', desc: 'Generate UI with AI (v0.dev style)', status: 'new', href: '/web-maker' },
+      { icon: <Newspaper size={22} />, label: 'AI Generated News', desc: 'Real-time blockchain news summaries', status: 'live', href: '/news' },
     ],
   },
   {
-    title: 'DEVELOPER TOOLS',
-    subtitle: 'Build with our APIs',
-    color: '#8b5cf6',
-    items: [
-      { icon: <Code2 size={22} />, label: 'API/SDK Access', desc: 'REST & WebSocket APIs for integration', status: 'live' },
-      { icon: <BrainCircuit size={22} />, label: 'Teachable AI Agent', desc: 'Train custom vision AI models in browser', status: 'live', href: '/teachable' },
-      { icon: <Dumbbell size={22} />, label: 'On-Chain LLM Training', desc: 'Train models with on-chain data', status: 'soon' },
-      { icon: <GitBranch size={22} />, label: 'Cross-Chain Bridge', desc: 'Seamless cross-chain operations', status: 'beta' },
-      { icon: <Layers size={22} />, label: 'Multi-Chain Support', desc: 'Deploy across 5+ blockchains', status: 'live' },
-    ],
-  },
-  {
-    title: 'INFRASTRUCTURE',
-    subtitle: 'AI Virtual Machine',
+    title: 'SMART CONTRACTS',
+    subtitle: 'Build, audit & deploy securely',
     color: '#00ff87',
     items: [
-      { icon: <Server size={22} />, label: 'GPU Marketplace', desc: 'Rent GPU compute power instantly', status: 'beta' },
-      { icon: <Database size={22} />, label: 'AI Data Marketplace', desc: 'Buy and sell training datasets', status: 'soon' },
-      { icon: <Bot size={22} />, label: 'AI Agents Infrastructure', desc: 'Deploy autonomous AI agents', status: 'live' },
-      { icon: <Zap size={22} />, label: 'On/Off Chain Inference', desc: 'Hybrid inference pipeline', status: 'beta' },
-      { icon: <Globe size={22} />, label: 'Decentralized Compute', desc: 'Distributed compute network', status: 'soon' },
+      { icon: <PenTool size={22} />, label: 'Smart-Contracts Generator', desc: 'Generate secure contracts with AI', status: 'live', href: '/smart-contract' },
+      { icon: <ShieldCheck size={22} />, label: 'Smart-Contracts Auditor', desc: 'Automated security auditing', status: 'live', href: '/audit' },
+      { icon: <ArrowRightLeft size={22} />, label: 'Cross-Chain Migration', desc: 'Migrate contracts between 16 blockchains', status: 'new', href: '/migrate' },
+      { icon: <CalendarClock size={22} />, label: 'Contract History', desc: 'Browse & manage generated contracts', status: 'live', href: '/history' },
     ],
   },
   {
-    title: 'ENTERPRISE',
-    subtitle: 'B2B Whitelabel Solutions',
-    color: '#ff9500',
+    title: 'CREATIVE & WORKFLOWS',
+    subtitle: 'Next-gen tools & autonomous agents',
+    color: '#8b5cf6',
     items: [
-      { icon: <Rocket size={22} />, label: 'Launchpad Platform', desc: 'Launch your token with ease', status: 'live' },
-      { icon: <Coins size={22} />, label: 'Staking Solution', desc: 'Custom staking infrastructure', status: 'live' },
-      { icon: <CalendarClock size={22} />, label: 'Vesting Solution', desc: 'Token vesting schedules', status: 'live' },
-      { icon: <Tag size={22} />, label: 'White-label Solutions', desc: 'Your brand, our technology', status: 'live' },
+      { icon: <Palette size={22} />, label: 'AI NFT Generator', desc: 'Create unique NFT artwork with AI', status: 'beta', href: '/nft-generator' },
+      { icon: <Wand2 size={22} />, label: 'Web Maker', desc: 'Generate UI with AI (v0.dev style)', status: 'new', href: '/web-maker' },
+      { icon: <Bot size={22} />, label: 'AI Workflows', desc: 'Build autonomous Telegram & WhatsApp bots', status: 'new', href: '/dashboard/workflows' },
+      { icon: <BrainCircuit size={22} />, label: 'Teachable AI Agent', desc: 'Train custom vision AI models in browser', status: 'live', href: '/teachable' },
     ],
   },
 ];
@@ -280,6 +259,16 @@ export default function DashboardPage() {
                       <span className={styles.roleBadge}>{user?.role}</span>
                     </div>
                     <div className={styles.profileDivider} />
+                    <button
+                      type="button"
+                      className={styles.profileMenuItem}
+                      onClick={() => {
+                        setProfileOpen(false);
+                        router.push('/settings');
+                      }}
+                    >
+                      <User size={16} /> Profile Settings
+                    </button>
                     <button
                       type="button"
                       className={styles.profileMenuItem}
