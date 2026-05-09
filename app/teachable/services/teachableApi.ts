@@ -381,9 +381,13 @@ export const modelExportUtils = {
 export function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return (
-      JSON.parse(localStorage.getItem('auth-store') || '{}')?.state?.token || null
-    );
+    // Primary: direct token set by AuthService / apiService
+    const direct = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
+    if (direct) return direct;
+
+    // Fallback: Zustand auth store
+    const store = JSON.parse(localStorage.getItem('auth-store') || '{}');
+    return store?.state?.token || null;
   } catch {
     return null;
   }

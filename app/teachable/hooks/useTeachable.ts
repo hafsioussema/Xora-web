@@ -76,6 +76,8 @@ export function useTeachable({ onError }: UseTeachableOptions = {}) {
   const getAuthToken = useCallback(() => {
     if (typeof window === 'undefined') return null;
     try {
+      const direct = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
+      if (direct) return direct;
       return JSON.parse(localStorage.getItem('auth-store') || '{}')?.state?.token || null;
     } catch {
       return null;

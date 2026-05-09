@@ -448,9 +448,9 @@ export default function DatasetMarketplacePage() {
                     return;
                 }
 
-                const confirmedPctBalance = (confirmed as any).pctBalance;
+                const confirmedPctBalance = (confirmed as any).pcttBalance;
                 if (confirmedPctBalance !== undefined) {
-                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: confirmedPctBalance }));
+                    window.dispatchEvent(new CustomEvent('pctt-balance-changed', { detail: confirmedPctBalance }));
                 }
 
                 if (confirmed.classes) {
@@ -756,7 +756,7 @@ export default function DatasetMarketplacePage() {
                 onPurchaseComplete={() => {
                     setShowBuyModal(false);
                     toast.success('Purchase complete. You can retry the dataset purchase now.');
-                    window.dispatchEvent(new CustomEvent('pct-balance-changed', { detail: null }));
+                    window.dispatchEvent(new CustomEvent('pctt-balance-changed', { detail: null }));
                 }}
             />
         </div>
