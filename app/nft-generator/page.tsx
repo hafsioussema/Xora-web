@@ -80,12 +80,10 @@ export default function NftGenerator() {
     // Sidebar & History
     const [showHistory, setShowHistory] = useState(false);
     const [chatHistory, setChatHistory] = useState<SavedChat[]>([]);
-    const [currentChatId, setCurrentChatId] = useState<string>(() => {
-        if (typeof window !== 'undefined') {
-            return localStorage.getItem('nftGeneratorCurrentChatId') || '';
-        }
-        return '';
-    });
+    const [currentChatId, setCurrentChatId] = useState<string>('');
+    const userId = user?.id || (user as any)?._id || 'guest';
+    const historyKey = `nftGeneratorChatHistory_${userId}`;
+    const chatIdKey = `nftGeneratorCurrentChatId_${userId}`;
     const [hoveredChatId, setHoveredChatId] = useState<string | null>(null);
 
     // Collection Mode
@@ -143,9 +141,10 @@ export default function NftGenerator() {
     };
 
     // Track dismissed NFTs in localStorage so they stay hidden on page return
+    const dismissedKey = `generatorDismissedNfts_${userId}`;
     const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => {
         if (typeof window !== 'undefined') {
-            const stored = localStorage.getItem('generatorDismissedNfts');
+            const stored = localStorage.getItem(`generatorDismissedNfts_${userId}`);
             return new Set(stored ? JSON.parse(stored) : []);
         }
         return new Set<string>();
@@ -154,7 +153,7 @@ export default function NftGenerator() {
     // Load chat history from localStorage
     useEffect(() => {
         if (typeof window !== 'undefined') {
-            const stored = localStorage.getItem('nftGeneratorChatHistory');
+            const stored = localStorage.getItem(historyKey);
             if (stored) {
                 try {
                     const parsed = JSON.parse(stored);
@@ -162,9 +161,13 @@ export default function NftGenerator() {
                 } catch (e) {
                     console.error('Failed to parse chat history:', e);
                 }
+            } else {
+                setChatHistory([]);
             }
+            const storedChatId = localStorage.getItem(chatIdKey) || '';
+            setCurrentChatId(storedChatId);
         }
-    }, []);
+    }, [historyKey, chatIdKey]);
 
     // Save chat history to localStorage whenever it changes
     // Strip base64 data URIs to avoid exceeding the ~5MB localStorage quota
@@ -185,7 +188,7 @@ export default function NftGenerator() {
                         imageUrl: n.imageUrl?.startsWith('data:') ? '' : n.imageUrl,
                     })),
                 }));
-                localStorage.setItem('nftGeneratorChatHistory', JSON.stringify(lightweight));
+                localStorage.setItem(historyKey, JSON.stringify(lightweight));
             } catch (e) {
                 console.warn('localStorage quota exceeded, pruning old chats...');
                 // Emergency prune: keep only 5 most recent chats
@@ -201,32 +204,51 @@ export default function NftGenerator() {
                             imageUrl: n.imageUrl?.startsWith('data:') ? '' : n.imageUrl,
                         })),
                     }));
-                    localStorage.setItem('nftGeneratorChatHistory', JSON.stringify(pruned));
+                    localStorage.setItem(historyKey, JSON.stringify(pruned));
                 } catch {
                     // Last resort: clear chat history entirely
-                    localStorage.removeItem('nftGeneratorChatHistory');
+                    localStorage.removeItem(historyKey);
                 }
             }
         }
-    }, [chatHistory]);
+    }, [chatHistory, historyKey]);
 
     // Save current chat ID
     useEffect(() => {
         if (typeof window !== 'undefined' && currentChatId) {
-            localStorage.setItem('nftGeneratorCurrentChatId', currentChatId);
+            localStorage.setItem(chatIdKey, currentChatId);
         }
-    }, [currentChatId]);
+    }, [currentChatId, chatIdKey]);
 
-    // Load current chat on mount
+    // Load current chat when user clicks a sidebar item.
+    // Uses a ref for chatHistory to avoid circular dependency.
+    const chatHistoryRef = React.useRef(chatHistory);
+    chatHistoryRef.current = chatHistory;
+
+    // Guard: skip the load effect when the change came from auto-save (not user interaction)
+    const isAutoSaveRef = React.useRef(false);
+
     useEffect(() => {
-        if (typeof window !== 'undefined' && currentChatId) {
-            const chat = chatHistory.find(c => c.id === currentChatId);
-            if (chat) {
-                setMessageHistory(chat.messages);
-                setGeneratedNFTs(chat.generatedNFTs);
+        // Skip if this currentChatId change originated from auto-save
+        if (isAutoSaveRef.current) {
+            isAutoSaveRef.current = false;
+            return;
+        }
+        if (typeof window !== 'undefined') {
+            if (currentChatId) {
+                const chat = chatHistoryRef.current.find(c => c.id === currentChatId);
+                if (chat) {
+                    setMessageHistory(chat.messages);
+                    setGeneratedNFTs(chat.generatedNFTs);
+                }
+            } else {
+                // Only reset if there's actually something to clear
+                setMessageHistory(prev => prev.length === 0 ? prev : []);
+                setGeneratedNFTs(prev => prev.length === 0 ? prev : []);
             }
         }
-    }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentChatId]);
 
     // Auto-save current chat when messages or NFTs change
     const currentChatIdRef = React.useRef(currentChatId);
@@ -236,8 +258,10 @@ export default function NftGenerator() {
         if (messageHistory.length === 0) {
             // Don't save empty chats
             if (currentChatIdRef.current) {
+                currentChatIdRef.current = '';
+                isAutoSaveRef.current = true;
                 setCurrentChatId('');
-                localStorage.removeItem('nftGeneratorCurrentChatId');
+                localStorage.removeItem(chatIdKey);
             }
             return;
         }
@@ -272,8 +296,9 @@ export default function NftGenerator() {
                 updated[existingIndex] = chatData;
                 return updated;
             } else {
-                // New chat — set the ID synchronously via ref to prevent duplicates
+                // New chat — set the ID via ref + state, but flag it so load-effect skips
                 currentChatIdRef.current = chatId;
+                isAutoSaveRef.current = true;
                 setCurrentChatId(chatId);
                 return [chatData, ...prev];
             }
@@ -284,7 +309,7 @@ export default function NftGenerator() {
         setDismissedIds(prev => {
             const next = new Set(prev);
             next.add(id);
-            localStorage.setItem('generatorDismissedNfts', JSON.stringify([...next]));
+            localStorage.setItem(dismissedKey, JSON.stringify([...next]));
             return next;
         });
     };
@@ -537,7 +562,7 @@ export default function NftGenerator() {
                                 setGeneratedNFTs([]);
                                 setCurrentChatId('');
                                 setPrompt('');
-                                localStorage.removeItem('nftGeneratorCurrentChatId');
+                                localStorage.removeItem(chatIdKey);
                                 if (window.innerWidth < 1024) setShowHistory(false);
                             }}
                             style={{ padding: '12px 16px' }}
@@ -592,7 +617,7 @@ export default function NftGenerator() {
                                                     setMessageHistory([]);
                                                     setGeneratedNFTs([]);
                                                     setCurrentChatId('');
-                                                    localStorage.removeItem('nftGeneratorCurrentChatId');
+                                                    localStorage.removeItem(chatIdKey);
                                                 }
                                                 showNotification('Chat deleted', 'success');
                                             }}
@@ -623,8 +648,8 @@ export default function NftGenerator() {
                                     setMessageHistory([]);
                                     setGeneratedNFTs([]);
                                     setCurrentChatId('');
-                                    localStorage.removeItem('nftGeneratorChatHistory');
-                                    localStorage.removeItem('nftGeneratorCurrentChatId');
+                                    localStorage.removeItem(historyKey);
+                                    localStorage.removeItem(chatIdKey);
                                     showNotification('History cleared', 'success');
                                 }}
                                 className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#25d1f4]/10 text-[#94a3b8] hover:text-[#00f0ff] hover:border-[#00f0ff]/30 transition-all text-xs font-bold uppercase tracking-widest"
