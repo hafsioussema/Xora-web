@@ -7,7 +7,7 @@ import { useAuthStore } from '@/context/auth';
 import { useAccount } from 'wagmi';
 import { motion } from 'framer-motion';
 import {
-    Search, Loader2, Download, Plus, Box, Calendar, Tag, Hexagon, ExternalLink, Wallet, Maximize2, X
+    Search, Loader2, Download, Plus, Box, Calendar, Tag, Hexagon, ExternalLink, Wallet, Maximize2, X, Trash2
 } from 'lucide-react';
 import ListModal from './ListModal';
 import { toast } from 'sonner';
@@ -40,6 +40,7 @@ export default function MyNFTsPage() {
     const [evmMintingId, setEvmMintingId] = useState<string | null>(null);
     const [solanaMintingId, setSolanaMintingId] = useState<string | null>(null);
     const [fullscreenImage, setFullscreenImage] = useState<string | null>(null);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
 
     // Hedera Wallet
     const { wallet: hederaWallet, associateToken, connectWallet: connectHedera, deductCoins, approveTokenAllowance, getAccountBalance } = useHederaWeb3();
@@ -129,6 +130,21 @@ export default function MyNFTsPage() {
             toast.success('NFT downloaded successfully!');
         } catch {
             toast.error('Failed to download NFT');
+        }
+    };
+
+    const handleDelete = async (nft: GeneratedNFT) => {
+        if (deletingId) return;
+        setDeletingId(nft.id);
+        try {
+            await apiService.deleteNFT(nft.id);
+            setNfts(prev => prev.filter(n => n.id !== nft.id));
+            toast.success('NFT deleted successfully');
+        } catch (error: any) {
+            console.error('Delete error:', error);
+            toast.error(error.response?.data?.message || 'Failed to delete NFT');
+        } finally {
+            setDeletingId(null);
         }
     };
 
@@ -274,15 +290,16 @@ export default function MyNFTsPage() {
     const filteredNfts = nfts.filter(nft => {
         const matchesSearch = nft.prompt.toLowerCase().includes(searchQuery.toLowerCase()) ||
             nft.modelId.toLowerCase().includes(searchQuery.toLowerCase());
+        const isMinted = !!nft.transactionHash || !!nft.isDeployed || !!nft.web3Minted || !!nft.solanaMinted;
         if (activeTab === 'all') return matchesSearch;
-        if (activeTab === 'drafts') return matchesSearch && !nft.transactionHash;
-        if (activeTab === 'minted') return matchesSearch && !!nft.transactionHash;
+        if (activeTab === 'drafts') return matchesSearch && !isMinted;
+        if (activeTab === 'minted') return matchesSearch && isMinted;
         return matchesSearch;
     });
 
     const stats = {
         totalAssets: nfts.length,
-        minted: nfts.filter(nft => !!nft.transactionHash).length,
+        minted: nfts.filter(nft => !!nft.transactionHash || !!nft.isDeployed || !!nft.web3Minted || !!nft.solanaMinted).length,
     };
 
     const tabs = [
@@ -439,6 +456,16 @@ export default function MyNFTsPage() {
                                                     >
                                                         <Tag size={18} />
                                                     </button>
+                                                )}
+                                                {!nft.isDeployed && !nft.web3Minted && !nft.solanaMinted && (
+                                                <button
+                                                    className="w-11 h-11 rounded-full bg-black/40 hover:bg-red-500 hover:text-white border border-white/20 hover:border-red-500 text-white flex items-center justify-center backdrop-blur-md transition-all duration-300 hover:scale-[1.15] hover:shadow-[0_0_25px_rgba(239,68,68,0.6)]"
+                                                    title="Delete NFT"
+                                                    onClick={(e) => { e.stopPropagation(); handleDelete(nft); }}
+                                                    disabled={deletingId === nft.id}
+                                                >
+                                                    {deletingId === nft.id ? <Loader2 size={18} className="animate-spin" /> : <Trash2 size={18} />}
+                                                </button>
                                                 )}
                                             </div>
                                             <div className="flex flex-col gap-2.5 w-full px-6 opacity-0 group-hover:opacity-100 transition-all duration-300 translate-y-2 group-hover:translate-y-0">

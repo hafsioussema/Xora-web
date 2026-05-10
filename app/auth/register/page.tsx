@@ -13,6 +13,7 @@ export default function RegisterPage() {
   const [formData, setFormData] = useState({
     email: '',
     password: '',
+    confirmPassword: '',
     firstName: '',
     lastName: '',
     bio: '',
@@ -39,10 +40,16 @@ export default function RegisterPage() {
       setFieldError('password');
       return;
     }
+    if (formData.password !== formData.confirmPassword) {
+      toast.error('Passwords do not match');
+      setFieldError('confirmPassword');
+      return;
+    }
 
     try {
+      const { confirmPassword, ...registerData } = formData;
       await register({
-        ...formData,
+        ...registerData,
         bio: formData.bio || undefined,
       });
       toast.success('Account created successfully!');
@@ -192,13 +199,24 @@ export default function RegisterPage() {
             </div>
 
             {/* Password */}
-            <div>
-              <label className="auth-label">PASSWORD</label>
-              <div style={{ position: 'relative' }}>
-                <Lock style={iconStyle(fieldError === 'password')} />
-                <input id="password" name="password" type="password" value={formData.password} onChange={handleChange}
-                  placeholder="••••••••••••" required
-                  className={`auth-input ${fieldError === 'password' ? 'error' : ''}`} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div>
+                <label className="auth-label">PASSWORD</label>
+                <div style={{ position: 'relative' }}>
+                  <Lock style={iconStyle(fieldError === 'password')} />
+                  <input id="password" name="password" type="password" value={formData.password} onChange={handleChange}
+                    placeholder="••••••••••••" required
+                    className={`auth-input ${fieldError === 'password' ? 'error' : ''}`} />
+                </div>
+              </div>
+              <div>
+                <label className="auth-label">CONFIRM PASSWORD</label>
+                <div style={{ position: 'relative' }}>
+                  <Lock style={iconStyle(fieldError === 'confirmPassword')} />
+                  <input id="confirmPassword" name="confirmPassword" type="password" value={formData.confirmPassword} onChange={handleChange}
+                    placeholder="••••••••••••" required
+                    className={`auth-input ${fieldError === 'confirmPassword' ? 'error' : ''}`} />
+                </div>
               </div>
             </div>
 

@@ -74,11 +74,11 @@ export default function TopBar() {
             <div className={styles.topBarInner}>
                 <div className={styles.topBarLeft}>
                     <div className={styles.logoLink} style={{ cursor: 'default' }}>
-                        <div className={styles.logoIcon}>
-                            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>link</span>
+                        <div className={styles.logoIcon} style={{ background: 'transparent' }}>
+                            <img src="/images/logos/logo.png" alt="Xora" style={{ width: 32, height: 32 }} />
                         </div>
                         <span className={styles.logoText}>
-                            X<span className={styles.logoAccent}>ora</span>
+                            Xor<span className={styles.logoAccent}>a</span>
                         </span>
                     </div>
 
@@ -97,6 +97,7 @@ export default function TopBar() {
                         >
                             <Sparkles size={16} /> Generate
                         </Link>
+                        <div className={styles.navDivider} />
                         <Link
                             href="/explore"
                             className={`${styles.navLink} ${isExploreActive ? styles.navLinkActive : ''}`}
