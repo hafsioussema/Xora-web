@@ -3,6 +3,7 @@
 import { useRef, useEffect, useState } from 'react';
 import { motion, useScroll, useTransform, useInView, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowRight, Shield, Cpu, Sparkles, Zap, Menu, X,
   Workflow, BrainCircuit, MessageSquareText, Database,
@@ -12,7 +13,7 @@ import {
   TrendingUp, Palette, Newspaper, MessageSquare,
   Code2, Dumbbell, GitBranch, Server, Bot,
   Rocket, Coins, CalendarClock, Tag,
-  Globe, Layers, ArrowUpRight,
+  Globe, Layers, ArrowUpRight, Smartphone, Download,
 } from 'lucide-react';
 import styles from './page.module.css';
 import XoraLogo from './components/XoraLogo';
@@ -619,6 +620,72 @@ export default function Home() {
           </div>
         </section>
       </main>
+
+      {/* ─── Mobile App Download ─── */}
+      <section className={styles.footer} style={{ paddingTop: '80px', paddingBottom: '60px' }}>
+        <div className={styles.footerContainer}>
+          <motion.div
+            initial={{ opacity: 0, y: 40 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8 }}
+            className={styles.ctaCard}
+            style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}
+          >
+            <div className={styles.ctaContent}>
+              <motion.div className={styles.iconBadge}
+                animate={{ rotate: [0, 10, -10, 0] }}
+                transition={{ duration: 4, repeat: Infinity }}
+              >
+                <Smartphone size={28} />
+              </motion.div>
+
+              <h2 className={styles.ctaTitle}>
+                Download the <span className={styles.titleGradient}>Xora Mobile App</span>
+              </h2>
+
+              <p className={styles.ctaDesc}>
+                Take blockchain AI with you everywhere. Trade, generate smart contracts,
+                and manage your portfolio on the go.
+              </p>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '40px', justifyContent: 'center', alignItems: 'center', marginTop: '32px' }}>
+                <div style={{ background: 'white', padding: '16px', borderRadius: '16px' }}>
+                  <QRCodeSVG
+                    value="https://github.com/ChkiliSaif741/Xora-app-release/releases/download/1/app-release.apk"
+                    size={180}
+                    bgColor="#ffffff"
+                    fgColor="#0F172A"
+                    level="M"
+                    includeMargin={false}
+                  />
+                  <p style={{ marginTop: '12px', fontSize: '12px', color: '#64748B', fontFamily: 'monospace' }}>
+                    Scan to download
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'flex-start' }}>
+                  <motion.a
+                    href="https://github.com/ChkiliSaif741/Xora-app-release/releases/download/1/app-release.apk"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.ctaPrimary}
+                    whileHover={{ scale: 1.05, boxShadow: '0 0 60px rgba(0, 240, 255, 0.3)' }}
+                    whileTap={{ scale: 0.95 }}
+                  >
+                    <Download size={18} />
+                    Download APK
+                    <div className={styles.ctaShimmer} />
+                  </motion.a>
+                  <p className={styles.ctaNote} style={{ textAlign: 'left' }}>
+                    Android 6.0+ required · Free download
+                  </p>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      </section>
 
       {/* ─── Footer ─── */}
       <footer className={styles.footer}>
