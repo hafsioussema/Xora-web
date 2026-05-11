@@ -12,8 +12,9 @@ import {
   Rocket, Coins, CalendarClock, Tag,
   Activity,
   ArrowUpRight, Sparkles, Bell, Settings, ArrowRightLeft, Wallet,
-  Wand2,
+  Wand2, Smartphone, X,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useHederaWeb3 } from '@/context/hedera-web3';
 import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
@@ -74,6 +75,7 @@ export default function DashboardPage() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [pcttBalance, setPcttBalance] = useState<string | null>(null);
   const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
@@ -165,6 +167,15 @@ export default function DashboardPage() {
         <div className={styles.topBarInner}>
           <div className={styles.topBarLeft}>
             <XoraLogo size="md" showText={true} href="/dashboard" />
+            <button
+              className={styles.iconBtn}
+              onClick={() => setQrOpen(true)}
+              title="Download Mobile App"
+              style={{ marginLeft: '12px', display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '10px', width: 'auto', height: '36px', whiteSpace: 'nowrap' }}
+            >
+              <Smartphone size={16} />
+              <span style={{ fontSize: '0.8rem', fontWeight: 500 }}>Mobile App</span>
+            </button>
           </div>
 
           <div className={styles.searchBar}>
@@ -411,6 +422,62 @@ export default function DashboardPage() {
           ))}
         </section>
       </main>
+
+      {/* QR Code Modal */}
+      <AnimatePresence>
+        {qrOpen && (
+          <motion.div
+            className={styles.modalOverlay}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setQrOpen(false)}
+          >
+            <motion.div
+              className={styles.modalCard}
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              transition={{ duration: 0.3 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className={styles.modalHeader}>
+                <h3 className={styles.modalTitle}>
+                  <Smartphone size={20} /> Download Xora Mobile
+                </h3>
+                <button className={styles.modalClose} onClick={() => setQrOpen(false)}>
+                  <X size={18} />
+                </button>
+              </div>
+              <div className={styles.modalBody} style={{ textAlign: 'center' }}>
+                <p style={{ marginBottom: '20px', color: 'var(--text-secondary)' }}>
+                  Scan the QR code with your phone to download the app.
+                </p>
+                <div style={{ background: 'white', padding: '16px', borderRadius: '16px', display: 'inline-block' }}>
+                  <QRCodeSVG
+                    value="https://github.com/ChkiliSaif741/Xora-app-release/releases/download/1/app-release.apk"
+                    size={200}
+                    bgColor="#ffffff"
+                    fgColor="#0F172A"
+                    level="M"
+                    includeMargin={false}
+                  />
+                </div>
+                <a
+                  href="https://github.com/ChkiliSaif741/Xora-app-release/releases/download/1/app-release.apk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.ctaPrimary}
+                  style={{ marginTop: '20px', display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  <Smartphone size={16} /> Download APK
+                </a>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Buy Coins Modal */}
       <BuyCoinsModal isOpen={buyCoinsOpen} onClose={() => setBuyCoinsOpen(false)} onPurchaseComplete={refreshPctBalance} />
