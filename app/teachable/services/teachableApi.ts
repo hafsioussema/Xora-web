@@ -16,7 +16,7 @@ interface ApiError extends Error {
 }
 
 /**
- * Generic fetch wrapper with error handling
+ * Generic fetch wrapper with error handling and automatic token refresh
  */
 async function apiFetch<T>(
   endpoint: string,
@@ -32,10 +32,40 @@ async function apiFetch<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  let response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
     headers,
   });
+
+  // Auto-refresh on 401
+  if (response.status === 401 && typeof window !== 'undefined') {
+    const refreshToken = localStorage.getItem('refresh_token') || sessionStorage.getItem('refresh_token');
+    if (refreshToken) {
+      try {
+        const refreshRes = await fetch(`${API_URL}/auth/refresh`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        });
+        if (refreshRes.ok) {
+          const tokens = await refreshRes.json();
+          localStorage.setItem('access_token', tokens.access_token);
+          localStorage.setItem('refresh_token', tokens.refresh_token);
+          sessionStorage.setItem('access_token', tokens.access_token);
+          sessionStorage.setItem('refresh_token', tokens.refresh_token);
+          
+          // Retry original request with new token
+          headers['Authorization'] = `Bearer ${tokens.access_token}`;
+          response = await fetch(`${API_URL}${endpoint}`, {
+            ...options,
+            headers,
+          });
+        }
+      } catch {
+        // refresh failed, fall through to original 401 error
+      }
+    }
+  }
 
   if (!response.ok) {
     const error = new Error(`API Error: ${response.status}`) as ApiError;
@@ -381,9 +411,13 @@ export const modelExportUtils = {
 export function getAuthToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return (
-      JSON.parse(localStorage.getItem('auth-store') || '{}')?.state?.token || null
-    );
+    // Primary: direct token set by AuthService / apiService
+    const direct = localStorage.getItem('access_token') || sessionStorage.getItem('access_token');
+    if (direct) return direct;
+
+    // Fallback: Zustand auth store
+    const store = JSON.parse(localStorage.getItem('auth-store') || '{}');
+    return store?.state?.token || null;
   } catch {
     return null;
   }

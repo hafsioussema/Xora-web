@@ -19,7 +19,8 @@ export function usePctBalance() {
   const refreshPctBalance = useCallback(async () => {
     try {
       const bal = await getAccountBalance();
-      const nextBalance = bal.pcttBalance ?? '0';
+      const parsed = Number(bal.pcttBalance ?? 0);
+      const nextBalance = Number.isFinite(parsed) ? String(parsed) : '0';
       lastKnownPctBalance = nextBalance;
       setPcttBalance(nextBalance);
     } catch {
@@ -48,7 +49,8 @@ export function usePctBalance() {
     const handlePctUpdate = (e: Event) => {
       const event = e as CustomEvent<number | string | undefined>;
       if (event.detail !== undefined) {
-        const nextBalance = event.detail.toString();
+        const parsed = Number(event.detail);
+        const nextBalance = Number.isFinite(parsed) ? String(parsed) : '0';
         lastKnownPctBalance = nextBalance;
         setPcttBalance(nextBalance);
       } else {

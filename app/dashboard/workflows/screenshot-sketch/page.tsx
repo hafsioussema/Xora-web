@@ -106,6 +106,40 @@ interface AnalysisResult {
   ambiguities?: string[];
 }
 
+type ApiErrorLike = {
+  code?: string;
+  message?: string;
+  detail?: string;
+  retryAfter?: string;
+};
+
+const mapAnalysisErrorMessage = (error: unknown): string => {
+  const maybe = error as {
+    response?: { data?: ApiErrorLike; status?: number };
+    message?: string;
+  };
+  const data = maybe?.response?.data;
+  const code = String(data?.code || '').toUpperCase();
+
+  if (code === 'PROVIDER_UNAVAILABLE') {
+    return data?.detail || 'AI provider is temporarily unavailable. Please retry shortly.';
+  }
+  if (code === 'PROVIDER_RATE_LIMIT') {
+    return `AI provider rate limit reached. Please retry in ${data?.retryAfter || 'a moment'}.`;
+  }
+  if (code === 'PROVIDER_QUOTA_EXCEEDED') {
+    return 'AI provider quota exceeded. Please retry later or switch provider configuration.';
+  }
+  if (code === 'INVALID_API_KEY') {
+    return data?.detail || 'AI provider authentication failed. Please verify provider credentials.';
+  }
+  if (code === 'PROVIDER_PERMISSION_DENIED') {
+    return data?.detail || 'AI provider permission denied. Please verify required scopes.';
+  }
+
+  return data?.detail || data?.message || maybe?.message || 'Unknown error';
+};
+
 const sketchUiOverrides: TLUiOverrides = {
   actions(editor, actions) {
     return {
@@ -430,7 +464,19 @@ function ScreenshotSketchPage() {
           continue;
         }
 
-        throw new Error(`Analysis failed: ${errorDetail}`);
+        throw new Error(mapAnalysisErrorMessage({
+          response: {
+            status: response.status,
+            data: (() => {
+              try {
+                return JSON.parse(errorText);
+              } catch {
+                return { message: errorDetail };
+              }
+            })(),
+          },
+          message: errorDetail,
+        }));
       } catch (error) {
         const normalizedError =
           error instanceof Error ? error : new Error(typeof error === 'string' ? error : 'Unknown error');
@@ -538,7 +584,7 @@ function ScreenshotSketchPage() {
         setAnalysisError(payment.detail || payment.message);
         setShowBuyCoins(true);
       } else {
-        setAnalysisError(`Failed to analyze: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        setAnalysisError(`Failed to analyze: ${mapAnalysisErrorMessage(error)}`);
       }
     } finally {
       setIsAnalyzing(false);
