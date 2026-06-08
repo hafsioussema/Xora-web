@@ -140,6 +140,7 @@ export default function Home() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [solutionsOpen, setSolutionsOpen] = useState(false);
+  const downloadUrl = typeof window !== 'undefined' ? window.location.origin + '/download' : '';
 
   const heroRef = useRef<HTMLDivElement>(null);
   const featuresRef = useRef(null);
@@ -652,7 +653,7 @@ export default function Home() {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '40px', justifyContent: 'center', alignItems: 'center', marginTop: '32px' }}>
                 <div style={{ background: 'white', padding: '16px', borderRadius: '16px' }}>
                   <QRCodeSVG
-                    value="https://github.com/ChkiliSaif741/Xora-app-release/releases/download/1/app-release.apk"
+                    value={downloadUrl || 'https://github.com/ChkiliSaif741/Xora-app-release/releases/download/1/app-release.apk'}
                     size={180}
                     bgColor="#ffffff"
                     fgColor="#0F172A"
