@@ -20,6 +20,7 @@ import { apiService } from '@/services/api';
 import { workflowsApi, Workflow } from '@/lib/api/workflows';
 import { TOKEN_SYMBOL } from '@/lib/tokenSymbol';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import PricingModal from '@/app/components/PricingModal';
 import XoraLogo from '@/app/components/XoraLogo';
 import styles from './dashboard.module.css';
 
@@ -76,7 +77,9 @@ export default function DashboardPage() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [pricingOpen, setPricingOpen] = useState(false);
   const [pcttBalance, setPcttBalance] = useState<string | null>(null);
+  const downloadUrl = typeof window !== 'undefined' ? window.location.origin + '/download' : '';
   const [contractStats, setContractStats] = useState<{ total: number; successful: number; deployed: number } | null>(null);
   const [statsData, setStatsData] = useState<any>(null);
   const [loadingStats, setLoadingStats] = useState(true);
@@ -187,6 +190,10 @@ export default function DashboardPage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className={styles.searchInput}
             />
+          </div>
+
+          <div className={styles.topBarCenter}>
+            <button type="button" className={styles.pricingPill} onClick={() => setPricingOpen(true)}>Pricing</button>
           </div>
 
           <div className={styles.topBarRight}>
@@ -456,7 +463,7 @@ export default function DashboardPage() {
                 </p>
                 <div style={{ background: 'white', padding: '16px', borderRadius: '16px', display: 'inline-block' }}>
                   <QRCodeSVG
-                    value="https://github.com/ChkiliSaif741/Xora-app-release/releases/download/1/app-release.apk"
+                    value={downloadUrl || 'https://github.com/ChkiliSaif741/Xora-app-release/releases/download/1/app-release.apk'}
                     size={200}
                     bgColor="#ffffff"
                     fgColor="#0F172A"
@@ -481,6 +488,7 @@ export default function DashboardPage() {
 
       {/* Buy Coins Modal */}
       <BuyCoinsModal isOpen={buyCoinsOpen} onClose={() => setBuyCoinsOpen(false)} onPurchaseComplete={refreshPctBalance} />
+      <PricingModal isOpen={pricingOpen} onClose={() => setPricingOpen(false)} />
     </div>
   );
 }

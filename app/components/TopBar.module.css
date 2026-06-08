@@ -27,12 +27,49 @@
     display: flex;
     align-items: center;
     gap: 32px;
+    flex: 1;
+}
+
+.topBarCenter {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
 }
 
 .topBarRight {
     display: flex;
     align-items: center;
     gap: 16px;
+    flex: 1;
+    justify-content: flex-end;
+}
+
+.pricingPill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 150px;
+    height: 36px;
+    padding: 0 26px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 240, 255, 0.45);
+    color: #00f0ff;
+    text-transform: uppercase;
+    letter-spacing: 0.35em;
+    font-size: 0.65rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.18), rgba(27, 166, 255, 0.08));
+    box-shadow: 0 0 18px rgba(0, 240, 255, 0.18);
+    transition: all 0.2s ease;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.pricingPill:hover {
+    border-color: rgba(0, 240, 255, 0.75);
+    box-shadow: 0 0 28px rgba(0, 240, 255, 0.35);
+    transform: translateY(-1px);
 }
 
 /* ─── Logo ─── */
@@ -515,6 +552,10 @@
 @media (max-width: 768px) {
     .topBarInner {
         padding: 0 16px;
+    }
+
+    .topBarCenter {
+        display: none;
     }
 
     .creditsBox,

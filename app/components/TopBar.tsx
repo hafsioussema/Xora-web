@@ -14,6 +14,7 @@ import {
     Coins, ArrowLeftRight
 } from 'lucide-react';
 import BuyCoinsModal from '@/components/shared/BuyCoinsModal';
+import PricingModal from '@/app/components/PricingModal';
 import styles from './TopBar.module.css';
 
 export default function TopBar() {
@@ -25,6 +26,7 @@ export default function TopBar() {
     const [profileOpen, setProfileOpen] = useState(false);
     const [pcttBalance, setPcttBalance] = useState<string | null>(null);
     const [buyCoinsOpen, setBuyCoinsOpen] = useState(false);
+    const [pricingOpen, setPricingOpen] = useState(false);
 
     const refreshPcttBalance = useCallback(async () => {
         try {
@@ -132,6 +134,12 @@ export default function TopBar() {
                     </nav>
                 </div>
 
+                <div className={styles.topBarCenter}>
+                    <button type="button" className={styles.pricingPill} onClick={() => setPricingOpen(true)}>
+                        Pricing
+                    </button>
+                </div>
+
                 <div className={styles.topBarRight}>
                     {/* Hedera Wallet Bar */}
                     {hederaWallet?.isConnected && hederaWallet?.accountId ? (
@@ -216,6 +224,7 @@ export default function TopBar() {
                 onClose={() => setBuyCoinsOpen(false)}
                 onPurchaseComplete={refreshPcttBalance}
             />
+            <PricingModal isOpen={pricingOpen} onClose={() => setPricingOpen(false)} />
         </header>
     );
 }

@@ -1,0 +1,268 @@
+/* pricing.module.css */
+.page {
+  min-height: 100vh;
+  background: #0d1117;
+  color: #fff;
+  padding: 40px 24px;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 40px;
+}
+
+.pricingPill {
+  border: 1.5px solid #00e5ff;
+  border-radius: 20px;
+  padding: 6px 22px;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: #00e5ff;
+}
+
+.headline {
+  text-align: center;
+  font-size: 48px;
+  font-weight: 800;
+  margin-bottom: 48px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  max-width: 1200px;
+  margin: 0 auto;
+  align-items: start;
+}
+
+.card {
+  background: #111827;
+  border: 1.5px solid #1e2d3d;
+  border-radius: 16px;
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.card_starter {
+  border-color: #00e5ff;
+  box-shadow: 0 0 32px rgba(0, 229, 255, 0.12);
+  padding-top: 48px;
+}
+.card_starter {
+  border-radius: 20px;
+  box-shadow: 0 8px 40px rgba(0,229,255,0.08), 0 0 30px rgba(0,229,255,0.12) inset;
+}
+.card_starter::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 22px;
+  pointer-events: none;
+  border: 4px solid rgba(0,229,255,0.06);
+  box-shadow: 0 0 40px rgba(0,229,255,0.18);
+}
+.card_pro, .card_enterprise { border-color: #7c3aed; }
+
+.popularBadge {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1.5px solid #00e5ff;
+  border-radius: 20px;
+  padding: 4px 18px;
+  font-size: 10px;
+  letter-spacing: 2.5px;
+  color: #00e5ff;
+  white-space: nowrap;
+  background: #0d1117;
+}
+
+.planName {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: #9ca3af;
+}
+.card_starter .planName { color: #00e5ff; letter-spacing: 2px; }
+.card_pro .planName, .card_enterprise .planName {
+  color: #9f7aea;
+  text-transform: uppercase;
+  letter-spacing: 2.5px;
+  font-size: 14px;
+}
+
+.price {
+  font-size: 64px;
+  font-weight: 900;
+  text-align: center;
+  line-height: 1;
+}
+.card_enterprise .price { font-size: 48px; }
+.card_starter .price { font-size: 84px; }
+
+.priceSub {
+  text-align: center;
+  color: #6b7280;
+  font-size: 14px;
+  margin-top: -4px;
+}
+
+.divider {
+  height: 2px;
+  background: linear-gradient(to right, transparent, #1e2d3d, transparent);
+  margin: 4px 0;
+}
+.card_starter .divider { background: linear-gradient(to right, transparent, #00e5ff55, transparent); }
+.card_pro .divider, .card_enterprise .divider {
+  background: linear-gradient(to right, transparent, #7c3aed66, transparent);
+}
+
+.features { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #d1d5db;
+}
+
+.check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #00c853;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #fff;
+}
+
+.cta {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  border: 1.5px solid #374151;
+  background: transparent;
+  color: #9ca3af;
+}
+
+.cta_primary {
+  background: linear-gradient(135deg, #00f0ff, #00d7f0);
+  border: none;
+  color: #021014;
+  font-weight: 800;
+  box-shadow: 0 10px 30px rgba(0, 229, 255, 0.24), inset 0 -6px 14px rgba(0,180,220,0.08);
+  padding: 16px 18px;
+  border-radius: 28px;
+}
+
+.cta_enterprise {
+  border-color: #7c3aed;
+  color: #9f7aea;
+}
+
+/* Modal styles for the pricing popup */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(5,7,11,0.85) 0%, rgba(5,7,11,0.92) 60%);
+  z-index: 1000;
+  padding: 40px;
+}
+
+.modalBox {
+  width: 100%;
+  max-width: 1400px;
+  background: rgba(13,17,23,0.9);
+  border-radius: 18px;
+  padding: 28px 28px 40px 28px;
+  box-shadow: 0 20px 80px rgba(2,6,23,0.7);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.modalClose {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.06);
+  color: #fff;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.modalTitle {
+  text-align: center;
+  font-size: 44px;
+  font-weight: 800;
+  margin: 8px 0 20px 0;
+}
+
+.gridModal {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.pricingPill {
+  border: 1.5px solid #00e5ff;
+  border-radius: 28px;
+  padding: 8px 26px;
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: #00e5ff;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .grid,
+  .gridModal {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .grid,
+  .gridModal {
+    grid-template-columns: 1fr;
+  }
+  .modalBox { padding: 20px; }
+  .modalTitle { font-size: 28px; }
+}
