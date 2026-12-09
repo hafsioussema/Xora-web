@@ -13,16 +13,16 @@ Click a preview to watch the full video in your browser.
 <table>
   <tr><th>Horizontal 16:9</th><th>Vertical 9:16</th></tr>
   <tr>
-    <td><a href="https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@main/docs/demo/Xora_Demo_Horizontal.mp4"><img src="docs/demo/preview_horizontal.gif" width="520" alt="Xora demo"></a></td>
-    <td><a href="https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@main/docs/demo/Xora_Demo_Vertical.mp4"><img src="docs/demo/preview_vertical.gif" width="220" alt="Xora vertical demo"></a></td>
+    <td><a href="https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@0089af5d3743b41e43282684f74a86fb94bb60a8/docs/demo/Xora_Demo_Horizontal.mp4"><img src="docs/demo/preview_horizontal.gif" width="520" alt="Xora demo"></a></td>
+    <td><a href="https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@0089af5d3743b41e43282684f74a86fb94bb60a8/docs/demo/Xora_Demo_Vertical.mp4"><img src="docs/demo/preview_vertical.gif" width="220" alt="Xora vertical demo"></a></td>
   </tr>
 </table>
 
-▶️ Watch: [Horizontal](https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@main/docs/demo/Xora_Demo_Horizontal.mp4) · [Vertical](https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@main/docs/demo/Xora_Demo_Vertical.mp4) · [Original post on LinkedIn](https://www.linkedin.com/feed/update/urn:li:activity:7481695750905708544/)
+▶️ Watch: [Horizontal](https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@0089af5d3743b41e43282684f74a86fb94bb60a8/docs/demo/Xora_Demo_Horizontal.mp4) · [Vertical](https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@0089af5d3743b41e43282684f74a86fb94bb60a8/docs/demo/Xora_Demo_Vertical.mp4) · [Original post on LinkedIn](https://www.linkedin.com/feed/update/urn:li:activity:7481695750905708544/)
 
 **Shown in the demo:** AI smart-contract generator (model choice, budget, reliability score, security audit) · cross-chain migration and deployment to the Hedera testnet · full website generated from one prompt, with live preview and ZIP / GitHub export · crypto news, live charts and AI price prediction · AI NFT generation and minting · multi-chain NFT marketplace · AI workflow builder with security, cost and performance analysis.
 
-**Stack:** Next.js, React, NestJS, TypeScript, MongoDB, BullMQ + Redis, Socket.IO, OpenAI / Anthropic / Gemini / Groq, LangChain + Pinecone, Solidity (Hardhat, OpenZeppelin), Hedera, Solana, EVM (wagmi, viem, ethers), IPFS, Docker
+**Stack:** Next.js, React, NestJS, TypeScript, MongoDB, BullMQ + Redis, Socket.IO, OpenAI / Anthropic / Gemini / Groq, LangChain + Pinecone, Solidity (Hardhat, OpenZeppelin), Hedera, Solana, EVM (wagmi, viem, ethers), IPFS, Docker · Flutter (Xora-mobile)
 
 ## 🎬 Presentation trailer (2 min)
 
