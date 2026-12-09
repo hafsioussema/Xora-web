@@ -1,6 +1,16 @@
-# Xora — AI trading assistant
+# Xora — AI-powered Web3 platform
 
-Web platform with an AI trading assistant, market analysis and charts. Team project at ESPRIT (4SIM3, "Fantastic 4"), presented at Bal des Projets 2026.
+AI-powered Web3 platform: AI-assisted smart contract generation, audit and deployment, blockchain workflow automation, crypto market tracking, AI NFT generation and AI website generation.
+
+🏆 1st Prize — ESPRIT SIM Specialty Challenge · 4th Place — ESPRIT Incubator Competition
+
+Team project at ESPRIT (4SIM3, "Fantastic 4"), presented at Bal des Projets 2026.
+
+## 🎥 Full product demo (4 min 44)
+
+▶️ [Watch the demo on LinkedIn](https://www.linkedin.com/feed/update/urn:li:activity:7481695750905708544/)
+
+**Stack:** Flutter, Next.js, NestJS, TypeScript, MongoDB, OpenAI API, Solidity, Hardhat, Docker
 
 ## ▶️ Presentation video (2 min)
 
