@@ -1,3 +1,19 @@
+# Xora — AI trading assistant
+
+Web platform with an AI trading assistant, market analysis and charts. Team project at ESPRIT (4SIM3, "Fantastic 4"), presented at Bal des Projets 2026.
+
+## ▶️ Presentation video (2 min)
+
+<a href="https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@main/docs/demo/Xora_Presentation.mp4"><img src="docs/demo/preview.gif" width="640" alt="Xora presentation"></a>
+
+▶️ [Watch the video](https://cdn.jsdelivr.net/gh/hafsioussema/Xora-web@main/docs/demo/Xora_Presentation.mp4)
+
+Related repos: [Xora-api](https://github.com/hafsioussema/Xora-api) · [Xora-mobile](https://github.com/hafsioussema/Xora-mobile)
+
+**Team:** Oussema Hafsi, Saif Chkili, Rayen Korbi, Emna Jridi
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
